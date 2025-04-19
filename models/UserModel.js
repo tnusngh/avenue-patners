@@ -12,7 +12,6 @@ const userSchema = new mongoose.Schema(
         },
         email: {
             type: String,
-            required: true,
             unique: true,
         },
         phone_number: {
@@ -21,7 +20,7 @@ const userSchema = new mongoose.Schema(
         },
         isShowInAttendees: {
             type: Boolean,
-            default: false,
+            default: true,
         },
         user_profile_image: {
             type: String,
