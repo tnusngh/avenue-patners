@@ -28,7 +28,7 @@ exports.sendOtp = async (req, res) => {
 
         const otp = Math.floor(100000 + Math.random() * 900000).toString();
         const otpHash = await bcrypt.hash(otp, 12);
-        const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
+        const expiresAt = new Date(Date.now() + 1 * 60 * 1000);
 
         await OtpRequest.findOneAndUpdate(
             { phone_number },
@@ -36,7 +36,7 @@ exports.sendOtp = async (req, res) => {
             { upsert: true, new: true }
         );
 
-        await sendViaOpenPhone(phone_number, `Your OTP is ${otp}`);
+        await sendViaOpenPhone(phone_number, `Your OTP is: ${otp}. This OTP will expire in 1 minutes.`);
         logToFile(`OTP sent to ${phone_number}`);
         res.status(200).json({ message: "OTP sent successfully", otp });
     } catch (error) {
