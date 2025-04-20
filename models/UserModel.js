@@ -18,6 +18,11 @@ const userSchema = new mongoose.Schema(
             type: String,
             trim: true,
         },
+        role: {
+            type: String,
+            enum: ["user", "member", "organizer"],
+            default: "user",
+        },
         isShowInAttendees: {
             type: Boolean,
             default: true,

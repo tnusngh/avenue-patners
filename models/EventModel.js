@@ -13,7 +13,11 @@ const eventSchema = new mongoose.Schema(
         organizer_id: { type: mongoose.Schema.Types.ObjectId, ref: "Organizer", required: true },
         event_name: { type: String, required: true },
         event_slug: { type: String, required: true, unique: true },
-        event_type: { type: String, required: true },
+        event_type: {
+            type: String,
+            enum: ['ticketed', 'rsvp'],
+            required: true
+        }, 
         timezone: { type: String, required: true },
         start_date: { type: Date, required: true },
         end_date: { type: Date, required: true },
