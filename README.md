@@ -1,13 +1,99 @@
-To install dependencies:
+# Avenue Server
 
-```sh
-bun install
+## 🚀 Quick Start
+
+### Prerequisites
+
+- Node.js 20 or later
+- MongoDB (local or Atlas)
+- npm or yarn
+
+### Installation
+
+1. Clone the repository:
+
+```bash
+git clone https://github.com/your-org/avenue-server.git
+cd avenue-server
 ```
 
-To run:
+2. Install dependencies:
 
-```sh
-bun run dev
+```bash
+npm install
 ```
 
-open http://localhost:8000
+3. Create a `.env` file in the root directory:
+
+```env
+PORT=8000
+MONGODB_URI=mongodb://localhost:27017/avenue
+NODE_ENV=development
+```
+
+4. Start the development server:
+
+```bash
+npm run dev
+```
+
+## 📁 Project Structure
+
+```
+avenue-server/
+├── src/
+│   ├── api/              # API routes and controllers
+│   │   └── v1/           # API version 1 endpoints
+│   ├── config/           # Configuration files (env, constants)
+│   ├── db/               # Database configuration
+│   │   ├── connection.ts # Database connection setup
+│   │   └── models/       # Mongoose models
+│   ├── lib/              # Utility libraries and helpers
+│   │   ├── logger.ts     # Winston logger setup
+│   │   └── ...          # Other utilities
+│   ├── middleware/       # Express/Hono middleware
+│   ├── modules/          # Feature modules
+│   │   └── auth/         # Authentication module
+│   ├── types/            # TypeScript type definitions
+│   └── index.ts          # Application entry point
+├── logs/                 # Application logs (generated)
+│   ├── error-*.log       # Error logs
+│   └── application-*.log # Application logs
+├── dist/                 # Compiled JavaScript (generated)
+├── .env                  # Environment variables
+├── .eslintrc.json       # ESLint configuration
+├── .prettierrc          # Prettier configuration
+├── package.json         # Project dependencies and scripts
+├── tsconfig.json        # TypeScript configuration
+└── README.md            # Project documentation
+```
+
+## 🛠️ Available Scripts
+
+- `npm run dev` - Start development server with hot reload
+- `npm run build` - Build the TypeScript code
+- `npm start` - Run the production build
+- `npm run lint` - Run ESLint
+- `npm run format` - Format code with Prettier
+
+## 🔧 Development
+
+The project uses:
+
+- TypeScript for type safety
+- Hono for the web framework
+- MongoDB with Mongoose for the database
+- Winston for logging
+- ESLint and Prettier for code quality
+
+## 📝 API Documentation
+
+API documentation is available at `/api/v1/docs` when running the server.
+
+## 🔒 Environment Variables
+
+| Variable    | Description               | Default     |
+| ----------- | ------------------------- | ----------- |
+| PORT        | Server port               | 8000        |
+| MONGODB_URI | MongoDB connection string | -           |
+| NODE_ENV    | Environment (dev/prod)    | development |
