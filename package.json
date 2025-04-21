@@ -1,28 +1,35 @@
 {
   "name": "avenue-server",
   "scripts": {
-    "dev": "bun run --hot src/index.ts",
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc --project tsconfig.json && tsc-alias -p tsconfig.json",
+    "start": "node dist/index.js",
     "lint": "eslint . --ext .ts",
     "format": "prettier --write \"src/**/*.ts\""
   },
   "dependencies": {
+    "@hono/node-server": "^1.14.1",
     "@t3-oss/env-core": "^0.12.0",
     "@typegoose/typegoose": "^12.14.0",
     "@types/jsonwebtoken": "^9.0.9",
+    "dotenv": "^16.5.0",
     "hono": "^4.7.7",
     "jsonwebtoken": "^9.0.2",
+    "mongodb": "^6.16.0",
     "mongoose": "^8.13.2",
+    "winston": "^3.17.0",
+    "winston-daily-rotate-file": "^5.0.0",
     "zod": "^3.24.3"
   },
   "devDependencies": {
-    "@eslint/js": "^9.25.1",
-    "@types/bun": "latest",
-    "@types/eslint": "^9.6.1",
-    "@typescript-eslint/eslint-plugin": "^8.31.0",
-    "@typescript-eslint/parser": "^8.31.0",
-    "eslint": "^9.25.1",
-    "eslint-config-prettier": "^10.1.2",
+    "@types/node": "^20.11.24",
+    "@typescript-eslint/eslint-plugin": "^6.21.0",
+    "@typescript-eslint/parser": "^6.21.0",
+    "eslint": "^8.56.0",
+    "eslint-config-prettier": "^9.1.0",
     "prettier": "^3.5.3",
-    "typescript-eslint": "^8.31.0"
+    "tsc-alias": "^1.8.15",
+    "tsx": "^4.7.1",
+    "typescript": "^5.3.3"
   }
 }

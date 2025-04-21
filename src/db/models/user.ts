@@ -1,17 +1,17 @@
-import { prop, getModelForClass } from "@typegoose/typegoose";
-import { TimeStamps } from "@typegoose/typegoose/lib/defaultClasses";
+import { prop, getModelForClass, modelOptions } from "@typegoose/typegoose";
 
-export class User extends TimeStamps {
-  @prop({ required: true, unique: true })
+@modelOptions({ schemaOptions: { timestamps: true } })
+export class User {
+  @prop({ type: String, required: true, unique: true })
   public email!: string;
 
-  @prop({ required: true })
+  @prop({ type: String, required: true })
   public name!: string;
 
-  @prop({ required: true })
+  @prop({ type: String, required: true })
   public password!: string;
 
-  @prop({ default: false })
+  @prop({ type: Boolean, default: false })
   public isVerified?: boolean;
 }
 

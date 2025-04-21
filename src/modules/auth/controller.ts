@@ -1,12 +1,13 @@
-import { Context } from "hono";
+import type { Context } from "hono";
 import { sign } from "jsonwebtoken";
 import { env } from "@/config/env";
 import { UserModel } from "../../db/models/user";
+import { createUser } from "../../db/services/user-service";
 
 export const register = async (c: Context) => {
   try {
     const body = await c.req.json();
-    const user = await UserModel.create(body);
+    const user = await createUser(body);
 
     const token = sign({ userId: user._id }, env.JWT_SECRET, { expiresIn: "1d" });
     return c.json({ data: { user, token } }, 201);
