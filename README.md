@@ -1,5 +1,8 @@
 # Avenue Server
 
+## 🧩 Schema
+![drawSQL-image-export-2025-04-22](https://github.com/user-attachments/assets/e5587813-c241-4415-b50b-e55e1c21f8da)
+
 ## 🚀 Quick Start
 
 ### Prerequisites
@@ -90,7 +93,7 @@ avenue-server/
 - `npm run lint` - Run ESLint
 - `npm run format` - Format code with Prettier
 - `npm run db:generate` - Generate database migrations
-- `npm run db:push` - Apply database migrations
+- `npm run db:migrate` - Apply database migrations
 
 ## 🔧 Development
 
