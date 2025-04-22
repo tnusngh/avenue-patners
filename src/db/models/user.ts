@@ -1,6 +1,6 @@
 import { prop, getModelForClass, modelOptions, Severity } from "@typegoose/typegoose";
 
-enum Role {
+export enum UserRoles {
   User = "user",
   Member = "member",
   Organizer = "organizer",
@@ -9,6 +9,13 @@ enum Role {
 @modelOptions({
   schemaOptions: {
     timestamps: true,
+    toJSON: {
+      transform(_doc, ret) {
+        delete ret._id;
+        delete ret.__v;
+        delete ret.updatedAt;
+      },
+    },
   },
   options: {
     allowMixed: Severity.ALLOW,
@@ -29,10 +36,10 @@ export class User {
 
   @prop({
     type: () => String,
-    enum: Role,
-    default: Role.User,
+    enum: UserRoles,
+    default: UserRoles.User,
   })
-  public role?: Role;
+  public role?: UserRoles;
 
   @prop({ type: () => Boolean, default: true })
   public isShowInAttendees?: boolean;

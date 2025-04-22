@@ -4,8 +4,8 @@ import { prop, getModelForClass, modelOptions } from "@typegoose/typegoose";
   schemaOptions: { timestamps: true },
 })
 export class Subscribe {
-  @prop()
-  public email?: string;
+  @prop({ required: true, type: () => String })
+  public email!: string;
 }
 
 export const SubscribeModel = getModelForClass(Subscribe);
