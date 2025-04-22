@@ -1,13 +1,23 @@
-import mongoose from "mongoose";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { Pool } from "pg";
 import { env } from "@/config/env";
 import logger from "@/lib/logger";
+import * as schema from "./schema/users";
+
+const pool = new Pool({
+  connectionString:
+    env.DATABASE_URL ||
+    `postgresql://${env.POSTGRES_USER}:${env.POSTGRES_PASSWORD}@${env.POSTGRES_HOST}:${env.POSTGRES_PORT}/${env.POSTGRES_DB}`,
+});
+
+export const db = drizzle(pool, { schema });
 
 export async function connectDB() {
   try {
-    await mongoose.connect(env.MONGODB_URI);
-    logger.info("MongoDB connected successfully");
+    await pool.connect();
+    logger.info("PostgreSQL connected successfully");
   } catch (error) {
-    logger.error("MongoDB connection error:", error);
+    logger.error("PostgreSQL connection error:", error);
     process.exit(1);
   }
 }
