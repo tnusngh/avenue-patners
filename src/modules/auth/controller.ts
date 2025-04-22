@@ -1,53 +1,27 @@
 import type { Context } from "hono";
 import { sign } from "jsonwebtoken";
+
 import { env } from "@/config/env";
-import { UserModel } from "../../db/models/user";
-import { createUser } from "../../db/services/user-service";
 
-export const register = async (c: Context) => {
-  try {
-    const body = await c.req.json();
-    const user = await createUser(body);
-
-    const token = sign({ userId: user._id }, env.JWT_SECRET, { expiresIn: "1d" });
-    return c.json({ data: { user, token } }, 201);
-  } catch (error) {
-    return c.json({ error: "Failed to create user" }, 500);
-  }
-};
+import { UserModel, UserRoles } from "@/db/models";
 
 export const login = async (c: Context) => {
   try {
-    const { email, password } = await c.req.json();
-    const user = await UserModel.findOne({ email });
+    const { phone_number } = await c.req.json();
+    let user = await UserModel.findOne({ phone_number }).exec();
 
     if (!user) {
-      return c.json({ error: "User not found" }, 404);
+      user = await UserModel.create({
+        phone_number,
+        role: UserRoles.User,
+      });
     }
 
-    // In real app, use proper password hashing
-    if (user.password !== password) {
-      return c.json({ error: "Invalid credentials" }, 401);
-    }
+    const access_token = sign({ userId: user._id }, env.JWT_SECRET, { expiresIn: "1d" });
 
-    const token = sign({ userId: user._id }, env.JWT_SECRET, { expiresIn: "1d" });
-    return c.json({ data: { user, token } });
+    return c.json({ success: true, data: { user, access_token } });
   } catch (error) {
-    return c.json({ error: "Login failed" }, 500);
-  }
-};
-
-export const getProfile = async (c: Context) => {
-  try {
-    const userId = c.get("user").userId;
-    const user = await UserModel.findById(userId);
-
-    if (!user) {
-      return c.json({ error: "User not found" }, 404);
-    }
-
-    return c.json({ data: user });
-  } catch (error) {
-    return c.json({ error: "Failed to get profile" }, 500);
+    console.error("Login error:", error);
+    return c.json({ error: "Internal server error" }, 500);
   }
 };
