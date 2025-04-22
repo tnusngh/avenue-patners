@@ -1,0 +1,19 @@
+import { pgTable, uuid, timestamp } from "drizzle-orm/pg-core";
+import { events } from "./events";
+import { users } from "./users";
+import { event_roles } from "./event_roles";
+
+export const event_members = pgTable("event_members", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  event_id: uuid("event_id")
+    .notNull()
+    .references(() => events.id),
+  user_id: uuid("user_id")
+    .notNull()
+    .references(() => users.id),
+  event_role_id: uuid("event_role_id")
+    .notNull()
+    .references(() => event_roles.id),
+  created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});

@@ -1,0 +1,14 @@
+import { pgTable, uuid, timestamp } from "drizzle-orm/pg-core";
+import { event_roles } from "./event_roles";
+import { permissions } from "./permissions";
+
+export const event_role_permissions = pgTable("event_role_permissions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  event_role_id: uuid("event_role_id")
+    .notNull()
+    .references(() => event_roles.id),
+  permission_id: uuid("permission_id")
+    .notNull()
+    .references(() => permissions.id),
+  created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
