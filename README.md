@@ -5,7 +5,7 @@
 ### Prerequisites
 
 - Node.js 20 or later
-- MongoDB (local or Atlas)
+- PostgreSQL 15 or later
 - npm or yarn
 
 ### Installation
@@ -26,9 +26,22 @@ npm install
 3. Create a `.env` file in the root directory:
 
 ```env
+# Server Configuration
 PORT=8000
-MONGODB_URI=mongodb://localhost:27017/avenue
 NODE_ENV=development
+
+# Database Configuration
+POSTGRES_USER=postgres
+POSTGRES_PASSWORD=your_password
+POSTGRES_HOST=localhost
+POSTGRES_PORT=5432
+POSTGRES_DB=avenue_db
+
+# Optional: If you want to use a connection string instead
+# DATABASE_URL=postgresql://postgres:your_password@localhost:5432/avenue_db
+
+# JWT Configuration
+JWT_SECRET=your_jwt_secret
 ```
 
 4. Start the development server:
@@ -47,7 +60,7 @@ avenue-server/
 │   ├── config/           # Configuration files (env, constants)
 │   ├── db/               # Database configuration
 │   │   ├── connection.ts # Database connection setup
-│   │   └── models/       # Mongoose models
+│   │   └── schema/       # Drizzle schema definitions
 │   ├── lib/              # Utility libraries and helpers
 │   │   ├── logger.ts     # Winston logger setup
 │   │   └── ...          # Other utilities
@@ -56,6 +69,7 @@ avenue-server/
 │   │   └── auth/         # Authentication module
 │   ├── types/            # TypeScript type definitions
 │   └── index.ts          # Application entry point
+├── drizzle/              # Database migrations (generated)
 ├── logs/                 # Application logs (generated)
 │   ├── error-*.log       # Error logs
 │   └── application-*.log # Application logs
@@ -75,6 +89,8 @@ avenue-server/
 - `npm start` - Run the production build
 - `npm run lint` - Run ESLint
 - `npm run format` - Format code with Prettier
+- `npm run db:generate` - Generate database migrations
+- `npm run db:push` - Apply database migrations
 
 ## 🔧 Development
 
@@ -82,7 +98,7 @@ The project uses:
 
 - TypeScript for type safety
 - Hono for the web framework
-- MongoDB with Mongoose for the database
+- PostgreSQL with Drizzle ORM for the database
 - Winston for logging
 - ESLint and Prettier for code quality
 
@@ -92,8 +108,14 @@ API documentation is available at `/api/v1/docs` when running the server.
 
 ## 🔒 Environment Variables
 
-| Variable    | Description               | Default     |
-| ----------- | ------------------------- | ----------- |
-| PORT        | Server port               | 8000        |
-| MONGODB_URI | MongoDB connection string | -           |
-| NODE_ENV    | Environment (dev/prod)    | development |
+| Variable          | Description                  | Default     |
+| ----------------- | ---------------------------- | ----------- |
+| PORT              | Server port                  | 8000        |
+| POSTGRES_USER     | PostgreSQL username          | -           |
+| POSTGRES_PASSWORD | PostgreSQL password          | -           |
+| POSTGRES_HOST     | PostgreSQL host              | localhost   |
+| POSTGRES_PORT     | PostgreSQL port              | 5432        |
+| POSTGRES_DB       | PostgreSQL database name     | -           |
+| DATABASE_URL      | PostgreSQL connection string | -           |
+| JWT_SECRET        | JWT signing secret           | -           |
+| NODE_ENV          | Environment (dev/prod)       | development |
