@@ -55,6 +55,20 @@ JWT_SECRET=your_jwt_secret
 npm run dev
 ```
 
+## Docker Development
+
+- Build and run the development containers - this will start the server, database and redis:
+
+```bash
+docker-compose -f docker-compose.dev.yml up --build -d
+```
+
+- For database migrations:
+
+```bash
+docker exec -it avenue-backend npm run db:migrate
+```
+
 ## 📁 Project Structure
 
 ```
