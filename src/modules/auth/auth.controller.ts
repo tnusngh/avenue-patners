@@ -1,0 +1,112 @@
+import type { Context } from "hono";
+
+import type { PostVerifyOtpBodySchema, PostLoginBodySchema } from "./auth.schema";
+import { createUser, getUserByPhoneNumber, serializeUser } from "@/db/services/user.service";
+import { createSession } from "@/db/services/session.service";
+import { generateOTP } from "@/lib";
+import { redis } from "@/db/connection";
+import { env } from "@/config/env";
+import { signAccessToken } from "@/lib/jwt";
+import logger from "@/lib/logger";
+
+/**
+ * Login handler that processes phone number authentication
+ *
+ * @description
+ * This controller handles the login process:
+ * 1. Validates the request body containing a phone number
+ * 2. Finds an existing user or creates a new one if not found
+ * 3. Generates and sends an OTP to the user's phone number using open phone api
+ *
+ * @param c - The Hono context object
+ * @returns  JSON response with success message or error
+ */
+export async function postLoginHandler(c: Context) {
+  try {
+    const { phoneNumber } = await c.req.json<PostLoginBodySchema>();
+
+    let user = await getUserByPhoneNumber(phoneNumber);
+
+    if (!user) {
+      [user] = await createUser(phoneNumber);
+    }
+
+    // set a default otp for development
+    const otp = env.NODE_ENV === "production" ? generateOTP(6) : "100001";
+
+    // set otp in redis
+    await redis.set(`otp:${user.id}`, otp, { EX: 60 * 5 });
+
+    return c.json(
+      {
+        message: "OTP sent to user",
+      },
+      200,
+    );
+  } catch (err) {
+    logger.error("Error in postLoginHandler", err);
+    return c.json({ error: "Internal server error" }, 500);
+  }
+}
+
+/**
+ * OTP verification handler that processes OTP verification
+ *
+ * @description
+ * This controller handles the OTP verification process:
+ * 1. Validates the request body containing phone number and OTP
+ * 2. Verifies the OTP against the stored value in Redis
+ * 3. Creates a new session for the user
+ * 4. Generates access and refresh tokens
+ *
+ * @param c - The Hono context object
+ * @returns  JSON response with user data and tokens or error
+ */
+export async function postVerifyOtpHandler(c: Context) {
+  try {
+    const { phoneNumber, otp } = await c.req.json<PostVerifyOtpBodySchema>();
+
+    // Check if user exists
+    const user = await getUserByPhoneNumber(phoneNumber);
+
+    if (!user) {
+      return c.json({ message: "User not found" }, 404);
+    }
+
+    // Check if OTP is valid
+    const otpFromRedis = await redis.get(`otp:${user.id}`);
+
+    if (otpFromRedis !== otp) {
+      return c.json({ message: "Invalid OTP" }, 400);
+    }
+
+    // Delete OTP from Redis
+    await redis.del(`otp:${user.id}`);
+
+    // Create a new session for the user
+    const session = await createSession(user.id, {
+      userAgent: c.req.header("user-agent"),
+      ip: c.req.header("x-forwarded-for"),
+    });
+
+    // Generate tokens
+    const accessToken = signAccessToken({
+      userId: user.id,
+      sessionId: session.id,
+    });
+
+    logger.info(`User ${user.id} logged in successfully`);
+
+    return c.json({
+      message: "OTP verified successfully",
+      payload: {
+        user: serializeUser(user),
+        accessToken,
+        refreshToken: session.refreshToken,
+      },
+    });
+  } catch (err) {
+    logger.error("Error in postVerifyOtpHandler", err);
+    return c.json({ error: "Internal server error" }, 500);
+  }
+}

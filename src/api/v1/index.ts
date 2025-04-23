@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import authRoutes from "@/modules/auth/routes";
+import authRoutes from "@/modules/auth/auth.routes";
 
 const v1Router = new Hono();
 

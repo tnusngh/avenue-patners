@@ -11,7 +11,7 @@ import logger from "../../lib/logger";
  * @param user - The user object to serialize
  * @returns The serialized user object
  */
-export function UserSerializer(user: User) {
+export function serializeUser(user: User) {
   return {
     email: user.email,
     phoneNumber: user.phoneNumber,

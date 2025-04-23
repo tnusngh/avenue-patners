@@ -2,7 +2,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { env } from "@/config/env";
 import logger from "@/lib/logger";
-import * as schema from "./schema/users";
+import * as schema from "./schema";
 import { createClient } from "redis";
 
 const pool = new Pool({
