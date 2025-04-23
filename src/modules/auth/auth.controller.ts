@@ -5,7 +5,12 @@ import type {
   PostLoginBodySchema,
   PostRefreshTokenBodySchema,
 } from "./auth.schema";
-import { createUser, getUserByPhoneNumber, serializeUser } from "@/db/services/user.service";
+import {
+  createUser,
+  getUserByPhoneNumber,
+  serializeUser,
+  updateUserById,
+} from "@/db/services/user.service";
 import { createSession, getSessionByRefreshToken } from "@/db/services/session.service";
 import { generateOTP } from "@/lib";
 import { redis } from "@/db/connection";
@@ -88,6 +93,9 @@ export async function postVerifyOtpHandler(c: Context) {
 
     // Delete OTP from Redis
     await redis.del(`otp:${user.id}`);
+
+    // mark user as verified
+    await updateUserById(user.id, { isVerified: true });
 
     // Create a new session for the user
     const session = await createSession(user.id, {

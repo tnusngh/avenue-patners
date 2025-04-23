@@ -46,3 +46,16 @@ export async function createUser(phoneNumber: string) {
 
   return user;
 }
+
+/**
+ * Update a user by their id
+ * @param userId - The id of the user
+ * @param data - The data to update the user with
+ * @returns The user object
+ */
+export async function updateUserById(userId: string, data: Partial<User>) {
+  const user = await db.update(userTable).set(data).where(eq(userTable.id, userId)).returning();
+  logger.info(`user updated: ${user[0].id}`);
+
+  return user;
+}
