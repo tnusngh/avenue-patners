@@ -1,8 +1,12 @@
 import type { Context } from "hono";
 
-import type { PostVerifyOtpBodySchema, PostLoginBodySchema } from "./auth.schema";
+import type {
+  PostVerifyOtpBodySchema,
+  PostLoginBodySchema,
+  PostRefreshTokenBodySchema,
+} from "./auth.schema";
 import { createUser, getUserByPhoneNumber, serializeUser } from "@/db/services/user.service";
-import { createSession } from "@/db/services/session.service";
+import { createSession, getSessionByRefreshToken } from "@/db/services/session.service";
 import { generateOTP } from "@/lib";
 import { redis } from "@/db/connection";
 import { env } from "@/config/env";
@@ -36,6 +40,8 @@ export async function postLoginHandler(c: Context) {
 
     // set otp in redis
     await redis.set(`otp:${user.id}`, otp, { EX: 60 * 5 });
+
+    logger.info(`OTP sent to user ${user.id}`);
 
     return c.json(
       {
@@ -107,6 +113,48 @@ export async function postVerifyOtpHandler(c: Context) {
     });
   } catch (err) {
     logger.error("Error in postVerifyOtpHandler", err);
+    return c.json({ error: "Internal server error" }, 500);
+  }
+}
+
+/**
+ * Refresh token handler that processes refresh token
+ *
+ * @description
+ * This controller handles the refresh token process:
+ * 1. Validates the request body containing refresh token
+ * 2. Verifies the refresh token against the stored value in Redis
+ * 3. Generates a new access token
+ *
+ * @param c - The Hono context object
+ * @returns  JSON response with user data and tokens or error
+ */
+export async function postRefreshTokenHandler(c: Context) {
+  try {
+    const { refreshToken } = await c.req.json<PostRefreshTokenBodySchema>();
+
+    const session = await getSessionByRefreshToken(refreshToken);
+
+    if (!session) {
+      return c.json({ message: "Invalid refresh token" }, 400);
+    }
+
+    const accessToken = signAccessToken({
+      userId: session.userId,
+      sessionId: session.id,
+    });
+
+    logger.info(`User ${session.userId} refreshed token successfully`);
+
+    return c.json({
+      message: "Refresh token refreshed successfully",
+      payload: {
+        accessToken,
+        refreshToken: session.refreshToken,
+      },
+    });
+  } catch (err) {
+    logger.error("Error in postRefreshTokenHandler", err);
     return c.json({ error: "Internal server error" }, 500);
   }
 }

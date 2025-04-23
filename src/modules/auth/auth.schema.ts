@@ -18,3 +18,9 @@ export const postVerifyOtpSchema = z.object({
 });
 
 export type PostVerifyOtpBodySchema = z.infer<typeof postVerifyOtpSchema>;
+
+export const postRefreshTokenSchema = z.object({
+  refreshToken: z.string({ required_error: "Please enter the refresh token" }),
+});
+
+export type PostRefreshTokenBodySchema = z.infer<typeof postRefreshTokenSchema>;
