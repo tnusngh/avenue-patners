@@ -1,6 +1,6 @@
 //////////// MODELS
 
-export { users } from "./users";
+export { userTable as users } from "./users";
 export { events } from "./events";
 export { event_members } from "./event_members";
 export { event_roles } from "./event_roles";

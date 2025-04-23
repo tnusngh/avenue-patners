@@ -1,12 +1,12 @@
 import { pgTable, uuid, timestamp } from "drizzle-orm/pg-core";
-import { users } from "./users";
+import { userTable } from "./users";
 import { events } from "./events";
 
 export const saved = pgTable("saved", {
   id: uuid("id").primaryKey().defaultRandom(),
   user_id: uuid("user_id")
     .notNull()
-    .references(() => users.id),
+    .references(() => userTable.id),
   event_id: uuid("event_id")
     .notNull()
     .references(() => events.id),

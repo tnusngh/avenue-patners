@@ -1,1 +1,48 @@
 // This is to handle db logic for user
+
+import { eq } from "drizzle-orm";
+import { type User } from "../schema";
+import { db } from "../connection";
+import { userTable } from "../schema/users";
+import logger from "../../lib/logger";
+
+/**
+ * This function will omit all user fields that are not needed for the client (frontend)
+ * @param user - The user object to serialize
+ * @returns The serialized user object
+ */
+export function UserSerializer(user: User) {
+  return {
+    email: user.email,
+    phoneNumber: user.phoneNumber,
+    firstName: user.firstName,
+    lastName: user.lastName,
+    userProfileImage: user.userProfileImage,
+    createdAt: user.createdAt,
+  };
+}
+
+/**
+ * Get a user by their phone number
+ * @param phoneNumber - The phone number of the user
+ * @returns The user object
+ */
+export async function getUserByPhoneNumber(phoneNumber: string) {
+  const user = await db.query.userTable.findFirst({
+    where: eq(userTable.phoneNumber, phoneNumber),
+  });
+
+  return user ?? null;
+}
+
+/**
+ * Create a new user
+ * @param phoneNumber - The phone number of the user
+ * @returns The user object
+ */
+export async function createUser(phoneNumber: string) {
+  const user = await db.insert(userTable).values({ phoneNumber }).returning();
+  logger.info(`new user created: ${user[0].id}`);
+
+  return user;
+}

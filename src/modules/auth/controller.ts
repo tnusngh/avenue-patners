@@ -1,37 +1,45 @@
 import type { Context } from "hono";
-import { sign } from "jsonwebtoken";
-import { eq } from "drizzle-orm";
 
+import { type PostLoginBodySchema } from "./schema";
+import { createUser, getUserByPhoneNumber } from "@/db/services/user-service";
+import { generateOTP } from "@/lib";
+import { redis } from "@/db/connection";
 import { env } from "@/config/env";
-import { db } from "@/db/connection";
-import { users } from "@/db/schema";
 
-import { UserConfigSerializer } from "./serializers";
-
-export async function loginHandler(c: Context) {
+/**
+ * Login handler that processes phone number authentication
+ *
+ * @description
+ * This controller handles the login process:
+ * 1. Validates the request body containing a phone number
+ * 2. Finds an existing user or creates a new one if not found
+ * 3. Generates and sends an OTP to the user's phone number using open phone api
+ *
+ * @param c - The Hono context object
+ * @returns  JSON response with success message or error
+ */
+export async function postLoginHandler(c: Context) {
   try {
-    const { phone_number } = await c.req.json();
+    const { phoneNumber } = await c.req.json<PostLoginBodySchema>();
 
-    let user = await db.query.users.findFirst({
-      where: eq(users.phone_number, phone_number),
-    });
+    let user = await getUserByPhoneNumber(phoneNumber);
 
     if (!user) {
-      [user] = await db.insert(users).values({ phone_number }).returning();
+      [user] = await createUser(phoneNumber);
     }
 
-    const accessToken = sign({ userId: user.id }, env.JWT_SECRET, { expiresIn: "1h" });
+    // set a default otp for development
+    const otp = env.NODE_ENV === "production" ? generateOTP(6) : 100001;
 
-    const refreshToken = sign({ userId: user.id }, env.JWT_SECRET, { expiresIn: "30d" });
+    // set otp in redis
+    await redis.set(user.id, otp, { EX: 60 * 5 });
 
-    return c.json({
-      success: true,
-      data: {
-        user_details: UserConfigSerializer(user),
-        access_token: accessToken,
-        refresh_token: refreshToken,
+    return c.json(
+      {
+        message: "OTP sent to user",
       },
-    });
+      200,
+    );
   } catch (error) {
     console.error("Login error:", error);
     return c.json({ error: "Internal server error" }, 500);

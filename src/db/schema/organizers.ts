@@ -1,11 +1,11 @@
 import { pgTable, uuid, text, timestamp } from "drizzle-orm/pg-core";
-import { users } from "./users";
+import { userTable } from "./users";
 
 export const organizers = pgTable("organizers", {
   id: uuid("id").primaryKey().defaultRandom(),
   user_id: uuid("user_id")
     .notNull()
-    .references(() => users.id),
+    .references(() => userTable.id),
   organizer_name: text("organizer_name").notNull(),
   stripe_account_id: text("stripe_account_id"),
   organizer_profile_image: text("organizer_profile_image"),

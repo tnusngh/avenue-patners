@@ -3,6 +3,7 @@ import { Pool } from "pg";
 import { env } from "@/config/env";
 import logger from "@/lib/logger";
 import * as schema from "./schema/users";
+import { createClient } from "redis";
 
 const pool = new Pool({
   connectionString:
@@ -18,6 +19,18 @@ export async function connectDB() {
     logger.info("PostgreSQL connected successfully");
   } catch (error) {
     logger.error("PostgreSQL connection error:", error);
+    process.exit(1);
+  }
+}
+
+export const redis = createClient({ url: env.REDIS_URL });
+
+export async function connectRedis() {
+  try {
+    await redis.connect();
+    logger.info("Redis connected successfully");
+  } catch (error) {
+    logger.error("Redis connection error:", error);
     process.exit(1);
   }
 }

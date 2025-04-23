@@ -1,8 +1,10 @@
-import { z } from "@hono/zod-openapi";
+import { z } from "zod";
 
-export const loginBodySchema = z.object({
-  phone_number: z.string().min(10).max(15).openapi({
-    description: "The phone number of the user",
-    example: "+919876543210",
-  }),
+export const postLoginSchema = z.object({
+  phoneNumber: z
+    .string({ required_error: "Please enter a valid phone number" })
+    .min(10, { message: "Please enter a valid phone number" })
+    .max(15, { message: "Please enter a valid phone number" }),
 });
+
+export type PostLoginBodySchema = z.infer<typeof postLoginSchema>;

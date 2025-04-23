@@ -15,6 +15,13 @@
       "when": 1745362510987,
       "tag": "0001_dashing_switch",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1745417856247,
+      "tag": "0002_foamy_mockingbird",
+      "breakpoints": true
     }
   ]
 }

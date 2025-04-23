@@ -9,6 +9,8 @@ const envSchema = z.object({
   POSTGRES_PORT: z.coerce.number().default(5432),
   POSTGRES_DB: z.string(),
   JWT_SECRET: z.string().min(1),
+  REDIS_URL: z.string().url(),
+  NODE_ENV: z.enum(["development", "production"]),
 });
 
 export const env = envSchema.parse({
@@ -20,4 +22,6 @@ export const env = envSchema.parse({
   POSTGRES_PORT: process.env.POSTGRES_PORT,
   POSTGRES_DB: process.env.POSTGRES_DB,
   JWT_SECRET: process.env.JWT_SECRET,
+  REDIS_URL: process.env.REDIS_URL,
+  NODE_ENV: process.env.NODE_ENV,
 });
