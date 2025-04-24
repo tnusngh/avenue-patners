@@ -17,6 +17,8 @@ import { redis } from "@/db/connection";
 import { env } from "@/config/env";
 import { signAccessToken } from "@/lib/jwt";
 import logger from "@/lib/logger";
+import OpenPhone from "@/lib/open-phone";
+import ErrorCodes from "../../config/errorCodes";
 
 /**
  * Login handler that processes phone number authentication
@@ -46,6 +48,16 @@ export async function postLoginHandler(c: Context) {
     // set otp in redis
     await redis.set(`otp:${user.id}`, otp, { EX: 60 * 5 });
 
+    // only send otp in production
+    if (env.NODE_ENV === "production") {
+      const openPhone = new OpenPhone(env.OPENPHONE_FROM_NUMBER, env.OPENPHONE_USER_ID);
+
+      await openPhone.sendTextMessage(phoneNumber, {
+        content: `Your OTP for avenue tickets is ${otp}`,
+        inboxStatus: "done",
+      });
+    }
+
     logger.info(`OTP sent to user ${user.id}`);
 
     return c.json(
@@ -54,9 +66,13 @@ export async function postLoginHandler(c: Context) {
       },
       200,
     );
-  } catch (err) {
+  } catch (err: any) {
+    if (err.code === ErrorCodes.OPEN_PHONE_FAILED) {
+      return c.json({ message: "Failed to send OTP" }, 500);
+    }
+
     logger.error("Error in postLoginHandler", err);
-    return c.json({ error: "Internal server error" }, 500);
+    return c.json({ message: "Internal server error" }, 500);
   }
 }
 
@@ -121,7 +137,7 @@ export async function postVerifyOtpHandler(c: Context) {
     });
   } catch (err) {
     logger.error("Error in postVerifyOtpHandler", err);
-    return c.json({ error: "Internal server error" }, 500);
+    return c.json({ message: "Internal server error" }, 500);
   }
 }
 
@@ -163,6 +179,6 @@ export async function postRefreshTokenHandler(c: Context) {
     });
   } catch (err) {
     logger.error("Error in postRefreshTokenHandler", err);
-    return c.json({ error: "Internal server error" }, 500);
+    return c.json({ message: "Internal server error" }, 500);
   }
 }

@@ -15,6 +15,9 @@ const envSchema = z.object({
   ACCESS_TOKEN_PUBLIC_KEY: z.string().min(1),
   REFRESH_TOKEN_PRIVATE_KEY: z.string().min(1),
   REFRESH_TOKEN_PUBLIC_KEY: z.string().min(1),
+  OPENPHONE_API_KEY: z.string().min(1),
+  OPENPHONE_FROM_NUMBER: z.string().min(1),
+  OPENPHONE_USER_ID: z.string().min(1),
 });
 
 export const env = envSchema.parse({
@@ -32,4 +35,7 @@ export const env = envSchema.parse({
   ACCESS_TOKEN_PUBLIC_KEY: process.env.ACCESS_TOKEN_PUBLIC_KEY,
   REFRESH_TOKEN_PRIVATE_KEY: process.env.REFRESH_TOKEN_PRIVATE_KEY,
   REFRESH_TOKEN_PUBLIC_KEY: process.env.REFRESH_TOKEN_PUBLIC_KEY,
+  OPENPHONE_API_KEY: process.env.OPENPHONE_API_KEY,
+  OPENPHONE_FROM_NUMBER: process.env.OPENPHONE_FROM_NUMBER,
+  OPENPHONE_USER_ID: process.env.OPENPHONE_USER_ID,
 });

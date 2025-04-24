@@ -127,23 +127,26 @@ API documentation is available at `/api/v1/docs` when running the server.
 
 ## 🔒 Environment Variables
 
-| Variable                  | Description                  | Default     |
-| ------------------------- | ---------------------------- | ----------- |
-| PORT                      | Server port                  | 8000        |
-| POSTGRES_USER             | PostgreSQL username          | -           |
-| POSTGRES_PASSWORD         | PostgreSQL password          | -           |
-| POSTGRES_HOST             | PostgreSQL host              | localhost   |
-| POSTGRES_PORT             | PostgreSQL port              | 5432        |
-| POSTGRES_DB               | PostgreSQL database name     | -           |
-| DATABASE_URL              | PostgreSQL connection string | -           |
-| JWT_SECRET                | JWT signing secret           | -           |
-| REDIS_URL                 | Redis connection string      | -           |
-| NODE_ENV                  | Environment (dev/prod)       | development |
-| OPEN_PHONE_API_KEY        | Open Phone API key           | -           |
-| ACCESS_TOKEN_PRIVATE_KEY  | ES256 private key for JWT    | -           |
-| ACCESS_TOKEN_PUBLIC_KEY   | ES256 public key for JWT     | -           |
-| REFRESH_TOKEN_PRIVATE_KEY | ES256 private key for JWT    | -           |
-| REFRESH_TOKEN_PUBLIC_KEY  | ES256 public key for JWT     | -           |
+| Variable                  | Description                  | Default      |
+| ------------------------- | ---------------------------- | ------------ |
+| PORT                      | Server port                  | 8000         |
+| POSTGRES_USER             | PostgreSQL username          | -            |
+| POSTGRES_PASSWORD         | PostgreSQL password          | -            |
+| POSTGRES_HOST             | PostgreSQL host              | localhost    |
+| POSTGRES_PORT             | PostgreSQL port              | 5432         |
+| POSTGRES_DB               | PostgreSQL database name     | -            |
+| DATABASE_URL              | PostgreSQL connection string | -            |
+| JWT_SECRET                | JWT signing secret           | -            |
+| REDIS_URL                 | Redis connection string      | -            |
+| NODE_ENV                  | Environment (dev/prod)       | development  |
+| OPEN_PHONE_API_KEY        | Open Phone API key           | -            |
+| OPENPHONE_FROM_NUMBER     | Open Phone sender number     | +18555501080 |
+| OPENPHONE_USER_ID         | Open Phone user ID           | USYxFKhCLm   |
+| ACCESS_TOKEN_PRIVATE_KEY  | ES256 private key for JWT    | -            |
+| ACCESS_TOKEN_PUBLIC_KEY   | ES256 public key for JWT     | -            |
+| REFRESH_TOKEN_PRIVATE_KEY | ES256 private key for JWT    | -            |
+| REFRESH_TOKEN_PUBLIC_KEY  | ES256 public key for JWT     | -            |
+| REFRESH_TOKEN_PUBLIC_KEY  | ES256 public key for JWT     | -            |
 
 :warning: Keys should be of ES256 algorithm (https://8gwifi.org/jwsgen.jsp)
 
@@ -156,6 +159,7 @@ API documentation is available at `/api/v1/docs` when running the server.
 - Maintain proper folder structure
 - use jsdoc to document the code
 - Keep updating `.env.example` and `README.md` file for new env variables and instructions
+- Use `ErrorCodes` enum to handle custom error codes
 - Always send success and error responses in the same format
 
 ### Success response

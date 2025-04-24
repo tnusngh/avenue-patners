@@ -45,6 +45,6 @@ export async function postOnboardingHandler(c: Context) {
     //     });
   } catch (err) {
     logger.error("Error creating connected account: ", err);
-    return c.json({ error: "Internal server error" }, 500);
+    return c.json({ message: "Internal server error" }, 500);
   }
 }
