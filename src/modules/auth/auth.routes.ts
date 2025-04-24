@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { postLoginSchema, postRefreshTokenSchema, postVerifyOtpSchema } from "./auth.schema";
 import { postLoginHandler, postRefreshTokenHandler, postVerifyOtpHandler } from "./auth.controller";
-import { validateRequest } from "@/middleware/validate-request";
+import { validateRequest } from "@/middlewares";
 
 const authRouter = new Hono();
 
