@@ -127,26 +127,30 @@ API documentation is available at `/api/v1/docs` when running the server.
 
 ## 🔒 Environment Variables
 
-| Variable                  | Description                  | Default      |
-| ------------------------- | ---------------------------- | ------------ |
-| PORT                      | Server port                  | 8000         |
-| POSTGRES_USER             | PostgreSQL username          | -            |
-| POSTGRES_PASSWORD         | PostgreSQL password          | -            |
-| POSTGRES_HOST             | PostgreSQL host              | localhost    |
-| POSTGRES_PORT             | PostgreSQL port              | 5432         |
-| POSTGRES_DB               | PostgreSQL database name     | -            |
-| DATABASE_URL              | PostgreSQL connection string | -            |
-| JWT_SECRET                | JWT signing secret           | -            |
-| REDIS_URL                 | Redis connection string      | -            |
-| NODE_ENV                  | Environment (dev/prod)       | development  |
-| OPEN_PHONE_API_KEY        | Open Phone API key           | -            |
-| OPENPHONE_FROM_NUMBER     | Open Phone sender number     | +18555501080 |
-| OPENPHONE_USER_ID         | Open Phone user ID           | USYxFKhCLm   |
-| ACCESS_TOKEN_PRIVATE_KEY  | ES256 private key for JWT    | -            |
-| ACCESS_TOKEN_PUBLIC_KEY   | ES256 public key for JWT     | -            |
-| REFRESH_TOKEN_PRIVATE_KEY | ES256 private key for JWT    | -            |
-| REFRESH_TOKEN_PUBLIC_KEY  | ES256 public key for JWT     | -            |
-| REFRESH_TOKEN_PUBLIC_KEY  | ES256 public key for JWT     | -            |
+| Variable                  | Description                  | Default     |
+| ------------------------- | ---------------------------- | ----------- |
+| PORT                      | Server port                  | 8000        |
+| POSTGRES_USER             | PostgreSQL username          | -           |
+| POSTGRES_PASSWORD         | PostgreSQL password          | -           |
+| POSTGRES_HOST             | PostgreSQL host              | localhost   |
+| POSTGRES_PORT             | PostgreSQL port              | 5432        |
+| POSTGRES_DB               | PostgreSQL database name     | -           |
+| DATABASE_URL              | PostgreSQL connection string | -           |
+| JWT_SECRET                | JWT signing secret           | -           |
+| REDIS_URL                 | Redis connection string      | -           |
+| NODE_ENV                  | Environment (dev/prod)       | development |
+| OPENPHONE_API_KEY         | OpenPhone API key            | -           |
+| OPENPHONE_FROM_NUMBER     | OpenPhone sender number      | -           |
+| OPENPHONE_USER_ID         | OpenPhone user ID            | -           |
+| ACCESS_TOKEN_PRIVATE_KEY  | ES256 private key for JWT    | -           |
+| ACCESS_TOKEN_PUBLIC_KEY   | ES256 public key for JWT     | -           |
+| REFRESH_TOKEN_PRIVATE_KEY | ES256 private key for JWT    | -           |
+| REFRESH_TOKEN_PUBLIC_KEY  | ES256 public key for JWT     | -           |
+| AWS_BUCKET_NAME           | S3 bucket name               | -           |
+| AWS_BUCKET_REGION         | S3 bucket region             | -           |
+| AWS_ACCESS_KEY_ID         | AWS access key ID            | -           |
+| AWS_SECRET_ACCESS_KEY     | AWS secret access key        | -           |
+| AWS_REGION                | AWS region                   | -           |
 
 :warning: Keys should be of ES256 algorithm (https://8gwifi.org/jwsgen.jsp)
 
