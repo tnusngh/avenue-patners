@@ -66,8 +66,8 @@ export async function postLoginHandler(c: Context) {
       },
       200,
     );
-  } catch (err: any) {
-    if (err.code === ErrorCodes.OPEN_PHONE_FAILED) {
+  } catch (err: unknown) {
+    if (err instanceof Error && "code" in err && err.code === ErrorCodes.OPEN_PHONE_FAILED) {
       return c.json({ message: "Failed to send OTP" }, 500);
     }
 

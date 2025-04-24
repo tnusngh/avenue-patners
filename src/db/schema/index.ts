@@ -2,13 +2,13 @@
 
 export { userTable } from "./users.db";
 export { events } from "./events.db";
-export { event_members } from "./event_members";
+export { event_members } from "./event_members.db";
 export { event_roles } from "./event_roles.db";
 export { saved } from "./saved.db";
 export { organizers } from "./organizers.db";
 export { socials } from "./socials.db";
 export { permissions } from "./permissions.db";
-export { event_role_permissions } from "./event_role_permissions";
+export { event_role_permissions } from "./event_role_permissions.db";
 export { tickets } from "./tickets.db";
 export { sessionTable } from "./sessions.db";
 

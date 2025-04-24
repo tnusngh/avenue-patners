@@ -54,11 +54,11 @@ class OpenPhone {
       );
 
       return res;
-    } catch (err: any) {
+    } catch (err: unknown) {
       logger.error("error sending text message using open phone", err);
       return Promise.reject({
         code: ErrorCodes.OPEN_PHONE_FAILED,
-        message: err.message || String(err),
+        message: err instanceof Error ? err.message : String(err),
       });
     }
   }
