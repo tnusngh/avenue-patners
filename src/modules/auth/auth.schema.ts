@@ -11,7 +11,11 @@ export const postLoginSchema = z.object({
 export type PostLoginBodySchema = z.infer<typeof postLoginSchema>;
 
 export const postVerifyOtpSchema = z.object({
-  phoneNumber: z.string({ required_error: "Please enter a valid phone number" }),
+  phoneNumber: z
+    .string({ required_error: "Please enter a valid phone number" })
+    .regex(/^\+[1-9]\d{1,14}$/, {
+      message: "Please enter a valid phone number with country code (e.g. +12345678901)",
+    }),
   otp: z
     .string({ required_error: "Please enter the OTP" })
     .min(6, { message: "Invalid OTP" })

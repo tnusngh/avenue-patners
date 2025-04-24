@@ -17,8 +17,7 @@ export function serializeUser(user: User) {
     phoneNumber: user.phoneNumber,
     firstName: user.firstName,
     lastName: user.lastName,
-    userProfileImage: user.userProfileImage,
-    createdAt: user.createdAt,
+    avatarUrl: user.avatarUrl,
   };
 }
 
@@ -30,6 +29,19 @@ export function serializeUser(user: User) {
 export async function getUserByPhoneNumber(phoneNumber: string) {
   const user = await db.query.userTable.findFirst({
     where: eq(userTable.phoneNumber, phoneNumber),
+  });
+
+  return user ?? null;
+}
+
+/**
+ * Get a user by their id
+ * @param userId - The id of the user
+ * @returns The user object
+ */
+export async function getUserById(userId: string) {
+  const user = await db.query.userTable.findFirst({
+    where: eq(userTable.id, userId),
   });
 
   return user ?? null;

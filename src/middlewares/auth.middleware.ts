@@ -11,7 +11,7 @@ export async function authMiddleware(c: Context, next: Next) {
     const authHeader = c.req.header("Authorization");
 
     if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      return c.json({ message: "Unauthorized" }, 401);
+      return c.json({ message: "You must be logged in to access this resource" }, 401);
     }
     const token = authHeader.split(" ")[1];
 

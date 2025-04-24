@@ -15,7 +15,7 @@ export const userTable = pgTable(
 
     isShowInAttendees: boolean("is_show_in_attendees").notNull().default(true),
 
-    userProfileImage: text("user_profile_image"),
+    avatarUrl: text("avatar_url"),
     stripeCustomerId: text("stripe_customer_id"),
 
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).defaultNow().notNull(),

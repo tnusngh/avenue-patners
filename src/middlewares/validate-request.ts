@@ -4,11 +4,18 @@ import logger from "@/lib/logger";
 
 type ZodObjectType = z.ZodObject<z.ZodRawShape>;
 
-export function validateRequest<T extends ZodObjectType>(schema: T) {
+export function validateRequest<T extends ZodObjectType>(
+  schema: T,
+  type: "json" | "formData" = "json",
+) {
   return async (c: Context, next: Next) => {
     let body: unknown;
     try {
-      body = await c.req.json();
+      if (type === "json") {
+        body = await c.req.json();
+      } else {
+        body = await c.req.formData();
+      }
     } catch (_err) {
       body = {};
     }

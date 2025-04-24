@@ -11,6 +11,7 @@
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.787.0",
     "@hono/node-server": "^1.14.1",
     "@t3-oss/env-core": "^0.12.0",
     "@typegoose/typegoose": "^12.14.0",
