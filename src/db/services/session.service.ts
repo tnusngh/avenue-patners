@@ -38,7 +38,7 @@ export async function createSession(userId: string, metadata: { userAgent?: stri
 
     // Store the current session in Redis
     await redis.set(`session:${userId}`, JSON.stringify(session), {
-      EX: 30 * 24 * 60 * 60, // 30 days in seconds
+      EX: 6 * 60 * 60, // 6 hours in seconds
     });
 
     logger.info(`Session created for user ${userId}`);
@@ -54,7 +54,7 @@ export async function createSession(userId: string, metadata: { userAgent?: stri
  * @param refreshToken - The refresh token of the session
  * @returns The session object
  */
-export async function getSessionByRefreshToken(refreshToken: string) {
+export async function findSessionByRefreshToken(refreshToken: string) {
   try {
     const session = await db.query.sessionTable.findFirst({
       where: eq(sessionTable.refreshToken, refreshToken),
@@ -66,8 +66,7 @@ export async function getSessionByRefreshToken(refreshToken: string) {
 
     // Check if session is expired
     if (session.expiresAt < new Date()) {
-      await db.delete(sessionTable).where(eq(sessionTable.id, session.id));
-      // Also delete from Redis if it's the current session
+      // Only remove from Redis if it's the current session
       const currentSession = await redis.get(`session:${session.userId}`);
       if (currentSession && JSON.parse(currentSession).id === session.id) {
         await redis.del(`session:${session.userId}`);
@@ -96,17 +95,60 @@ export async function deleteSession(sessionId: string) {
       return;
     }
 
-    await db.delete(sessionTable).where(eq(sessionTable.id, sessionId));
-
-    // Also delete from Redis if it's the current session
+    // Only remove from Redis if it's the current session
     const currentSession = await redis.get(`session:${session.userId}`);
     if (currentSession && JSON.parse(currentSession).id === sessionId) {
       await redis.del(`session:${session.userId}`);
     }
 
-    logger.info(`Session ${sessionId} deleted`);
+    logger.info(`Session ${sessionId} removed from Redis cache`);
   } catch (error) {
-    logger.error("Error deleting session:", error);
+    logger.error("Error deleting session from cache:", error);
+    throw error;
+  }
+}
+
+/**
+ * Find a session by userId with Redis-first caching strategy
+ * @param userId - The ID of the user
+ * @returns The session object or null if not found
+ */
+export async function findSessionByUserId(userId: string) {
+  try {
+    // First check Redis
+    const redisSession = await redis.get(`session:${userId}`);
+    if (redisSession) {
+      const session = JSON.parse(redisSession);
+      // Verify session is not expired
+      if (new Date(session.expiresAt) > new Date()) {
+        return session;
+      }
+      // If expired, delete from Redis
+      await redis.del(`session:${userId}`);
+    }
+
+    // If not in Redis or expired, check database
+    const session = await db.query.sessionTable.findFirst({
+      where: eq(sessionTable.userId, userId),
+    });
+
+    if (!session) {
+      return null;
+    }
+
+    // Check if session is expired
+    if (session.expiresAt < new Date()) {
+      return null;
+    }
+
+    // Cache the valid session in Redis
+    await redis.set(`session:${userId}`, JSON.stringify(session), {
+      EX: 6 * 60 * 60, // 6 hours in seconds
+    });
+
+    return session;
+  } catch (error) {
+    logger.error("Error finding session by userId:", error);
     throw error;
   }
 }

@@ -4,6 +4,7 @@ import logger from "@/lib/logger";
 import { verifyAccessToken } from "@/lib/jwt";
 
 import { type JWTPayload } from "@/lib/jwt";
+import { findSessionByUserId } from "../db/services/session.service";
 
 export async function authMiddleware(c: Context, next: Next) {
   try {
@@ -16,7 +17,12 @@ export async function authMiddleware(c: Context, next: Next) {
 
     const payload = verifyAccessToken(token) as JWTPayload;
 
-    // TODO: Validate session from DB or Redis
+    // We'll check if the current session is valid by checking the user id
+    const session = await findSessionByUserId(payload.userId);
+
+    if (!session) {
+      return c.json({ message: "Session not found" }, 401);
+    }
 
     c.set("userId", payload.userId);
     c.set("sessionId", payload.sessionId);

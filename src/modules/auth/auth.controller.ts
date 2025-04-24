@@ -11,7 +11,7 @@ import {
   serializeUser,
   updateUserById,
 } from "@/db/services/user.service";
-import { createSession, getSessionByRefreshToken } from "@/db/services/session.service";
+import { createSession, findSessionByRefreshToken } from "@/db/services/session.service";
 import { generateOTP } from "@/lib";
 import { redis } from "@/db/connection";
 import { env } from "@/config/env";
@@ -141,7 +141,7 @@ export async function postRefreshTokenHandler(c: Context) {
   try {
     const { refreshToken } = await c.req.json<PostRefreshTokenBodySchema>();
 
-    const session = await getSessionByRefreshToken(refreshToken);
+    const session = await findSessionByRefreshToken(refreshToken);
 
     if (!session) {
       return c.json({ message: "Invalid refresh token" }, 400);

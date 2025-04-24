@@ -1,2 +1,2 @@
-export { authMiddleware } from "./auth";
+export { authMiddleware } from "./auth.middleware";
 export { validateRequest } from "./validate-request";
