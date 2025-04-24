@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { authMiddleware, validateRequest } from "@/middlewares";
 import { updateUserSchema } from "./user.schema";
-import { updateUserProfileHandler } from "./user.controller";
+import { updateUserProfileHandler, getUserDetailsHandler } from "./user.controller";
 
 const userRouter = new Hono();
 
@@ -11,5 +11,7 @@ userRouter.patch(
   validateRequest(updateUserSchema, "formData"),
   updateUserProfileHandler,
 );
+
+userRouter.get("/me", authMiddleware, getUserDetailsHandler);
 
 export default userRouter;

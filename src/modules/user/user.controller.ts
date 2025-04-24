@@ -63,3 +63,29 @@ export async function updateUserProfileHandler(c: Context) {
     return c.json({ message: "Error updating user profile" }, 500);
   }
 }
+
+/**
+ * @description This controller is used to get the user's details
+ *
+ * @param c - The context object
+ * @returns The user's details
+ */
+export const getUserDetailsHandler = async (c: Context) => {
+  try {
+    const userId = c.get("userId");
+    if (!userId) {
+      return c.json({ message: "You must be logged in to access this resource" }, 401);
+    }
+
+    const existingUser = await getUserById(userId);
+
+    if (!existingUser) {
+      return c.json({ message: "User not found" }, 404);
+    }
+
+    return c.json({ message: "User details", payload: serializeUser(existingUser) });
+  } catch (error) {
+    logger.error("Error getting user details", error);
+    return c.json({ message: "Error getting user details" }, 500);
+  }
+};
