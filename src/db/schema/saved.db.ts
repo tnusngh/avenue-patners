@@ -1,6 +1,6 @@
 import { pgTable, uuid, timestamp } from "drizzle-orm/pg-core";
-import { userTable } from "./users";
-import { events } from "./events";
+import { userTable } from "./users.db";
+import { events } from "./events.db";
 
 export const saved = pgTable("saved", {
   id: uuid("id").primaryKey().defaultRandom(),

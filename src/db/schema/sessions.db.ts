@@ -1,5 +1,5 @@
 import { index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import { userTable } from "./users";
+import { userTable } from "./users.db";
 
 export const sessionTable = pgTable(
   "sessions",

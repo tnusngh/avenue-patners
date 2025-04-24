@@ -1,5 +1,5 @@
 import { pgTable, uuid, text, timestamp, boolean } from "drizzle-orm/pg-core";
-import { organizers } from "./organizers";
+import { organizers } from "./organizers.db";
 
 export const events = pgTable("events", {
   id: uuid("id").primaryKey().defaultRandom(),

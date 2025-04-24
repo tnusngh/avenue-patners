@@ -1,6 +1,6 @@
 import { pgTable, uuid, timestamp } from "drizzle-orm/pg-core";
-import { event_roles } from "./event_roles";
-import { permissions } from "./permissions";
+import { event_roles } from "./event_roles.db";
+import { permissions } from "./permissions.db";
 
 export const event_role_permissions = pgTable("event_role_permissions", {
   id: uuid("id").primaryKey().defaultRandom(),

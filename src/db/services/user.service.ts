@@ -3,7 +3,7 @@
 import { eq } from "drizzle-orm";
 import { type User } from "../schema";
 import { db } from "../connection";
-import { userTable } from "../schema/users";
+import { userTable } from "../schema/users.db";
 import logger from "../../lib/logger";
 
 /**

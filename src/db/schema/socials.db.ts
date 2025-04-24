@@ -1,5 +1,5 @@
 import { pgTable, uuid, text } from "drizzle-orm/pg-core";
-import { organizers } from "./organizers";
+import { organizers } from "./organizers.db";
 
 export const socials = pgTable("socials", {
   id: uuid("id").primaryKey().defaultRandom(),
