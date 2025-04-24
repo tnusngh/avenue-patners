@@ -18,7 +18,7 @@ import { env } from "@/config/env";
 import { signAccessToken } from "@/lib/jwt";
 import logger from "@/lib/logger";
 import OpenPhone from "@/lib/open-phone";
-import ErrorCodes from "../../config/errorCodes";
+import ErrorCodes from "../../config/error-codes";
 
 /**
  * Login handler that processes phone number authentication

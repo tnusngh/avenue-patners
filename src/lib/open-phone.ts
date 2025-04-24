@@ -1,7 +1,7 @@
 import axios from "axios";
 import { env } from "@/config/env";
 import logger from "./logger";
-import ErrorCodes from "../config/errorCodes";
+import ErrorCodes from "../config/error-codes";
 
 /**
  * @description OpenPhone class is used to interact with the OpenPhone API
