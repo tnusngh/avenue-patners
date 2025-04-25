@@ -80,3 +80,66 @@ export async function getAllEventsService(
     throw error;
   }
 }
+
+/**
+ * @description Get an event by slug
+ *
+ * @param slug - The slug of the event
+ * @param options - The options for the query
+ * @returns The event
+ */
+export async function getEventBySlugService(
+  slug: string,
+  options: { serialize?: boolean; withOrganizer?: boolean } = {
+    /**
+     * @description Whether to serialize the event
+     */
+    serialize: false,
+    /**
+     * @description Whether to include the organizer in the event
+     */
+    withOrganizer: false,
+  },
+) {
+  try {
+    const event = await db.query.eventsTable.findFirst({
+      where: eq(eventsTable.eventSlug, slug),
+      with: {
+        organizer: options.withOrganizer
+          ? {
+              columns: options.serialize
+                ? {
+                    organizerName: true,
+                    organizerProfileImage: true,
+                    organizerSlug: true,
+                    organizerBio: true,
+                    organizerCoverImage: true,
+                    organizerWebsite: true,
+                  }
+                : undefined,
+            }
+          : undefined,
+      },
+      columns: options.serialize
+        ? {
+            category: true,
+            country: true,
+            createdAt: true,
+            currency: true,
+            endDate: true,
+            startDate: true,
+            eventDescription: true,
+            eventName: true,
+            eventSlug: true,
+            eventType: true,
+            isLive: true,
+          }
+        : undefined,
+    });
+
+    return event;
+  } catch (error) {
+    logger.error("Error finding event by slug:", error);
+    throw error;
+  }
+}

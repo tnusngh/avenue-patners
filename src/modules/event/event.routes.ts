@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { getAllEventsHandler, postEventHandler } from "./event.controller";
+import { getAllEventsHandler, getEventBySlugHandler, postEventHandler } from "./event.controller";
 import { authMiddleware, validateRequestMiddleware, checkOrganizerMiddleware } from "@/middlewares";
 import { postEventSchema } from "./event.schema";
 
@@ -14,5 +14,7 @@ eventRouter.post(
 );
 
 eventRouter.get("/", getAllEventsHandler);
+
+eventRouter.get("/:slug", getEventBySlugHandler);
 
 export default eventRouter;

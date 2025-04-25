@@ -3,7 +3,11 @@ import logger from "@/lib/logger";
 import { type PostEventSchema } from "./event.schema";
 import { generateSlug } from "@/lib";
 import { v4 as uuid } from "uuid";
-import { createEventService, getAllEventsService } from "@/db/services/event.service";
+import {
+  createEventService,
+  getAllEventsService,
+  getEventBySlugService,
+} from "@/db/services/event.service";
 
 /**
  * @description Creates a new event for an organizer
@@ -87,6 +91,27 @@ export async function getAllEventsHandler(c: Context) {
     });
 
     return c.json({ message: "Events fetched successfully", payload: events }, 200);
+  } catch (err) {
+    return c.json({ error: "Internal Server Error" }, 500);
+  }
+}
+
+/**
+ * @description Get an event by slug
+ *
+ * @param c - The context object
+ * @returns The response object
+ */
+export async function getEventBySlugHandler(c: Context) {
+  try {
+    const slug = c.req.param("slug");
+
+    const event = await getEventBySlugService(slug, {
+      serialize: true,
+      withOrganizer: true,
+    });
+
+    return c.json({ message: "Event fetched successfully", payload: event }, 200);
   } catch (err) {
     return c.json({ error: "Internal Server Error" }, 500);
   }
