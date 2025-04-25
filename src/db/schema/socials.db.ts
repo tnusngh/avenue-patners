@@ -3,7 +3,7 @@ import { organizersTable } from "./organizers.db";
 
 export const socials = pgTable("socials", {
   id: uuid("id").primaryKey().defaultRandom(),
-  organizer_id: uuid("organizer_id")
+  organizerId: uuid("organizer_id")
     .notNull()
     .references(() => organizersTable.id),
   name: text("name").notNull(),

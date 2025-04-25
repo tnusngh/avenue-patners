@@ -2,14 +2,14 @@
 
 export { userTable } from "./users.db";
 export { eventsTable as events } from "./events.db";
-export { event_members } from "./event_members.db";
-export { event_roles } from "./event_roles.db";
-export { saved } from "./saved.db";
+export { eventMembersTable } from "./event_members.db";
+export { eventRolesTable } from "./event_roles.db";
+export { savedTable } from "./saved.db";
 export { organizersTable } from "./organizers.db";
-export { socials } from "./socials.db";
-export { permissions } from "./permissions.db";
-export { event_role_permissions } from "./event_role_permissions.db";
-export { tickets } from "./tickets.db";
+export { socialsTable } from "./socials.db";
+export { permissionsTable } from "./permissions.db";
+export { eventRolePermissionsTable } from "./event_role_permissions.db";
+export { ticketsTable } from "./tickets.db";
 export { sessionTable } from "./sessions.db";
 
 //////////// TYPES
