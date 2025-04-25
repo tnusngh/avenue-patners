@@ -1,7 +1,7 @@
 import { pgTable, uuid, text, timestamp, boolean, integer } from "drizzle-orm/pg-core";
 import { eventsTable } from "./events.db";
 
-export const tickets = pgTable("tickets", {
+export const ticketsTable = pgTable("tickets", {
   id: uuid("id").primaryKey().defaultRandom(),
   eventId: uuid("event_id")
     .notNull()

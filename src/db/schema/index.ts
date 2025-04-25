@@ -1,7 +1,7 @@
 //////////// MODELS
 
 export { userTable } from "./users.db";
-export { eventsTable as events } from "./events.db";
+export { eventsTable } from "./events.db";
 export { eventMembersTable } from "./event_members.db";
 export { eventRolesTable } from "./event_roles.db";
 export { savedTable } from "./saved.db";
@@ -11,6 +11,7 @@ export { permissionsTable } from "./permissions.db";
 export { eventRolePermissionsTable } from "./event_role_permissions.db";
 export { ticketsTable } from "./tickets.db";
 export { sessionTable } from "./sessions.db";
+export { eventsRelations, organizersRelations } from "./relations";
 
 //////////// TYPES
 

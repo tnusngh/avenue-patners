@@ -3,8 +3,14 @@ import logger from "@/lib/logger";
 import { type PostEventSchema } from "./event.schema";
 import { generateSlug } from "@/lib";
 import { v4 as uuid } from "uuid";
-import { createEventService } from "../../db/services/event.service";
+import { createEventService, getAllEventsService } from "@/db/services/event.service";
 
+/**
+ * @description Creates a new event for an organizer
+ *
+ * @param c - The context object
+ * @returns The response object
+ */
 export async function postEventHandler(c: Context) {
   try {
     const {
@@ -59,6 +65,29 @@ export async function postEventHandler(c: Context) {
     return c.json({ message: "Event created successfully" }, 201);
   } catch (err) {
     logger.error("Error creating event in postEventHandler", err);
+    return c.json({ error: "Internal Server Error" }, 500);
+  }
+}
+
+/**
+ * @description Get all events
+ *
+ * @param c - The context object
+ * @returns The response object
+ */
+export async function getAllEventsHandler(c: Context) {
+  try {
+    /** NOTE: These filters will be changed later on based on who is requesting the events
+     * for example, admin will see all events but organizer will only see public events
+     */
+    const events = await getAllEventsService({
+      publicOnly: true,
+      activeOnly: true,
+      serialize: true,
+    });
+
+    return c.json({ message: "Events fetched successfully", payload: events }, 200);
+  } catch (err) {
     return c.json({ error: "Internal Server Error" }, 500);
   }
 }
