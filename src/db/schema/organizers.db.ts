@@ -18,3 +18,6 @@ export const organizers = pgTable("organizers", {
   created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
+
+export type Organizer = typeof organizers.$inferSelect;
+export type NewOrganizer = typeof organizers.$inferInsert;

@@ -63,6 +63,12 @@ npm run dev
 docker-compose -f docker-compose.dev.yml up --build -d
 ```
 
+- Kill all services:
+
+```bash
+docker-compose -f docker-compose.dev.yml down
+```
+
 - For database migrations:
 
 ```bash
@@ -151,6 +157,8 @@ API documentation is available at `/api/v1/docs` when running the server.
 | AWS_ACCESS_KEY_ID         | AWS access key ID            | -           |
 | AWS_SECRET_ACCESS_KEY     | AWS secret access key        | -           |
 | AWS_REGION                | AWS region                   | -           |
+| STRIPE_LIVE_SECRET_KEY    | Stripe live secret key       | -           |
+| FRONTEND_BASE_URL         | Frontend base URL            | -           |
 
 :warning: Keys should be of ES256 algorithm (https://8gwifi.org/jwsgen.jsp)
 

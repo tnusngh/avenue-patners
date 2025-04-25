@@ -15,3 +15,4 @@ export { sessionTable } from "./sessions.db";
 //////////// TYPES
 
 export type { User } from "./users.db";
+export type { Organizer } from "./organizers.db";

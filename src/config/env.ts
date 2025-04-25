@@ -23,6 +23,8 @@ const envSchema = z.object({
   AWS_ACCESS_KEY_ID: z.string().min(1),
   AWS_SECRET_ACCESS_KEY: z.string().min(1),
   AWS_REGION: z.string().min(1),
+  STRIPE_LIVE_SECRET_KEY: z.string().min(1),
+  FRONTEND_BASE_URL: z.string().min(1),
 });
 
 export const env = envSchema.parse({
@@ -48,4 +50,6 @@ export const env = envSchema.parse({
   AWS_ACCESS_KEY_ID: process.env.AWS_ACCESS_KEY_ID,
   AWS_SECRET_ACCESS_KEY: process.env.AWS_SECRET_ACCESS_KEY,
   AWS_REGION: process.env.AWS_REGION,
+  STRIPE_LIVE_SECRET_KEY: process.env.STRIPE_LIVE_SECRET_KEY,
+  FRONTEND_BASE_URL: process.env.FRONTEND_BASE_URL,
 });
