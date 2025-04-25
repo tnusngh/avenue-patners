@@ -1,5 +1,5 @@
 import { pgTable, uuid, timestamp } from "drizzle-orm/pg-core";
-import { events } from "./events.db";
+import { eventsTable } from "./events.db";
 import { userTable } from "./users.db";
 import { event_roles } from "./event_roles.db";
 
@@ -7,7 +7,7 @@ export const event_members = pgTable("event_members", {
   id: uuid("id").primaryKey().defaultRandom(),
   event_id: uuid("event_id")
     .notNull()
-    .references(() => events.id),
+    .references(() => eventsTable.id),
   user_id: uuid("user_id")
     .notNull()
     .references(() => userTable.id),

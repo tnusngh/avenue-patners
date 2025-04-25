@@ -1,11 +1,11 @@
 import { pgTable, uuid, text, timestamp, boolean, integer } from "drizzle-orm/pg-core";
-import { events } from "./events.db";
+import { eventsTable } from "./events.db";
 
 export const tickets = pgTable("tickets", {
   id: uuid("id").primaryKey().defaultRandom(),
   event_id: uuid("event_id")
     .notNull()
-    .references(() => events.id),
+    .references(() => eventsTable.id),
   ticket_name: text("ticket_name").notNull(),
   ticket_quantity: integer("ticket_quantity").notNull(),
   ticket_price: integer("ticket_price").notNull(),

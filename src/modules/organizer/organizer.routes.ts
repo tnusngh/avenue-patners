@@ -1,14 +1,14 @@
 import { Hono } from "hono";
-import { authMiddleware, validateRequest } from "@/middlewares";
+import { authMiddleware, validateRequestMiddleware } from "@/middlewares";
 import { postOnboardingSchema } from "./organizer.schema";
 import { postOnboardingHandler } from "./organizer.controller";
 
 const organizerRouter = new Hono();
 
 organizerRouter.post(
-  "/onboard/",
+  "/onboard",
   authMiddleware,
-  validateRequest(postOnboardingSchema),
+  validateRequestMiddleware(postOnboardingSchema),
   postOnboardingHandler,
 );
 

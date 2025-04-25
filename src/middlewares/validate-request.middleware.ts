@@ -4,7 +4,7 @@ import logger from "@/lib/logger";
 
 type ZodObjectType = z.ZodObject<z.ZodRawShape>;
 
-export function validateRequest<T extends ZodObjectType>(
+export function validateRequestMiddleware<T extends ZodObjectType>(
   schema: T,
   type: "json" | "formData" = "json",
 ) {

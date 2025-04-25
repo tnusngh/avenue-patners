@@ -1,6 +1,6 @@
 import { pgTable, uuid, timestamp } from "drizzle-orm/pg-core";
 import { userTable } from "./users.db";
-import { events } from "./events.db";
+import { eventsTable } from "./events.db";
 
 export const saved = pgTable("saved", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -9,6 +9,6 @@ export const saved = pgTable("saved", {
     .references(() => userTable.id),
   event_id: uuid("event_id")
     .notNull()
-    .references(() => events.id),
+    .references(() => eventsTable.id),
   created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });

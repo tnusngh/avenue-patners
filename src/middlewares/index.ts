@@ -1,2 +1,3 @@
 export { authMiddleware } from "./auth.middleware";
-export { validateRequest } from "./validate-request";
+export { validateRequestMiddleware } from "./validate-request.middleware";
+export { checkOrganizerMiddleware } from "./check-organizer.middleware";

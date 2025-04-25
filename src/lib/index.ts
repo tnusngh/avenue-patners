@@ -17,3 +17,17 @@ export function generateOTP(length: number) {
 
   return digits;
 }
+
+/**
+ * Generate a slug from a list of strings
+ *
+ * @example
+ * generateSlug("Hello", "World") => "hello-world"
+ * generateSlug("Hello", "World", "!") => "hello-world-!"
+ *
+ * @param params - The strings to generate a slug from
+ * @returns The slug
+ */
+export function generateSlug(...params: string[]) {
+  return params.map((param) => param.toLowerCase().trim().replace(/\s+/g, "-")).join("-");
+}

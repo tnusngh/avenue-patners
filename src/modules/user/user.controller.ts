@@ -2,7 +2,11 @@ import type { Context } from "hono";
 import { type UpdateUserSchema } from "./user.schema";
 import S3 from "@/lib/s3";
 import logger from "@/lib/logger";
-import { getUserById, serializeUser, updateUserById } from "@/db/services/user.service";
+import {
+  getUserByIdService,
+  serializeUserService,
+  updateUserByIdService,
+} from "@/db/services/user.service";
 
 /**
  * @description This controller is used to update the user's profile
@@ -25,7 +29,7 @@ export async function updateUserProfileHandler(c: Context) {
     }
 
     // Check if user exists
-    const existingUser = await getUserById(userId);
+    const existingUser = await getUserByIdService(userId);
 
     if (!existingUser) {
       return c.json({ message: "User not found" }, 404);
@@ -43,7 +47,7 @@ export async function updateUserProfileHandler(c: Context) {
     }
 
     // Update user in database
-    const [user] = await updateUserById(userId, {
+    const [user] = await updateUserByIdService(userId, {
       firstName,
       lastName,
       email,
@@ -54,7 +58,7 @@ export async function updateUserProfileHandler(c: Context) {
 
     return c.json(
       {
-        payload: serializeUser(user),
+        payload: serializeUserService(user),
       },
       200,
     );
@@ -70,22 +74,22 @@ export async function updateUserProfileHandler(c: Context) {
  * @param c - The context object
  * @returns The user's details
  */
-export const getUserDetailsHandler = async (c: Context) => {
+export async function getUserDetailsHandler(c: Context) {
   try {
     const userId = c.get("userId");
     if (!userId) {
       return c.json({ message: "You must be logged in to access this resource" }, 401);
     }
 
-    const existingUser = await getUserById(userId);
+    const existingUser = await getUserByIdService(userId);
 
     if (!existingUser) {
       return c.json({ message: "User not found" }, 404);
     }
 
-    return c.json({ message: "User details", payload: serializeUser(existingUser) });
+    return c.json({ message: "User details", payload: serializeUserService(existingUser) });
   } catch (error) {
     logger.error("Error getting user details", error);
     return c.json({ message: "Error getting user details" }, 500);
   }
-};
+}

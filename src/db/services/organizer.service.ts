@@ -1,14 +1,15 @@
 import { type Organizer } from "../schema";
 import { db } from "../connection";
-import { organizers } from "../schema/organizers.db";
-import logger from "../../lib/logger";
+import { organizersTable } from "../schema/organizers.db";
+import logger from "@/lib/logger";
+import { generateSlug } from "@/lib";
 
 /**
  * This function will omit all organizer fields that are not needed for the client (frontend)
  * @param organizer - The organizer object to serialize
  * @returns The serialized organizer object
  */
-export function serializeOrganizer(organizer: Organizer) {}
+export function serializeOrganizerService(organizer: Organizer) {}
 
 /**
  * Create a new organizer
@@ -17,20 +18,26 @@ export function serializeOrganizer(organizer: Organizer) {}
  * @param userId - The id of the user
  * @returns The organizer object
  */
-export async function createOrganizer(
+export async function createOrganizerService(
   organizerName: string,
   stripeAccountId: string,
   userId: string,
 ) {
-  const organizer = await db
-    .insert(organizers)
-    .values({
-      organizer_name: organizerName,
-      stripe_account_id: stripeAccountId,
-      user_id: userId,
-    })
-    .returning();
-  logger.info(`new organizer created: ${organizer[0].id}`);
+  try {
+    const organizer = await db
+      .insert(organizersTable)
+      .values({
+        organizerName: organizerName,
+        stripeAccountId: stripeAccountId,
+        userId: userId,
+        organizerSlug: generateSlug(organizerName),
+      })
+      .returning();
+    logger.info(`new organizer created: ${organizer[0].id}`);
 
-  return organizer;
+    return organizer;
+  } catch (error) {
+    logger.error("Error creating organizer:", error);
+    throw error;
+  }
 }

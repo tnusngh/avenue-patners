@@ -10,7 +10,10 @@ import { signRefreshToken } from "@/lib/jwt";
  * @param metadata - The metadata of the session
  * @returns The session object
  */
-export async function createSession(userId: string, metadata: { userAgent?: string; ip?: string }) {
+export async function createSessionService(
+  userId: string,
+  metadata: { userAgent?: string; ip?: string },
+) {
   try {
     // Delete previous session from Redis if exists and save only current session
     const previousSession = await redis.get(`session:${userId}`);
@@ -54,7 +57,7 @@ export async function createSession(userId: string, metadata: { userAgent?: stri
  * @param refreshToken - The refresh token of the session
  * @returns The session object
  */
-export async function findSessionByRefreshToken(refreshToken: string) {
+export async function findSessionByRefreshTokenService(refreshToken: string) {
   try {
     const session = await db.query.sessionTable.findFirst({
       where: eq(sessionTable.refreshToken, refreshToken),
@@ -85,7 +88,7 @@ export async function findSessionByRefreshToken(refreshToken: string) {
  * Delete a session by its ID
  * @param sessionId - The ID of the session to delete
  */
-export async function deleteSession(sessionId: string) {
+export async function deleteSessionService(sessionId: string) {
   try {
     const session = await db.query.sessionTable.findFirst({
       where: eq(sessionTable.id, sessionId),
@@ -113,7 +116,7 @@ export async function deleteSession(sessionId: string) {
  * @param userId - The ID of the user
  * @returns The session object or null if not found
  */
-export async function findSessionByUserId(userId: string) {
+export async function findSessionByUserIdService(userId: string) {
   try {
     // First check Redis
     const redisSession = await redis.get(`session:${userId}`);

@@ -6,12 +6,15 @@ import type {
   PostRefreshTokenBodySchema,
 } from "./auth.schema";
 import {
-  createUser,
-  getUserByPhoneNumber,
-  serializeUser,
-  updateUserById,
+  createUserService,
+  getUserByPhoneNumberService,
+  serializeUserService,
+  updateUserByIdService,
 } from "@/db/services/user.service";
-import { createSession, findSessionByRefreshToken } from "@/db/services/session.service";
+import {
+  createSessionService,
+  findSessionByRefreshTokenService,
+} from "@/db/services/session.service";
 import { generateOTP } from "@/lib";
 import { redis } from "@/db/connection";
 import { env } from "@/config/env";
@@ -36,10 +39,10 @@ export async function postLoginHandler(c: Context) {
   try {
     const { phoneNumber } = await c.req.json<PostLoginBodySchema>();
 
-    let user = await getUserByPhoneNumber(phoneNumber);
+    let user = await getUserByPhoneNumberService(phoneNumber);
 
     if (!user) {
-      [user] = await createUser(phoneNumber);
+      [user] = await createUserService(phoneNumber);
     }
 
     // set a default otp for development
@@ -94,7 +97,7 @@ export async function postVerifyOtpHandler(c: Context) {
     const { phoneNumber, otp } = await c.req.json<PostVerifyOtpBodySchema>();
 
     // Check if user exists
-    const user = await getUserByPhoneNumber(phoneNumber);
+    const user = await getUserByPhoneNumberService(phoneNumber);
 
     if (!user) {
       return c.json({ message: "User not found" }, 404);
@@ -111,10 +114,10 @@ export async function postVerifyOtpHandler(c: Context) {
     await redis.del(`otp:${user.id}`);
 
     // mark user as verified
-    await updateUserById(user.id, { isVerified: true });
+    await updateUserByIdService(user.id, { isVerified: true });
 
     // Create a new session for the user
-    const session = await createSession(user.id, {
+    const session = await createSessionService(user.id, {
       userAgent: c.req.header("user-agent"),
       ip: c.req.header("x-forwarded-for"),
     });
@@ -130,7 +133,7 @@ export async function postVerifyOtpHandler(c: Context) {
     return c.json({
       message: "OTP verified successfully",
       payload: {
-        user: serializeUser(user),
+        user: serializeUserService(user),
         accessToken,
         refreshToken: session.refreshToken,
       },
@@ -157,7 +160,7 @@ export async function postRefreshTokenHandler(c: Context) {
   try {
     const { refreshToken } = await c.req.json<PostRefreshTokenBodySchema>();
 
-    const session = await findSessionByRefreshToken(refreshToken);
+    const session = await findSessionByRefreshTokenService(refreshToken);
 
     if (!session) {
       return c.json({ message: "Invalid refresh token" }, 400);

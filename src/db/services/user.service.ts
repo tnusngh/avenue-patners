@@ -11,7 +11,7 @@ import logger from "../../lib/logger";
  * @param user - The user object to serialize
  * @returns The serialized user object
  */
-export function serializeUser(user: User) {
+export function serializeUserService(user: User) {
   return {
     email: user.email,
     phoneNumber: user.phoneNumber,
@@ -26,12 +26,17 @@ export function serializeUser(user: User) {
  * @param phoneNumber - The phone number of the user
  * @returns The user object
  */
-export async function getUserByPhoneNumber(phoneNumber: string) {
-  const user = await db.query.userTable.findFirst({
-    where: eq(userTable.phoneNumber, phoneNumber),
-  });
+export async function getUserByPhoneNumberService(phoneNumber: string) {
+  try {
+    const user = await db.query.userTable.findFirst({
+      where: eq(userTable.phoneNumber, phoneNumber),
+    });
 
-  return user ?? null;
+    return user ?? null;
+  } catch (error) {
+    logger.error("Error getting user by phone number:", error);
+    throw error;
+  }
 }
 
 /**
@@ -39,12 +44,17 @@ export async function getUserByPhoneNumber(phoneNumber: string) {
  * @param userId - The id of the user
  * @returns The user object
  */
-export async function getUserById(userId: string) {
-  const user = await db.query.userTable.findFirst({
-    where: eq(userTable.id, userId),
-  });
+export async function getUserByIdService(userId: string) {
+  try {
+    const user = await db.query.userTable.findFirst({
+      where: eq(userTable.id, userId),
+    });
 
-  return user ?? null;
+    return user ?? null;
+  } catch (error) {
+    logger.error("Error getting user by id:", error);
+    throw error;
+  }
 }
 
 /**
@@ -52,11 +62,15 @@ export async function getUserById(userId: string) {
  * @param phoneNumber - The phone number of the user
  * @returns The user object
  */
-export async function createUser(phoneNumber: string) {
-  const user = await db.insert(userTable).values({ phoneNumber }).returning();
-  logger.info(`new user created: ${user[0].id}`);
-
-  return user;
+export async function createUserService(phoneNumber: string) {
+  try {
+    const user = await db.insert(userTable).values({ phoneNumber }).returning();
+    logger.info(`new user created: ${user[0].id}`);
+    return user;
+  } catch (error) {
+    logger.error("Error creating user:", error);
+    throw error;
+  }
 }
 
 /**
@@ -65,9 +79,14 @@ export async function createUser(phoneNumber: string) {
  * @param data - The data to update the user with
  * @returns The user object
  */
-export async function updateUserById(userId: string, data: Partial<User>) {
-  const user = await db.update(userTable).set(data).where(eq(userTable.id, userId)).returning();
-  logger.info(`user updated: ${user[0].id}`);
+export async function updateUserByIdService(userId: string, data: Partial<User>) {
+  try {
+    const user = await db.update(userTable).set(data).where(eq(userTable.id, userId)).returning();
+    logger.info(`user updated: ${user[0].id}`);
 
-  return user;
+    return user;
+  } catch (error) {
+    logger.error("Error updating user:", error);
+    throw error;
+  }
 }

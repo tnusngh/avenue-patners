@@ -50,6 +50,41 @@
       "when": 1745515960507,
       "tag": "0006_lame_sinister_six",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1745592294123,
+      "tag": "0007_clean_freak",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1745592315469,
+      "tag": "0008_lonely_sage",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1745592688613,
+      "tag": "0009_sleepy_albert_cleary",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1745592748134,
+      "tag": "0010_rare_slyde",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1745596603519,
+      "tag": "0011_violet_thunderball",
+      "breakpoints": true
     }
   ]
 }

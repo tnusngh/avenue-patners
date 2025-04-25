@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 import StripeService from "@/lib/stripe";
 import logger from "@/lib/logger";
-import { createOrganizer } from "@/db/services/organizer.service";
+import { createOrganizerService } from "@/db/services/organizer.service";
 import { type PostOnboardingSchema } from "./organizer.schema";
 
 /**
@@ -31,7 +31,7 @@ export async function postOnboardingHandler(c: Context) {
     const stripeService = new StripeService();
 
     const account = await stripeService.createConnectedAccount();
-    const organizer = await createOrganizer(organizerName, account.id, userId);
+    await createOrganizerService(organizerName, account.id, userId);
     const accountLink = await stripeService.createAccountLink(account.id);
 
     return c.json(
@@ -39,7 +39,6 @@ export async function postOnboardingHandler(c: Context) {
         message: "organizer created successfully",
         payload: {
           accountLink: accountLink.url,
-          organizerId: organizer[0].id,
         },
       },
       200,
