@@ -189,6 +189,12 @@ export async function updateEventHandler(c: Context) {
   }
 }
 
+/**
+ * @description Delete an event
+ *
+ * @param c - The context object
+ * @returns The response object
+ */
 export async function deleteEventHandler(c: Context) {
   try {
     const slug = c.req.param("slug");
