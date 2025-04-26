@@ -31,3 +31,18 @@ export function generateOTP(length: number) {
 export function generateSlug(...params: string[]) {
   return params.map((param) => param.toLowerCase().trim().replace(/\s+/g, "-")).join("-");
 }
+
+/**
+ * Convert an enum to a pgEnum
+ *
+ * @example
+ * enumToPgEnum(EventType) => ["TICKETED", "RSVP"]
+ *
+ * @param myEnum - The enum to convert
+ * @returns The pgEnum
+ */
+export function enumToPgEnum<T extends Record<string, string>>(
+  myEnum: T,
+): [T[keyof T], ...T[keyof T][]] {
+  return Object.values(myEnum).map((value: string) => `${value}`) as [T[keyof T], ...T[keyof T][]];
+}

@@ -1,5 +1,5 @@
 import { relations } from "drizzle-orm";
-import { eventsTable } from "./events.db";
+import { eventsTable } from "./event/events.db";
 import { organizersTable } from "./organizers.db";
 
 export const eventsRelations = relations(eventsTable, ({ one }) => ({

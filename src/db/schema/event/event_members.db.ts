@@ -1,5 +1,5 @@
 import { pgTable, uuid, timestamp } from "drizzle-orm/pg-core";
-import { userTable } from "./users.db";
+import { userTable } from "../users.db";
 import { eventsTable } from "./events.db";
 import { eventRolesTable } from "./event_roles.db";
 

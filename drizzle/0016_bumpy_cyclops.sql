@@ -1,0 +1,1 @@
+ALTER TABLE "events" ALTER COLUMN "event_type" SET NOT NULL;

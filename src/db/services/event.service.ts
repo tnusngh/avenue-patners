@@ -1,7 +1,8 @@
 import logger from "@/lib/logger";
 import { db } from "../connection";
-import { eventsTable, type NewEvent } from "../schema/events.db";
+import { eventsTable, type UpdateEvent, type NewEvent } from "../schema/event/events.db";
 import { and, eq } from "drizzle-orm";
+import ErrorCodes from "../../config/error-codes";
 
 /**
  * @description Creates a new event
@@ -140,6 +141,37 @@ export async function getEventBySlugService(
     return event;
   } catch (error) {
     logger.error("Error finding event by slug:", error);
+    throw error;
+  }
+}
+
+/**
+ * @description Update an event
+ *
+ * @param slug - The slug of the event
+ * @param event - The event to update
+ * @returns The updated event
+ */
+export async function updateEventService(slug: string, event: UpdateEvent) {
+  try {
+    const updatedEvent = await db
+      .update(eventsTable)
+      .set(event)
+      .where(eq(eventsTable.eventSlug, slug))
+      .returning();
+
+    if (!updatedEvent.length) {
+      return Promise.reject({
+        code: ErrorCodes.EVENT_NOT_FOUND,
+        message: "Event not found",
+      });
+    }
+
+    logger.info(`Event updated: ${updatedEvent[0].id}`);
+
+    return updatedEvent;
+  } catch (error) {
+    logger.error("Error updating event:", error);
     throw error;
   }
 }

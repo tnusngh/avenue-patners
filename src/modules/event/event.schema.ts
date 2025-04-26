@@ -1,10 +1,11 @@
 import { z } from "zod";
+import { EventType } from "@/db/schema/event/events.db";
 
 export const postEventSchema = z.object({
   eventName: z
     .string({ required_error: "Event name is required" })
     .min(1, { message: "Event name is required" }),
-  eventType: z.enum(["in-person", "virtual"]),
+  eventType: z.nativeEnum(EventType, { required_error: "Event type is required" }),
   timezone: z.string({ required_error: "Timezone is required" }),
   startDate: z
     .string({ required_error: "Start date is required" })
@@ -32,3 +33,36 @@ export const postEventSchema = z.object({
 });
 
 export type PostEventSchema = z.infer<typeof postEventSchema>;
+
+export const updateEventSchema = z.object({
+  eventName: z.string().min(1, { message: "Event name is required" }).optional(),
+  eventType: z.nativeEnum(EventType, { required_error: "Event type is required" }).optional(),
+  timezone: z.string().optional(),
+  startDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/, {
+      message: "Start date must be in format: YYYY-MM-DDThh:mm:ss±hh:mm",
+    })
+    .optional(),
+  endDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/, {
+      message: "End date must be in format: YYYY-MM-DDThh:mm:ss±hh:mm",
+    })
+    .optional(),
+  openTime: z.string().optional(),
+  category: z.string().optional(),
+  venueName: z.string().optional(),
+  venueAddress: z.string().optional(),
+  eventDescription: z.string().optional(),
+  eventFlyer: z.string().optional(),
+  refundPolicy: z.string().optional(),
+  currency: z.string().optional(),
+  country: z.string().optional(),
+  isLive: z.boolean().optional(),
+  isShowAttendee: z.boolean().optional(),
+  isPublic: z.boolean().optional(),
+  isActive: z.boolean().optional(),
+});
+
+export type UpdateEventSchema = z.infer<typeof updateEventSchema>;

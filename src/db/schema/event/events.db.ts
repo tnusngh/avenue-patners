@@ -1,6 +1,13 @@
-import { pgTable, uuid, text, timestamp, boolean, index } from "drizzle-orm/pg-core";
-import { organizersTable } from "./organizers.db";
+import { pgTable, uuid, text, timestamp, boolean, index, pgEnum } from "drizzle-orm/pg-core";
+import { organizersTable } from "../organizers.db";
+import { enumToPgEnum } from "@/lib";
 
+export enum EventType {
+  TICKETED = "ticketed",
+  RSVP = "rsvp",
+}
+
+export const eventTypes = pgEnum("event_type", enumToPgEnum(EventType));
 export const eventsTable = pgTable(
   "events",
   {
@@ -10,7 +17,7 @@ export const eventsTable = pgTable(
       .references(() => organizersTable.id),
     eventName: text("event_name").notNull(),
     eventSlug: text("event_slug").notNull(),
-    eventType: text("event_type").notNull(),
+    eventType: eventTypes("event_type").notNull(),
     timezone: text("timezone").notNull(),
     startDate: timestamp("start_date", { withTimezone: true, mode: "date" }).notNull(),
     endDate: timestamp("end_date", { withTimezone: true, mode: "date" }).notNull(),
@@ -31,11 +38,12 @@ export const eventsTable = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
-  (table) => ({
-    eventSlugIdx: index("event_slug_idx").on(table.eventSlug),
-    organizerIdIdx: index("organizer_id_idx").on(table.organizerId),
-  }),
+  (table) => [
+    index("event_slug_idx").on(table.eventSlug),
+    index("organizer_id_idx").on(table.organizerId),
+  ],
 );
 
 export type Event = typeof eventsTable.$inferSelect;
 export type NewEvent = typeof eventsTable.$inferInsert;
+export type UpdateEvent = Partial<NewEvent>;

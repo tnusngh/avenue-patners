@@ -1,13 +1,15 @@
 import { type Context } from "hono";
 import logger from "@/lib/logger";
-import { type PostEventSchema } from "./event.schema";
+import { type UpdateEventSchema, type PostEventSchema } from "./event.schema";
 import { generateSlug } from "@/lib";
 import { v4 as uuid } from "uuid";
 import {
   createEventService,
   getAllEventsService,
   getEventBySlugService,
+  updateEventService,
 } from "@/db/services/event.service";
+import ErrorCodes from "../../config/error-codes";
 
 /**
  * @description Creates a new event for an organizer
@@ -92,6 +94,7 @@ export async function getAllEventsHandler(c: Context) {
 
     return c.json({ message: "Events fetched successfully", payload: events }, 200);
   } catch (err) {
+    logger.error("Error fetching all events in getAllEventsHandler", err);
     return c.json({ error: "Internal Server Error" }, 500);
   }
 }
@@ -111,8 +114,76 @@ export async function getEventBySlugHandler(c: Context) {
       withOrganizer: true,
     });
 
+    if (!event) {
+      return c.json({ message: "Event not found" }, 404);
+    }
+
     return c.json({ message: "Event fetched successfully", payload: event }, 200);
   } catch (err) {
+    logger.error("Error fetching event by slug in getEventBySlugHandler", err);
     return c.json({ error: "Internal Server Error" }, 500);
+  }
+}
+
+/**
+ * @description Update an event
+ *
+ * @param c - The context object
+ * @returns The response object
+ */
+export async function updateEventHandler(c: Context) {
+  try {
+    const slug = c.req.param("slug");
+    const {
+      eventName,
+      eventType,
+      timezone,
+      startDate,
+      endDate,
+      category,
+      country,
+      currency,
+      eventDescription,
+      eventFlyer,
+      isActive,
+      isLive,
+      isPublic,
+      isShowAttendee,
+      openTime,
+      refundPolicy,
+      venueAddress,
+      venueName,
+    } = await c.req.json<UpdateEventSchema>();
+
+    await updateEventService(slug, {
+      eventName,
+      eventType,
+      timezone,
+      startDate: startDate ? new Date(startDate) : undefined,
+      endDate: endDate ? new Date(endDate) : undefined,
+      category,
+      country,
+      currency,
+      eventDescription,
+      eventFlyer,
+      isActive,
+      isLive,
+      isPublic,
+      isShowAttendee,
+      openTime,
+      refundPolicy,
+      venueAddress,
+      venueName,
+      updatedAt: new Date(),
+    });
+
+    return c.json({ message: "Event updated successfully" }, 200);
+  } catch (err: any) {
+    if (err?.code === ErrorCodes.EVENT_NOT_FOUND) {
+      return c.json({ message: err.message }, 404);
+    }
+
+    logger.error("Error updating event in updateEventHandler", err);
+    return c.json({ message: "Internal Server Error" }, 500);
   }
 }
