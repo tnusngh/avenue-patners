@@ -1,7 +1,7 @@
 import logger from "@/lib/logger";
 import { db } from "../connection";
 import { eventsTable, type UpdateEvent, type NewEvent } from "../schema/event/events.db";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import ErrorCodes from "../../config/error-codes";
 
 /**
@@ -57,6 +57,7 @@ export async function getAllEventsService(
       where: and(
         options.publicOnly ? eq(eventsTable.isPublic, true) : undefined,
         options.activeOnly ? eq(eventsTable.isActive, true) : undefined,
+        isNull(eventsTable.deletedAt),
       ),
       columns: options.serialize
         ? {
@@ -104,7 +105,7 @@ export async function getEventBySlugService(
 ) {
   try {
     const event = await db.query.eventsTable.findFirst({
-      where: eq(eventsTable.eventSlug, slug),
+      where: and(eq(eventsTable.eventSlug, slug), isNull(eventsTable.deletedAt)),
       with: {
         organizer: options.withOrganizer
           ? {
@@ -172,6 +173,36 @@ export async function updateEventService(slug: string, event: UpdateEvent) {
     return updatedEvent;
   } catch (error) {
     logger.error("Error updating event:", error);
+    throw error;
+  }
+}
+
+/**
+ * @description Soft delete an event
+ *
+ * @param slug - The slug of the event
+ * @returns The deleted event
+ */
+export async function softDeleteEventService(slug: string) {
+  try {
+    const deletedEvent = await db
+      .update(eventsTable)
+      .set({ deletedAt: new Date() })
+      .where(and(eq(eventsTable.eventSlug, slug), isNull(eventsTable.deletedAt)))
+      .returning();
+
+    if (!deletedEvent.length) {
+      return Promise.reject({
+        code: ErrorCodes.EVENT_NOT_FOUND,
+        message: "Event not found",
+      });
+    }
+
+    logger.info(`Event soft deleted: ${deletedEvent[0].id}`);
+
+    return deletedEvent;
+  } catch (error) {
+    logger.error("Error soft deleting event:", error);
     throw error;
   }
 }

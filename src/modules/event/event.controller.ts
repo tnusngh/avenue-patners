@@ -7,6 +7,7 @@ import {
   createEventService,
   getAllEventsService,
   getEventBySlugService,
+  softDeleteEventService,
   updateEventService,
 } from "@/db/services/event.service";
 import ErrorCodes from "../../config/error-codes";
@@ -184,6 +185,23 @@ export async function updateEventHandler(c: Context) {
     }
 
     logger.error("Error updating event in updateEventHandler", err);
+    return c.json({ message: "Internal Server Error" }, 500);
+  }
+}
+
+export async function deleteEventHandler(c: Context) {
+  try {
+    const slug = c.req.param("slug");
+
+    await softDeleteEventService(slug);
+
+    return c.json({ message: "Event deleted successfully" }, 200);
+  } catch (err: any) {
+    if (err?.code === ErrorCodes.EVENT_NOT_FOUND) {
+      return c.json({ message: err.message }, 404);
+    }
+
+    logger.error("Error deleting event in deleteEventHandler", err);
     return c.json({ message: "Internal Server Error" }, 500);
   }
 }

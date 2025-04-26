@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import {
+  deleteEventHandler,
   getAllEventsHandler,
   getEventBySlugHandler,
   postEventHandler,
@@ -23,5 +24,7 @@ eventRouter.get("/", getAllEventsHandler);
 eventRouter.get("/:slug", getEventBySlugHandler);
 
 eventRouter.patch("/:slug", authMiddleware, checkOrganizerMiddleware, updateEventHandler);
+
+eventRouter.delete("/:slug", authMiddleware, checkOrganizerMiddleware, deleteEventHandler);
 
 export default eventRouter;
