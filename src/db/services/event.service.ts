@@ -1,7 +1,7 @@
 import logger from "@/lib/logger";
 import { db } from "../connection";
 import { eventsTable, type UpdateEvent, type NewEvent } from "../schema/event/events.db";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull, like } from "drizzle-orm";
 import ErrorCodes from "../../config/error-codes";
 
 /**
@@ -55,6 +55,10 @@ export async function getAllEventsService(
      * @description The limit
      */
     limit?: number;
+    /**
+     * @description The search query
+     */
+    searchQuery?: string;
   } = { publicOnly: false, activeOnly: false, serialize: false, withOrganizer: false },
 ) {
   try {
@@ -65,7 +69,8 @@ export async function getAllEventsService(
       where: and(
         options.publicOnly ? eq(eventsTable.isPublic, true) : undefined,
         options.activeOnly ? eq(eventsTable.isActive, true) : undefined,
-        isNull(eventsTable.deletedAt),
+        options.searchQuery ? like(eventsTable.eventName, `%${options.searchQuery}%`) : undefined,
+        isNull(eventsTable.deletedAt), // ensure event is not deleted
       ),
       // Sort events by creation date in descending order (newest first)
       orderBy: [desc(eventsTable.createdAt)],

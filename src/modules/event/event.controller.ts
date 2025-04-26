@@ -84,7 +84,7 @@ export async function postEventHandler(c: Context) {
  */
 export async function getAllEventsHandler(c: Context) {
   try {
-    const { page, limit } = c.req.query();
+    const { page, limit, searchQuery } = c.req.query();
 
     /** NOTE: These filters will be changed later on based on who is requesting the events
      * for example, admin will see all events but organizer will only see public events
@@ -95,6 +95,7 @@ export async function getAllEventsHandler(c: Context) {
       serialize: true,
       page: page ? parseInt(page) : undefined,
       limit: limit ? parseInt(limit) : undefined,
+      searchQuery: searchQuery ? searchQuery : undefined,
     });
 
     return c.json(
