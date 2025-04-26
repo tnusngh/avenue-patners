@@ -84,6 +84,8 @@ export async function postEventHandler(c: Context) {
  */
 export async function getAllEventsHandler(c: Context) {
   try {
+    const { page, limit } = c.req.query();
+
     /** NOTE: These filters will be changed later on based on who is requesting the events
      * for example, admin will see all events but organizer will only see public events
      */
@@ -91,9 +93,30 @@ export async function getAllEventsHandler(c: Context) {
       publicOnly: true,
       activeOnly: true,
       serialize: true,
+      page: page ? parseInt(page) : undefined,
+      limit: limit ? parseInt(limit) : undefined,
     });
 
-    return c.json({ message: "Events fetched successfully", payload: events }, 200);
+    return c.json(
+      {
+        message: "Events fetched successfully",
+        payload: events.events,
+        meta: {
+          totalPages: events.totalPages,
+          nextPage: page
+            ? parseInt(page) + 1 <= events.totalPages
+              ? parseInt(page) + 1
+              : undefined
+            : undefined,
+          previousPage: page
+            ? parseInt(page) - 1 >= 0
+              ? parseInt(page) - 1
+              : undefined
+            : undefined,
+        },
+      },
+      200,
+    );
   } catch (err) {
     logger.error("Error fetching all events in getAllEventsHandler", err);
     return c.json({ error: "Internal Server Error" }, 500);

@@ -40,7 +40,12 @@ export const eventsTable = pgTable(
   },
   (table) => [
     index("event_slug_idx").on(table.eventSlug),
-    index("organizer_id_idx").on(table.organizerId),
+    index("event_organizer_id_idx").on(table.organizerId),
+    index("event_created_at_idx").on(table.createdAt),
+    index("event_is_active_idx").on(table.isActive),
+    index("event_name_idx").on(table.eventName),
+    index("event_is_public_idx").on(table.isPublic),
+    index("event_deleted_at_idx").on(table.deletedAt),
   ],
 );
 

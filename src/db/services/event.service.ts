@@ -1,7 +1,7 @@
 import logger from "@/lib/logger";
 import { db } from "../connection";
 import { eventsTable, type UpdateEvent, type NewEvent } from "../schema/event/events.db";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import ErrorCodes from "../../config/error-codes";
 
 /**
@@ -47,6 +47,14 @@ export async function getAllEventsService(
      * @description Whether to include the organizer in the events
      */
     withOrganizer?: boolean;
+    /**
+     * @description The page number
+     */
+    page?: number;
+    /**
+     * @description The limit
+     */
+    limit?: number;
   } = { publicOnly: false, activeOnly: false, serialize: false, withOrganizer: false },
 ) {
   try {
@@ -59,6 +67,18 @@ export async function getAllEventsService(
         options.activeOnly ? eq(eventsTable.isActive, true) : undefined,
         isNull(eventsTable.deletedAt),
       ),
+      // Sort events by creation date in descending order (newest first)
+      orderBy: [desc(eventsTable.createdAt)],
+
+      // Calculate offset for pagination:
+      // If page is undefined, defaults to 1
+      // If limit is undefined, defaults to 10
+      // Example: page 2 with limit 10 = offset of 20 (skips first 20 records)
+      offset: (options.page ?? 1) * (options.limit ?? 10),
+
+      // Limit number of records returned per page
+      // Defaults to 10 if limit is undefined
+      limit: options.limit ?? 10,
       columns: options.serialize
         ? {
             category: true,
@@ -75,14 +95,18 @@ export async function getAllEventsService(
           }
         : undefined,
     });
+    // Calculate total number of pages
+    const totalPages = Math.ceil(events.length / (options.limit ?? 10));
 
-    return events;
+    return {
+      events,
+      totalPages,
+    };
   } catch (error) {
-    logger.error("Error finding all events:", error);
+    logger.error("Error fetching all events:", error);
     throw error;
   }
 }
-
 /**
  * @description Get an event by slug
  *
