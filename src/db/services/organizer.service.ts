@@ -3,6 +3,7 @@ import { db } from "../connection";
 import { organizersTable } from "../schema/organizers.db";
 import logger from "@/lib/logger";
 import { generateSlug } from "@/lib";
+import { or, eq } from "drizzle-orm";
 
 /**
  * This function will omit all organizer fields that are not needed for the client (frontend)
@@ -10,6 +11,24 @@ import { generateSlug } from "@/lib";
  * @returns The serialized organizer object
  */
 export function serializeOrganizerService(organizer: Organizer) {}
+
+/**
+ * Check if an organizer with the same name or email already exists
+ * @param organizerName - The name of the organizer
+ * @param organizerEmail - The email of the organizer
+ * @returns The organizer object
+ */
+export function doesOrganizerExistService(organizerName: string, organizerEmail: string) {
+  return db
+    .select()
+    .from(organizersTable)
+    .where(
+      or(
+        eq(organizersTable.organizerName, organizerName),
+        eq(organizersTable.organizerEmail, organizerEmail),
+      ),
+    );
+}
 
 /**
  * Create a new organizer
