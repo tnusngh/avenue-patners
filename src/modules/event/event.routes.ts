@@ -6,7 +6,12 @@ import {
   postEventHandler,
   updateEventHandler,
 } from "./event.controller";
-import { authMiddleware, validateRequestMiddleware, checkOrganizerMiddleware } from "@/middlewares";
+import {
+  authMiddleware,
+  validateRequestMiddleware,
+  checkOrganizerMiddleware,
+  isOrganizerOnboardedMiddleware,
+} from "@/middlewares";
 import { postEventSchema, updateEventSchema } from "./event.schema";
 
 const eventRouter = new Hono();
@@ -15,6 +20,7 @@ eventRouter.post(
   "/",
   authMiddleware,
   checkOrganizerMiddleware,
+  isOrganizerOnboardedMiddleware,
   validateRequestMiddleware(postEventSchema),
   postEventHandler,
 );

@@ -64,7 +64,7 @@ export const eventsLineUpTable = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     eventId: uuid("event_id")
       .notNull()
-      .references(() => eventsTable.id),
+      .references(() => eventsTable.id, { onDelete: "cascade" }),
     artistName: text("artist_name").notNull(),
     artistSocial: text("artist_social").notNull(),
     artistFlyer: text("artist_flyer").notNull(),

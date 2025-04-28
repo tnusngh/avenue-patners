@@ -141,6 +141,20 @@
       "when": 1745867552781,
       "tag": "0019_elite_salo",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1745877299725,
+      "tag": "0020_sticky_tyrannus",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1745880302443,
+      "tag": "0021_daffy_quasar",
+      "breakpoints": true
     }
   ]
 }

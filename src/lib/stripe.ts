@@ -7,6 +7,24 @@ class StripeService {
 
   /**
    * @description
+   * Checks if an account is onboarded
+   * Stripe docs: https://docs.stripe.com/api/accounts/retrieve
+   * @param accountId - The ID of the connected account
+   * @returns True if the account is onboarded, false otherwise
+   * @throws An error if the account retrieval fails
+   */
+  async isOrganizerOnboarded(accountId: string): Promise<boolean> {
+    try {
+      const account = await this.stripe.accounts.retrieve(accountId);
+      return account.charges_enabled && account.payouts_enabled && account.details_submitted;
+    } catch (error) {
+      logger.error("Error retrieving connected account:", error);
+      throw error;
+    }
+  }
+
+  /**
+   * @description
    * Creates a connected account for a user
    * Stripe docs: https://docs.stripe.com/api/accounts/create
    * @param type - The type of account to create (express or standard)

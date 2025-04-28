@@ -23,6 +23,7 @@ export async function checkOrganizerMiddleware(c: Context, next: Next) {
     }
 
     c.set("organizerId", organizer.id);
+    c.set("organizer", organizer);
 
     await next();
   } catch (err) {

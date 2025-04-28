@@ -12,4 +12,8 @@ organizerRouter.post(
   postOnboardingHandler,
 );
 
+// TODO: Add Stripe Webhook
+// Context: https://chatgpt.com/share/68100351-25ac-8006-968a-784d6add7904
+// organizerRouter.post("verify-onboarding");
+
 export default organizerRouter;
