@@ -20,6 +20,7 @@ export function serializeOrganizerService(organizer: Organizer) {}
  */
 export async function createOrganizerService(
   organizerName: string,
+  organizerEmail: string,
   stripeAccountId: string,
   userId: string,
 ) {
@@ -28,6 +29,7 @@ export async function createOrganizerService(
       .insert(organizersTable)
       .values({
         organizerName: organizerName,
+        organizerEmail: organizerEmail,
         stripeAccountId: stripeAccountId,
         userId: userId,
         organizerSlug: generateSlug(organizerName),

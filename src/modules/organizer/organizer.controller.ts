@@ -20,7 +20,7 @@ import { type PostOnboardingSchema } from "./organizer.schema";
  */
 export async function postOnboardingHandler(c: Context) {
   try {
-    const { organizerName } = await c.req.json<PostOnboardingSchema>();
+    const { organizerName, organizerEmail } = await c.req.json<PostOnboardingSchema>();
 
     const userId = c.get("userId");
 
@@ -31,7 +31,7 @@ export async function postOnboardingHandler(c: Context) {
     const stripeService = new StripeService();
 
     const account = await stripeService.createConnectedAccount();
-    await createOrganizerService(organizerName, account.id, userId);
+    await createOrganizerService(organizerName, organizerEmail, account.id, userId);
     const accountLink = await stripeService.createAccountLink(account.id);
 
     return c.json(

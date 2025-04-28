@@ -13,7 +13,7 @@ export const organizersTable = pgTable(
     organizerProfileImage: text("organizer_profile_image"),
     organizerCoverImage: text("organizer_cover_image"),
     organizerBio: text("organizer_bio"),
-    organizerEmail: text("organizer_email"), // TODO: make this not null
+    organizerEmail: text("organizer_email").notNull(),
     organizerPhone: text("organizer_phone"), // TODO: make this not null
     organizerSlug: text("organizer_slug").unique().notNull(),
     organizerWebsite: text("organizer_website"),
