@@ -1,5 +1,5 @@
 {
-  "id": "b3d5c035-6603-42e7-a304-3ea65336b3b6",
+  "id": "2fd68cf9-213b-4959-bbd4-b497dd637c0d",
   "prevId": "f8539d4d-ced1-487d-a4e9-046df5c4184e",
   "version": "7",
   "dialect": "postgresql",
@@ -222,8 +222,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.eventsLineUp": {
-      "name": "eventsLineUp",
+    "public.events_line_up": {
+      "name": "events_line_up",
       "schema": "",
       "columns": {
         "id": {
@@ -256,13 +256,35 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "performance_order": {
+          "name": "performance_order",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true
         }
       },
-      "indexes": {},
+      "indexes": {
+        "events_line_up_event_idx": {
+          "name": "events_line_up_event_idx",
+          "columns": [
+            {
+              "expression": "event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
-        "eventsLineUp_event_id_events_id_fk": {
-          "name": "eventsLineUp_event_id_events_id_fk",
-          "tableFrom": "eventsLineUp",
+        "events_line_up_event_id_events_id_fk": {
+          "name": "events_line_up_event_id_events_id_fk",
+          "tableFrom": "events_line_up",
           "tableTo": "events",
           "columnsFrom": [
             "event_id"

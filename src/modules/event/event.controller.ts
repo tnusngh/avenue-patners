@@ -140,6 +140,7 @@ export async function getEventBySlugHandler(c: Context) {
     const event = await getEventBySlugService(slug, {
       serialize: true,
       withOrganizer: true,
+      withLineUps: true,
     });
 
     if (!event) {

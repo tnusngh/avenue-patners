@@ -7,9 +7,12 @@ import {
   type NewEventLineUp,
   eventsLineUpTable,
   type UpdateEventLineUp,
+  type EventLineUp,
+  type Event,
 } from "../schema/event/events.db";
+import { type Organizer, organizersTable } from "../schema/organizers.db";
 import { and, desc, eq, isNull, like } from "drizzle-orm";
-import ErrorCodes from "../../config/error-codes";
+import ErrorCodes from "@/config/error-codes";
 
 type CreateEventServicePayload = NewEvent & { lineUps?: Omit<NewEventLineUp, "eventId">[] };
 
@@ -131,6 +134,12 @@ export async function getAllEventsService(
     throw error;
   }
 }
+
+type EventWithRelations = Event & {
+  organizer?: Organizer;
+  lineUps?: EventLineUp[];
+};
+
 /**
  * @description Get an event by slug
  *
@@ -140,54 +149,83 @@ export async function getAllEventsService(
  */
 export async function getEventBySlugService(
   slug: string,
-  options: { serialize?: boolean; withOrganizer?: boolean } = {
-    /**
-     * @description Whether to serialize the event
-     */
+  options: {
+    serialize?: boolean;
+    withOrganizer?: boolean;
+    withLineUps?: boolean;
+  } = {
     serialize: false,
-    /**
-     * @description Whether to include the organizer in the event
-     */
     withOrganizer: false,
+    withLineUps: true,
   },
 ) {
   try {
-    const event = await db.query.eventsTable.findFirst({
-      where: and(eq(eventsTable.eventSlug, slug), isNull(eventsTable.deletedAt)),
-      with: {
-        organizer: options.withOrganizer
+    // First get the event
+    const [event] = await db
+      .select()
+      .from(eventsTable)
+      .where(and(eq(eventsTable.eventSlug, slug), isNull(eventsTable.deletedAt)));
+
+    if (!event) {
+      return null;
+    }
+
+    const eventWithRelations: EventWithRelations = { ...event };
+
+    // If we need organizer, fetch it
+    if (options.withOrganizer) {
+      const [organizer] = await db
+        .select()
+        .from(organizersTable)
+        .where(eq(organizersTable.id, event.organizerId));
+      eventWithRelations.organizer = organizer;
+    }
+
+    // If we need lineups, fetch them
+    if (options.withLineUps) {
+      const lineUps = await db
+        .select()
+        .from(eventsLineUpTable)
+        .where(eq(eventsLineUpTable.eventId, event.id));
+      eventWithRelations.lineUps = lineUps;
+    }
+
+    // If we need to serialize, only return specific fields
+    if (options.serialize) {
+      return {
+        category: eventWithRelations.category,
+        country: eventWithRelations.country,
+        createdAt: eventWithRelations.createdAt,
+        currency: eventWithRelations.currency,
+        endDate: eventWithRelations.endDate,
+        startDate: eventWithRelations.startDate,
+        eventDescription: eventWithRelations.eventDescription,
+        eventName: eventWithRelations.eventName,
+        eventSlug: eventWithRelations.eventSlug,
+        eventType: eventWithRelations.eventType,
+        isLive: eventWithRelations.isLive,
+        organizer: eventWithRelations.organizer
           ? {
-              columns: options.serialize
-                ? {
-                    organizerName: true,
-                    organizerProfileImage: true,
-                    organizerSlug: true,
-                    organizerBio: true,
-                    organizerCoverImage: true,
-                    organizerWebsite: true,
-                  }
-                : undefined,
+              organizerName: eventWithRelations.organizer.organizerName,
+              organizerProfileImage: eventWithRelations.organizer.organizerProfileImage,
+              organizerSlug: eventWithRelations.organizer.organizerSlug,
+              organizerBio: eventWithRelations.organizer.organizerBio,
+              organizerCoverImage: eventWithRelations.organizer.organizerCoverImage,
+              organizerWebsite: eventWithRelations.organizer.organizerWebsite,
             }
           : undefined,
-      },
-      columns: options.serialize
-        ? {
-            category: true,
-            country: true,
-            createdAt: true,
-            currency: true,
-            endDate: true,
-            startDate: true,
-            eventDescription: true,
-            eventName: true,
-            eventSlug: true,
-            eventType: true,
-            isLive: true,
-          }
-        : undefined,
-    });
+        lineUps: eventWithRelations.lineUps
+          ? eventWithRelations.lineUps.map((lineUp) => ({
+              artistName: lineUp.artistName,
+              artistSocial: lineUp.artistSocial,
+              artistFlyer: lineUp.artistFlyer,
+              performanceOrder: lineUp.performanceOrder,
+            }))
+          : undefined,
+      };
+    }
 
-    return event;
+    return eventWithRelations;
   } catch (error) {
     logger.error("Error finding event by slug:", error);
     throw error;

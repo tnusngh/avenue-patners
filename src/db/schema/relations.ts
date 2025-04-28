@@ -1,5 +1,5 @@
 import { relations } from "drizzle-orm";
-import { eventsTable } from "./event/events.db";
+import { eventsTable, eventsLineUpTable } from "./event/events.db";
 import { organizersTable } from "./organizers.db";
 
 /**
@@ -9,10 +9,20 @@ import { organizersTable } from "./organizers.db";
  * If both tables are in single file, please create relations in that file only to avoid mess
  */
 
-export const eventsRelations = relations(eventsTable, ({ one }) => ({
+export const eventsRelations = relations(eventsTable, ({ one, many }) => ({
   organizer: one(organizersTable, {
     fields: [eventsTable.organizerId],
     references: [organizersTable.id],
+  }),
+  lineUps: many(eventsLineUpTable, {
+    relationName: "event",
+  }),
+}));
+
+export const eventsLineUpRelation = relations(eventsLineUpTable, ({ one }) => ({
+  event: one(eventsTable, {
+    fields: [eventsLineUpTable.eventId],
+    references: [eventsTable.id],
   }),
 }));
 

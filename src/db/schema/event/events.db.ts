@@ -10,7 +10,6 @@ import {
 } from "drizzle-orm/pg-core";
 import { organizersTable } from "../organizers.db";
 import { enumToPgEnum } from "@/lib";
-import { relations } from "drizzle-orm";
 
 export enum EventType {
   TICKETED = "ticketed",
@@ -73,17 +72,6 @@ export const eventsLineUpTable = pgTable(
   },
   (table) => [index("events_line_up_event_idx").on(table.eventId)],
 );
-
-export const eventsLineUpRelation = relations(eventsLineUpTable, ({ one }) => ({
-  event: one(eventsTable, {
-    fields: [eventsLineUpTable.eventId],
-    references: [eventsTable.id],
-  }),
-}));
-
-export const eventsRelations = relations(eventsTable, ({ many }) => ({
-  lineUps: many(eventsLineUpTable),
-}));
 
 export type Event = typeof eventsTable.$inferSelect;
 export type NewEvent = typeof eventsTable.$inferInsert;
