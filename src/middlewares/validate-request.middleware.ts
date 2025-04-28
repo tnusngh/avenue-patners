@@ -9,26 +9,39 @@ export function validateRequestMiddleware<T extends ZodObjectType>(
   type: "json" | "formData" = "json",
 ) {
   return async (c: Context, next: Next) => {
-    let body: unknown;
+    let data: unknown;
     try {
       if (type === "json") {
-        body = await c.req.json();
+        data = await c.req.json();
       } else {
-        body = await c.req.formData();
+        const form = await c.req.formData();
+        // ---- convert FormData to a plain object ----
+        const obj: Record<string, any> = {};
+        for (const [key, value] of form.entries()) {
+          // if you expect files, your Zod schema can use z.instanceof(File)
+          obj[key] = value;
+        }
+        data = obj;
       }
-    } catch (_err) {
-      body = {};
+    } catch (err) {
+      console.error("Body parse error:", err);
+      data = {};
     }
-    const result = schema.safeParse(body);
+
+    const result = schema.safeParse(data);
     if (!result.success) {
-      const formattedErrors: Record<string, string> = {};
-      result.error.errors.forEach((issue) => {
-        const path = issue.path.join(".");
-        formattedErrors[path || "_"] = issue.message;
-      });
-      logger.error("Validation errors:", formattedErrors);
-      return c.json({ message: "Validation errors", errors: formattedErrors }, 400);
+      const formatted: Record<string, string> = {};
+      for (const issue of result.error.errors) {
+        const path = issue.path.join(".") || "_";
+        formatted[path] = issue.message;
+      }
+      logger.error("Validation errors:", formatted);
+      return c.json({ message: "Validation errors", errors: formatted }, 400);
     }
-    await next();
+
+    // Optionally stash the validated data on context so handlers can use it:
+    c.set("validatedBody", result.data);
+
+    return next();
   };
 }

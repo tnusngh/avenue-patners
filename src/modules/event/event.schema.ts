@@ -22,14 +22,14 @@ export const postEventSchema = z.object({
   venueName: z.string({ required_error: "Venue name is required" }),
   venueAddress: z.string({ required_error: "Venue address is required" }),
   eventDescription: z.string(),
-  eventFlyer: z.string(),
   refundPolicy: z.string(),
   currency: z.string({ required_error: "Currency is required" }),
   country: z.string({ required_error: "Country is required" }),
-  isLive: z.boolean().default(false),
-  isShowAttendee: z.boolean().default(true),
-  isPublic: z.boolean().default(true),
-  isActive: z.boolean().default(true),
+  isLive: z.string().default("false"),
+  isShowAttendee: z.string().default("true"),
+  isPublic: z.string().default("true"),
+  isActive: z.string().default("true"),
+  eventFlyer: z.instanceof(File).optional(),
 });
 
 export type PostEventSchema = z.infer<typeof postEventSchema>;
@@ -50,19 +50,20 @@ export const updateEventSchema = z.object({
       message: "End date must be in format: YYYY-MM-DDThh:mm:ss±hh:mm",
     })
     .optional(),
+  eventSlug: z.string().optional(),
   openTime: z.string().optional(),
   category: z.string().optional(),
   venueName: z.string().optional(),
   venueAddress: z.string().optional(),
   eventDescription: z.string().optional(),
-  eventFlyer: z.string().optional(),
   refundPolicy: z.string().optional(),
   currency: z.string().optional(),
   country: z.string().optional(),
-  isLive: z.boolean().optional(),
-  isShowAttendee: z.boolean().optional(),
-  isPublic: z.boolean().optional(),
-  isActive: z.boolean().optional(),
+  isLive: z.string().optional(),
+  isShowAttendee: z.string().optional(),
+  isPublic: z.string().optional(),
+  isActive: z.string().optional(),
+  eventFlyer: z.instanceof(File).optional(),
 });
 
 export type UpdateEventSchema = z.infer<typeof updateEventSchema>;

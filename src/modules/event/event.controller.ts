@@ -11,6 +11,7 @@ import {
   updateEventService,
 } from "@/db/services/event.service";
 import ErrorCodes from "../../config/error-codes";
+import S3 from "../../lib/s3";
 
 /**
  * @description Creates a new event for an organizer
@@ -31,7 +32,6 @@ export async function postEventHandler(c: Context) {
       venueName,
       venueAddress,
       eventDescription,
-      eventFlyer,
       refundPolicy,
       currency,
       country,
@@ -39,12 +39,22 @@ export async function postEventHandler(c: Context) {
       isActive,
       isShowAttendee,
       isPublic,
-    } = await c.req.json<PostEventSchema>();
+      eventFlyer,
+    } = await c.req.parseBody<PostEventSchema>();
 
     const organizerId = c.var.organizerId;
 
     // create a unique slug for the event
     const slug = generateSlug(eventName, uuid());
+    let eventFlyerUrl: string = "";
+
+    // upload flyer to s3
+    if (eventFlyer && eventFlyer instanceof File) {
+      const s3 = new S3();
+
+      const { fileUrl } = await s3.uploadFile(eventFlyer);
+      eventFlyerUrl = fileUrl;
+    }
 
     await createEventService({
       eventName,
@@ -62,11 +72,12 @@ export async function postEventHandler(c: Context) {
       currency,
       refundPolicy,
       organizerId,
-      isLive,
-      isActive,
-      isShowAttendee,
-      isPublic,
-      eventFlyer,
+      eventFlyer: eventFlyerUrl,
+      isLive: Boolean(isLive),
+      isActive: Boolean(isActive),
+      isShowAttendee: Boolean(isShowAttendee),
+      isPublic: Boolean(isPublic),
+      createdAt: new Date(),
     });
 
     return c.json({ message: "Event created successfully" }, 201);
@@ -169,7 +180,6 @@ export async function updateEventHandler(c: Context) {
       country,
       currency,
       eventDescription,
-      eventFlyer,
       isActive,
       isLive,
       isPublic,
@@ -178,7 +188,19 @@ export async function updateEventHandler(c: Context) {
       refundPolicy,
       venueAddress,
       venueName,
-    } = await c.req.json<UpdateEventSchema>();
+      eventFlyer,
+      eventSlug,
+    } = await c.req.parseBody<UpdateEventSchema>();
+
+    let eventFlyerUrl: string = "";
+
+    // upload flyer to s3
+    if (eventFlyer && eventFlyer instanceof File) {
+      const s3 = new S3();
+
+      const { fileUrl } = await s3.uploadFile(eventFlyer);
+      eventFlyerUrl = fileUrl;
+    }
 
     await updateEventService(slug, {
       eventName,
@@ -190,16 +212,20 @@ export async function updateEventHandler(c: Context) {
       country,
       currency,
       eventDescription,
-      eventFlyer,
-      isActive,
-      isLive,
-      isPublic,
-      isShowAttendee,
+      isLive: Boolean(isLive),
+      isActive: Boolean(isActive),
+      isShowAttendee: Boolean(isShowAttendee),
+      isPublic: Boolean(isPublic),
       openTime,
       refundPolicy,
+      eventSlug,
       venueAddress,
       venueName,
       updatedAt: new Date(),
+      // only update flyer if new one is uploaded
+      ...(eventFlyerUrl && {
+        eventFlyer: eventFlyerUrl,
+      }),
     });
 
     return c.json({ message: "Event updated successfully" }, 200);

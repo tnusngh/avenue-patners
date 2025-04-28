@@ -7,7 +7,7 @@ import {
   updateEventHandler,
 } from "./event.controller";
 import { authMiddleware, validateRequestMiddleware, checkOrganizerMiddleware } from "@/middlewares";
-import { postEventSchema } from "./event.schema";
+import { postEventSchema, updateEventSchema } from "./event.schema";
 
 const eventRouter = new Hono();
 
@@ -15,7 +15,7 @@ eventRouter.post(
   "/",
   authMiddleware,
   checkOrganizerMiddleware,
-  validateRequestMiddleware(postEventSchema),
+  validateRequestMiddleware(postEventSchema, "formData"),
   postEventHandler,
 );
 
@@ -23,7 +23,13 @@ eventRouter.get("/", getAllEventsHandler);
 
 eventRouter.get("/:slug", getEventBySlugHandler);
 
-eventRouter.patch("/:slug", authMiddleware, checkOrganizerMiddleware, updateEventHandler);
+eventRouter.patch(
+  "/:slug",
+  authMiddleware,
+  checkOrganizerMiddleware,
+  validateRequestMiddleware(updateEventSchema, "formData"),
+  updateEventHandler,
+);
 
 eventRouter.delete("/:slug", authMiddleware, checkOrganizerMiddleware, deleteEventHandler);
 
