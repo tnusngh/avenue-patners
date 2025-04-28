@@ -57,10 +57,10 @@ npm run dev
 
 ## Docker Development
 
-- Build and run the development containers - this will start the server, database and redis:
+- Build and run the development containers - this will start the database and redis:
 
 ```bash
-docker-compose -f docker-compose.dev.yml up --build -d
+docker-compose -f docker-compose.dev.yml up -d
 ```
 
 - Kill all services:
@@ -69,10 +69,16 @@ docker-compose -f docker-compose.dev.yml up --build -d
 docker-compose -f docker-compose.dev.yml down
 ```
 
+- Start the server
+
+```bash
+npm run dev
+```
+
 - For database migrations:
 
 ```bash
-docker exec -it avenue-backend npm run db:migrate
+npm run db:migrate
 ```
 
 ## 📁 Project Structure
