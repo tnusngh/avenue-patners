@@ -1,8 +1,17 @@
 import logger from "@/lib/logger";
 import { db } from "../connection";
-import { eventsTable, type UpdateEvent, type NewEvent } from "../schema/event/events.db";
+import {
+  eventsTable,
+  type UpdateEvent,
+  type NewEvent,
+  type NewEventLineUp,
+  eventsLineUpTable,
+  type UpdateEventLineUp,
+} from "../schema/event/events.db";
 import { and, desc, eq, isNull, like } from "drizzle-orm";
 import ErrorCodes from "../../config/error-codes";
+
+type CreateEventServicePayload = NewEvent & { lineUps?: Omit<NewEventLineUp, "eventId">[] };
 
 /**
  * @description Creates a new event
@@ -10,11 +19,21 @@ import ErrorCodes from "../../config/error-codes";
  * @param event - The event to create
  * @returns The created event
  */
-export async function createEventService(event: NewEvent) {
+export async function createEventService(event: CreateEventServicePayload) {
   try {
-    const createdEvent = await db.insert(eventsTable).values(event).returning();
+    // create event using transaction
+    // const createdEvent = await db.insert(eventsTable).values(event).returning();
+    const createdEvent = await db.transaction(async (tx) => {
+      const [newEvent] = await tx.insert(eventsTable).values(event).returning();
+      if (event.lineUps) {
+        await tx
+          .insert(eventsLineUpTable)
+          .values(event.lineUps.map((lineUp) => ({ ...lineUp, eventId: newEvent.id })));
+      }
+      return newEvent;
+    });
 
-    logger.info(`Event created: ${createdEvent[0].id}`);
+    logger.info(`Event created: ${createdEvent.id}`);
 
     return createdEvent;
   } catch (error) {
@@ -175,6 +194,8 @@ export async function getEventBySlugService(
   }
 }
 
+type UpdateEventServicePayload = UpdateEvent & { lineUps?: UpdateEventLineUp[] };
+
 /**
  * @description Update an event
  *
@@ -182,22 +203,40 @@ export async function getEventBySlugService(
  * @param event - The event to update
  * @returns The updated event
  */
-export async function updateEventService(slug: string, event: UpdateEvent) {
+export async function updateEventService(slug: string, event: UpdateEventServicePayload) {
   try {
-    const updatedEvent = await db
-      .update(eventsTable)
-      .set(event)
-      .where(eq(eventsTable.eventSlug, slug))
-      .returning();
+    const updatedEvent = await db.transaction(async (tx) => {
+      const [updatedEvent] = await tx
+        .update(eventsTable)
+        .set(event)
+        .where(eq(eventsTable.eventSlug, slug))
+        .returning();
 
-    if (!updatedEvent.length) {
+      // delete existing line ups and create new ones
+      if (event.lineUps) {
+        await tx.delete(eventsLineUpTable).where(eq(eventsLineUpTable.eventId, updatedEvent.id));
+        await tx.insert(eventsLineUpTable).values(
+          event.lineUps.map((lineUp) => ({
+            eventId: updatedEvent.id,
+            artistName: lineUp.artistName ?? "",
+            artistSocial: lineUp.artistSocial ?? "",
+            artistFlyer: lineUp.artistFlyer ?? "",
+            performanceOrder: lineUp.performanceOrder ?? 0,
+          })),
+        );
+      }
+
+      return updatedEvent;
+    });
+
+    if (!updatedEvent) {
       return Promise.reject({
         code: ErrorCodes.EVENT_NOT_FOUND,
         message: "Event not found",
       });
     }
 
-    logger.info(`Event updated: ${updatedEvent[0].id}`);
+    logger.info(`Event updated: ${updatedEvent.id}`);
 
     return updatedEvent;
   } catch (error) {

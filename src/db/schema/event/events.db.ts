@@ -1,6 +1,16 @@
-import { pgTable, uuid, text, timestamp, boolean, index, pgEnum } from "drizzle-orm/pg-core";
+import {
+  pgTable,
+  uuid,
+  text,
+  timestamp,
+  boolean,
+  index,
+  pgEnum,
+  numeric,
+} from "drizzle-orm/pg-core";
 import { organizersTable } from "../organizers.db";
 import { enumToPgEnum } from "@/lib";
+import { relations } from "drizzle-orm";
 
 export enum EventType {
   TICKETED = "ticketed",
@@ -26,7 +36,7 @@ export const eventsTable = pgTable(
     venueName: text("venue_name").notNull(),
     venueAddress: text("venue_address").notNull(),
     eventDescription: text("event_description"),
-    eventFlyer: text("event_flyer"),
+    eventFlyer: text("event_flyer").notNull(),
     refundPolicy: text("refund_policy").notNull(),
     currency: text("currency").notNull(),
     country: text("country").notNull(),
@@ -49,6 +59,35 @@ export const eventsTable = pgTable(
   ],
 );
 
+export const eventsLineUpTable = pgTable(
+  "events_line_up",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => eventsTable.id),
+    artistName: text("artist_name").notNull(),
+    artistSocial: text("artist_social").notNull(),
+    artistFlyer: text("artist_flyer").notNull(),
+    performanceOrder: numeric("performance_order", { mode: "number" }).notNull(),
+  },
+  (table) => [index("events_line_up_event_idx").on(table.eventId)],
+);
+
+export const eventsLineUpRelation = relations(eventsLineUpTable, ({ one }) => ({
+  event: one(eventsTable, {
+    fields: [eventsLineUpTable.eventId],
+    references: [eventsTable.id],
+  }),
+}));
+
+export const eventsRelations = relations(eventsTable, ({ many }) => ({
+  lineUps: many(eventsLineUpTable),
+}));
+
 export type Event = typeof eventsTable.$inferSelect;
 export type NewEvent = typeof eventsTable.$inferInsert;
 export type UpdateEvent = Partial<NewEvent>;
+export type EventLineUp = typeof eventsLineUpTable.$inferSelect;
+export type NewEventLineUp = typeof eventsLineUpTable.$inferInsert;
+export type UpdateEventLineUp = Partial<NewEventLineUp>;

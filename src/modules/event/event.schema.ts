@@ -25,11 +25,21 @@ export const postEventSchema = z.object({
   refundPolicy: z.string(),
   currency: z.string({ required_error: "Currency is required" }),
   country: z.string({ required_error: "Country is required" }),
-  isLive: z.string().default("false"),
-  isShowAttendee: z.string().default("true"),
-  isPublic: z.string().default("true"),
-  isActive: z.string().default("true"),
-  eventFlyer: z.instanceof(File).optional(),
+  isLive: z.boolean().default(false),
+  isShowAttendee: z.boolean().default(true),
+  isPublic: z.boolean().default(true),
+  isActive: z.boolean().default(true),
+  eventFlyer: z.string({ required_error: "Event flyer is required" }),
+
+  lineUps: z
+    .object({
+      artistName: z.string({ required_error: "please enter artist name" }),
+      artistSocial: z.string({ required_error: "Please enter artist social" }),
+      artistFlyer: z.string(),
+      performanceOrder: z.number({ required_error: "Please enter performance order" }),
+    })
+    .array()
+    .optional(),
 });
 
 export type PostEventSchema = z.infer<typeof postEventSchema>;
@@ -59,11 +69,21 @@ export const updateEventSchema = z.object({
   refundPolicy: z.string().optional(),
   currency: z.string().optional(),
   country: z.string().optional(),
-  isLive: z.string().optional(),
-  isShowAttendee: z.string().optional(),
-  isPublic: z.string().optional(),
-  isActive: z.string().optional(),
-  eventFlyer: z.instanceof(File).optional(),
+  isLive: z.boolean().optional(),
+  isShowAttendee: z.boolean().optional(),
+  isPublic: z.boolean().optional(),
+  isActive: z.boolean().optional(),
+  eventFlyer: z.string().optional(),
+
+  lineUps: z
+    .object({
+      artistName: z.string({ required_error: "please enter artist name" }).optional(),
+      artistSocial: z.string({ required_error: "Please enter artist social" }).optional(),
+      artistFlyer: z.string().optional(),
+      performanceOrder: z.number({ required_error: "Please enter performance order" }).optional(),
+    })
+    .array()
+    .optional(),
 });
 
 export type UpdateEventSchema = z.infer<typeof updateEventSchema>;

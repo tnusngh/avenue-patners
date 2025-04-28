@@ -15,7 +15,7 @@ eventRouter.post(
   "/",
   authMiddleware,
   checkOrganizerMiddleware,
-  validateRequestMiddleware(postEventSchema, "formData"),
+  validateRequestMiddleware(postEventSchema),
   postEventHandler,
 );
 
@@ -27,7 +27,7 @@ eventRouter.patch(
   "/:slug",
   authMiddleware,
   checkOrganizerMiddleware,
-  validateRequestMiddleware(updateEventSchema, "formData"),
+  validateRequestMiddleware(updateEventSchema),
   updateEventHandler,
 );
 

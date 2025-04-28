@@ -10,8 +10,7 @@ import {
   softDeleteEventService,
   updateEventService,
 } from "@/db/services/event.service";
-import ErrorCodes from "../../config/error-codes";
-import S3 from "../../lib/s3";
+import ErrorCodes from "@/config/error-codes";
 
 /**
  * @description Creates a new event for an organizer
@@ -40,21 +39,13 @@ export async function postEventHandler(c: Context) {
       isShowAttendee,
       isPublic,
       eventFlyer,
-    } = await c.req.parseBody<PostEventSchema>();
+      lineUps,
+    } = await c.req.json<PostEventSchema>();
 
     const organizerId = c.var.organizerId;
 
     // create a unique slug for the event
     const slug = generateSlug(eventName, uuid());
-    let eventFlyerUrl: string = "";
-
-    // upload flyer to s3
-    if (eventFlyer && eventFlyer instanceof File) {
-      const s3 = new S3();
-
-      const { fileUrl } = await s3.uploadFile(eventFlyer);
-      eventFlyerUrl = fileUrl;
-    }
 
     await createEventService({
       eventName,
@@ -72,12 +63,13 @@ export async function postEventHandler(c: Context) {
       currency,
       refundPolicy,
       organizerId,
-      eventFlyer: eventFlyerUrl,
+      eventFlyer,
       isLive: Boolean(isLive),
       isActive: Boolean(isActive),
       isShowAttendee: Boolean(isShowAttendee),
       isPublic: Boolean(isPublic),
       createdAt: new Date(),
+      lineUps,
     });
 
     return c.json({ message: "Event created successfully" }, 201);
@@ -190,17 +182,8 @@ export async function updateEventHandler(c: Context) {
       venueName,
       eventFlyer,
       eventSlug,
-    } = await c.req.parseBody<UpdateEventSchema>();
-
-    let eventFlyerUrl: string = "";
-
-    // upload flyer to s3
-    if (eventFlyer && eventFlyer instanceof File) {
-      const s3 = new S3();
-
-      const { fileUrl } = await s3.uploadFile(eventFlyer);
-      eventFlyerUrl = fileUrl;
-    }
+      lineUps,
+    } = await c.req.json<UpdateEventSchema>();
 
     await updateEventService(slug, {
       eventName,
@@ -221,11 +204,9 @@ export async function updateEventHandler(c: Context) {
       eventSlug,
       venueAddress,
       venueName,
+      eventFlyer,
+      lineUps,
       updatedAt: new Date(),
-      // only update flyer if new one is uploaded
-      ...(eventFlyerUrl && {
-        eventFlyer: eventFlyerUrl,
-      }),
     });
 
     return c.json({ message: "Event updated successfully" }, 200);
