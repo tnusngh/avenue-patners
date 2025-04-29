@@ -178,6 +178,10 @@ API documentation is available at `/api/v1/docs` when running the server.
 - use jsdoc to document the code
 - Keep updating `.env.example` and `README.md` file for new env variables and instructions
 - Use `ErrorCodes` enum to handle custom error codes
+- Use `factory` to create handlers, middlewares, etc
+- Use `customZValidator` to validate request body
+- Use `createMiddleware` to create middlewares
+- Use `HTTPException` to handle errors and send proper responses in json using `res` property
 - Always send success and error responses in the same format
 
 ### Success response

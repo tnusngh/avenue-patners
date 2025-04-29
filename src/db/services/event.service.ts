@@ -11,7 +11,7 @@ import {
   type Event,
 } from "../schema/event/events.db";
 import { type Organizer, organizersTable } from "../schema/organizers.db";
-import { and, desc, eq, isNull, like } from "drizzle-orm";
+import { and, count, desc, eq, isNull, like } from "drizzle-orm";
 import StatusCodes from "@/config/status-codes";
 
 type CreateEventServicePayload = NewEvent & { lineUps?: Omit<NewEventLineUp, "eventId">[] };
@@ -309,5 +309,13 @@ export namespace EventService {
       logger.error("Error soft deleting event:", error);
       throw error;
     }
+  }
+
+  export async function getSlugCount(slug: string) {
+    const [slugCount] = await db
+      .select({ count: count() })
+      .from(eventsTable)
+      .where(eq(eventsTable.eventSlug, slug));
+    return slugCount.count;
   }
 }

@@ -37,7 +37,7 @@ export const postEventHandler = factory.createHandlers(
         eventSlug,
       } = c.req.valid("json");
 
-      const organizerId = c.var.organizerId;
+      const organizerId = c.var.organizer.id;
 
       await EventService.create({
         eventName,

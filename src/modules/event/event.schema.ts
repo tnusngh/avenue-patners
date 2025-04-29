@@ -88,3 +88,9 @@ export const updateEventSchema = z.object({
 });
 
 export type UpdateEventSchema = z.infer<typeof updateEventSchema>;
+
+export const getEventSlugAvailabilitySchema = z.object({
+  slug: z.string({ required_error: "Event slug is required" }),
+});
+
+export type GetEventSlugAvailabilitySchema = z.infer<typeof getEventSlugAvailabilitySchema>;

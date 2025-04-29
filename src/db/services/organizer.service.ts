@@ -14,6 +14,32 @@ export namespace OrganizerService {
   export function serialize(_organizer: Organizer) {}
 
   /**
+   * Get an organizer by id
+   * @param id - The id of the organizer
+   * @returns The organizer object
+   */
+  export async function getById(id: string) {
+    const organizer = await db.query.organizersTable.findFirst({
+      where: eq(organizersTable.id, id),
+    });
+
+    return organizer;
+  }
+
+  /**
+   * Get an organizer by user id
+   * @param userId - The id of the user
+   * @returns The organizer object
+   */
+  export async function getByUserId(userId: string) {
+    const organizer = await db.query.organizersTable.findFirst({
+      where: eq(organizersTable.userId, userId),
+    });
+
+    return organizer;
+  }
+
+  /**
    * Check if an organizer with the same name or email already exists
    * @param organizerName - The name of the organizer
    * @param organizerEmail - The email of the organizer

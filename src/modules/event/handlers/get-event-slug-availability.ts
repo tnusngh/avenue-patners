@@ -1,0 +1,51 @@
+import { EventService } from "@/db/services/event.service";
+import { HTTPException } from "hono/http-exception";
+import StatusCodes from "@/config/status-codes";
+import factory from "@/lib/factory";
+import { customZValidator } from "@/middlewares/validate-request.middleware";
+import { getEventSlugAvailabilitySchema } from "../event.schema";
+import logger from "@/lib/logger";
+import { generateSlug } from "@/lib";
+
+/**
+ * @description Get the availability of an event slug and suggest a new slug if it's not available
+ * @param c - The context object
+ * @returns The event slug availability
+ */
+export const getEventSlugAvailability = factory.createHandlers(
+  customZValidator("query", getEventSlugAvailabilitySchema),
+  async (c) => {
+    try {
+      const { slug } = c.req.valid("query");
+
+      const event = await EventService.getBySlug(slug);
+
+      if (event) {
+        const slugCount = await EventService.getSlugCount(slug);
+
+        throw new HTTPException(StatusCodes.HTTP_409_CONFLICT, {
+          res: c.json(
+            {
+              message: "Event slug is not available",
+              payload: { isEventExists: true, suggestedSlug: generateSlug(slug, slugCount) },
+            },
+            StatusCodes.HTTP_409_CONFLICT,
+          ),
+        });
+      }
+      return c.json(
+        { message: "Event slug is available", payload: { isEventExists: false } },
+        StatusCodes.HTTP_200_OK,
+      );
+    } catch (err) {
+      if (err instanceof HTTPException) {
+        throw err;
+      }
+
+      logger.error("Error getting event slug availability", err);
+      throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
+        res: c.json({ message: "Internal server error" }),
+      });
+    }
+  },
+);

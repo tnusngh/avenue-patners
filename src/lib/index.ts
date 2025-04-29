@@ -28,10 +28,10 @@ export function generateOTP(length: number) {
  * @param params - The strings to generate a slug from
  * @returns The slug
  */
-export function generateSlug(...params: string[]) {
+export function generateSlug(...params: (string | number)[]) {
   return params
-    .filter((param) => param.trim() !== "")
-    .map((param) => param.toLowerCase().trim().replace(/\s+/g, "-"))
+    .filter((param) => param.toString().trim() !== "")
+    .map((param) => param.toString().toLowerCase().trim().replace(/\s+/g, "-"))
     .join("-");
 }
 

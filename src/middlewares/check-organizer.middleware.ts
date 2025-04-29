@@ -1,22 +1,29 @@
 import type { Context, Next } from "hono";
 import logger from "../lib/logger";
-import { organizersTable } from "../db/schema/organizers.db";
-import { db } from "../db/connection";
-import { eq } from "drizzle-orm";
-import factory from "@/lib/factory";
+import { type Organizer } from "../db/schema/organizers.db";
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "../config/status-codes";
+import { createMiddleware } from "hono/factory";
+import type { User } from "../db/schema";
+import type { Session } from "../db/schema/sessions.db";
+import { OrganizerService } from "../db/services/organizer.service";
+
+interface Env {
+  Variables: {
+    user: User;
+    session: Session;
+    organizer: Organizer;
+  };
+}
 
 /**
  * Check if the user is an organizer and set the organizerId in the context
  */
-export const checkOrganizerMiddleware = factory.createMiddleware(async (c: Context, next: Next) => {
+export const checkOrganizerMiddleware = createMiddleware<Env>(async (c: Context, next: Next) => {
   try {
-    const userId = c.var.userId;
+    const user = c.var.user;
 
-    const organizer = await db.query.organizersTable.findFirst({
-      where: eq(organizersTable.userId, userId),
-    });
+    const organizer = await OrganizerService.getByUserId(user.id);
 
     if (!organizer) {
       throw new HTTPException(StatusCodes.HTTP_403_FORBIDDEN, {
@@ -25,7 +32,6 @@ export const checkOrganizerMiddleware = factory.createMiddleware(async (c: Conte
       });
     }
 
-    c.set("organizerId", organizer.id);
     c.set("organizer", organizer);
 
     await next();

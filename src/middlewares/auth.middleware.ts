@@ -3,11 +3,21 @@ import logger from "@/lib/logger";
 import { JWT } from "@/lib/jwt";
 import { type JWTPayload } from "@/lib/jwt";
 import { SessionService } from "../db/services/session.service";
-import factory from "@/lib/factory";
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "../config/status-codes";
+import type { User } from "../db/schema";
+import type { Session } from "../db/schema/sessions.db";
+import { createMiddleware } from "hono/factory";
+import { UserService } from "../db/services/user.service";
 
-export const authMiddleware = factory.createMiddleware(async (c: Context, next: Next) => {
+interface Env {
+  Variables: {
+    user: User;
+    session: Session;
+  };
+}
+
+export const authMiddleware = createMiddleware<Env>(async (c: Context, next: Next) => {
   try {
     const authHeader = c.req.header("Authorization");
 
@@ -22,6 +32,13 @@ export const authMiddleware = factory.createMiddleware(async (c: Context, next: 
     const payload = JWT.verifyAccessToken(token) as JWTPayload;
 
     // We'll check if the current session is valid by checking the user id
+    const user = await UserService.getById(payload.userId);
+    if (!user) {
+      throw new HTTPException(StatusCodes.HTTP_401_UNAUTHORIZED, {
+        res: c.json({ message: "invalid token" }),
+      });
+    }
+
     const session = await SessionService.getByUserId(payload.userId);
 
     if (!session) {
@@ -31,8 +48,8 @@ export const authMiddleware = factory.createMiddleware(async (c: Context, next: 
       });
     }
 
-    c.set("userId", payload.userId);
-    c.set("sessionId", payload.sessionId);
+    c.set("user", user);
+    c.set("session", session);
 
     await next();
   } catch (error) {
