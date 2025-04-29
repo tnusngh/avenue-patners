@@ -14,7 +14,7 @@ export const postOrganizerOnboardingHandler = factory.createHandlers(
   async (c) => {
     try {
       const { organizerName, organizerEmail } = c.req.valid("json");
-      const userId = c.get("userId");
+      const user = c.get("user");
 
       // Check if organizer exists with same name or email
       const existingOrganizer = await OrganizerService.doesExist(organizerName, organizerEmail);
@@ -26,7 +26,7 @@ export const postOrganizerOnboardingHandler = factory.createHandlers(
 
       const stripeService = new StripeService();
       const account = await stripeService.createConnectedAccount();
-      await OrganizerService.create(organizerName, organizerEmail, account.id, userId);
+      await OrganizerService.create(organizerName, organizerEmail, account.id, user.id);
       const accountLink = await stripeService.createAccountLink(account.id);
 
       return c.json(

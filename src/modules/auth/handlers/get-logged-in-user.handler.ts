@@ -13,23 +13,15 @@ import StatusCodes from "@/config/status-codes";
  */
 export const getLoggedInUserHandler = factory.createHandlers(authMiddleware, async (c) => {
   try {
-    const userId = c.get("userId");
-    if (!userId) {
-      throw new HTTPException(StatusCodes.HTTP_401_UNAUTHORIZED, {
-        res: c.json({ message: "You must be logged in to access this resource" }),
-      });
-    }
-
-    const existingUser = await UserService.getById(userId);
-
-    if (!existingUser) {
+    const user = c.get("user");
+    if (!user) {
       throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
         res: c.json({ message: "User not found" }),
       });
     }
 
     return c.json(
-      { message: "User details", payload: UserService.serialize(existingUser) },
+      { message: "User details", payload: UserService.serialize(user) },
       StatusCodes.HTTP_200_OK,
     );
   } catch (error) {

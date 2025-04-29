@@ -21,16 +21,16 @@ export const updateUserHandler = factory.createHandlers(
       const { firstName, lastName, email, isShowInAttendees, avatarUrl } = c.req.valid("json");
 
       // Get user from session
-      const userId = c.get("userId");
+      const user = c.get("user");
 
-      if (!userId) {
+      if (!user.id) {
         throw new HTTPException(StatusCodes.HTTP_401_UNAUTHORIZED, {
           res: c.json({ message: "You must be logged in to access this resource" }, 401),
         });
       }
 
       // Check if user exists
-      const existingUser = await UserService.getById(userId);
+      const existingUser = await UserService.getById(user.id);
 
       if (!existingUser) {
         throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
@@ -39,7 +39,7 @@ export const updateUserHandler = factory.createHandlers(
       }
 
       // Update user in database
-      const [user] = await UserService.update(userId, {
+      const [updatedUser] = await UserService.update(user.id, {
         firstName,
         lastName,
         email,
@@ -51,7 +51,7 @@ export const updateUserHandler = factory.createHandlers(
       return c.json(
         {
           message: "User updated successfully",
-          payload: UserService.serialize(user),
+          payload: UserService.serialize(updatedUser),
         },
         StatusCodes.HTTP_200_OK,
       );
