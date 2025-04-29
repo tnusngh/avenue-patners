@@ -37,14 +37,21 @@ export const postRefreshTokenHandler = factory.createHandlers(
 
       logger.info(`User ${session.userId} refreshed token successfully`);
 
-      return c.json({
-        message: "Refresh token refreshed successfully",
-        payload: {
-          accessToken,
-          refreshToken: session.refreshToken,
+      return c.json(
+        {
+          message: "Refresh token refreshed successfully",
+          payload: {
+            accessToken,
+            refreshToken: session.refreshToken,
+          },
         },
-      });
+        StatusCodes.HTTP_200_OK,
+      );
     } catch (err) {
+      if (err instanceof HTTPException) {
+        throw err;
+      }
+
       logger.error("Error in postRefreshTokenHandler", err);
       throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
         res: c.json({ message: "Internal server error" }),

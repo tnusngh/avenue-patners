@@ -56,6 +56,10 @@ export const updateUserHandler = factory.createHandlers(
         StatusCodes.HTTP_200_OK,
       );
     } catch (error) {
+      if (error instanceof HTTPException) {
+        throw error;
+      }
+
       logger.error("Error updating user profile", error);
       throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
         res: c.json({ message: "Error updating user profile" }, 500),

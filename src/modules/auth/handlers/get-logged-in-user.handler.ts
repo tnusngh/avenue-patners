@@ -33,6 +33,10 @@ export const getLoggedInUserHandler = factory.createHandlers(authMiddleware, asy
       StatusCodes.HTTP_200_OK,
     );
   } catch (error) {
+    if (error instanceof HTTPException) {
+      throw error;
+    }
+
     logger.error("Error getting user details", error);
     throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
       res: c.json({ message: "Error getting user details" }),

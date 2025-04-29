@@ -62,15 +62,22 @@ export const postVerifyOtpHandler = factory.createHandlers(
 
       logger.info(`User ${user.id} logged in successfully`);
 
-      return c.json({
-        message: "OTP verified successfully",
-        payload: {
-          user: UserService.serialize(user),
-          accessToken,
-          refreshToken: session.refreshToken,
+      return c.json(
+        {
+          message: "OTP verified successfully",
+          payload: {
+            user: UserService.serialize(user),
+            accessToken,
+            refreshToken: session.refreshToken,
+          },
         },
-      });
+        StatusCodes.HTTP_200_OK,
+      );
     } catch (err) {
+      if (err instanceof HTTPException) {
+        throw err;
+      }
+
       logger.error("Error in postVerifyOtpHandler", err);
       throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
         res: c.json({ message: "Internal server error" }),

@@ -1,9 +1,8 @@
 import { Hono } from "hono";
-import { postUploadFileHandler } from "./upload.controller";
-import { authMiddleware } from "@/middlewares";
+import { uploadFileHandler } from "./handlers/upload.handler";
 
 const uploadRouter = new Hono();
 
-uploadRouter.post("/", authMiddleware, postUploadFileHandler);
+uploadRouter.post("/", ...uploadFileHandler);
 
 export default uploadRouter;

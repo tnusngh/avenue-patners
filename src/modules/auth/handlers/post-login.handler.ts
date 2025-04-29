@@ -50,9 +50,13 @@ export const postLoginHandler = factory.createHandlers(
         {
           message: "OTP sent to user",
         },
-        200,
+        StatusCodes.HTTP_200_OK,
       );
     } catch (err: unknown) {
+      if (err instanceof HTTPException) {
+        throw err;
+      }
+
       if (err instanceof Error && "code" in err && err.code === StatusCodes.OPEN_PHONE_FAILED) {
         throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
           res: c.json({ message: "Failed to send OTP" }),
