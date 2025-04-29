@@ -29,7 +29,10 @@ export function generateOTP(length: number) {
  * @returns The slug
  */
 export function generateSlug(...params: string[]) {
-  return params.map((param) => param.toLowerCase().trim().replace(/\s+/g, "-")).join("-");
+  return params
+    .filter((param) => param.trim() !== "")
+    .map((param) => param.toLowerCase().trim().replace(/\s+/g, "-"))
+    .join("-");
 }
 
 /**

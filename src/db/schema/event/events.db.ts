@@ -7,6 +7,7 @@ import {
   index,
   pgEnum,
   numeric,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { organizersTable } from "../organizers.db";
 import { enumToPgEnum } from "@/lib";
@@ -25,7 +26,7 @@ export const eventsTable = pgTable(
       .notNull()
       .references(() => organizersTable.id),
     eventName: text("event_name").notNull(),
-    eventSlug: text("event_slug").notNull(),
+    eventSlug: text("event_slug").notNull().unique(),
     eventType: eventTypes("event_type").notNull(),
     timezone: text("timezone").notNull(),
     startDate: timestamp("start_date", { withTimezone: true, mode: "date" }).notNull(),
@@ -48,7 +49,7 @@ export const eventsTable = pgTable(
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
   (table) => [
-    index("event_slug_idx").on(table.eventSlug),
+    uniqueIndex("event_slug_idx").on(table.eventSlug),
     index("event_organizer_id_idx").on(table.organizerId),
     index("event_created_at_idx").on(table.createdAt),
     index("event_is_active_idx").on(table.isActive),

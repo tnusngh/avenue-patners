@@ -6,6 +6,7 @@ import { JWT } from "@/lib/jwt";
 import logger from "@/lib/logger";
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
+import { UserService } from "../../../db/services/user.service";
 
 /**
  * Refresh token handler
@@ -27,6 +28,15 @@ export const postRefreshTokenHandler = factory.createHandlers(
       if (!session) {
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           res: c.json({ message: "Invalid refresh token" }),
+        });
+      }
+
+      // check if user is verified and active only then refresh the token
+      const user = await UserService.getById(session.userId);
+
+      if (!user || !user.isVerified) {
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          res: c.json({ message: "User is not verified or active" }),
         });
       }
 

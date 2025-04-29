@@ -1,6 +1,4 @@
 import factory from "@/lib/factory";
-import { generateSlug } from "@/lib";
-import { v4 as uuid } from "uuid";
 import { EventService } from "@/db/services/event.service";
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
@@ -8,6 +6,7 @@ import { customZValidator } from "@/middlewares/validate-request.middleware";
 import { postEventSchema } from "../event.schema";
 import logger from "@/lib/logger";
 import { authMiddleware, checkOrganizerMiddleware } from "@/middlewares";
+import { DatabaseError } from "pg";
 
 export const postEventHandler = factory.createHandlers(
   authMiddleware,
@@ -35,12 +34,10 @@ export const postEventHandler = factory.createHandlers(
         isPublic,
         eventFlyer,
         lineUps,
+        eventSlug,
       } = c.req.valid("json");
 
       const organizerId = c.var.organizerId;
-
-      // create a unique slug for the event
-      const slug = generateSlug(eventName, uuid());
 
       await EventService.create({
         eventName,
@@ -53,7 +50,7 @@ export const postEventHandler = factory.createHandlers(
         venueAddress,
         venueName,
         eventDescription,
-        eventSlug: slug,
+        eventSlug,
         country,
         currency,
         refundPolicy,
@@ -71,6 +68,14 @@ export const postEventHandler = factory.createHandlers(
     } catch (err) {
       if (err instanceof HTTPException) {
         throw err;
+      }
+
+      if (err instanceof DatabaseError) {
+        if (err.code === StatusCodes.DB_UNIQUE_VIOLATION) {
+          throw new HTTPException(StatusCodes.HTTP_409_CONFLICT, {
+            res: c.json({ message: "Event slug already exists" }),
+          });
+        }
       }
 
       logger.error("Error creating event in postEventHandler", err);

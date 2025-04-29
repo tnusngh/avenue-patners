@@ -30,6 +30,7 @@ export const postEventSchema = z.object({
   isPublic: z.boolean().default(true),
   isActive: z.boolean().default(true),
   eventFlyer: z.string({ required_error: "Event flyer is required" }),
+  eventSlug: z.string({ required_error: "Event slug is required" }),
 
   lineUps: z
     .object({
