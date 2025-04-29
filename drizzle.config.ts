@@ -6,12 +6,7 @@ export default defineConfig({
   schema: "./src/db/schema/**/*.ts",
   dialect: "postgresql",
   dbCredentials: {
-    user: process.env.POSTGRES_USER!,
-    password: process.env.POSTGRES_PASSWORD!,
-    database: process.env.POSTGRES_DB!,
-    host: process.env.POSTGRES_HOST!,
-    port: Number(process.env.POSTGRES_PORT!),
-    ssl: false,
+    url: process.env.DATABASE_URL!,
   },
   casing: "snake_case",
 });

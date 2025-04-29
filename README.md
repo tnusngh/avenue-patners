@@ -35,18 +35,8 @@ PORT=8000
 NODE_ENV=development
 
 # Database Configuration
-POSTGRES_USER=postgres
-POSTGRES_PASSWORD=your_password
-POSTGRES_HOST=localhost
-POSTGRES_PORT=5432
-POSTGRES_DB=avenue_db
+DATABASE_URL=postgresql://postgres:your_password@localhost:5432/avenue_db
 REDIS_URL=redis://localhost:6379
-
-# Optional: If you want to use a connection string instead
-# DATABASE_URL=postgresql://postgres:your_password@localhost:5432/avenue_db
-
-# JWT Configuration
-JWT_SECRET=your_jwt_secret
 ```
 
 4. Start the development server:
@@ -139,32 +129,25 @@ API documentation is available at `/api/v1/docs` when running the server.
 
 ## 🔒 Environment Variables
 
-| Variable                  | Description                  | Default     |
-| ------------------------- | ---------------------------- | ----------- |
-| PORT                      | Server port                  | 8000        |
-| POSTGRES_USER             | PostgreSQL username          | -           |
-| POSTGRES_PASSWORD         | PostgreSQL password          | -           |
-| POSTGRES_HOST             | PostgreSQL host              | localhost   |
-| POSTGRES_PORT             | PostgreSQL port              | 5432        |
-| POSTGRES_DB               | PostgreSQL database name     | -           |
-| DATABASE_URL              | PostgreSQL connection string | -           |
-| JWT_SECRET                | JWT signing secret           | -           |
-| REDIS_URL                 | Redis connection string      | -           |
-| NODE_ENV                  | Environment (dev/prod)       | development |
-| OPENPHONE_API_KEY         | OpenPhone API key            | -           |
-| OPENPHONE_FROM_NUMBER     | OpenPhone sender number      | -           |
-| OPENPHONE_USER_ID         | OpenPhone user ID            | -           |
-| ACCESS_TOKEN_PRIVATE_KEY  | ES256 private key for JWT    | -           |
-| ACCESS_TOKEN_PUBLIC_KEY   | ES256 public key for JWT     | -           |
-| REFRESH_TOKEN_PRIVATE_KEY | ES256 private key for JWT    | -           |
-| REFRESH_TOKEN_PUBLIC_KEY  | ES256 public key for JWT     | -           |
-| AWS_BUCKET_NAME           | S3 bucket name               | -           |
-| AWS_BUCKET_REGION         | S3 bucket region             | -           |
-| AWS_ACCESS_KEY_ID         | AWS access key ID            | -           |
-| AWS_SECRET_ACCESS_KEY     | AWS secret access key        | -           |
-| AWS_REGION                | AWS region                   | -           |
-| STRIPE_LIVE_SECRET_KEY    | Stripe live secret key       | -           |
-| FRONTEND_BASE_URL         | Frontend base URL            | -           |
+| Variable                  | Description               | Default     |
+| ------------------------- | ------------------------- | ----------- |
+| PORT                      | Server port               | 8000        |
+| REDIS_URL                 | Redis connection string   | -           |
+| NODE_ENV                  | Environment (dev/prod)    | development |
+| OPENPHONE_API_KEY         | OpenPhone API key         | -           |
+| OPENPHONE_FROM_NUMBER     | OpenPhone sender number   | -           |
+| OPENPHONE_USER_ID         | OpenPhone user ID         | -           |
+| ACCESS_TOKEN_PRIVATE_KEY  | ES256 private key for JWT | -           |
+| ACCESS_TOKEN_PUBLIC_KEY   | ES256 public key for JWT  | -           |
+| REFRESH_TOKEN_PRIVATE_KEY | ES256 private key for JWT | -           |
+| REFRESH_TOKEN_PUBLIC_KEY  | ES256 public key for JWT  | -           |
+| AWS_BUCKET_NAME           | S3 bucket name            | -           |
+| AWS_BUCKET_REGION         | S3 bucket region          | -           |
+| AWS_ACCESS_KEY_ID         | AWS access key ID         | -           |
+| AWS_SECRET_ACCESS_KEY     | AWS secret access key     | -           |
+| AWS_REGION                | AWS region                | -           |
+| STRIPE_LIVE_SECRET_KEY    | Stripe live secret key    | -           |
+| FRONTEND_BASE_URL         | Frontend base URL         | -           |
 
 :warning: Keys should be of ES256 algorithm (https://8gwifi.org/jwsgen.jsp)
 

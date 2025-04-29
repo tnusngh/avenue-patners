@@ -6,9 +6,7 @@ import * as schema from "./schema";
 import { createClient } from "redis";
 
 const pool = new Pool({
-  connectionString:
-    env.DATABASE_URL ||
-    `postgresql://${env.POSTGRES_USER}:${env.POSTGRES_PASSWORD}@${env.POSTGRES_HOST}:${env.POSTGRES_PORT}/${env.POSTGRES_DB}`,
+  connectionString: env.DATABASE_URL,
 });
 
 export const db = drizzle(pool, { schema });
