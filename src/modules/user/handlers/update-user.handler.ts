@@ -1,0 +1,65 @@
+import factory from "@/lib/factory";
+import { customZValidator } from "@/middlewares/validate-request.middleware";
+import { updateUserSchema } from "../user.schema";
+import { HTTPException } from "hono/http-exception";
+import StatusCodes from "@/config/status-codes";
+import { UserService } from "@/db/services/user.service";
+import logger from "@/lib/logger";
+import { authMiddleware } from "../../../middlewares";
+
+/**
+ * @description This handler is used to update the user's profile
+ *
+ * @param c - The context object
+ * @returns The updated user
+ */
+export const updateUserHandler = factory.createHandlers(
+  authMiddleware,
+  customZValidator("json", updateUserSchema),
+  async (c) => {
+    try {
+      const { firstName, lastName, email, isShowInAttendees, avatarUrl } = c.req.valid("json");
+
+      // Get user from session
+      const userId = c.get("userId");
+
+      if (!userId) {
+        throw new HTTPException(StatusCodes.HTTP_401_UNAUTHORIZED, {
+          res: c.json({ message: "You must be logged in to access this resource" }, 401),
+        });
+      }
+
+      // Check if user exists
+      const existingUser = await UserService.getById(userId);
+
+      if (!existingUser) {
+        throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
+          res: c.json({ message: "User not found" }, 404),
+        });
+      }
+
+      // Update user in database
+      const [user] = await UserService.update(userId, {
+        firstName,
+        lastName,
+        email,
+        isShowInAttendees: isShowInAttendees ?? false,
+        avatarUrl,
+        updatedAt: new Date(),
+      });
+
+      return c.json(
+        {
+          message: "User updated successfully",
+          payload: UserService.serialize(user),
+        },
+        StatusCodes.HTTP_200_OK,
+      );
+    } catch (error) {
+      logger.error("Error updating user profile", error);
+      throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
+        res: c.json({ message: "Error updating user profile" }, 500),
+      });
+    }
+  },
+);

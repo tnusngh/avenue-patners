@@ -1,0 +1,54 @@
+import factory from "@/lib/factory";
+import { customZValidator } from "@/middlewares/validate-request.middleware";
+import { postRefreshTokenSchema } from "../auth.schema";
+import { SessionService } from "@/db/services/session.service";
+import { JWT } from "@/lib/jwt";
+import logger from "@/lib/logger";
+import { HTTPException } from "hono/http-exception";
+import StatusCodes from "@/config/status-codes";
+
+/**
+ * Refresh token handler
+ *
+ * @description
+ * This handler refreshes the access token for a user
+ *
+ * @param c - The Hono context object
+ * @returns JSON response with user data and tokens or error
+ */
+export const postRefreshTokenHandler = factory.createHandlers(
+  customZValidator("json", postRefreshTokenSchema),
+  async (c) => {
+    try {
+      const { refreshToken } = c.req.valid("json");
+
+      const session = await SessionService.getByRefreshToken(refreshToken);
+
+      if (!session) {
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          res: c.json({ message: "Invalid refresh token" }),
+        });
+      }
+
+      const accessToken = JWT.signAccessToken({
+        userId: session.userId,
+        sessionId: session.id,
+      });
+
+      logger.info(`User ${session.userId} refreshed token successfully`);
+
+      return c.json({
+        message: "Refresh token refreshed successfully",
+        payload: {
+          accessToken,
+          refreshToken: session.refreshToken,
+        },
+      });
+    } catch (err) {
+      logger.error("Error in postRefreshTokenHandler", err);
+      throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
+        res: c.json({ message: "Internal server error" }),
+      });
+    }
+  },
+);

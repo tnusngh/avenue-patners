@@ -10,7 +10,7 @@ import {
   softDeleteEventService,
   updateEventService,
 } from "@/db/services/event.service";
-import ErrorCodes from "@/config/error-codes";
+import StatusCodes from "@/config/status-codes";
 
 /**
  * @description Creates a new event for an organizer
@@ -212,7 +212,7 @@ export async function updateEventHandler(c: Context) {
 
     return c.json({ message: "Event updated successfully" }, 200);
   } catch (err: any) {
-    if (err?.code === ErrorCodes.EVENT_NOT_FOUND) {
+    if (err?.code === StatusCodes.EVENT_NOT_FOUND) {
       return c.json({ message: err.message }, 404);
     }
 
@@ -235,7 +235,7 @@ export async function deleteEventHandler(c: Context) {
 
     return c.json({ message: "Event deleted successfully" }, 200);
   } catch (err: any) {
-    if (err?.code === ErrorCodes.EVENT_NOT_FOUND) {
+    if (err?.code === StatusCodes.EVENT_NOT_FOUND) {
       return c.json({ message: err.message }, 404);
     }
 

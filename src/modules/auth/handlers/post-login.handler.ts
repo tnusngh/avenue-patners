@@ -1,0 +1,68 @@
+import factory from "@/lib/factory";
+import { postLoginSchema } from "../auth.schema";
+import { UserService } from "@/db/services/user.service";
+import { env } from "@/config/env";
+import { generateOTP } from "@/lib";
+import { redis } from "@/db/connection";
+import OpenPhone from "@/lib/open-phone";
+import logger from "@/lib/logger";
+import StatusCodes from "@/config/status-codes";
+import { customZValidator } from "../../../middlewares/validate-request.middleware";
+import { HTTPException } from "hono/http-exception";
+
+/**
+ * Handle login logic
+ *
+ * 1. If user doesn't exists, it will create a new user
+ * 2. Sends OTP using open phone for verification
+ */
+export const postLoginHandler = factory.createHandlers(
+  customZValidator("json", postLoginSchema),
+  async (c) => {
+    try {
+      const { phoneNumber } = c.req.valid("json");
+
+      let user = await UserService.getByPhoneNumber(phoneNumber);
+
+      if (!user) {
+        [user] = await UserService.create(phoneNumber);
+      }
+
+      // set a default otp for development
+      const otp = env.NODE_ENV === "production" ? generateOTP(6) : "100001";
+
+      // set otp in redis
+      await redis.set(`otp:${user.id}`, otp, { EX: 60 * 5 });
+
+      // only send otp in production
+      if (env.NODE_ENV === "production") {
+        const openPhone = new OpenPhone(env.OPENPHONE_FROM_NUMBER, env.OPENPHONE_USER_ID);
+
+        await openPhone.sendTextMessage(phoneNumber, {
+          content: `Your OTP for avenue tickets is ${otp}`,
+          inboxStatus: "done",
+        });
+      }
+
+      logger.info(`OTP sent to user ${user.id}`);
+
+      return c.json(
+        {
+          message: "OTP sent to user",
+        },
+        200,
+      );
+    } catch (err: unknown) {
+      if (err instanceof Error && "code" in err && err.code === StatusCodes.OPEN_PHONE_FAILED) {
+        throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
+          res: c.json({ message: "Failed to send OTP" }),
+        });
+      }
+
+      logger.error("Error in postLoginHandler", err);
+      throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
+        res: c.json({ message: "Internal server error" }),
+      });
+    }
+  },
+);

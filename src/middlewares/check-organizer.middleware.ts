@@ -3,14 +3,14 @@ import logger from "../lib/logger";
 import { organizersTable } from "../db/schema/organizers.db";
 import { db } from "../db/connection";
 import { eq } from "drizzle-orm";
+import factory from "@/lib/factory";
+import { HTTPException } from "hono/http-exception";
+import StatusCodes from "../config/status-codes";
 
 /**
  * Check if the user is an organizer and set the organizerId in the context
- * @param c - The context object
- * @param next - The next middleware function
- * @returns The next middleware function
  */
-export async function checkOrganizerMiddleware(c: Context, next: Next) {
+export const checkOrganizerMiddleware = factory.createMiddleware(async (c: Context, next: Next) => {
   try {
     const userId = c.var.userId;
 
@@ -19,15 +19,24 @@ export async function checkOrganizerMiddleware(c: Context, next: Next) {
     });
 
     if (!organizer) {
-      return c.json({ message: "You are not an organizer" }, 403);
+      throw new HTTPException(StatusCodes.HTTP_403_FORBIDDEN, {
+        message: "You are not an organizer",
+        res: c.json({ message: "You are not an organizer" }, StatusCodes.HTTP_403_FORBIDDEN),
+      });
     }
 
     c.set("organizerId", organizer.id);
     c.set("organizer", organizer);
 
     await next();
-  } catch (err) {
-    logger.error("Error checking organizer", err);
-    return c.json({ message: "Internal Server Error" }, 500);
+  } catch (error) {
+    logger.error("Error checking organizer", error);
+    if (error instanceof HTTPException) {
+      throw error;
+    }
+    throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
+      message: "Internal Server Error",
+      res: c.json({ message: "Internal Server Error" }, StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR),
+    });
   }
-}
+});

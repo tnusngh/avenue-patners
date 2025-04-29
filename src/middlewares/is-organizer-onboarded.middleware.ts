@@ -4,33 +4,48 @@ import { organizersTable } from "../db/schema/organizers.db";
 import { db } from "../db/connection";
 import { eq } from "drizzle-orm";
 import StripeService from "@/lib/stripe";
+import factory from "@/lib/factory";
+import { HTTPException } from "hono/http-exception";
+import StatusCodes from "../config/status-codes";
 
-export async function isOrganizerOnboardedMiddleware(c: Context, next: Next) {
-  try {
-    const organizer = c.var.organizer;
+export const isOrganizerOnboardedMiddleware = factory.createMiddleware(
+  async (c: Context, next: Next) => {
+    try {
+      const organizer = c.var.organizer;
 
-    // STEP 1: Check if the organizer has a phone number or email
-    if (!organizer.organizerPhone || !organizer.organizerEmail) {
-      return c.json({ message: "Organizer phone or email is not set" }, 403);
-    }
-
-    // STEP 2: Check if the organizer is onboarded onto Stripe, if yes, set isStripeOnboarded to true else return error
-    if (!organizer.isStripeOnboarded) {
-      const stripeService = new StripeService();
-      const isOnboarded = await stripeService.isOrganizerOnboarded(organizer.stripeAccountId);
-
-      if (!isOnboarded) {
-        return c.json({ message: "Organizer is not onboarded onto Stripe" }, 403);
-      } else {
-        await db
-          .update(organizersTable)
-          .set({ isStripeOnboarded: true })
-          .where(eq(organizersTable.id, organizer.id));
+      // STEP 1: Check if the organizer has a phone number or email
+      if (!organizer.organizerPhone || !organizer.organizerEmail) {
+        throw new HTTPException(StatusCodes.HTTP_403_FORBIDDEN, {
+          res: c.json({ message: "Organizer phone or email is not set" }),
+        });
       }
+
+      // STEP 2: Check if the organizer is onboarded onto Stripe, if yes, set isStripeOnboarded to true else return error
+      if (!organizer.isStripeOnboarded) {
+        const stripeService = new StripeService();
+        const isOnboarded = await stripeService.isOrganizerOnboarded(organizer.stripeAccountId);
+
+        if (!isOnboarded) {
+          throw new HTTPException(StatusCodes.HTTP_403_FORBIDDEN, {
+            res: c.json({ message: "Organizer is not onboarded onto Stripe" }),
+          });
+        } else {
+          await db
+            .update(organizersTable)
+            .set({ isStripeOnboarded: true })
+            .where(eq(organizersTable.id, organizer.id));
+        }
+      }
+      await next();
+    } catch (error) {
+      logger.error("Error checking organizer", error);
+      if (error instanceof HTTPException) {
+        throw error;
+      }
+
+      throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
+        res: c.json({ message: "Internal Server Error" }),
+      });
     }
-    await next();
-  } catch (err) {
-    logger.error("Error checking organizer", err);
-    return c.json({ message: "Internal Server Error" }, 500);
-  }
-}
+  },
+);

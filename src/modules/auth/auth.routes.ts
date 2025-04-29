@@ -1,20 +1,13 @@
 import { Hono } from "hono";
-import { postLoginSchema, postRefreshTokenSchema, postVerifyOtpSchema } from "./auth.schema";
-import { postLoginHandler, postRefreshTokenHandler, postVerifyOtpHandler } from "./auth.controller";
-import { validateRequestMiddleware } from "@/middlewares";
-
+import { postRefreshTokenHandler } from "./handlers/post-refresh-token.handler";
+import { postLoginHandler } from "./handlers/post-login.handler";
+import { postVerifyOtpHandler } from "./handlers/post-verify-otp.handler";
+import { getLoggedInUserHandler } from "./handlers/get-logged-in-user.handler";
 const authRouter = new Hono();
 
-authRouter.post("/login", validateRequestMiddleware(postLoginSchema), postLoginHandler);
-authRouter.post(
-  "/verify-otp",
-  validateRequestMiddleware(postVerifyOtpSchema),
-  postVerifyOtpHandler,
-);
-authRouter.post(
-  "/refresh-token",
-  validateRequestMiddleware(postRefreshTokenSchema),
-  postRefreshTokenHandler,
-);
+authRouter.post("/login", ...postLoginHandler);
+authRouter.post("/verify-otp", ...postVerifyOtpHandler);
+authRouter.post("/refresh-token", ...postRefreshTokenHandler);
+authRouter.get("/me", ...getLoggedInUserHandler);
 
 export default authRouter;

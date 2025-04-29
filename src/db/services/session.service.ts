@@ -2,156 +2,155 @@ import { eq } from "drizzle-orm";
 import { db, redis } from "../connection";
 import { sessionTable } from "../schema/sessions.db";
 import logger from "@/lib/logger";
-import { signRefreshToken } from "@/lib/jwt";
+import { JWT } from "@/lib/jwt";
 
-/**
- * Create a new session
- * @param userId - The ID of the user
- * @param metadata - The metadata of the session
- * @returns The session object
- */
-export async function createSessionService(
-  userId: string,
-  metadata: { userAgent?: string; ip?: string },
-) {
-  try {
-    // Delete previous session from Redis if exists and save only current session
-    const previousSession = await redis.get(`session:${userId}`);
-    if (previousSession) {
-      await redis.del(`session:${userId}`);
-      logger.info(`Previous session deleted from Redis for user ${userId}`);
+export namespace SessionService {
+  /**
+   * Create a new session
+   * @param userId - The ID of the user
+   * @param metadata - The metadata of the session
+   * @returns The session object
+   */
+  export async function create(userId: string, metadata: { userAgent?: string; ip?: string }) {
+    try {
+      // Delete previous session from Redis if exists and save only current session
+      const previousSession = await redis.get(`session:${userId}`);
+      if (previousSession) {
+        await redis.del(`session:${userId}`);
+        logger.info(`Previous session deleted from Redis for user ${userId}`);
+      }
+
+      const [session] = await db
+        .insert(sessionTable)
+        .values({
+          userId,
+          refreshToken: JWT.signRefreshToken({ userId, sessionId: "" }), // We'll update this after getting the session ID
+          metadata: {
+            userAgent: metadata.userAgent || null,
+            ip: metadata.ip || null,
+          },
+          expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // 30 days to match JWT expiry
+        })
+        .returning();
+
+      // Update the refresh token with the actual session ID
+      const refreshToken = JWT.signRefreshToken({ userId, sessionId: session.id });
+      await db.update(sessionTable).set({ refreshToken }).where(eq(sessionTable.id, session.id));
+
+      // Store the current session in Redis
+      await redis.set(`session:${userId}`, JSON.stringify(session), {
+        EX: 6 * 60 * 60, // 6 hours in seconds
+      });
+
+      logger.info(`Session created for user ${userId}`);
+      return { ...session, refreshToken };
+    } catch (error) {
+      logger.error("Error creating session:", error);
+      throw error;
     }
-
-    const [session] = await db
-      .insert(sessionTable)
-      .values({
-        userId,
-        refreshToken: signRefreshToken({ userId, sessionId: "" }), // We'll update this after getting the session ID
-        metadata: {
-          userAgent: metadata.userAgent || null,
-          ip: metadata.ip || null,
-        },
-        expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // 30 days to match JWT expiry
-      })
-      .returning();
-
-    // Update the refresh token with the actual session ID
-    const refreshToken = signRefreshToken({ userId, sessionId: session.id });
-    await db.update(sessionTable).set({ refreshToken }).where(eq(sessionTable.id, session.id));
-
-    // Store the current session in Redis
-    await redis.set(`session:${userId}`, JSON.stringify(session), {
-      EX: 6 * 60 * 60, // 6 hours in seconds
-    });
-
-    logger.info(`Session created for user ${userId}`);
-    return { ...session, refreshToken };
-  } catch (error) {
-    logger.error("Error creating session:", error);
-    throw error;
   }
-}
 
-/**
- * Get a session by its refresh token
- * @param refreshToken - The refresh token of the session
- * @returns The session object
- */
-export async function findSessionByRefreshTokenService(refreshToken: string) {
-  try {
-    const session = await db.query.sessionTable.findFirst({
-      where: eq(sessionTable.refreshToken, refreshToken),
-    });
+  /**
+   * Get a session by its refresh token
+   * @param refreshToken - The refresh token of the session
+   * @returns The session object
+   */
+  export async function getByRefreshToken(refreshToken: string) {
+    try {
+      const session = await db.query.sessionTable.findFirst({
+        where: eq(sessionTable.refreshToken, refreshToken),
+      });
 
-    if (!session) {
-      return null;
+      if (!session) {
+        return null;
+      }
+
+      // Check if session is expired
+      if (session.expiresAt < new Date()) {
+        // Only remove from Redis if it's the current session
+        const currentSession = await redis.get(`session:${session.userId}`);
+        if (currentSession && JSON.parse(currentSession).id === session.id) {
+          await redis.del(`session:${session.userId}`);
+        }
+        return null;
+      }
+
+      return session;
+    } catch (error) {
+      logger.error("Error getting session:", error);
+      throw error;
     }
+  }
 
-    // Check if session is expired
-    if (session.expiresAt < new Date()) {
+  /**
+   * Delete a session by its ID
+   * @param sessionId - The ID of the session to delete
+   */
+  export async function deleteSession(sessionId: string) {
+    try {
+      const session = await db.query.sessionTable.findFirst({
+        where: eq(sessionTable.id, sessionId),
+      });
+
+      if (!session) {
+        return;
+      }
+
       // Only remove from Redis if it's the current session
       const currentSession = await redis.get(`session:${session.userId}`);
-      if (currentSession && JSON.parse(currentSession).id === session.id) {
+      if (currentSession && JSON.parse(currentSession).id === sessionId) {
         await redis.del(`session:${session.userId}`);
       }
-      return null;
-    }
 
-    return session;
-  } catch (error) {
-    logger.error("Error getting session:", error);
-    throw error;
+      logger.info(`Session ${sessionId} removed from Redis cache`);
+    } catch (error) {
+      logger.error("Error deleting session from cache:", error);
+      throw error;
+    }
   }
-}
 
-/**
- * Delete a session by its ID
- * @param sessionId - The ID of the session to delete
- */
-export async function deleteSessionService(sessionId: string) {
-  try {
-    const session = await db.query.sessionTable.findFirst({
-      where: eq(sessionTable.id, sessionId),
-    });
-
-    if (!session) {
-      return;
-    }
-
-    // Only remove from Redis if it's the current session
-    const currentSession = await redis.get(`session:${session.userId}`);
-    if (currentSession && JSON.parse(currentSession).id === sessionId) {
-      await redis.del(`session:${session.userId}`);
-    }
-
-    logger.info(`Session ${sessionId} removed from Redis cache`);
-  } catch (error) {
-    logger.error("Error deleting session from cache:", error);
-    throw error;
-  }
-}
-
-/**
- * Find a session by userId with Redis-first caching strategy
- * @param userId - The ID of the user
- * @returns The session object or null if not found
- */
-export async function findSessionByUserIdService(userId: string) {
-  try {
-    // First check Redis
-    const redisSession = await redis.get(`session:${userId}`);
-    if (redisSession) {
-      const session = JSON.parse(redisSession);
-      // Verify session is not expired
-      if (new Date(session.expiresAt) > new Date()) {
-        return session;
+  /**
+   * Find a session by userId with Redis-first caching strategy
+   * @param userId - The ID of the user
+   * @returns The session object or null if not found
+   */
+  export async function getByUserId(userId: string) {
+    try {
+      // First check Redis
+      const redisSession = await redis.get(`session:${userId}`);
+      if (redisSession) {
+        const session = JSON.parse(redisSession);
+        // Verify session is not expired
+        if (new Date(session.expiresAt) > new Date()) {
+          return session;
+        }
+        // If expired, delete from Redis
+        await redis.del(`session:${userId}`);
       }
-      // If expired, delete from Redis
-      await redis.del(`session:${userId}`);
+
+      // If not in Redis or expired, check database
+      const session = await db.query.sessionTable.findFirst({
+        where: eq(sessionTable.userId, userId),
+      });
+
+      if (!session) {
+        return null;
+      }
+
+      // Check if session is expired
+      if (session.expiresAt < new Date()) {
+        return null;
+      }
+
+      // Cache the valid session in Redis
+      await redis.set(`session:${userId}`, JSON.stringify(session), {
+        EX: 6 * 60 * 60, // 6 hours in seconds
+      });
+
+      return session;
+    } catch (error) {
+      logger.error("Error finding session by userId:", error);
+      throw error;
     }
-
-    // If not in Redis or expired, check database
-    const session = await db.query.sessionTable.findFirst({
-      where: eq(sessionTable.userId, userId),
-    });
-
-    if (!session) {
-      return null;
-    }
-
-    // Check if session is expired
-    if (session.expiresAt < new Date()) {
-      return null;
-    }
-
-    // Cache the valid session in Redis
-    await redis.set(`session:${userId}`, JSON.stringify(session), {
-      EX: 6 * 60 * 60, // 6 hours in seconds
-    });
-
-    return session;
-  } catch (error) {
-    logger.error("Error finding session by userId:", error);
-    throw error;
   }
 }

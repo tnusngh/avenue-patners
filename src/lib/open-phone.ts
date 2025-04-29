@@ -1,7 +1,7 @@
 import axios from "axios";
 import { env } from "@/config/env";
 import logger from "./logger";
-import ErrorCodes from "../config/error-codes";
+import StatusCodes from "../config/status-codes";
 
 /**
  * @description OpenPhone class is used to interact with the OpenPhone API
@@ -57,7 +57,7 @@ class OpenPhone {
     } catch (err: unknown) {
       logger.error("error sending text message using open phone", err);
       return Promise.reject({
-        code: ErrorCodes.OPEN_PHONE_FAILED,
+        code: StatusCodes.OPEN_PHONE_FAILED,
         message: err instanceof Error ? err.message : String(err),
       });
     }

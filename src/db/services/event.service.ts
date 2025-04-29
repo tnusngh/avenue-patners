@@ -12,7 +12,7 @@ import {
 } from "../schema/event/events.db";
 import { type Organizer, organizersTable } from "../schema/organizers.db";
 import { and, desc, eq, isNull, like } from "drizzle-orm";
-import ErrorCodes from "@/config/error-codes";
+import StatusCodes from "@/config/status-codes";
 
 type CreateEventServicePayload = NewEvent & { lineUps?: Omit<NewEventLineUp, "eventId">[] };
 
@@ -269,7 +269,7 @@ export async function updateEventService(slug: string, event: UpdateEventService
 
     if (!updatedEvent) {
       return Promise.reject({
-        code: ErrorCodes.EVENT_NOT_FOUND,
+        code: StatusCodes.EVENT_NOT_FOUND,
         message: "Event not found",
       });
     }
@@ -299,7 +299,7 @@ export async function softDeleteEventService(slug: string) {
 
     if (!deletedEvent.length) {
       return Promise.reject({
-        code: ErrorCodes.EVENT_NOT_FOUND,
+        code: StatusCodes.EVENT_NOT_FOUND,
         message: "Event not found",
       });
     }
