@@ -54,3 +54,15 @@ export async function postOnboardingHandler(c: Context) {
     return c.json({ message: "Internal server error" }, 500);
   }
 }
+
+export async function postVerifyOnboardingHandler(c: Context) {
+  try {
+    return c.json(
+      { message: "Organizer verified successfully", payload: { data: c.req.json() } },
+      200,
+    );
+  } catch (err) {
+    logger.error("Error verifying connected account: ", err);
+    return c.json({ message: "Internal server error" }, 500);
+  }
+}

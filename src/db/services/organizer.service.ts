@@ -16,10 +16,10 @@ export function serializeOrganizerService(organizer: Organizer) {}
  * Check if an organizer with the same name or email already exists
  * @param organizerName - The name of the organizer
  * @param organizerEmail - The email of the organizer
- * @returns The organizer object
+ * @returns The organizer object if found, otherwise null
  */
-export function doesOrganizerExistService(organizerName: string, organizerEmail: string) {
-  return db
+export async function doesOrganizerExistService(organizerName: string, organizerEmail: string) {
+  const organizer = await db
     .select()
     .from(organizersTable)
     .where(
@@ -27,7 +27,10 @@ export function doesOrganizerExistService(organizerName: string, organizerEmail:
         eq(organizersTable.organizerName, organizerName),
         eq(organizersTable.organizerEmail, organizerEmail),
       ),
-    );
+    )
+    .limit(1); // Ensure only one record is fetched
+
+  return organizer.length > 0 ? organizer[0] : null;
 }
 
 /**
