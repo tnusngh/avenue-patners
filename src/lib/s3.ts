@@ -1,42 +1,54 @@
-import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
+import { S3Client, PutObjectCommand, PutObjectCommandInput } from "@aws-sdk/client-s3";
 import { env } from "../config/env";
 import logger from "./logger";
 
-/**
- * @description
- * S3 class for uploading files to S3
- */
 class S3 {
-  private s3 = new S3Client({
-    region: env.AWS_BUCKET_REGION,
-    credentials: {
-      accessKeyId: env.AWS_ACCESS_KEY_ID,
-      secretAccessKey: env.AWS_SECRET_ACCESS_KEY,
-    },
-  });
+  private readonly client: S3Client;
+  private readonly bucket: string;
+  private readonly bucketRegion: string;
 
   /**
-   * Uploads a file to S3
+   * @param bucketName — the S3 bucket you want to use for uploads
+   * @throws Error if bucketName is falsy or an empty string
+   */
+  constructor(bucketName: string) {
+    if (!bucketName || bucketName.trim() === "") {
+      throw new Error("The S3 bucket name must be provided when initializing S3");
+    }
+    this.bucketRegion = "eu-north-1";
+    this.bucket = bucketName;
+    this.client = new S3Client({
+      region: this.bucketRegion,
+      credentials: {
+        accessKeyId: env.AWS_ACCESS_KEY_ID,
+        secretAccessKey: env.AWS_SECRET_ACCESS_KEY,
+      },
+    });
+  }
+
+  /**
+   * Uploads a file to the pre-configured bucket
    *
-   * @param file - The file to upload
-   * @returns The response from S3
+   * @param file — the browser File (or Node.js Buffer/File) to upload
    */
   async uploadFile(file: File) {
+    const arrayBuffer = await file.arrayBuffer();
+    const buffer = Buffer.from(arrayBuffer);
+
+    const params: PutObjectCommandInput = {
+      Bucket: this.bucket,
+      Key: `${file.name}-${Math.floor(Math.random() * 1e6)}-${Date.now()}`,
+      Body: buffer,
+      ContentType: file.type,
+    };
+
     try {
-      const arrayBuffer = await file.arrayBuffer();
-      const buffer = Buffer.from(arrayBuffer);
+      const command = new PutObjectCommand(params);
+      const response = await this.client.send(command);
 
-      const command = new PutObjectCommand({
-        Bucket: env.AWS_BUCKET_NAME,
-        Key: file.name + "-" + Math.random() * 1000000 + "-" + Date.now(),
-        Body: buffer,
-        ContentType: file.type,
-      });
+      logger.info(`File uploaded to S3: s3://${this.bucket}/${params.Key}`, response);
 
-      const response = await this.s3.send(command);
-      logger.info(`File uploaded to S3`, response);
-
-      const fileUrl = `https://${env.AWS_BUCKET_NAME}.s3.${env.AWS_BUCKET_REGION}.amazonaws.com/${command.input.Key}`;
+      const fileUrl = `https://${this.bucket}.s3.${this.bucketRegion}.amazonaws.com/${params.Key}`;
       return { response, fileUrl };
     } catch (error) {
       logger.error("Error uploading file to S3", error);

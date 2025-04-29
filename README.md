@@ -129,25 +129,23 @@ API documentation is available at `/api/v1/docs` when running the server.
 
 ## 🔒 Environment Variables
 
-| Variable                  | Description               | Default     |
-| ------------------------- | ------------------------- | ----------- |
-| PORT                      | Server port               | 8000        |
-| REDIS_URL                 | Redis connection string   | -           |
-| NODE_ENV                  | Environment (dev/prod)    | development |
-| OPENPHONE_API_KEY         | OpenPhone API key         | -           |
-| OPENPHONE_FROM_NUMBER     | OpenPhone sender number   | -           |
-| OPENPHONE_USER_ID         | OpenPhone user ID         | -           |
-| ACCESS_TOKEN_PRIVATE_KEY  | ES256 private key for JWT | -           |
-| ACCESS_TOKEN_PUBLIC_KEY   | ES256 public key for JWT  | -           |
-| REFRESH_TOKEN_PRIVATE_KEY | ES256 private key for JWT | -           |
-| REFRESH_TOKEN_PUBLIC_KEY  | ES256 public key for JWT  | -           |
-| AWS_BUCKET_NAME           | S3 bucket name            | -           |
-| AWS_BUCKET_REGION         | S3 bucket region          | -           |
-| AWS_ACCESS_KEY_ID         | AWS access key ID         | -           |
-| AWS_SECRET_ACCESS_KEY     | AWS secret access key     | -           |
-| AWS_REGION                | AWS region                | -           |
-| STRIPE_LIVE_SECRET_KEY    | Stripe live secret key    | -           |
-| FRONTEND_BASE_URL         | Frontend base URL         | -           |
+| Variable                  | Description                | Default     |
+| ------------------------- | -------------------------- | ----------- |
+| PORT                      | Server port                | 8000        |
+| NODE_ENV                  | Environment (dev/prod)     | development |
+| REDIS_URL                 | Redis connection string    | -           |
+| DATABASE_URL              | Database connection string | -           |
+| OPENPHONE_API_KEY         | OpenPhone API key          | -           |
+| OPENPHONE_FROM_NUMBER     | OpenPhone sender number    | -           |
+| OPENPHONE_USER_ID         | OpenPhone user ID          | -           |
+| ACCESS_TOKEN_PRIVATE_KEY  | ES256 private key for JWT  | -           |
+| ACCESS_TOKEN_PUBLIC_KEY   | ES256 public key for JWT   | -           |
+| REFRESH_TOKEN_PRIVATE_KEY | ES256 private key for JWT  | -           |
+| REFRESH_TOKEN_PUBLIC_KEY  | ES256 public key for JWT   | -           |
+| AWS_ACCESS_KEY_ID         | AWS access key ID          | -           |
+| AWS_SECRET_ACCESS_KEY     | AWS secret access key      | -           |
+| STRIPE_LIVE_SECRET_KEY    | Stripe live secret key     | -           |
+| FRONTEND_BASE_URL         | Frontend base URL          | -           |
 
 :warning: Keys should be of ES256 algorithm (https://8gwifi.org/jwsgen.jsp)
 
