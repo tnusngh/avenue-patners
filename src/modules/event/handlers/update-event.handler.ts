@@ -1,0 +1,87 @@
+import factory from "@/lib/factory";
+import logger from "@/lib/logger";
+import { HTTPException } from "hono/http-exception";
+import StatusCodes from "@/config/status-codes";
+import { customZValidator } from "@/middlewares/validate-request.middleware";
+import { updateEventSchema } from "../event.schema";
+import { authMiddleware, checkOrganizerMiddleware } from "@/middlewares";
+import { EventService } from "@/db/services/event.service";
+export const updateEventHandler = factory.createHandlers(
+  authMiddleware,
+  checkOrganizerMiddleware,
+  customZValidator("json", updateEventSchema),
+  async (c) => {
+    try {
+      const slug = c.req.param("slug");
+      if (!slug) {
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          res: c.json({ message: "Slug is required" }),
+        });
+      }
+
+      const {
+        eventName,
+        eventType,
+        timezone,
+        startDate,
+        endDate,
+        category,
+        country,
+        currency,
+        eventDescription,
+        isActive,
+        isLive,
+        isPublic,
+        isShowAttendee,
+        openTime,
+        refundPolicy,
+        venueAddress,
+        venueName,
+        eventFlyer,
+        eventSlug,
+        lineUps,
+      } = c.req.valid("json");
+
+      await EventService.update(slug, {
+        eventName,
+        eventType,
+        timezone,
+        startDate: startDate ? new Date(startDate) : undefined,
+        endDate: endDate ? new Date(endDate) : undefined,
+        category,
+        country,
+        currency,
+        eventDescription,
+        isLive: Boolean(isLive),
+        isActive: Boolean(isActive),
+        isShowAttendee: Boolean(isShowAttendee),
+        isPublic: Boolean(isPublic),
+        openTime,
+        refundPolicy,
+        eventSlug,
+        venueAddress,
+        venueName,
+        eventFlyer,
+        lineUps,
+        updatedAt: new Date(),
+      });
+
+      return c.json({ message: "Event updated successfully" }, StatusCodes.HTTP_200_OK);
+    } catch (err: any) {
+      if (err instanceof HTTPException) {
+        throw err;
+      }
+
+      if (err?.code === StatusCodes.EVENT_NOT_FOUND) {
+        throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
+          res: c.json({ message: err.message }),
+        });
+      }
+
+      logger.error("Error updating event in updateEventHandler", err);
+      throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
+        res: c.json({ message: "Internal Server Error" }),
+      });
+    }
+  },
+);

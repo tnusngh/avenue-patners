@@ -15,300 +15,299 @@ import { and, desc, eq, isNull, like } from "drizzle-orm";
 import StatusCodes from "@/config/status-codes";
 
 type CreateEventServicePayload = NewEvent & { lineUps?: Omit<NewEventLineUp, "eventId">[] };
-
-/**
- * @description Creates a new event
- *
- * @param event - The event to create
- * @returns The created event
- */
-export async function createEventService(event: CreateEventServicePayload) {
-  try {
-    // create event using transaction
-    // const createdEvent = await db.insert(eventsTable).values(event).returning();
-    const createdEvent = await db.transaction(async (tx) => {
-      const [newEvent] = await tx.insert(eventsTable).values(event).returning();
-      if (event.lineUps) {
-        await tx
-          .insert(eventsLineUpTable)
-          .values(event.lineUps.map((lineUp) => ({ ...lineUp, eventId: newEvent.id })));
-      }
-      return newEvent;
-    });
-
-    logger.info(`Event created: ${createdEvent.id}`);
-
-    return createdEvent;
-  } catch (error) {
-    logger.error("Error creating event:", error);
-    throw error;
-  }
-}
-
-/**
- * @description Get all events
- *
- * @param options - The options for the query
- * @returns The events
- */
-export async function getAllEventsService(
-  options: {
-    /**
-     * @description Whether to only return public events
-     */
-    publicOnly?: boolean;
-    /**
-     * @description Whether to only return active events
-     */
-    activeOnly?: boolean;
-    /**
-     * @description Whether to serialize the events
-     */
-    serialize?: boolean;
-    /**
-     * @description Whether to include the organizer in the events
-     */
-    withOrganizer?: boolean;
-    /**
-     * @description The page number
-     */
-    page?: number;
-    /**
-     * @description The limit
-     */
-    limit?: number;
-    /**
-     * @description The search query
-     */
-    searchQuery?: string;
-  } = { publicOnly: false, activeOnly: false, serialize: false, withOrganizer: false },
-) {
-  try {
-    const events = await db.query.eventsTable.findMany({
-      with: {
-        organizer: options.withOrganizer ? true : undefined,
-      },
-      where: and(
-        options.publicOnly ? eq(eventsTable.isPublic, true) : undefined,
-        options.activeOnly ? eq(eventsTable.isActive, true) : undefined,
-        options.searchQuery ? like(eventsTable.eventName, `%${options.searchQuery}%`) : undefined,
-        isNull(eventsTable.deletedAt), // ensure event is not deleted
-      ),
-      // Sort events by creation date in descending order (newest first)
-      orderBy: [desc(eventsTable.createdAt)],
-
-      // Calculate offset for pagination:
-      // If page is undefined, defaults to 1
-      // If limit is undefined, defaults to 10
-      // Example: page 2 with limit 10 = offset of 20 (skips first 20 records)
-      offset: (options.page ?? 1) * (options.limit ?? 10),
-
-      // Limit number of records returned per page
-      // Defaults to 10 if limit is undefined
-      limit: options.limit ?? 10,
-      columns: options.serialize
-        ? {
-            category: true,
-            country: true,
-            createdAt: true,
-            currency: true,
-            endDate: true,
-            startDate: true,
-            eventDescription: true,
-            eventName: true,
-            eventSlug: true,
-            eventType: true,
-            isLive: true,
-          }
-        : undefined,
-    });
-    // Calculate total number of pages
-    const totalPages = Math.ceil(events.length / (options.limit ?? 10));
-
-    return {
-      events,
-      totalPages,
-    };
-  } catch (error) {
-    logger.error("Error fetching all events:", error);
-    throw error;
-  }
-}
-
+type UpdateEventServicePayload = UpdateEvent & { lineUps?: UpdateEventLineUp[] };
 type EventWithRelations = Event & {
   organizer?: Organizer;
   lineUps?: EventLineUp[];
 };
 
-/**
- * @description Get an event by slug
- *
- * @param slug - The slug of the event
- * @param options - The options for the query
- * @returns The event
- */
-export async function getEventBySlugService(
-  slug: string,
-  options: {
-    serialize?: boolean;
-    withOrganizer?: boolean;
-    withLineUps?: boolean;
-  } = {
-    serialize: false,
-    withOrganizer: false,
-    withLineUps: true,
-  },
-) {
-  try {
-    // First get the event
-    const [event] = await db
-      .select()
-      .from(eventsTable)
-      .where(and(eq(eventsTable.eventSlug, slug), isNull(eventsTable.deletedAt)));
+export namespace EventService {
+  /**
+   * @description Creates a new event
+   *
+   * @param event - The event to create
+   * @returns The created event
+   */
+  export async function create(event: CreateEventServicePayload) {
+    try {
+      // create event using transaction
+      const createdEvent = await db.transaction(async (tx) => {
+        const [newEvent] = await tx.insert(eventsTable).values(event).returning();
+        if (event.lineUps) {
+          await tx
+            .insert(eventsLineUpTable)
+            .values(event.lineUps.map((lineUp) => ({ ...lineUp, eventId: newEvent.id })));
+        }
+        return newEvent;
+      });
 
-    if (!event) {
-      return null;
+      logger.info(`Event created: ${createdEvent.id}`);
+
+      return createdEvent;
+    } catch (error) {
+      logger.error("Error creating event:", error);
+      throw error;
     }
+  }
 
-    const eventWithRelations: EventWithRelations = { ...event };
+  /**
+   * @description Get all events
+   *
+   * @param options - The options for the query
+   * @returns The events
+   */
+  export async function getAll(
+    options: {
+      /**
+       * @description Whether to only return public events
+       */
+      publicOnly?: boolean;
+      /**
+       * @description Whether to only return active events
+       */
+      activeOnly?: boolean;
+      /**
+       * @description Whether to serialize the events
+       */
+      serialize?: boolean;
+      /**
+       * @description Whether to include the organizer in the events
+       */
+      withOrganizer?: boolean;
+      /**
+       * @description The page number
+       */
+      page?: number;
+      /**
+       * @description The limit
+       */
+      limit?: number;
+      /**
+       * @description The search query
+       */
+      searchQuery?: string;
+    } = { publicOnly: false, activeOnly: false, serialize: false, withOrganizer: false },
+  ) {
+    try {
+      const events = await db.query.eventsTable.findMany({
+        with: {
+          organizer: options.withOrganizer ? true : undefined,
+        },
+        where: and(
+          options.publicOnly ? eq(eventsTable.isPublic, true) : undefined,
+          options.activeOnly ? eq(eventsTable.isActive, true) : undefined,
+          options.searchQuery ? like(eventsTable.eventName, `%${options.searchQuery}%`) : undefined,
+          isNull(eventsTable.deletedAt), // ensure event is not deleted
+        ),
+        // Sort events by creation date in descending order (newest first)
+        orderBy: [desc(eventsTable.createdAt)],
 
-    // If we need organizer, fetch it
-    if (options.withOrganizer) {
-      const [organizer] = await db
-        .select()
-        .from(organizersTable)
-        .where(eq(organizersTable.id, event.organizerId));
-      eventWithRelations.organizer = organizer;
-    }
+        // Calculate offset for pagination:
+        // If page is undefined, defaults to 1
+        // If limit is undefined, defaults to 10
+        // Example: page 2 with limit 10 = offset of 20 (skips first 20 records)
+        offset: (options.page ?? 1) * (options.limit ?? 10),
 
-    // If we need lineups, fetch them
-    if (options.withLineUps) {
-      const lineUps = await db
-        .select()
-        .from(eventsLineUpTable)
-        .where(eq(eventsLineUpTable.eventId, event.id));
-      eventWithRelations.lineUps = lineUps;
-    }
-
-    // If we need to serialize, only return specific fields
-    if (options.serialize) {
-      return {
-        category: eventWithRelations.category,
-        country: eventWithRelations.country,
-        createdAt: eventWithRelations.createdAt,
-        currency: eventWithRelations.currency,
-        endDate: eventWithRelations.endDate,
-        startDate: eventWithRelations.startDate,
-        eventDescription: eventWithRelations.eventDescription,
-        eventName: eventWithRelations.eventName,
-        eventSlug: eventWithRelations.eventSlug,
-        eventType: eventWithRelations.eventType,
-        isLive: eventWithRelations.isLive,
-        organizer: eventWithRelations.organizer
+        // Limit number of records returned per page
+        // Defaults to 10 if limit is undefined
+        limit: options.limit ?? 10,
+        columns: options.serialize
           ? {
-              organizerName: eventWithRelations.organizer.organizerName,
-              organizerProfileImage: eventWithRelations.organizer.organizerProfileImage,
-              organizerSlug: eventWithRelations.organizer.organizerSlug,
-              organizerBio: eventWithRelations.organizer.organizerBio,
-              organizerCoverImage: eventWithRelations.organizer.organizerCoverImage,
-              organizerWebsite: eventWithRelations.organizer.organizerWebsite,
+              category: true,
+              country: true,
+              createdAt: true,
+              currency: true,
+              endDate: true,
+              startDate: true,
+              eventDescription: true,
+              eventName: true,
+              eventSlug: true,
+              eventType: true,
+              isLive: true,
             }
           : undefined,
-        lineUps: eventWithRelations.lineUps
-          ? eventWithRelations.lineUps.map((lineUp) => ({
-              artistName: lineUp.artistName,
-              artistSocial: lineUp.artistSocial,
-              artistFlyer: lineUp.artistFlyer,
-              performanceOrder: lineUp.performanceOrder,
-            }))
-          : undefined,
+      });
+      // Calculate total number of pages
+      const totalPages = Math.ceil(events.length / (options.limit ?? 10));
+
+      return {
+        events,
+        totalPages,
       };
+    } catch (error) {
+      logger.error("Error fetching all events:", error);
+      throw error;
     }
-
-    return eventWithRelations;
-  } catch (error) {
-    logger.error("Error finding event by slug:", error);
-    throw error;
   }
-}
 
-type UpdateEventServicePayload = UpdateEvent & { lineUps?: UpdateEventLineUp[] };
+  /**
+   * @description Get an event by slug
+   *
+   * @param slug - The slug of the event
+   * @param options - The options for the query
+   * @returns The event
+   */
+  export async function getBySlug(
+    slug: string,
+    options: {
+      serialize?: boolean;
+      withOrganizer?: boolean;
+      withLineUps?: boolean;
+    } = {
+      serialize: false,
+      withOrganizer: false,
+      withLineUps: true,
+    },
+  ) {
+    try {
+      // First get the event
+      const [event] = await db
+        .select()
+        .from(eventsTable)
+        .where(and(eq(eventsTable.eventSlug, slug), isNull(eventsTable.deletedAt)));
 
-/**
- * @description Update an event
- *
- * @param slug - The slug of the event
- * @param event - The event to update
- * @returns The updated event
- */
-export async function updateEventService(slug: string, event: UpdateEventServicePayload) {
-  try {
-    const updatedEvent = await db.transaction(async (tx) => {
-      const [updatedEvent] = await tx
-        .update(eventsTable)
-        .set(event)
-        .where(eq(eventsTable.eventSlug, slug))
-        .returning();
-
-      // delete existing line ups and create new ones
-      if (event.lineUps) {
-        await tx.delete(eventsLineUpTable).where(eq(eventsLineUpTable.eventId, updatedEvent.id));
-        await tx.insert(eventsLineUpTable).values(
-          event.lineUps.map((lineUp) => ({
-            eventId: updatedEvent.id,
-            artistName: lineUp.artistName ?? "",
-            artistSocial: lineUp.artistSocial ?? "",
-            artistFlyer: lineUp.artistFlyer ?? "",
-            performanceOrder: lineUp.performanceOrder ?? 0,
-          })),
-        );
+      if (!event) {
+        return null;
       }
 
-      return updatedEvent;
-    });
+      const eventWithRelations: EventWithRelations = { ...event };
 
-    if (!updatedEvent) {
-      return Promise.reject({
-        code: StatusCodes.EVENT_NOT_FOUND,
-        message: "Event not found",
-      });
+      // If we need organizer, fetch it
+      if (options.withOrganizer) {
+        const [organizer] = await db
+          .select()
+          .from(organizersTable)
+          .where(eq(organizersTable.id, event.organizerId));
+        eventWithRelations.organizer = organizer;
+      }
+
+      // If we need lineups, fetch them
+      if (options.withLineUps) {
+        const lineUps = await db
+          .select()
+          .from(eventsLineUpTable)
+          .where(eq(eventsLineUpTable.eventId, event.id));
+        eventWithRelations.lineUps = lineUps;
+      }
+
+      // If we need to serialize, only return specific fields
+      if (options.serialize) {
+        return {
+          category: eventWithRelations.category,
+          country: eventWithRelations.country,
+          createdAt: eventWithRelations.createdAt,
+          currency: eventWithRelations.currency,
+          endDate: eventWithRelations.endDate,
+          startDate: eventWithRelations.startDate,
+          eventDescription: eventWithRelations.eventDescription,
+          eventName: eventWithRelations.eventName,
+          eventSlug: eventWithRelations.eventSlug,
+          eventType: eventWithRelations.eventType,
+          isLive: eventWithRelations.isLive,
+          organizer: eventWithRelations.organizer
+            ? {
+                organizerName: eventWithRelations.organizer.organizerName,
+                organizerProfileImage: eventWithRelations.organizer.organizerProfileImage,
+                organizerSlug: eventWithRelations.organizer.organizerSlug,
+                organizerBio: eventWithRelations.organizer.organizerBio,
+                organizerCoverImage: eventWithRelations.organizer.organizerCoverImage,
+                organizerWebsite: eventWithRelations.organizer.organizerWebsite,
+              }
+            : undefined,
+          lineUps: eventWithRelations.lineUps
+            ? eventWithRelations.lineUps.map((lineUp) => ({
+                artistName: lineUp.artistName,
+                artistSocial: lineUp.artistSocial,
+                artistFlyer: lineUp.artistFlyer,
+                performanceOrder: lineUp.performanceOrder,
+              }))
+            : undefined,
+        };
+      }
+
+      return eventWithRelations;
+    } catch (error) {
+      logger.error("Error finding event by slug:", error);
+      throw error;
     }
-
-    logger.info(`Event updated: ${updatedEvent.id}`);
-
-    return updatedEvent;
-  } catch (error) {
-    logger.error("Error updating event:", error);
-    throw error;
   }
-}
 
-/**
- * @description Soft delete an event
- *
- * @param slug - The slug of the event
- * @returns The deleted event
- */
-export async function softDeleteEventService(slug: string) {
-  try {
-    const deletedEvent = await db
-      .update(eventsTable)
-      .set({ deletedAt: new Date() })
-      .where(and(eq(eventsTable.eventSlug, slug), isNull(eventsTable.deletedAt)))
-      .returning();
+  /**
+   * @description Update an event
+   *
+   * @param slug - The slug of the event
+   * @param event - The event to update
+   * @returns The updated event
+   */
+  export async function update(slug: string, event: UpdateEventServicePayload) {
+    try {
+      const updatedEvent = await db.transaction(async (tx) => {
+        const [updatedEvent] = await tx
+          .update(eventsTable)
+          .set(event)
+          .where(eq(eventsTable.eventSlug, slug))
+          .returning();
 
-    if (!deletedEvent.length) {
-      return Promise.reject({
-        code: StatusCodes.EVENT_NOT_FOUND,
-        message: "Event not found",
+        // delete existing line ups and create new ones
+        if (event.lineUps) {
+          await tx.delete(eventsLineUpTable).where(eq(eventsLineUpTable.eventId, updatedEvent.id));
+          await tx.insert(eventsLineUpTable).values(
+            event.lineUps.map((lineUp) => ({
+              eventId: updatedEvent.id,
+              artistName: lineUp.artistName ?? "",
+              artistSocial: lineUp.artistSocial ?? "",
+              artistFlyer: lineUp.artistFlyer ?? "",
+              performanceOrder: lineUp.performanceOrder ?? 0,
+            })),
+          );
+        }
+
+        return updatedEvent;
       });
+
+      if (!updatedEvent) {
+        return Promise.reject({
+          code: StatusCodes.EVENT_NOT_FOUND,
+          message: "Event not found",
+        });
+      }
+
+      logger.info(`Event updated: ${updatedEvent.id}`);
+
+      return updatedEvent;
+    } catch (error) {
+      logger.error("Error updating event:", error);
+      throw error;
     }
+  }
 
-    logger.info(`Event soft deleted: ${deletedEvent[0].id}`);
+  /**
+   * @description Soft delete an event
+   *
+   * @param slug - The slug of the event
+   * @returns The deleted event
+   */
+  export async function softDelete(slug: string) {
+    try {
+      const deletedEvent = await db
+        .update(eventsTable)
+        .set({ deletedAt: new Date() })
+        .where(and(eq(eventsTable.eventSlug, slug), isNull(eventsTable.deletedAt)))
+        .returning();
 
-    return deletedEvent;
-  } catch (error) {
-    logger.error("Error soft deleting event:", error);
-    throw error;
+      if (!deletedEvent.length) {
+        return Promise.reject({
+          code: StatusCodes.EVENT_NOT_FOUND,
+          message: "Event not found",
+        });
+      }
+
+      logger.info(`Event soft deleted: ${deletedEvent[0].id}`);
+
+      return deletedEvent;
+    } catch (error) {
+      logger.error("Error soft deleting event:", error);
+      throw error;
+    }
   }
 }

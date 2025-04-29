@@ -1,42 +1,17 @@
 import { Hono } from "hono";
-import {
-  deleteEventHandler,
-  getAllEventsHandler,
-  getEventBySlugHandler,
-  postEventHandler,
-  updateEventHandler,
-} from "./event.controller";
-import {
-  authMiddleware,
-  validateRequestMiddleware,
-  checkOrganizerMiddleware,
-  isOrganizerOnboardedMiddleware,
-} from "@/middlewares";
-import { postEventSchema, updateEventSchema } from "./event.schema";
+import { postEventHandler } from "./handlers/post-event.handler";
+import { getAllEventsHandler } from "./handlers/get-all-events.handler";
+import { getEventBySlugHandler } from "./handlers/get-event-by-slug.handler";
+import { updateEventHandler } from "./handlers/update-event.handler";
+import { deleteEventHandler } from "./handlers/delete-event.handler";
 
-const eventRouter = new Hono();
+const eventRoutes = new Hono();
 
-eventRouter.post(
-  "/",
-  authMiddleware,
-  checkOrganizerMiddleware,
-  isOrganizerOnboardedMiddleware,
-  validateRequestMiddleware(postEventSchema),
-  postEventHandler,
-);
+eventRoutes.get("/", ...getAllEventsHandler);
+eventRoutes.get("/:slug", ...getEventBySlugHandler);
 
-eventRouter.get("/", getAllEventsHandler);
+eventRoutes.post("/", ...postEventHandler);
+eventRoutes.patch("/:slug", ...updateEventHandler);
+eventRoutes.delete("/:slug", ...deleteEventHandler);
 
-eventRouter.get("/:slug", getEventBySlugHandler);
-
-eventRouter.patch(
-  "/:slug",
-  authMiddleware,
-  checkOrganizerMiddleware,
-  validateRequestMiddleware(updateEventSchema),
-  updateEventHandler,
-);
-
-eventRouter.delete("/:slug", authMiddleware, checkOrganizerMiddleware, deleteEventHandler);
-
-export default eventRouter;
+export default eventRoutes;

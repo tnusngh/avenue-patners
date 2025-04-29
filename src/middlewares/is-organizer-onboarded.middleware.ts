@@ -13,6 +13,12 @@ export const isOrganizerOnboardedMiddleware = factory.createMiddleware(
     try {
       const organizer = c.var.organizer;
 
+      if (!organizer) {
+        throw new HTTPException(StatusCodes.HTTP_403_FORBIDDEN, {
+          res: c.json({ message: "Organizer not found" }),
+        });
+      }
+
       // STEP 1: Check if the organizer has a phone number or email
       if (!organizer.organizerPhone || !organizer.organizerEmail) {
         throw new HTTPException(StatusCodes.HTTP_403_FORBIDDEN, {
