@@ -6,8 +6,9 @@ const organizerRouter = new Hono();
 
 organizerRouter.post("/onboard", ...postOrganizerOnboardingHandler);
 
-// TODO: Add Stripe Webhook
 // Context: https://chatgpt.com/share/68100351-25ac-8006-968a-784d6add7904
+// Context: https://chatgpt.com/share/68115c84-05fc-8006-a74e-67824bb60221
+
 organizerRouter.post("verify-onboarding", ...postVerifyOrganizerOnboardingHandler);
 
 export default organizerRouter;

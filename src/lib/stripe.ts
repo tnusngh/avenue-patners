@@ -4,6 +4,7 @@ import logger from "./logger";
 
 class StripeService {
   private stripe = new Stripe(env.STRIPE_LIVE_SECRET_KEY);
+  private stripeWebhookSecret = env.STRIPE_WEBHOOK_SECRET;
 
   /**
    * @description
@@ -76,6 +77,19 @@ class StripeService {
       logger.error("Error creating account link:", error);
       throw error;
     }
+  }
+
+  /**
+   * @description
+   * Verifies a Stripe webhook event
+   * Stripe docs: https://stripe.com/docs/webhooks/signatures
+   * @param rawBody - The raw body of the webhook event
+   * @param sig - The signature of the webhook event
+   * @returns The verified event object
+   * @throws An error if the event verification fails
+   */
+  async verifyWebhookEvent(rawBody: string, sig: string): Promise<Stripe.Event> {
+    return this.stripe.webhooks.constructEvent(rawBody, sig, this.stripeWebhookSecret);
   }
 }
 

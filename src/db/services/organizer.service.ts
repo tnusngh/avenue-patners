@@ -40,6 +40,17 @@ export namespace OrganizerService {
   }
 
   /**
+   * Mark an organizer as onboarded
+   * @param stripeAccountId - The stripe account id of the organizer
+   */
+  export async function markAsOnboarded(stripeAccountId: string) {
+    await db
+      .update(organizersTable)
+      .set({ isStripeOnboarded: true })
+      .where(eq(organizersTable.stripeAccountId, stripeAccountId));
+  }
+
+  /**
    * Check if an organizer with the same name or email already exists
    * @param organizerName - The name of the organizer
    * @param organizerEmail - The email of the organizer
