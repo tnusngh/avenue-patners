@@ -3,3 +3,6 @@ node_modules/
 .env*
 logs/
 dist/
+
+# macOS Finder metadata
+.DS_Store
