@@ -4,18 +4,10 @@
 
 import crypto from "crypto";
 
-export function generateOTP(length: number) {
-  // Generate a cryptographically secure random OTP of specified length
-  const digits = crypto
-    .randomBytes(length)
-    .toString("hex")
-    .split("")
-    .map((char) => parseInt(char, 16))
-    .filter((num) => !isNaN(num))
-    .slice(0, length)
+export function generateOTP(length: number): string {
+  return Array.from(crypto.randomBytes(length))
+    .map((b) => (b % 10).toString())
     .join("");
-
-  return digits;
 }
 
 /**
