@@ -1,42 +1,29 @@
-version: "3.8"
-
 services:
-  app:
-    build: .
+  avenue-backend-service:
+    container_name: avenue-backend
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: always
     ports:
       - "8000:8000"
-    environment:
-      - MONGODB_URI=mongodb://mongodb:27017/avenue
-      - JWT_SECRET=your-secret-key-here
-      - REDIS_URL=redis://redis:6379
+    networks:
+      - avenue-network
     depends_on:
-      - mongodb
-      - redis
-    networks:
-      - app-network
+      - avenue-redis-service
 
-  mongodb:
-    image: mongo:latest
-    ports:
-      - "27017:27017"
+  avenue-redis-service:
+    image: redis:7-alpine
+    container_name: avenue-redis
+    restart: always
     volumes:
-      - mongodb_data:/data/db
+      - avenue-redis-data:/data
     networks:
-      - app-network
-
-  redis:
-    image: redis:latest
-    ports:
-      - "6379:6379"
-    volumes:
-      - redis_data:/data
-    networks:
-      - app-network
+      - avenue-network
 
 networks:
-  app-network:
+  avenue-network:
     driver: bridge
 
 volumes:
-  mongodb_data:
-  redis_data:
+  avenue-redis-data:
