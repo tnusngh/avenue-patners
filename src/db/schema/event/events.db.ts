@@ -5,20 +5,20 @@ import {
   timestamp,
   boolean,
   index,
-  pgEnum,
   numeric,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
-import { organizersTable } from "../organizers.db";
+import { organizersTable } from "../user/organizers.db";
 import { enumToPgEnum } from "@/lib";
+import eventSchema from ".";
 
 export enum EventType {
   TICKETED = "ticketed",
   RSVP = "rsvp",
 }
 
-export const eventTypes = pgEnum("event_type", enumToPgEnum(EventType));
-export const eventsTable = pgTable(
+export const eventTypes = eventSchema.enum("event_type", enumToPgEnum(EventType));
+export const eventsTable = eventSchema.table(
   "events",
   {
     id: uuid("id").primaryKey().defaultRandom(),

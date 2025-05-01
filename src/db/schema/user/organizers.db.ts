@@ -1,7 +1,8 @@
-import { boolean, index, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { userTable } from "./users.db";
+import userSchema from ".";
 
-export const organizersTable = pgTable(
+export const organizersTable = userSchema.table(
   "organizers",
   {
     id: uuid("id").primaryKey().defaultRandom().notNull(),
@@ -21,13 +22,11 @@ export const organizersTable = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (table) => {
-    return {
-      idIdx: index("organizers_id_idx").on(table.id),
-      userIdIdx: index("organizers_user_id_idx").on(table.userId),
-      slugIdx: uniqueIndex("organizers_slug_idx").on(table.organizerSlug),
-    };
-  },
+  (table) => [
+    index("organizers_id_idx").on(table.id),
+    index("organizers_user_id_idx").on(table.userId),
+    uniqueIndex("organizers_slug_idx").on(table.organizerSlug),
+  ],
 );
 
 export type Organizer = typeof organizersTable.$inferSelect;

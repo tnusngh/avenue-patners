@@ -1,6 +1,6 @@
 import { type Organizer } from "../schema";
 import { db } from "../connection";
-import { organizersTable } from "../schema/organizers.db";
+import { organizersTable } from "../schema/user/organizers.db";
 import logger from "@/lib/logger";
 import { generateSlug } from "@/lib";
 import { or, eq } from "drizzle-orm";

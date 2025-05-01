@@ -162,6 +162,20 @@
       "when": 1745943239915,
       "tag": "0022_wild_tempest",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1746121327722,
+      "tag": "0023_rainy_black_bolt",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1746121768077,
+      "tag": "0024_shallow_wendell_vaughn",
+      "breakpoints": true
     }
   ]
 }

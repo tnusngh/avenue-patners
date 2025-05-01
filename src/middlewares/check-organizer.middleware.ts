@@ -1,11 +1,11 @@
 import type { Context, Next } from "hono";
 import logger from "../lib/logger";
-import { type Organizer } from "../db/schema/organizers.db";
+import { type Organizer } from "../db/schema/user/organizers.db";
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "../config/status-codes";
 import { createMiddleware } from "hono/factory";
 import type { User } from "../db/schema";
-import type { Session } from "../db/schema/sessions.db";
+import type { Session } from "../db/schema/user/sessions.db";
 import { OrganizerService } from "../db/services/organizer.service";
 
 interface Env {

@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { db, redis } from "../connection";
-import { sessionTable } from "../schema/sessions.db";
+import { sessionTable } from "../schema/user/sessions.db";
 import logger from "@/lib/logger";
 import { JWT } from "@/lib/jwt";
 

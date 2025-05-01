@@ -10,7 +10,7 @@ import {
   type EventLineUp,
   type Event,
 } from "../schema/event/events.db";
-import { type Organizer, organizersTable } from "../schema/organizers.db";
+import { type Organizer, organizersTable } from "../schema/user/organizers.db";
 import { and, count, desc, eq, isNull, like } from "drizzle-orm";
 import StatusCodes from "@/config/status-codes";
 

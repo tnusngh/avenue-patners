@@ -6,7 +6,7 @@ import { SessionService } from "../db/services/session.service";
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "../config/status-codes";
 import type { User } from "../db/schema";
-import type { Session } from "../db/schema/sessions.db";
+import type { Session } from "../db/schema/user/sessions.db";
 import { createMiddleware } from "hono/factory";
 import { UserService } from "../db/services/user.service";
 

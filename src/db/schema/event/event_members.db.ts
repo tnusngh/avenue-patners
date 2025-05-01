@@ -1,9 +1,10 @@
-import { pgTable, uuid, timestamp } from "drizzle-orm/pg-core";
-import { userTable } from "../users.db";
+import { uuid, timestamp } from "drizzle-orm/pg-core";
+import { userTable } from "../user/users.db";
 import { eventsTable } from "./events.db";
 import { eventRolesTable } from "./event_roles.db";
+import eventSchema from ".";
 
-export const eventMembersTable = pgTable("event_members", {
+export const eventMembersTable = eventSchema.table("event_members", {
   id: uuid("id").primaryKey().defaultRandom(),
   userId: uuid("user_id")
     .notNull()
