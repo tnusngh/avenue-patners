@@ -29,12 +29,12 @@ export const postVerifyOrganizerOnboardingHandler = factory.createHandlers(async
     }
 
     if (event.type === "capability.updated") {
-      const capability = event.data.object as Stripe.Capability;
-      const prev = (event.data.previous_attributes || {}) as Partial<Stripe.Capability>;
+      const capability: Stripe.Capability = event.data.object;
+      const prev: Partial<Stripe.Capability> = event.data.previous_attributes || {};
 
       if (prev.status !== "active" && capability.status === "active") {
         logger.info(
-          `Stripe capability "${capability.id}" is now active for account ${capability.account}.`,
+          `Stripe capability "${capability.id}" is now active for account ${capability.account as string}.`,
           {
             module: "organizer",
             action: "handler:postVerifyOrganizerOnboardingHandler",
@@ -43,7 +43,7 @@ export const postVerifyOrganizerOnboardingHandler = factory.createHandlers(async
           },
         );
         // MARK ORGANIZER AS ONBOARDED
-        OrganizerService.markAsOnboarded(capability.account as string);
+        await OrganizerService.markAsOnboarded(capability.account as string);
         return c.json({ message: "Organizer verified successfully" }, StatusCodes.HTTP_200_OK);
       }
     }
