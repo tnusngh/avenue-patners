@@ -36,14 +36,16 @@ export const checkOrganizerMiddleware = createMiddleware<Env>(async (c: Context,
 
     await next();
   } catch (error) {
+    if (error instanceof HTTPException) {
+      throw error;
+    }
+
     logger.error("Error checking organizer", {
       module: "organizer",
       action: "checkOrganizerMiddleware",
       error: error instanceof Error ? error.message : "Unknown error",
     });
-    if (error instanceof HTTPException) {
-      throw error;
-    }
+
     throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
       message: "Internal Server Error",
       res: c.json({ message: "Internal Server Error" }, StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR),

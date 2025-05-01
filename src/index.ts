@@ -6,15 +6,11 @@ import { connectDB, connectRedis } from "@/db/connection";
 import v1Router from "./api/v1";
 import logger from "@/lib/logger";
 import { serve } from "@hono/node-server";
-import morganMiddleware from "./middlewares/morgan.middleware";
+import { httpLoggerMiddleware } from "./middlewares/http-logger.middleware";
 
 const app = new Hono();
 
-// Use Morgan with custom format
-// WARNING: don't change this format, it's used for logging
-const morganFormat =
-  ':remote-addr - :remote-user [:date[clf]] ":method :url HTTP/:http-version" :status :res[content-length] ":referrer" ":user-agent"';
-app.use(morganMiddleware(morganFormat));
+app.use(httpLoggerMiddleware);
 
 // Routes
 app.route("/api/v1", v1Router);
