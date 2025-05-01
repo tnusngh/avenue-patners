@@ -14,6 +14,7 @@ const envSchema = z.object({
   OPENPHONE_USER_ID: z.string().min(1),
   AWS_ACCESS_KEY_ID: z.string().min(1),
   AWS_SECRET_ACCESS_KEY: z.string().min(1),
+  AWS_REGION: z.string().min(1),
   STRIPE_LIVE_SECRET_KEY: z.string().min(1),
   STRIPE_WEBHOOK_SECRET: z.string().min(1),
   FRONTEND_BASE_URL: z.string().min(1),
@@ -36,4 +37,5 @@ export const env = envSchema.parse({
   STRIPE_LIVE_SECRET_KEY: process.env.STRIPE_LIVE_SECRET_KEY,
   STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET,
   FRONTEND_BASE_URL: process.env.FRONTEND_BASE_URL,
+  AWS_REGION: process.env.AWS_REGION,
 });

@@ -5,12 +5,16 @@ import { env } from "@/config/env";
 import { connectDB, connectRedis } from "@/db/connection";
 import v1Router from "./api/v1";
 import logger from "@/lib/logger";
-import { logger as honoLogger } from "hono/logger";
 import { serve } from "@hono/node-server";
+import morganMiddleware from "./middlewares/morgan.middleware";
 
 const app = new Hono();
 
-app.use(honoLogger());
+// Use Morgan with custom format
+// WARNING: don't change this format, it's used for logging
+const morganFormat =
+  ':remote-addr - :remote-user [:date[clf]] ":method :url HTTP/:http-version" :status :res[content-length] ":referrer" ":user-agent"';
+app.use(morganMiddleware(morganFormat));
 
 // Routes
 app.route("/api/v1", v1Router);
@@ -24,9 +28,16 @@ async function start() {
     await connectDB();
     await connectRedis();
     const port = env.PORT;
-    logger.info(`Server running on port ${port}`);
+    logger.info(`Server running on port ${port}`, {
+      module: "system",
+      action: "startup",
+    });
   } catch (error) {
-    logger.error("Failed to start server:", error);
+    logger.error("Failed to start server", {
+      module: "system",
+      action: "startup",
+      error: error instanceof Error ? error.message : "Unknown error",
+    });
     process.exit(1);
   }
 }

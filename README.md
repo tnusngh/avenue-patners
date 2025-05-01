@@ -147,6 +147,7 @@ API documentation is available at `/api/v1/docs` when running the server.
 | STRIPE_LIVE_SECRET_KEY    | Stripe live secret key     | -           |
 | STRIPE_WEBHOOK_SECRET     | Stripe webhook secret      | -           |
 | FRONTEND_BASE_URL         | Frontend base URL          | -           |
+| AWS_REGION                | AWS region                 | -           |
 
 :warning: Keys should be of ES256 algorithm (https://8gwifi.org/jwsgen.jsp)
 
