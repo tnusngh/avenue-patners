@@ -45,7 +45,11 @@ export const postRefreshTokenHandler = factory.createHandlers(
         sessionId: session.id,
       });
 
-      logger.info(`User ${session.userId} refreshed token successfully`);
+      logger.info(`User ${session.userId} refreshed token successfully`, {
+        module: "auth",
+        action: "handler:postRefreshTokenHandler",
+        userId: session.userId,
+      });
 
       return c.json(
         {
@@ -62,7 +66,11 @@ export const postRefreshTokenHandler = factory.createHandlers(
         throw err;
       }
 
-      logger.error("Error in postRefreshTokenHandler", err);
+      logger.error("Error in postRefreshTokenHandler", {
+        module: "auth",
+        action: "handler:postRefreshTokenHandler",
+        error: err instanceof Error ? err.message : "Unknown error",
+      });
       throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
         res: c.json({ message: "Internal server error" }),
       });

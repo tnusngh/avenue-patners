@@ -39,6 +39,12 @@ export const uploadFileHandler = factory.createHandlers(
 
       const { fileUrl } = await s3.uploadFile(file);
 
+      logger.info("File uploaded successfully", {
+        module: "upload",
+        action: "handler:uploadFileHandler",
+        fileUrl,
+      });
+
       return c.json({
         message: "File uploaded successfully",
         payload: {
@@ -46,7 +52,11 @@ export const uploadFileHandler = factory.createHandlers(
         },
       });
     } catch (err) {
-      logger.error("failed to upload file in postUploadFileHandler", err);
+      logger.error("failed to upload file in postUploadFileHandler", {
+        module: "upload",
+        action: "handler:uploadFileHandler",
+        error: err instanceof Error ? err.message : "Unknown error",
+      });
 
       if (err instanceof HTTPException) {
         throw err;

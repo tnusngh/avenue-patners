@@ -17,7 +17,11 @@ export namespace SessionService {
       const previousSession = await redis.get(`session:${userId}`);
       if (previousSession) {
         await redis.del(`session:${userId}`);
-        logger.info(`Previous session deleted from Redis for user ${userId}`);
+        logger.audit(`Previous session deleted from Redis for user ${userId}`, {
+          module: "session",
+          action: "service:create",
+          userId: userId,
+        });
       }
 
       const [session] = await db
@@ -42,10 +46,18 @@ export namespace SessionService {
         EX: 6 * 60 * 60, // 6 hours in seconds
       });
 
-      logger.info(`Session created for user ${userId}`);
+      logger.audit(`Session created for user ${userId}`, {
+        module: "session",
+        action: "service:create",
+        userId: userId,
+      });
       return { ...session, refreshToken };
     } catch (error) {
-      logger.error("Error creating session:", error);
+      logger.error("Error creating session:", {
+        module: "session",
+        action: "service:create",
+        error: error instanceof Error ? error.message : "Unknown error",
+      });
       throw error;
     }
   }
@@ -77,7 +89,11 @@ export namespace SessionService {
 
       return session;
     } catch (error) {
-      logger.error("Error getting session:", error);
+      logger.error("Error getting session:", {
+        module: "session",
+        action: "service:getByRefreshToken",
+        error: error instanceof Error ? error.message : "Unknown error",
+      });
       throw error;
     }
   }
@@ -102,9 +118,17 @@ export namespace SessionService {
         await redis.del(`session:${session.userId}`);
       }
 
-      logger.info(`Session ${sessionId} removed from Redis cache`);
+      logger.audit(`Session ${sessionId} removed from Redis cache`, {
+        module: "session",
+        action: "service:deleteSession",
+        userId: session.userId,
+      });
     } catch (error) {
-      logger.error("Error deleting session from cache:", error);
+      logger.error("Error deleting session from cache:", {
+        module: "session",
+        action: "service:deleteSession",
+        error: error instanceof Error ? error.message : "Unknown error",
+      });
       throw error;
     }
   }
@@ -149,7 +173,11 @@ export namespace SessionService {
 
       return session;
     } catch (error) {
-      logger.error("Error finding session by userId:", error);
+      logger.error("Error finding session by userId:", {
+        module: "session",
+        action: "service:getByUserId",
+        error: error instanceof Error ? error.message : "Unknown error",
+      });
       throw error;
     }
   }

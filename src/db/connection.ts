@@ -14,9 +14,16 @@ export const db = drizzle(pool, { schema });
 export async function connectDB() {
   try {
     await pool.connect();
-    logger.info("PostgreSQL connected successfully");
+    logger.info("PostgreSQL connected successfully", {
+      module: "db",
+      action: "connection:connect",
+    });
   } catch (error) {
-    logger.error("PostgreSQL connection error:", error);
+    logger.error("PostgreSQL connection error:", {
+      module: "db",
+      action: "connection:connect",
+      error: error instanceof Error ? error.message : "Unknown error",
+    });
     process.exit(1);
   }
 }
@@ -26,9 +33,16 @@ export const redis = createClient({ url: env.REDIS_URL });
 export async function connectRedis() {
   try {
     await redis.connect();
-    logger.info("Redis connected successfully");
+    logger.info("Redis connected successfully", {
+      module: "db",
+      action: "connection:connect",
+    });
   } catch (error) {
-    logger.error("Redis connection error:", error);
+    logger.error("Redis connection error:", {
+      module: "db",
+      action: "connection:connect",
+      error: error instanceof Error ? error.message : "Unknown error",
+    });
     process.exit(1);
   }
 }

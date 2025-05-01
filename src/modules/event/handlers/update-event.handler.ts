@@ -42,7 +42,7 @@ export const updateEventHandler = factory.createHandlers(
         lineUps,
       } = c.req.valid("json");
 
-      await EventService.update(slug, {
+      const event = await EventService.update(slug, {
         eventName,
         eventType,
         timezone,
@@ -66,6 +66,14 @@ export const updateEventHandler = factory.createHandlers(
         updatedAt: new Date(),
       });
 
+      logger.info("Event updated successfully", {
+        module: "event",
+        action: "handler:updateEventHandler",
+        eventId: event.id,
+        userId: c.var.user.id,
+        organizerId: c.var.organizer.id,
+      });
+
       return c.json({ message: "Event updated successfully" }, StatusCodes.HTTP_200_OK);
     } catch (err: any) {
       if (err instanceof HTTPException) {
@@ -78,7 +86,11 @@ export const updateEventHandler = factory.createHandlers(
         });
       }
 
-      logger.error("Error updating event in updateEventHandler", err);
+      logger.error("Error updating event in updateEventHandler", {
+        module: "event",
+        action: "handler:updateEventHandler",
+        error: err instanceof Error ? err.message : "Unknown error",
+      });
       throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
         res: c.json({ message: "Internal Server Error" }),
       });

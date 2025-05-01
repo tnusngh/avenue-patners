@@ -30,7 +30,11 @@ export const getAllEventsHandler = factory.createHandlers(async (c) => {
     if (err instanceof HTTPException) {
       throw err;
     }
-    logger.error("Error fetching events in getAllEventsHandler", err);
+    logger.error("Error fetching events in getAllEventsHandler", {
+      module: "event",
+      action: "handler:getAllEventsHandler",
+      error: err instanceof Error ? err.message : "Unknown error",
+    });
     throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
       res: c.json({ message: "Internal Server Error" }),
     });

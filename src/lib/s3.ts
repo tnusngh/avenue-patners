@@ -48,13 +48,21 @@ class S3 {
     try {
       const command = new PutObjectCommand(params);
       const response = await this.client.send(command);
-
-      logger.info(`File uploaded to S3: s3://${this.bucket}/${params.Key}`, response);
-
       const fileUrl = `https://${this.bucket}.s3.${this.bucketRegion}.amazonaws.com/${params.Key}`;
+
+      logger.info(`File uploaded to S3: ${fileUrl}`, {
+        module: "s3",
+        action: "s3:upload",
+        fileUrl,
+      });
+
       return { response, fileUrl };
     } catch (error) {
-      logger.error("Error uploading file to S3", error);
+      logger.error("Error uploading file to S3", {
+        module: "s3",
+        action: "s3:upload",
+        error: error instanceof Error ? error.message : "Unknown error",
+      });
       throw error;
     }
   }

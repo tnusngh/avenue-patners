@@ -6,7 +6,19 @@ import { env } from "../config/env";
 const isProduction = process.env.NODE_ENV === "production";
 const environment = env.NODE_ENV || (isProduction ? "production" : "development");
 
-type LogModule = "system" | "event" | "organizer" | "user" | "auth" | "http";
+type LogModule =
+  | "system"
+  | "event"
+  | "organizer"
+  | "user"
+  | "auth"
+  | "http"
+  | "db"
+  | "session"
+  | "s3"
+  | "open-phone"
+  | "stripe"
+  | "upload";
 
 interface LogMeta {
   module: LogModule;

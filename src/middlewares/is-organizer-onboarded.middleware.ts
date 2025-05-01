@@ -44,7 +44,11 @@ export const isOrganizerOnboardedMiddleware = factory.createMiddleware(
       }
       await next();
     } catch (error) {
-      logger.error("Error checking organizer", error);
+      logger.error("Error checking organizer", {
+        module: "organizer",
+        action: "isOrganizerOnboardedMiddleware",
+        error: error instanceof Error ? error.message : "Unknown error",
+      });
       if (error instanceof HTTPException) {
         throw error;
       }

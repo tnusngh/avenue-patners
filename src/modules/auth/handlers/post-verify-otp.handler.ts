@@ -60,7 +60,11 @@ export const postVerifyOtpHandler = factory.createHandlers(
         sessionId: session.id,
       });
 
-      logger.info(`User ${user.id} logged in successfully`);
+      logger.info(`User ${user.id} logged in successfully`, {
+        module: "auth",
+        action: "handler:postVerifyOtpHandler",
+        userId: user.id,
+      });
 
       return c.json(
         {
@@ -78,7 +82,11 @@ export const postVerifyOtpHandler = factory.createHandlers(
         throw err;
       }
 
-      logger.error("Error in postVerifyOtpHandler", err);
+      logger.error("Error in postVerifyOtpHandler", {
+        module: "auth",
+        action: "handler:postVerifyOtpHandler",
+        error: err instanceof Error ? err.message : "Unknown error",
+      });
       throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
         res: c.json({ message: "Internal server error" }),
       });

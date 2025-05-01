@@ -42,7 +42,11 @@ export const getEventBySlugHandler = factory.createHandlers(
       if (err instanceof HTTPException) {
         throw err;
       }
-      logger.error("Error fetching event by slug in getEventBySlugHandler", err);
+      logger.error("Error fetching event by slug in getEventBySlugHandler", {
+        module: "event",
+        action: "handler:getEventBySlugHandler",
+        error: err instanceof Error ? err.message : "Unknown error",
+      });
       throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
         res: c.json({ message: "Internal Server Error" }),
       });

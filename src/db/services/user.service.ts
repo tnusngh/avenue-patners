@@ -35,7 +35,11 @@ export namespace UserService {
 
       return user ?? null;
     } catch (error) {
-      logger.error("Error getting user by phone number:", error);
+      logger.error("Error getting user by phone number:", {
+        module: "user",
+        action: "service:getByPhoneNumber",
+        error: error instanceof Error ? error.message : "Unknown error",
+      });
       throw error;
     }
   }
@@ -53,7 +57,11 @@ export namespace UserService {
 
       return user ?? null;
     } catch (error) {
-      logger.error("Error getting user by id:", error);
+      logger.error("Error getting user by id:", {
+        module: "user",
+        action: "service:getById",
+        error: error instanceof Error ? error.message : "Unknown error",
+      });
       throw error;
     }
   }
@@ -66,10 +74,18 @@ export namespace UserService {
   export async function create(phoneNumber: string) {
     try {
       const user = await db.insert(userTable).values({ phoneNumber }).returning();
-      logger.info(`new user created: ${user[0].id}`);
+      logger.audit(`new user created: ${user[0].id}`, {
+        module: "user",
+        action: "service:create",
+        userId: user[0].id,
+      });
       return user;
     } catch (error) {
-      logger.error("Error creating user:", error);
+      logger.error("Error creating user:", {
+        module: "user",
+        action: "service:create",
+        error: error instanceof Error ? error.message : "Unknown error",
+      });
       throw error;
     }
   }
@@ -83,11 +99,19 @@ export namespace UserService {
   export async function update(userId: string, data: Partial<User>) {
     try {
       const user = await db.update(userTable).set(data).where(eq(userTable.id, userId)).returning();
-      logger.info(`user updated: ${user[0].id}`);
+      logger.audit(`user updated: ${user[0].id}`, {
+        module: "user",
+        action: "service:update",
+        userId: user[0].id,
+      });
 
       return user;
     } catch (error) {
-      logger.error("Error updating user:", error);
+      logger.error("Error updating user:", {
+        module: "user",
+        action: "service:update",
+        error: error instanceof Error ? error.message : "Unknown error",
+      });
       throw error;
     }
   }

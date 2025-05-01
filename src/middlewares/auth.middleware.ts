@@ -53,7 +53,11 @@ export const authMiddleware = createMiddleware<Env>(async (c: Context, next: Nex
 
     await next();
   } catch (error) {
-    logger.error("Auth error:", error);
+    logger.error("Auth error:", {
+      module: "auth",
+      action: "authMiddleware",
+      error: error instanceof Error ? error.message : "Unknown error",
+    });
     if (error instanceof HTTPException) {
       throw error;
     }

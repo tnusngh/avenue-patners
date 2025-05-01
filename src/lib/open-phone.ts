@@ -53,9 +53,17 @@ class OpenPhone {
         },
       );
 
+      logger.info(`Sent text message to ${to}`, {
+        module: "open-phone",
+        action: "open-phone:send",
+      });
+
       return res;
     } catch (err: unknown) {
-      logger.error("error sending text message using open phone", err);
+      logger.error("error sending text message using open phone", {
+        module: "open-phone",
+        action: "open-phone:send",
+      });
       return Promise.reject({
         code: StatusCodes.OPEN_PHONE_FAILED,
         message: err instanceof Error ? err.message : String(err),

@@ -36,7 +36,11 @@ export const checkOrganizerMiddleware = createMiddleware<Env>(async (c: Context,
 
     await next();
   } catch (error) {
-    logger.error("Error checking organizer", error);
+    logger.error("Error checking organizer", {
+      module: "organizer",
+      action: "checkOrganizerMiddleware",
+      error: error instanceof Error ? error.message : "Unknown error",
+    });
     if (error instanceof HTTPException) {
       throw error;
     }

@@ -19,6 +19,12 @@ export const deleteEventHandler = factory.createHandlers(
 
       await EventService.softDelete(slug);
 
+      logger.info("Event deleted successfully", {
+        module: "event",
+        action: "handler:deleteEventHandler",
+        slug,
+      });
+
       return c.json({ message: "Event deleted successfully" }, StatusCodes.HTTP_200_OK);
     } catch (err: any) {
       if (err instanceof HTTPException) {
@@ -31,7 +37,11 @@ export const deleteEventHandler = factory.createHandlers(
         });
       }
 
-      logger.error("Error deleting event in deleteEventHandler", err);
+      logger.error("Error deleting event in deleteEventHandler", {
+        module: "event",
+        action: "handler:deleteEventHandler",
+        error: err instanceof Error ? err.message : "Unknown error",
+      });
       throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
         res: c.json({ message: "Internal Server Error" }),
       });

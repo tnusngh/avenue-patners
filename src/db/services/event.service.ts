@@ -41,11 +41,19 @@ export namespace EventService {
         return newEvent;
       });
 
-      logger.info(`Event created: ${createdEvent.id}`);
+      logger.audit(`Event created: ${createdEvent.id}`, {
+        module: "event",
+        action: "service:create",
+        organizerId: createdEvent.organizerId,
+      });
 
       return createdEvent;
     } catch (error) {
-      logger.error("Error creating event:", error);
+      logger.error("Error creating event:", {
+        module: "event",
+        action: "service:create",
+        error: error instanceof Error ? error.message : "Unknown error",
+      });
       throw error;
     }
   }
@@ -135,7 +143,11 @@ export namespace EventService {
         totalPages,
       };
     } catch (error) {
-      logger.error("Error fetching all events:", error);
+      logger.error("Error fetching all events:", {
+        module: "event",
+        action: "service:getAll",
+        error: error instanceof Error ? error.message : "Unknown error",
+      });
       throw error;
     }
   }
@@ -227,7 +239,11 @@ export namespace EventService {
 
       return eventWithRelations;
     } catch (error) {
-      logger.error("Error finding event by slug:", error);
+      logger.error("Error finding event by slug:", {
+        module: "event",
+        action: "service:getBySlug",
+        error: error instanceof Error ? error.message : "Unknown error",
+      });
       throw error;
     }
   }
@@ -272,11 +288,19 @@ export namespace EventService {
         });
       }
 
-      logger.info(`Event updated: ${updatedEvent.id}`);
+      logger.audit(`Event updated: ${updatedEvent.id}`, {
+        module: "event",
+        action: "service:update",
+        organizerId: updatedEvent.organizerId,
+      });
 
       return updatedEvent;
     } catch (error) {
-      logger.error("Error updating event:", error);
+      logger.error("Error updating event:", {
+        module: "event",
+        action: "service:update",
+        error: error instanceof Error ? error.message : "Unknown error",
+      });
       throw error;
     }
   }
@@ -302,11 +326,19 @@ export namespace EventService {
         });
       }
 
-      logger.info(`Event soft deleted: ${deletedEvent[0].id}`);
+      logger.audit(`Event soft deleted: ${deletedEvent[0].id}`, {
+        module: "event",
+        action: "service:softDelete",
+        organizerId: deletedEvent[0].organizerId,
+      });
 
       return deletedEvent;
     } catch (error) {
-      logger.error("Error soft deleting event:", error);
+      logger.error("Error soft deleting event:", {
+        module: "event",
+        action: "service:softDelete",
+        error: error instanceof Error ? error.message : "Unknown error",
+      });
       throw error;
     }
   }

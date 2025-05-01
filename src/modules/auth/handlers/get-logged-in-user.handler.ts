@@ -11,7 +11,7 @@ import StatusCodes from "@/config/status-codes";
  * @param c - The context object
  * @returns The logged in user's details
  */
-export const getLoggedInUserHandler = factory.createHandlers(authMiddleware, async (c) => {
+export const getLoggedInUserHandler = factory.createHandlers(authMiddleware, (c) => {
   try {
     const user = c.get("user");
     if (!user) {
@@ -29,7 +29,11 @@ export const getLoggedInUserHandler = factory.createHandlers(authMiddleware, asy
       throw error;
     }
 
-    logger.error("Error getting user details", error);
+    logger.error("Error getting user details", {
+      module: "auth",
+      action: "handler:getLoggedInUserHandler",
+      error: error instanceof Error ? error.message : "Unknown error",
+    });
     throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
       res: c.json({ message: "Error getting user details" }),
     });

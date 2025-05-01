@@ -48,6 +48,12 @@ export const updateUserHandler = factory.createHandlers(
         updatedAt: new Date(),
       });
 
+      logger.info("User updated successfully", {
+        module: "user",
+        action: "handler:updateUserHandler",
+        userId: user.id,
+      });
+
       return c.json(
         {
           message: "User updated successfully",
@@ -60,7 +66,11 @@ export const updateUserHandler = factory.createHandlers(
         throw error;
       }
 
-      logger.error("Error updating user profile", error);
+      logger.error("Error updating user profile", {
+        module: "user",
+        action: "handler:updateUserHandler",
+        error: error instanceof Error ? error.message : "Unknown error",
+      });
       throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
         res: c.json({ message: "Error updating user profile" }, 500),
       });

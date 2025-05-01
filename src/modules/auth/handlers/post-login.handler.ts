@@ -44,7 +44,12 @@ export const postLoginHandler = factory.createHandlers(
         });
       }
 
-      logger.info(`OTP sent to user ${user.id}`);
+      logger.info(`OTP sent to user ${user.id}`, {
+        module: "auth",
+        action: "handler:postLoginHandler",
+        userId: user.id,
+        phoneNumber: user.phoneNumber,
+      });
 
       return c.json(
         {
@@ -63,7 +68,11 @@ export const postLoginHandler = factory.createHandlers(
         });
       }
 
-      logger.error("Error in postLoginHandler", err);
+      logger.error("Error in postLoginHandler", {
+        module: "auth",
+        action: "handler:postLoginHandler",
+        error: err instanceof Error ? err.message : "Unknown error",
+      });
       throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
         res: c.json({ message: "Internal server error" }),
       });

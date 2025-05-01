@@ -44,10 +44,27 @@ export namespace OrganizerService {
    * @param stripeAccountId - The stripe account id of the organizer
    */
   export async function markAsOnboarded(stripeAccountId: string) {
-    await db
-      .update(organizersTable)
-      .set({ isStripeOnboarded: true })
-      .where(eq(organizersTable.stripeAccountId, stripeAccountId));
+    try {
+      const updatedOrganizer = await db
+        .update(organizersTable)
+        .set({ isStripeOnboarded: true })
+        .where(eq(organizersTable.stripeAccountId, stripeAccountId))
+        .returning();
+
+      logger.audit(`Organizer marked as onboarded: ${updatedOrganizer[0].id}`, {
+        module: "organizer",
+        action: "service:markAsOnboarded",
+        userId: updatedOrganizer[0].userId,
+      });
+
+      return updatedOrganizer;
+    } catch (error) {
+      logger.error("Error marking organizer as onboarded:", {
+        module: "organizer",
+        action: "service:markAsOnboarded",
+        error: error instanceof Error ? error.message : "Unknown error",
+      });
+    }
   }
 
   /**
@@ -95,11 +112,19 @@ export namespace OrganizerService {
           organizerSlug: generateSlug(organizerName),
         })
         .returning();
-      logger.info(`new organizer created: ${organizer[0].id}`);
+      logger.audit(`new organizer created: ${organizer[0].id}`, {
+        module: "organizer",
+        action: "service:create",
+        userId: userId,
+      });
 
-      return organizer;
+      return organizer[0];
     } catch (error) {
-      logger.error("Error creating organizer:", error);
+      logger.error("Error creating organizer:", {
+        module: "organizer",
+        action: "service:create",
+        error: error instanceof Error ? error.message : "Unknown error",
+      });
       throw error;
     }
   }

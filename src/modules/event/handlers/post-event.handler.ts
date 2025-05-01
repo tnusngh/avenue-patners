@@ -39,7 +39,7 @@ export const postEventHandler = factory.createHandlers(
 
       const organizerId = c.var.organizer.id;
 
-      await EventService.create({
+      const event = await EventService.create({
         eventName,
         eventType,
         timezone,
@@ -64,6 +64,14 @@ export const postEventHandler = factory.createHandlers(
         lineUps,
       });
 
+      logger.info("Event created successfully", {
+        module: "event",
+        action: "handler:postEventHandler",
+        eventId: event.id,
+        userId: c.var.user.id,
+        organizerId: organizerId,
+      });
+
       return c.json({ message: "Event created successfully" }, StatusCodes.HTTP_201_CREATED);
     } catch (err) {
       if (err instanceof HTTPException) {
@@ -78,7 +86,11 @@ export const postEventHandler = factory.createHandlers(
         }
       }
 
-      logger.error("Error creating event in postEventHandler", err);
+      logger.error("Error creating event in postEventHandler", {
+        module: "event",
+        action: "handler:postEventHandler",
+        error: err instanceof Error ? err.message : "Unknown error",
+      });
       throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
         res: c.json({ message: "Internal Server Error" }),
       });

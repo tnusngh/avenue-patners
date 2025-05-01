@@ -17,9 +17,21 @@ class StripeService {
   async isOrganizerOnboarded(accountId: string): Promise<boolean> {
     try {
       const account = await this.stripe.accounts.retrieve(accountId);
+
+      logger.info("Connected account retrieved:", {
+        module: "stripe",
+        action: "stripe:isOrganizerOnboarded",
+        accountId,
+        account,
+      });
+
       return account.charges_enabled && account.payouts_enabled && account.details_submitted;
     } catch (error) {
-      logger.error("Error retrieving connected account:", error);
+      logger.error("Error retrieving connected account:", {
+        module: "stripe",
+        action: "stripe:isOrganizerOnboarded",
+        error: error instanceof Error ? error.message : "Unknown error",
+      });
       throw error;
     }
   }
@@ -45,9 +57,21 @@ class StripeService {
           },
         },
       });
+
+      logger.audit("Connected account created:", {
+        module: "stripe",
+        action: "stripe:createConnectedAccount",
+        accountId: account.id,
+        account,
+      });
+
       return account;
     } catch (error) {
-      logger.error("Error creating connected account:", error);
+      logger.error("Error creating connected account:", {
+        module: "stripe",
+        action: "stripe:createConnectedAccount",
+        error: error instanceof Error ? error.message : "Unknown error",
+      });
       throw error;
     }
   }
@@ -72,9 +96,20 @@ class StripeService {
         return_url: `${env.FRONTEND_BASE_URL}/stripe-success/${accountId}`,
         type: linkType,
       });
+
+      logger.audit("Account link created:", {
+        module: "stripe",
+        action: "stripe:createAccountLink",
+        accountLink,
+      });
+
       return accountLink;
     } catch (error) {
-      logger.error("Error creating account link:", error);
+      logger.error("Error creating account link:", {
+        module: "stripe",
+        action: "stripe:createAccountLink",
+        error: error instanceof Error ? error.message : "Unknown error",
+      });
       throw error;
     }
   }
@@ -88,8 +123,19 @@ class StripeService {
    * @returns The verified event object
    * @throws An error if the event verification fails
    */
-  async verifyWebhookEvent(rawBody: string, sig: string): Promise<Stripe.Event> {
-    return this.stripe.webhooks.constructEvent(rawBody, sig, this.stripeWebhookSecret);
+  verifyWebhookEvent(rawBody: string, sig: string): Promise<Stripe.Event> {
+    try {
+      return Promise.resolve(
+        this.stripe.webhooks.constructEvent(rawBody, sig, this.stripeWebhookSecret),
+      );
+    } catch (error) {
+      logger.error("Error verifying webhook event:", {
+        module: "stripe",
+        action: "stripe:verifyWebhookEvent",
+        error: error instanceof Error ? error.message : "Unknown error",
+      });
+      throw error;
+    }
   }
 }
 

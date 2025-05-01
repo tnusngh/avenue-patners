@@ -20,14 +20,27 @@ export const postOrganizerOnboardingHandler = factory.createHandlers(
       const existingOrganizer = await OrganizerService.doesExist(organizerName, organizerEmail);
       if (existingOrganizer) {
         throw new HTTPException(StatusCodes.HTTP_409_CONFLICT, {
-          message: "Organizer already exists with same name or email",
+          res: c.json({ message: "Organizer already exists with same name or email" }),
         });
       }
 
       const stripeService = new StripeService();
       const account = await stripeService.createConnectedAccount();
-      await OrganizerService.create(organizerName, organizerEmail, account.id, user.id);
+      const organizer = await OrganizerService.create(
+        organizerName,
+        organizerEmail,
+        account.id,
+        user.id,
+      );
       const accountLink = await stripeService.createAccountLink(account.id);
+
+      logger.info("Organizer onboarding completed successfully", {
+        module: "organizer",
+        action: "handler:postOrganizerOnboardingHandler",
+        organizerId: organizer.id,
+        userId: user.id,
+        accountLink: accountLink.url,
+      });
 
       return c.json(
         {
@@ -42,7 +55,11 @@ export const postOrganizerOnboardingHandler = factory.createHandlers(
       if (err instanceof HTTPException) {
         throw err;
       }
-      logger.error("Error creating connected account: ", err);
+      logger.error("Error creating connected account: ", {
+        module: "organizer",
+        action: "handler:postOrganizerOnboardingHandler",
+        error: err instanceof Error ? err.message : "Unknown error",
+      });
       throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
         message: "Internal server error",
       });

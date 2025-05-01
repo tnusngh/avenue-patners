@@ -21,7 +21,7 @@ export function customZValidator<T extends z.ZodType, Target extends keyof Valid
           const path = issue.path.join(".") || "_";
           formatted[path] = issue.message;
         }
-        logger.error("Validation errors:", formatted);
+
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           message: "Validation errors",
           res: c.json({ message: "Validation errors", errors: formatted }),
