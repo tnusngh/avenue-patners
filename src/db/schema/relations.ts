@@ -1,6 +1,7 @@
 import { relations } from "drizzle-orm";
-import { eventsTable, eventsLineUpTable } from "./event/events.db";
+import { eventsTable } from "./event/events.db";
 import { organizersTable } from "./user/organizers.db";
+import { eventsLineUpTable } from "./event/event_lineup.db";
 
 /**
  * NOTE: This file is used for table which are in different files.

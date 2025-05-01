@@ -1,0 +1,24 @@
+import { index, numeric, text } from "drizzle-orm/pg-core";
+
+import { uuid } from "drizzle-orm/pg-core";
+import eventSchema from ".";
+import { eventsTable } from "./events.db";
+
+export const eventsLineUpTable = eventSchema.table(
+  "events_line_up",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => eventsTable.id, { onDelete: "cascade" }),
+    artistName: text("artist_name").notNull(),
+    artistSocial: text("artist_social").notNull(),
+    artistFlyer: text("artist_flyer").notNull(),
+    performanceOrder: numeric("performance_order", { mode: "number" }).notNull(),
+  },
+  (table) => [index("events_line_up_event_idx").on(table.eventId)],
+);
+
+export type EventLineUp = typeof eventsLineUpTable.$inferSelect;
+export type NewEventLineUp = typeof eventsLineUpTable.$inferInsert;
+export type UpdateEventLineUp = Partial<NewEventLineUp>;

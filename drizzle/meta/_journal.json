@@ -176,6 +176,13 @@
       "when": 1746121768077,
       "tag": "0024_shallow_wendell_vaughn",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1746122158652,
+      "tag": "0025_open_marvel_boy",
+      "breakpoints": true
     }
   ]
 }

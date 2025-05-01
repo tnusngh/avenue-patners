@@ -1,13 +1,4 @@
-import {
-  pgTable,
-  uuid,
-  text,
-  timestamp,
-  boolean,
-  index,
-  numeric,
-  uniqueIndex,
-} from "drizzle-orm/pg-core";
+import { uuid, text, timestamp, boolean, index, uniqueIndex } from "drizzle-orm/pg-core";
 import { organizersTable } from "../user/organizers.db";
 import { enumToPgEnum } from "@/lib";
 import eventSchema from ".";
@@ -59,24 +50,6 @@ export const eventsTable = eventSchema.table(
   ],
 );
 
-export const eventsLineUpTable = pgTable(
-  "events_line_up",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    eventId: uuid("event_id")
-      .notNull()
-      .references(() => eventsTable.id, { onDelete: "cascade" }),
-    artistName: text("artist_name").notNull(),
-    artistSocial: text("artist_social").notNull(),
-    artistFlyer: text("artist_flyer").notNull(),
-    performanceOrder: numeric("performance_order", { mode: "number" }).notNull(),
-  },
-  (table) => [index("events_line_up_event_idx").on(table.eventId)],
-);
-
 export type Event = typeof eventsTable.$inferSelect;
 export type NewEvent = typeof eventsTable.$inferInsert;
 export type UpdateEvent = Partial<NewEvent>;
-export type EventLineUp = typeof eventsLineUpTable.$inferSelect;
-export type NewEventLineUp = typeof eventsLineUpTable.$inferInsert;
-export type UpdateEventLineUp = Partial<NewEventLineUp>;
