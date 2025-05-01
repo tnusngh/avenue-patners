@@ -4,7 +4,7 @@ const envSchema = z.object({
   PORT: z.coerce.number().optional().default(8000),
   DATABASE_URL: z.string().url(),
   REDIS_URL: z.string().url(),
-  NODE_ENV: z.enum(["development", "production"]),
+  NODE_ENV: z.enum(["development", "production", "alpha"]),
   ACCESS_TOKEN_PRIVATE_KEY: z.string().min(1),
   ACCESS_TOKEN_PUBLIC_KEY: z.string().min(1),
   REFRESH_TOKEN_PRIVATE_KEY: z.string().min(1),

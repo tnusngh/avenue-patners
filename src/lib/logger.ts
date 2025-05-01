@@ -3,8 +3,9 @@ import "winston-daily-rotate-file";
 import WinstonCloudWatch from "winston-cloudwatch";
 import { env } from "../config/env";
 
-const isProduction = process.env.NODE_ENV === "production";
+const isProduction = env.NODE_ENV === "production";
 const environment = env.NODE_ENV || (isProduction ? "production" : "development");
+const isCloudwatchEnabled = env.NODE_ENV === "production" || env.NODE_ENV === "alpha";
 
 type LogModule =
   | "system"
@@ -59,11 +60,15 @@ class Logger {
         winston.format.json(),
       ),
       transports: [
-        new WinstonCloudWatch({
-          ...baseCloudwatchConfig,
-          logGroupName: `/avenue/${environment}/api`,
-          logStreamName: `api-${new Date().toISOString().split("T")[0]}`,
-        }),
+        ...(isCloudwatchEnabled
+          ? [
+              new WinstonCloudWatch({
+                ...baseCloudwatchConfig,
+                logGroupName: `/avenue/${environment}/api`,
+                logStreamName: `api-${new Date().toISOString().split("T")[0]}`,
+              }),
+            ]
+          : []),
         new winston.transports.Console({
           format: winston.format.combine(winston.format.colorize(), winston.format.simple()),
         }),
@@ -80,11 +85,15 @@ class Logger {
         winston.format.json(),
       ),
       transports: [
-        new WinstonCloudWatch({
-          ...baseCloudwatchConfig,
-          logGroupName: `/avenue/${environment}/api`,
-          logStreamName: `error-${new Date().toISOString().split("T")[0]}`,
-        }),
+        ...(isCloudwatchEnabled
+          ? [
+              new WinstonCloudWatch({
+                ...baseCloudwatchConfig,
+                logGroupName: `/avenue/${environment}/api`,
+                logStreamName: `error-${new Date().toISOString().split("T")[0]}`,
+              }),
+            ]
+          : []),
         new winston.transports.Console({
           format: winston.format.combine(winston.format.colorize(), winston.format.simple()),
         }),
@@ -101,11 +110,15 @@ class Logger {
         winston.format.json(),
       ),
       transports: [
-        new WinstonCloudWatch({
-          ...baseCloudwatchConfig,
-          logGroupName: `/avenue/${environment}/api/audit`,
-          logStreamName: `audit-${new Date().toISOString().split("T")[0]}`,
-        }),
+        ...(isCloudwatchEnabled
+          ? [
+              new WinstonCloudWatch({
+                ...baseCloudwatchConfig,
+                logGroupName: `/avenue/${environment}/api/audit`,
+                logStreamName: `audit-${new Date().toISOString().split("T")[0]}`,
+              }),
+            ]
+          : []),
         new winston.transports.Console({
           format: winston.format.combine(winston.format.colorize(), winston.format.simple()),
         }),
