@@ -7,6 +7,7 @@ services:
     restart: always
     ports:
       - "8000:8000"
+    stop_grace_period: 2s
     networks:
       - avenue-network
     depends_on:
