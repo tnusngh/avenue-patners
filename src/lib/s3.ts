@@ -1,4 +1,4 @@
-import { S3Client, PutObjectCommand, PutObjectCommandInput } from "@aws-sdk/client-s3";
+import { S3Client, PutObjectCommand, type PutObjectCommandInput } from "@aws-sdk/client-s3";
 import { env } from "../config/env";
 import logger from "./logger";
 
@@ -11,12 +11,15 @@ class S3 {
    * @param bucketName — the S3 bucket you want to use for uploads
    * @throws Error if bucketName is falsy or an empty string
    */
-  constructor(bucketName: string) {
+  constructor(bucketName: "avenue-user-avatars" | "avenue-event-flyers") {
     if (!bucketName || bucketName.trim() === "") {
       throw new Error("The S3 bucket name must be provided when initializing S3");
     }
     this.bucketRegion = "eu-north-1";
-    this.bucket = bucketName;
+
+    if (env.NODE_ENV === "production") this.bucket = bucketName + "-production";
+    else this.bucket = bucketName + "-development";
+
     this.client = new S3Client({
       region: this.bucketRegion,
       credentials: {

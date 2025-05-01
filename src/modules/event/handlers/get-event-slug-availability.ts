@@ -27,7 +27,7 @@ export const getEventSlugAvailability = factory.createHandlers(
           res: c.json(
             {
               message: "Event slug is not available",
-              payload: { isEventExists: true, suggestedSlug: generateSlug(slug, slugCount) },
+              payload: { isEventExists: true, suggestedSlug: generateSlug(slug, slugCount || "") },
             },
             StatusCodes.HTTP_409_CONFLICT,
           ),

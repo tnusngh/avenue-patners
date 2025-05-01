@@ -6,7 +6,6 @@ import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
-import { env } from "@/config/env";
 
 /**
  * @description Upload a file to S3
@@ -33,10 +32,8 @@ export const uploadFileHandler = factory.createHandlers(
         });
       }
 
-      const bucketName =
-        (type === "user-avatar" && `avenue-user-avatars-${env.NODE_ENV}`) ||
-        (type === "event-flyer" && "still-yet-to-be-made") ||
-        "";
+      const bucketName: "avenue-event-flyers" | "avenue-user-avatars" =
+        type === "user-avatar" ? "avenue-user-avatars" : "avenue-event-flyers";
 
       const s3 = new S3(bucketName);
 
