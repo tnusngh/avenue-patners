@@ -10,21 +10,7 @@ services:
     stop_grace_period: 2s
     networks:
       - avenue-network
-    depends_on:
-      - avenue-redis-service
-
-  avenue-redis-service:
-    image: redis:7-alpine
-    container_name: avenue-redis
-    restart: always
-    volumes:
-      - avenue-redis-data:/data
-    networks:
-      - avenue-network
 
 networks:
   avenue-network:
     driver: bridge
-
-volumes:
-  avenue-redis-data:
