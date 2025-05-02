@@ -9,7 +9,7 @@ export { organizersTable } from "./user/organizers.db";
 export { socialsTable } from "./socials/socials.db";
 export { permissionsTable } from "./permissions.db";
 export { eventRolePermissionsTable } from "./event/event_role_permissions.db";
-export { ticketsTable } from "./event/event_tickets.db";
+export { eventTicketsTable } from "./event/event_tickets.db";
 export { sessionTable } from "./user/sessions.db";
 export { eventsRelations, organizersRelations } from "./relations";
 
