@@ -1,4 +1,4 @@
-import { index, numeric, text } from "drizzle-orm/pg-core";
+import { index, numeric, text, timestamp } from "drizzle-orm/pg-core";
 
 import { uuid } from "drizzle-orm/pg-core";
 import eventSchema from ".";
@@ -15,6 +15,9 @@ export const eventsLineUpTable = eventSchema.table(
     artistSocial: text("artist_social").notNull(),
     artistFlyer: text("artist_flyer").notNull(),
     performanceOrder: numeric("performance_order", { mode: "number" }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
   (table) => [index("events_line_up_event_idx").on(table.eventId)],
 );

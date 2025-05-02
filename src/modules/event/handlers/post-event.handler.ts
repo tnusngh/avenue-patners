@@ -35,6 +35,7 @@ export const postEventHandler = factory.createHandlers(
         eventFlyer,
         lineUps,
         eventSlug,
+        tickets,
       } = c.req.valid("json");
 
       const organizerId = c.var.organizer.id;
@@ -62,6 +63,11 @@ export const postEventHandler = factory.createHandlers(
         isPublic: Boolean(isPublic),
         createdAt: new Date(),
         lineUps,
+        tickets: tickets.map((ticket) => ({
+          ...ticket,
+          startDate: new Date(ticket.startDate),
+          endDate: new Date(ticket.endDate),
+        })),
       });
 
       logger.info("Event created successfully", {

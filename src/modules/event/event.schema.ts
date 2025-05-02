@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { EventType } from "@/db/schema/event/events.db";
+import { dateRegex } from "@/config/constants";
 
 export const postEventSchema = z.object({
   eventName: z
@@ -7,16 +8,12 @@ export const postEventSchema = z.object({
     .min(1, { message: "Event name is required" }),
   eventType: z.nativeEnum(EventType, { required_error: "Event type is required" }),
   timezone: z.string({ required_error: "Timezone is required" }),
-  startDate: z
-    .string({ required_error: "Start date is required" })
-    .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/, {
-      message: "Start date must be in format: YYYY-MM-DDThh:mm:ss±hh:mm",
-    }),
-  endDate: z
-    .string({ required_error: "End date is required" })
-    .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/, {
-      message: "End date must be in format: YYYY-MM-DDThh:mm:ss±hh:mm",
-    }),
+  startDate: z.string({ required_error: "Start date is required" }).regex(dateRegex, {
+    message: "Start date must be in format: YYYY-MM-DDThh:mm:ss±hh:mm",
+  }),
+  endDate: z.string({ required_error: "End date is required" }).regex(dateRegex, {
+    message: "End date must be in format: YYYY-MM-DDThh:mm:ss±hh:mm",
+  }),
   openTime: z.string({ required_error: "Open time is required" }),
   category: z.string({ required_error: "Category is required" }),
   venueName: z.string({ required_error: "Venue name is required" }),
@@ -41,6 +38,32 @@ export const postEventSchema = z.object({
     })
     .array()
     .optional(),
+
+  tickets: z
+    .object({
+      name: z.string({ required_error: "Ticket name is required" }),
+      description: z.string().optional(),
+      quantity: z
+        .number({ required_error: "Ticket quantity is required" })
+        .min(1, "Ticket quantity must be greater than 0"),
+      price: z
+        .number({ required_error: "Ticket price is required" })
+        .min(1, "Ticket price must be greater than 0"),
+      startDate: z.string({ required_error: "Ticket start date is required" }).regex(dateRegex, {
+        message: "Start date must be in format: YYYY-MM-DDThh:mm:ss±hh:mm",
+      }),
+      endDate: z.string({ required_error: "Ticket end date is required" }).regex(dateRegex, {
+        message: "End date must be in format: YYYY-MM-DDThh:mm:ss±hh:mm",
+      }),
+      minPurchasePower: z
+        .number({ required_error: "Ticket min purchase power is required" })
+        .min(1, "Ticket min purchase power must be greater than 0"),
+      maxPurchasePower: z
+        .number({ required_error: "Ticket max purchase power is required" })
+        .min(1, "Ticket max purchase power must be greater than 0"),
+      isActive: z.boolean().default(true),
+    })
+    .array(),
 });
 
 export type PostEventSchema = z.infer<typeof postEventSchema>;
@@ -82,6 +105,43 @@ export const updateEventSchema = z.object({
       artistSocial: z.string({ required_error: "Please enter artist social" }).optional(),
       artistFlyer: z.string().optional(),
       performanceOrder: z.number({ required_error: "Please enter performance order" }).optional(),
+    })
+    .array()
+    .optional(),
+
+  tickets: z
+    .object({
+      name: z.string().optional(),
+      description: z.string().optional(),
+      quantity: z
+        .number({ required_error: "Ticket quantity is required" })
+        .min(1, "Ticket quantity must be greater than 0")
+        .optional(),
+      price: z
+        .number({ required_error: "Ticket price is required" })
+        .min(1, "Ticket price must be greater than 0")
+        .optional(),
+      startDate: z
+        .string()
+        .regex(dateRegex, {
+          message: "Start date must be in format: YYYY-MM-DDThh:mm:ss±hh:mm",
+        })
+        .optional(),
+      endDate: z
+        .string()
+        .regex(dateRegex, {
+          message: "End date must be in format: YYYY-MM-DDThh:mm:ss±hh:mm",
+        })
+        .optional(),
+      minPurchasePower: z
+        .number({ required_error: "Ticket min purchase power is required" })
+        .min(1, "Ticket min purchase power must be greater than 0")
+        .optional(),
+      maxPurchasePower: z
+        .number({ required_error: "Ticket max purchase power is required" })
+        .min(1, "Ticket max purchase power must be greater than 0")
+        .optional(),
+      isActive: z.boolean().default(true).optional(),
     })
     .array()
     .optional(),

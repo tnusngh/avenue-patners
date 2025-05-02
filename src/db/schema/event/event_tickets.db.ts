@@ -1,26 +1,35 @@
-import { uuid, text, timestamp, boolean, integer } from "drizzle-orm/pg-core";
+import { uuid, text, timestamp, boolean, integer, index } from "drizzle-orm/pg-core";
 import { eventsTable } from "./events.db";
 import eventSchema from ".";
 
-export const ticketsTable = eventSchema.table("event_tickets", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  eventId: uuid("event_id")
-    .notNull()
-    .references(() => eventsTable.id),
-  ticketName: text("ticket_name").notNull(),
-  ticketQuantity: integer("ticket_quantity").notNull(),
-  ticketPrice: integer("ticket_price").notNull(),
-  ticketStartDate: timestamp("ticket_start_date", { withTimezone: true }).notNull(),
-  ticketEndDate: timestamp("ticket_end_date", { withTimezone: true }).notNull(),
-  minCount: integer("min_count").notNull(),
-  maxCount: integer("max_count").notNull(),
-  ticketDescription: text("ticket_description"),
-  isActive: boolean("is_active").default(true).notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
-  deletedAt: timestamp("deleted_at", { withTimezone: true }),
-});
+export const eventTicketsTable = eventSchema.table(
+  "event_tickets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => eventsTable.id),
+    name: text("name").notNull(),
+    quantity: integer("quantity").notNull(),
+    price: integer("price").notNull(),
+    startDate: timestamp("start_date", { withTimezone: true }).notNull(),
+    endDate: timestamp("end_date", { withTimezone: true }).notNull(),
+    minPurchasePower: integer("min_purchase_power").notNull(),
+    maxPurchasePower: integer("max_purchase_power").notNull(),
+    description: text("description"),
+    isActive: boolean("is_active").default(true).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("event_ticket_event_id_idx").on(table.eventId),
+    index("event_ticket_created_at_idx").on(table.createdAt),
+    index("event_ticket_is_active_idx").on(table.isActive),
+    index("event_ticket_deleted_at_idx").on(table.deletedAt),
+  ],
+);
 
-export type Ticket = typeof ticketsTable.$inferSelect;
-export type NewTicket = typeof ticketsTable.$inferInsert;
-export type UpdateTicket = Partial<NewTicket>;
+export type EventTicket = typeof eventTicketsTable.$inferSelect;
+export type NewEventTicket = typeof eventTicketsTable.$inferInsert;
+export type UpdateEventTicket = Partial<NewEventTicket>;

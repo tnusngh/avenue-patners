@@ -163,59 +163,8 @@ class Logger {
   public audit(message: string, meta: LogMeta): void {
     this.auditLogger.info(message, { ...meta, timestamp: new Date().toISOString() });
   }
-
-  /**
-   * Get the stream for the HTTP logger
-   * @returns The stream for the HTTP logger
-   */
-  public getStream() {
-    return {
-      write: (message: string) => {
-        // Parse the Morgan log message
-        const logData = this.parseMorganMessage(message);
-        this.info(message.trim(), {
-          module: "http",
-          action: "request",
-          ...logData,
-        });
-      },
-    };
-  }
-
-  /**
-   * Parse the Morgan log message
-   * @param message The message to parse
-   * @returns The parsed log data
-   */
-  private parseMorganMessage(message: string) {
-    // Example message format:
-    // ::1 - - [10/Feb/2024:12:34:56 +0000] "GET /api/v1/users HTTP/1.1" 200 1234 "https://example.com" "Mozilla/5.0"
-    const parts = message.split(" ");
-    const ip = parts[0];
-    const timestamp = parts[3].replace("[", "").replace("]", "");
-    const method = parts[5].replace('"', "");
-    const url = parts[6];
-    const protocol = parts[7].replace('"', "");
-    const status = parseInt(parts[8], 10);
-    const responseSize = parseInt(parts[9], 10);
-    const referrer = parts[10].replace('"', "");
-    const userAgent = parts.slice(11).join(" ").replace('"', "");
-
-    return {
-      ip,
-      timestamp,
-      method,
-      url,
-      protocol,
-      status,
-      responseSize,
-      referrer,
-      userAgent,
-    };
-  }
 }
 
 // Export singleton instance
 const logger = Logger.getInstance();
-export const stream = logger.getStream();
 export default logger;

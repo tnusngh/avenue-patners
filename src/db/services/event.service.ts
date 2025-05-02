@@ -15,12 +15,23 @@ import {
   type EventLineUp,
   eventsLineUpTable,
 } from "../schema/event/event_lineup.db";
+import {
+  eventTicketsTable,
+  type EventTicket,
+  type NewEventTicket,
+  type UpdateEventTicket,
+} from "../schema/event/event_tickets.db";
 
-type CreateEventServicePayload = NewEvent & { lineUps?: Omit<NewEventLineUp, "eventId">[] };
-type UpdateEventServicePayload = UpdateEvent & { lineUps?: UpdateEventLineUp[] };
+type CreateEventServicePayload = NewEvent & { lineUps?: Omit<NewEventLineUp, "eventId">[] } & {
+  tickets?: Omit<NewEventTicket, "eventId">[];
+};
+type UpdateEventServicePayload = UpdateEvent & { lineUps?: UpdateEventLineUp[] } & {
+  tickets?: UpdateEventTicket[];
+};
 type EventWithRelations = Event & {
   organizer?: Organizer;
   lineUps?: EventLineUp[];
+  tickets?: EventTicket[];
 };
 
 export namespace EventService {
@@ -36,9 +47,22 @@ export namespace EventService {
       const createdEvent = await db.transaction(async (tx) => {
         const [newEvent] = await tx.insert(eventsTable).values(event).returning();
         if (event.lineUps) {
-          await tx
-            .insert(eventsLineUpTable)
-            .values(event.lineUps.map((lineUp) => ({ ...lineUp, eventId: newEvent.id })));
+          await tx.insert(eventsLineUpTable).values(
+            event.lineUps.map((lineUp) => ({
+              ...lineUp,
+              eventId: newEvent.id,
+              createdAt: new Date(),
+            })),
+          );
+        }
+        if (event.tickets) {
+          await tx.insert(eventTicketsTable).values(
+            event.tickets.map((ticket) => ({
+              ...ticket,
+              eventId: newEvent.id,
+              createdAt: new Date(),
+            })),
+          );
         }
         return newEvent;
       });
@@ -167,10 +191,12 @@ export namespace EventService {
       serialize?: boolean;
       withOrganizer?: boolean;
       withLineUps?: boolean;
+      withTickets?: boolean;
     } = {
       serialize: false,
       withOrganizer: false,
       withLineUps: true,
+      withTickets: true,
     },
   ) {
     try {
@@ -200,8 +226,16 @@ export namespace EventService {
         const lineUps = await db
           .select()
           .from(eventsLineUpTable)
-          .where(eq(eventsLineUpTable.eventId, event.id));
+          .where(and(eq(eventsLineUpTable.eventId, event.id), isNull(eventsLineUpTable.deletedAt)));
         eventWithRelations.lineUps = lineUps;
+      }
+
+      if (options.withTickets) {
+        const tickets = await db
+          .select()
+          .from(eventTicketsTable)
+          .where(and(eq(eventTicketsTable.eventId, event.id), isNull(eventTicketsTable.deletedAt)));
+        eventWithRelations.tickets = tickets;
       }
 
       // If we need to serialize, only return specific fields
@@ -234,6 +268,17 @@ export namespace EventService {
                 artistSocial: lineUp.artistSocial,
                 artistFlyer: lineUp.artistFlyer,
                 performanceOrder: lineUp.performanceOrder,
+              }))
+            : undefined,
+          tickets: eventWithRelations.tickets
+            ? eventWithRelations.tickets.map((ticket) => ({
+                name: ticket.name,
+                price: ticket.price,
+                startDate: ticket.startDate,
+                endDate: ticket.endDate,
+                minPurchasePower: ticket.minPurchasePower,
+                maxPurchasePower: ticket.maxPurchasePower,
+                description: ticket.description,
               }))
             : undefined,
         };

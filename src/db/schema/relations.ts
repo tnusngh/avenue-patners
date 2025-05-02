@@ -2,6 +2,7 @@ import { relations } from "drizzle-orm";
 import { eventsTable } from "./event/events.db";
 import { organizersTable } from "./user/organizers.db";
 import { eventsLineUpTable } from "./event/event_lineup.db";
+import { eventTicketsTable } from "./event/event_tickets.db";
 
 /**
  * NOTE: This file is used for table which are in different files.
@@ -18,6 +19,9 @@ export const eventsRelations = relations(eventsTable, ({ one, many }) => ({
   lineUps: many(eventsLineUpTable, {
     relationName: "event",
   }),
+  tickets: many(eventTicketsTable, {
+    relationName: "event",
+  }),
 }));
 
 export const eventsLineUpRelation = relations(eventsLineUpTable, ({ one }) => ({
@@ -29,4 +33,11 @@ export const eventsLineUpRelation = relations(eventsLineUpTable, ({ one }) => ({
 
 export const organizersRelations = relations(organizersTable, ({ many }) => ({
   events: many(eventsTable),
+}));
+
+export const eventTicketsRelation = relations(eventTicketsTable, ({ one }) => ({
+  event: one(eventsTable, {
+    fields: [eventTicketsTable.eventId],
+    references: [eventsTable.id],
+  }),
 }));

@@ -26,6 +26,7 @@ export const getEventBySlugHandler = factory.createHandlers(
         serialize: true,
         withOrganizer: true,
         withLineUps: true,
+        withTickets: true,
       });
 
       if (!event) {
