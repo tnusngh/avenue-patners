@@ -5,7 +5,6 @@ import factory from "@/lib/factory";
 import { customZValidator } from "@/middlewares/validate-request.middleware";
 import { getEventSlugAvailabilitySchema } from "../event.schema";
 import logger from "@/lib/logger";
-import { generateSlug } from "@/lib";
 
 /**
  * @description Get the availability of an event slug and suggest a new slug if it's not available
@@ -21,13 +20,21 @@ export const getEventSlugAvailability = factory.createHandlers(
       const event = await EventService.getBySlug(slug);
 
       if (event) {
-        const slugCount = await EventService.getSlugCount(slug);
+        // Find the next available number for the slug
+        let nextNumber = 1;
+        let suggestedSlug = `${slug}-${nextNumber}`;
+
+        // Keep incrementing until we find an available slug
+        while (await EventService.getBySlug(suggestedSlug)) {
+          nextNumber++;
+          suggestedSlug = `${slug}-${nextNumber}`;
+        }
 
         throw new HTTPException(StatusCodes.HTTP_409_CONFLICT, {
           res: c.json(
             {
               message: "Event slug is not available",
-              payload: { isEventExists: true, suggestedSlug: generateSlug(slug, slugCount || "") },
+              payload: { isEventExists: true, suggestedSlug },
             },
             StatusCodes.HTTP_409_CONFLICT,
           ),
