@@ -37,18 +37,18 @@ export const uploadFileHandler = factory.createHandlers(
 
       const s3 = new S3(bucketName);
 
-      const { fileUrl } = await s3.uploadFile(file);
+      const { bucketFileURL, cdnFileURL } = await s3.uploadFile(file);
 
       logger.info("File uploaded successfully", {
         module: "upload",
         action: "handler:uploadFileHandler",
-        fileUrl,
+        bucketFileURL,
       });
 
       return c.json({
         message: "File uploaded successfully",
         payload: {
-          fileUrl,
+          fileUrl: cdnFileURL || bucketFileURL,
         },
       });
     } catch (err) {

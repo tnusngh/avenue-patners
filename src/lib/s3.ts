@@ -6,6 +6,7 @@ class S3 {
   private readonly client: S3Client;
   private readonly bucket: string;
   private readonly bucketRegion: string;
+  private readonly type: "user-avatars" | "event-flyers";
 
   /**
    * @param bucketName — the S3 bucket you want to use for uploads
@@ -19,6 +20,8 @@ class S3 {
 
     if (env.NODE_ENV === "production") this.bucket = bucketName + "-production";
     else this.bucket = bucketName + "-development";
+
+    this.type = bucketName === "avenue-user-avatars" ? "user-avatars" : "event-flyers";
 
     this.client = new S3Client({
       region: this.bucketRegion,
@@ -48,15 +51,15 @@ class S3 {
     try {
       const command = new PutObjectCommand(params);
       const response = await this.client.send(command);
-      const fileUrl = `https://${this.bucket}.s3.${this.bucketRegion}.amazonaws.com/${params.Key}`;
+      const fileName = params.Key;
+      const bucketFileURL = `https://${this.bucket}.s3.${this.bucketRegion}.amazonaws.com/${fileName}`;
 
-      logger.info(`File uploaded to S3: ${fileUrl}`, {
-        module: "s3",
-        action: "s3:upload",
-        fileUrl,
-      });
+      const cdnFileURL =
+        env.NODE_ENV === "production"
+          ? `https://assets.avenueticketing.com/${this.type}/${fileName}`
+          : null;
 
-      return { response, fileUrl };
+      return { response, fileName, bucketFileURL, cdnFileURL };
     } catch (error) {
       logger.error("Error uploading file to S3", {
         module: "s3",
