@@ -311,6 +311,14 @@ export namespace EventService {
           .where(eq(eventsTable.eventSlug, slug))
           .returning();
 
+        // if we have end date then check if it's greater than start date
+        if (updatedEvent.endDate < updatedEvent.startDate) {
+          await Promise.reject({
+            message: "End date should be in future",
+            code: StatusCodes.PAST_END_DATE,
+          });
+        }
+
         // delete existing line ups and create new ones
         if (event.lineUps) {
           await tx.delete(eventsLineUpTable).where(eq(eventsLineUpTable.eventId, updatedEvent.id));

@@ -46,16 +46,16 @@ export const updateEventHandler = factory.createHandlers(
         eventName,
         eventType,
         timezone,
-        startDate: startDate ? new Date(startDate) : undefined,
-        endDate: endDate ? new Date(endDate) : undefined,
+        startDate,
+        endDate,
         category,
         country,
         currency,
         eventDescription,
-        isLive: Boolean(isLive),
-        isActive: Boolean(isActive),
-        isShowAttendee: Boolean(isShowAttendee),
-        isPublic: Boolean(isPublic),
+        isLive,
+        isActive,
+        isShowAttendee,
+        isPublic,
         openTime,
         refundPolicy,
         eventSlug,
@@ -83,6 +83,12 @@ export const updateEventHandler = factory.createHandlers(
       if (err?.code === StatusCodes.EVENT_NOT_FOUND) {
         throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
           res: c.json({ message: err.message }),
+        });
+      }
+
+      if (err?.code === StatusCodes.PAST_END_DATE) {
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          res: c.json({ errors: { endDate: err.message }, message: "Validation errors" }),
         });
       }
 
