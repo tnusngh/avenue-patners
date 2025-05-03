@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { EventType } from "@/db/schema/event/events.db";
+import { Timezones } from "@/constants/timezones-enum";
 
 export const postEventSchema = z
   .object({
@@ -7,7 +8,10 @@ export const postEventSchema = z
       .string({ required_error: "Event name is required" })
       .min(1, { message: "Event name is required" }),
     eventType: z.nativeEnum(EventType, { required_error: "Event type is required" }),
-    timezone: z.string({ required_error: "Timezone is required" }),
+    timezone: z.nativeEnum(Timezones, {
+      required_error: "Timezone is required",
+      message: "Please select a valid timezone",
+    }),
     startDate: z
       .string({ required_error: "Start date is required" })
       .datetime({ message: "Date must be in ISO format" })
@@ -84,7 +88,7 @@ export const updateEventSchema = z
   .object({
     eventName: z.string().min(1, { message: "Event name is required" }).optional(),
     eventType: z.nativeEnum(EventType, { required_error: "Event type is required" }).optional(),
-    timezone: z.string().optional(),
+    timezone: z.nativeEnum(Timezones, { message: "Please select the valid timezone" }).optional(),
     startDate: z
       .string()
       .datetime({ message: "Date must be in ISO format" })
