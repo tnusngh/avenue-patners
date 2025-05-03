@@ -1,1 +1,0 @@
-ALTER TABLE "users" RENAME COLUMN "user_profile_image" TO "avatar_url";

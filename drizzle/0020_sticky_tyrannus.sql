@@ -1,1 +1,0 @@
-ALTER TABLE "organizers" ADD COLUMN "is_stripe_onboarded" boolean DEFAULT false NOT NULL;

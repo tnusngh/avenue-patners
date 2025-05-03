@@ -1,1 +1,0 @@
-ALTER TABLE "organizers" ALTER COLUMN "organizer_email" SET NOT NULL;
