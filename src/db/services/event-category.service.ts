@@ -28,9 +28,19 @@ export namespace EventCategoryService {
 
   /**
    * Get all event categories from database
+   * @param options serialize - if true, only return id and title
    */
-  export async function getAll() {
-    return db.select().from(eventCategoryTable);
+  export async function getAll(options?: { serialize?: boolean }) {
+    return db
+      .select({
+        ...(options.serialize
+          ? {
+              id: eventCategoryTable.id,
+              title: eventCategoryTable.title,
+            }
+          : undefined),
+      })
+      .from(eventCategoryTable);
   }
 
   /**
