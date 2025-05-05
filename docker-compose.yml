@@ -6,7 +6,7 @@ services:
       dockerfile: Dockerfile
     restart: always
     ports:
-      - "8000:8000"
+      - "80:8000"
     stop_grace_period: 2s
     networks:
       - avenue-network
