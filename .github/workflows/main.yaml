@@ -22,4 +22,4 @@ jobs:
             git pull origin main
             docker compose up -d --build
             docker system prune -f
-            sudo nginx -t -c nginx.conf && sudo nginx -s reload
+            sudo nginx -t -c /home/ec2-user/avenue-server/nginx.conf && sudo nginx -s reload
