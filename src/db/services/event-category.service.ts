@@ -1,7 +1,7 @@
 import {
-  type EventCategory,
   eventCategoryTable,
   type NewEventCategory,
+  UpdateEventCategory,
 } from "@/db/schema/event/event_category.db";
 import logger from "@/lib/logger";
 import { db } from "@/db/connection";
@@ -20,6 +20,7 @@ export namespace EventCategoryService {
       logger.error("Error creating event category", {
         module: "event",
         action: "service:createEventCategory",
+        error: err,
       });
 
       throw err;
@@ -33,7 +34,7 @@ export namespace EventCategoryService {
   export async function getAll(options?: { serialize?: boolean }) {
     return db
       .select({
-        ...(options.serialize
+        ...(options?.serialize
           ? {
               id: eventCategoryTable.id,
               title: eventCategoryTable.title,
@@ -48,11 +49,11 @@ export namespace EventCategoryService {
    * @param id id of event
    * @param eventCategory new payload
    */
-  export async function updateById(id: string, eventCategory: EventCategory) {
+  export async function updateById(id: string, eventCategory: UpdateEventCategory) {
     try {
       const [updatedCategory] = await db
         .update(eventCategoryTable)
-        .set(eventCategory)
+        .set({ ...eventCategory, updatedAt: new Date() })
         .where(eq(eventCategoryTable.id, id))
         .returning();
 
@@ -61,6 +62,7 @@ export namespace EventCategoryService {
       logger.error("Error updating event category", {
         module: "event",
         action: "service:updateEventCategory",
+        error: err,
       });
 
       throw err;
@@ -86,6 +88,7 @@ export namespace EventCategoryService {
       logger.error("Error deleting event category", {
         module: "event",
         action: "service:deleteEventCategory",
+        error: err,
       });
 
       throw err;

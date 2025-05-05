@@ -7,12 +7,14 @@ import { deleteEventHandler } from "./handlers/delete-event.handler";
 import { getEventSlugAvailability } from "./handlers/get-event-slug-availability";
 import { postEventCategoryHandler } from "./handlers/post-event-category.handler";
 import { getAllEventCategoriesHandler } from "@/modules/event/handlers/get-all-event-categories.handler";
+import { updateEventCategoryHandler } from "@/modules/event/handlers/update-event-category.handler";
 
 const eventRoutes = new Hono();
 
 eventRoutes.get("/", ...getAllEventsHandler);
 eventRoutes.post("/category", ...postEventCategoryHandler);
 eventRoutes.get("/category", ...getAllEventCategoriesHandler);
+eventRoutes.patch("/category/:id", ...updateEventCategoryHandler);
 
 eventRoutes.get("/slug-availability", ...getEventSlugAvailability);
 eventRoutes.get("/:slug", ...getEventBySlugHandler);

@@ -5,6 +5,9 @@ import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
 import { EventCategoryService } from "@/db/services/event-category.service";
 
+/**
+ * Get all event categories
+ */
 export const getAllEventCategoriesHandler = factory.createHandlers(authMiddleware, async (c) => {
   try {
     const eventCategories = await EventCategoryService.getAll({
