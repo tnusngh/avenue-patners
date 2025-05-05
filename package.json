@@ -22,7 +22,6 @@
     "@types/morgan": "^1.9.9",
     "@types/uuid": "^10.0.0",
     "axios": "^1.8.4",
-    "cors": "^2.8.5",
     "dotenv": "^16.5.0",
     "drizzle-orm": "^0.42.0",
     "hono": "^4.7.7",

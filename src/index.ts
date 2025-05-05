@@ -7,11 +7,11 @@ import v1Router from "./api/v1";
 import logger from "@/lib/logger";
 import { serve } from "@hono/node-server";
 import { httpLoggerMiddleware } from "./middlewares/http-logger.middleware";
-import { cors } from "hono/dist/types/middleware/cors";
+import { cors } from "hono/cors";
 
 const app = new Hono();
 
-app.use(cors());
+app.use(cors({ origin: "*" }));
 app.use(httpLoggerMiddleware);
 
 // Routes
