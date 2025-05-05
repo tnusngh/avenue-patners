@@ -21,6 +21,7 @@ import {
   type NewEventTicket,
   type UpdateEventTicket,
 } from "../schema/event/event_tickets.db";
+import { eventCategoryTable } from "@/db/schema";
 
 type CreateEventServicePayload = NewEvent & { lineUps?: Omit<NewEventLineUp, "eventId">[] } & {
   tickets?: Omit<NewEventTicket, "eventId">[];
@@ -255,10 +256,15 @@ export namespace EventService {
         eventWithRelations.tickets = tickets;
       }
 
+      const [eventCategory] = await db
+        .select()
+        .from(eventCategoryTable)
+        .where(eq(eventCategoryTable.id, eventWithRelations.categoryId));
+
       // If we need to serialize, only return specific fields
       if (options.serialize) {
         return {
-          category: eventWithRelations.categoryId,
+          category: eventCategory.title,
           country: eventWithRelations.country,
           createdAt: eventWithRelations.createdAt,
           currency: eventWithRelations.currency,
