@@ -15,6 +15,20 @@
       "when": 1746462782805,
       "tag": "0001_narrow_doctor_octopus",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1746472187719,
+      "tag": "0002_sweet_shaman",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1746472594616,
+      "tag": "0003_careful_umar",
+      "breakpoints": true
     }
   ]
 }

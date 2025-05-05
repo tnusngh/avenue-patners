@@ -1,4 +1,4 @@
-import eventSchema from "@/db/schema/event/index";
+import eventSchema from ".";
 import { text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 export const eventCategoryTable = eventSchema.table(

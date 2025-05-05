@@ -1,23 +1,23 @@
 import logger from "@/lib/logger";
 import { db } from "../connection";
 import {
-  eventsTable,
-  type UpdateEvent,
-  type NewEvent,
   type Event,
+  eventsTable,
+  type NewEvent,
+  type UpdateEvent,
 } from "../schema/event/events.db";
 import { type Organizer, organizersTable } from "../schema/user/organizers.db";
 import { and, count, desc, eq, isNull, like } from "drizzle-orm";
 import StatusCodes from "@/config/status-codes";
 import {
-  type NewEventLineUp,
-  type UpdateEventLineUp,
   type EventLineUp,
   eventsLineUpTable,
+  type NewEventLineUp,
+  type UpdateEventLineUp,
 } from "../schema/event/event_lineup.db";
 import {
-  eventTicketsTable,
   type EventTicket,
+  eventTicketsTable,
   type NewEventTicket,
   type UpdateEventTicket,
 } from "../schema/event/event_tickets.db";
@@ -125,7 +125,18 @@ export namespace EventService {
     try {
       const events = await db.query.eventsTable.findMany({
         with: {
-          organizer: options.withOrganizer ? true : undefined,
+          organizer: options.withOrganizer
+            ? {
+                columns: {
+                  organizerName: true,
+                },
+              }
+            : undefined,
+          categoryId: {
+            columns: {
+              title: true,
+            },
+          },
         },
         where: and(
           options.publicOnly ? eq(eventsTable.isPublic, true) : undefined,
@@ -145,27 +156,33 @@ export namespace EventService {
         // Limit number of records returned per page
         // Defaults to 10 if limit is undefined
         limit: options.limit ?? 10,
-        columns: options.serialize
-          ? {
-              category: true,
-              country: true,
-              createdAt: true,
-              currency: true,
-              endDate: true,
-              startDate: true,
-              eventDescription: true,
-              eventName: true,
-              eventSlug: true,
-              eventType: true,
-              isLive: true,
-            }
-          : undefined,
+        columns: {
+          id: true,
+          eventName: true,
+          eventSlug: true,
+          startDate: true,
+          endDate: true,
+          eventFlyer: true,
+          isLive: true,
+          isPublic: true,
+          isActive: true,
+          createdAt: true,
+        },
       });
+
+      // Transform the response to flatten category title
+      const transformedEvents = events.map((event) => ({
+        ...event,
+        category: event.categoryId.title,
+        categoryId: undefined,
+        organizer: event.organizer?.organizerName,
+      }));
+
       // Calculate total number of pages
       const totalPages = Math.ceil(events.length / (options.limit ?? 10));
 
       return {
-        events,
+        events: transformedEvents,
         totalPages,
       };
     } catch (error) {
@@ -241,7 +258,7 @@ export namespace EventService {
       // If we need to serialize, only return specific fields
       if (options.serialize) {
         return {
-          category: eventWithRelations.category,
+          category: eventWithRelations.categoryId,
           country: eventWithRelations.country,
           createdAt: eventWithRelations.createdAt,
           currency: eventWithRelations.currency,

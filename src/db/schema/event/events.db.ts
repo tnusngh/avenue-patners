@@ -1,7 +1,8 @@
-import { uuid, text, timestamp, boolean, index, uniqueIndex } from "drizzle-orm/pg-core";
-import { organizersTable } from "../user/organizers.db";
-import { enumToPgEnum } from "@/lib";
 import eventSchema from ".";
+import { boolean, index, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { organizersTable } from "@/db/schema/user/organizers.db";
+import { enumToPgEnum } from "@/lib";
+import { eventCategoryTable } from "./event_category.db";
 
 export enum EventType {
   TICKETED = "ticketed",
@@ -23,7 +24,11 @@ export const eventsTable = eventSchema.table(
     startDate: timestamp("start_date", { withTimezone: true }).notNull(),
     endDate: timestamp("end_date", { withTimezone: true }).notNull(),
     openTime: text("open_time").notNull(),
-    category: text("category").notNull(),
+    categoryId: uuid("event_category_id")
+      .notNull()
+      .references(() => eventCategoryTable.id, {
+        onDelete: "cascade",
+      }),
     venueName: text("venue_name").notNull(),
     venueAddress: text("venue_address").notNull(),
     eventDescription: text("event_description"),
@@ -47,6 +52,9 @@ export const eventsTable = eventSchema.table(
     index("event_name_idx").on(table.eventName),
     index("event_is_public_idx").on(table.isPublic),
     index("event_deleted_at_idx").on(table.deletedAt),
+    index("event_start_date_idx").on(table.startDate),
+    index("event_end_date_idx").on(table.endDate),
+    index("event_category_idx").on(table.categoryId),
   ],
 );
 

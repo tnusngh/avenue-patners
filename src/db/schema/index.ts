@@ -2,6 +2,7 @@
 
 export { userTable } from "./user/users.db";
 export { eventsTable } from "./event/events.db";
+export { eventCategoryTable } from "./event/event_category.db";
 export { eventMembersTable } from "./event/event_members.db";
 export { eventRolesTable } from "./event/event_roles.db";
 export { savedEventsTable } from "./event/saved_events.db";

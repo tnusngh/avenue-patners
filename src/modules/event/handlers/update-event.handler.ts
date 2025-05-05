@@ -6,6 +6,7 @@ import { customZValidator } from "@/middlewares/validate-request.middleware";
 import { updateEventSchema } from "../event.schema";
 import { authMiddleware, checkOrganizerMiddleware } from "@/middlewares";
 import { EventService } from "@/db/services/event.service";
+
 export const updateEventHandler = factory.createHandlers(
   authMiddleware,
   checkOrganizerMiddleware,
@@ -25,7 +26,7 @@ export const updateEventHandler = factory.createHandlers(
         timezone,
         startDate,
         endDate,
-        category,
+        categoryId,
         country,
         currency,
         eventDescription,
@@ -48,7 +49,7 @@ export const updateEventHandler = factory.createHandlers(
         timezone,
         startDate,
         endDate,
-        category,
+        categoryId,
         country,
         currency,
         eventDescription,

@@ -3,6 +3,7 @@ import { eventsTable } from "./event/events.db";
 import { organizersTable } from "./user/organizers.db";
 import { eventsLineUpTable } from "./event/event_lineup.db";
 import { eventTicketsTable } from "./event/event_tickets.db";
+import { eventCategoryTable } from "./event/event_category.db";
 
 /**
  * NOTE: This file is used for table which are in different files.
@@ -22,6 +23,14 @@ export const eventsRelations = relations(eventsTable, ({ one, many }) => ({
   tickets: many(eventTicketsTable, {
     relationName: "event",
   }),
+  categoryId: one(eventCategoryTable, {
+    fields: [eventsTable.categoryId],
+    references: [eventCategoryTable.id],
+  }),
+}));
+
+export const eventCategoryRelations = relations(eventCategoryTable, ({ many }) => ({
+  events: many(eventsTable),
 }));
 
 export const eventsLineUpRelation = relations(eventsLineUpTable, ({ one }) => ({

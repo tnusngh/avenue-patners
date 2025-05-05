@@ -21,7 +21,9 @@ export const postEventSchema = z
       .datetime({ message: "Date must be in ISO format" })
       .transform((date) => new Date(date)),
     openTime: z.string({ required_error: "Open time is required" }),
-    category: z.string({ required_error: "Category is required" }),
+    categoryId: z
+      .string({ required_error: "categoryId is required" })
+      .uuid("Please enter a valid category"),
     venueName: z.string({ required_error: "Venue name is required" }),
     venueAddress: z.string({ required_error: "Venue address is required" }),
     eventDescription: z.string(),
@@ -101,7 +103,7 @@ export const updateEventSchema = z
       .optional(),
     eventSlug: z.string().optional(),
     openTime: z.string().optional(),
-    category: z.string().optional(),
+    categoryId: z.string().uuid("Please enter a valid category").optional(),
     venueName: z.string().optional(),
     venueAddress: z.string().optional(),
     eventDescription: z.string().optional(),
