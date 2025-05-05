@@ -193,3 +193,15 @@ export const getEventSlugAvailabilitySchema = z.object({
 });
 
 export type GetEventSlugAvailabilitySchema = z.infer<typeof getEventSlugAvailabilitySchema>;
+
+export const postEventCategorySchema = z.object({
+  title: z.string({ required_error: "Event name is required" }),
+});
+
+export type PostEventCategorySchema = z.infer<typeof postEventCategorySchema>;
+
+export const updateEventCategorySchema = z.object({
+  title: z.string({ required_error: "Event name is required" }),
+});
+
+export type UpdateEventCategorySchema = z.infer<typeof updateEventCategorySchema>;

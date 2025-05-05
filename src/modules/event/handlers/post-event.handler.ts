@@ -8,6 +8,9 @@ import logger from "@/lib/logger";
 import { authMiddleware, checkOrganizerMiddleware } from "@/middlewares";
 import { DatabaseError } from "pg";
 
+/**
+ * Create new event
+ */
 export const postEventHandler = factory.createHandlers(
   authMiddleware,
   checkOrganizerMiddleware,
