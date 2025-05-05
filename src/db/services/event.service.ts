@@ -93,6 +93,7 @@ export namespace EventService {
    */
   export async function getAll(
     options: {
+      liveOnly?: boolean;
       publicOnly?: boolean;
       activeOnly?: boolean;
       serialize?: boolean;
@@ -109,6 +110,7 @@ export namespace EventService {
 
       // build WHERE clause
       const whereClause = and(
+        options.liveOnly ? eq(eventsTable.isLive, true) : undefined,
         options.publicOnly ? eq(eventsTable.isPublic, true) : undefined,
         options.activeOnly ? eq(eventsTable.isActive, true) : undefined,
         options.searchQuery ? like(eventsTable.eventName, `%${options.searchQuery}%`) : undefined,
@@ -132,15 +134,14 @@ export namespace EventService {
         offset,
         limit,
         columns: {
-          id: true,
           eventName: true,
           eventSlug: true,
+          eventType: true,
+          timezone: true,
           startDate: true,
           endDate: true,
+          venueName: true,
           eventFlyer: true,
-          isLive: true,
-          isPublic: true,
-          isActive: true,
           createdAt: true,
         },
       });
