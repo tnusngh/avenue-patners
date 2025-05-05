@@ -1,22 +1,84 @@
 import {
   eventCategoryTable,
   type NewEventCategory,
-  UpdateEventCategory,
+  type UpdateEventCategory,
 } from "@/db/schema/event/event_category.db";
 import logger from "@/lib/logger";
 import { db } from "@/db/connection";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
+import statusCodes from "@/config/status-codes";
+import { DatabaseError } from "pg";
 
 export namespace EventCategoryService {
+  /**
+   * Get event category by title
+   * @param title title of event category
+   * @param options getDeleted - if true, return deleted event category
+   */
+  export async function getByTitle(
+    title: string,
+    options: { getDeleted: boolean } = { getDeleted: false },
+  ) {
+    try {
+      const [eventCategory] = await db
+        .select()
+        .from(eventCategoryTable)
+        .where(
+          and(
+            eq(eventCategoryTable.title, title),
+            options?.getDeleted ? undefined : isNull(eventCategoryTable.deletedAt),
+          ),
+        );
+
+      return eventCategory;
+    } catch (err) {
+      logger.error("Error getting event category", {
+        module: "event",
+        action: "service:getEventCategoryById",
+        error: err,
+      });
+
+      throw err;
+    }
+  }
+
   /**
    * Create a new event category
    * @param eventCategory category details
    */
   export async function create(eventCategory: NewEventCategory) {
     try {
+      // check for existing category
+      const existingCategory = await getByTitle(eventCategory.title, { getDeleted: true });
+
+      if (existingCategory && existingCategory.deletedAt) {
+        // if category is deleted, restore it
+        await db
+          .update(eventCategoryTable)
+          .set({ deletedAt: null, createdAt: new Date(), updatedAt: new Date() })
+          .where(eq(eventCategoryTable.id, existingCategory.id));
+        return [existingCategory];
+      }
+
+      // if category exists and not deleted, throw error
+      if (existingCategory && !existingCategory.deletedAt) {
+        return Promise.reject({
+          message: "Event category already exists",
+          code: statusCodes.DB_UNIQUE_VIOLATION,
+        });
+      }
+
       const newCategory = await db.insert(eventCategoryTable).values(eventCategory);
+
       return [newCategory];
     } catch (err) {
+      // if category already exists but deleted is set then undo delete
+      if (err instanceof DatabaseError && err.code === statusCodes.DB_UNIQUE_VIOLATION) {
+        await db
+          .update(eventCategoryTable)
+          .set({ deletedAt: null, createdAt: new Date(), updatedAt: new Date() });
+      }
+
       logger.error("Error creating event category", {
         module: "event",
         action: "service:createEventCategory",
@@ -41,7 +103,8 @@ export namespace EventCategoryService {
             }
           : undefined),
       })
-      .from(eventCategoryTable);
+      .from(eventCategoryTable)
+      .where(isNull(eventCategoryTable.deletedAt));
   }
 
   /**

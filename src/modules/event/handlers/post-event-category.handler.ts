@@ -5,7 +5,6 @@ import StatusCodes from "@/config/status-codes";
 import logger from "@/lib/logger";
 import { postEventCategorySchema } from "@/modules/event/event.schema";
 import { EventCategoryService } from "@/db/services/event-category.service";
-import { DatabaseError } from "pg";
 
 /**
  * Create new event category
@@ -27,12 +26,12 @@ export const postEventCategoryHandler = factory.createHandlers(
           status: StatusCodes.HTTP_201_CREATED,
         },
       );
-    } catch (err) {
+    } catch (err: any) {
       if (err instanceof HTTPException) {
         throw err;
       }
 
-      if (err instanceof DatabaseError && err.code === StatusCodes.DB_UNIQUE_VIOLATION) {
+      if (err.code === StatusCodes.DB_UNIQUE_VIOLATION) {
         throw new HTTPException(StatusCodes.HTTP_409_CONFLICT, {
           res: c.json({
             message: "Conflict in title",
