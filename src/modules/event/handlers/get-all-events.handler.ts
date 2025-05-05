@@ -8,6 +8,28 @@ export const getAllEventsHandler = factory.createHandlers(async (c) => {
   try {
     const { page = 1, limit = 10, searchQuery } = c.req.query();
 
+    if (Number(page) < 1) {
+      throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+        res: c.json({
+          message: "Invalid page number",
+          errors: {
+            page: "Page must be greater than 0",
+          },
+        }),
+      });
+    }
+
+    if (Number(limit) < 1) {
+      throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+        res: c.json({
+          message: "Invalid limit",
+          errors: {
+            page: "limit must be greater than 0",
+          },
+        }),
+      });
+    }
+
     const result = await EventService.getAll({
       page: Number(page),
       limit: Number(limit),
@@ -20,10 +42,7 @@ export const getAllEventsHandler = factory.createHandlers(async (c) => {
       message: "Events fetched successfully",
       data: result.events,
       meta: {
-        total: result.events.length,
-        page: Number(page),
-        limit: Number(limit),
-        totalPages: result.totalPages,
+        pagination: result.pagination,
       },
     });
   } catch (err) {

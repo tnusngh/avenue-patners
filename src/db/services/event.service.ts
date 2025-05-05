@@ -93,70 +93,44 @@ export namespace EventService {
    */
   export async function getAll(
     options: {
-      /**
-       * @description Whether to only return public events
-       */
       publicOnly?: boolean;
-      /**
-       * @description Whether to only return active events
-       */
       activeOnly?: boolean;
-      /**
-       * @description Whether to serialize the events
-       */
       serialize?: boolean;
-      /**
-       * @description Whether to include the organizer in the events
-       */
       withOrganizer?: boolean;
-      /**
-       * @description The page number
-       */
       page?: number;
-      /**
-       * @description The limit
-       */
       limit?: number;
-      /**
-       * @description The search query
-       */
       searchQuery?: string;
-    } = { publicOnly: false, activeOnly: false, serialize: false, withOrganizer: false },
+    } = {},
   ) {
     try {
-      const events = await db.query.eventsTable.findMany({
+      const page = options.page ?? 1;
+      const limit = options.limit ?? 10;
+      const offset = (page - 1) * limit;
+
+      // build WHERE clause
+      const whereClause = and(
+        options.publicOnly ? eq(eventsTable.isPublic, true) : undefined,
+        options.activeOnly ? eq(eventsTable.isActive, true) : undefined,
+        options.searchQuery ? like(eventsTable.eventName, `%${options.searchQuery}%`) : undefined,
+        isNull(eventsTable.deletedAt),
+      );
+
+      // 1) count total items (only for pages calculation)
+      const [{ count: totalItems }] = await db
+        .select({ count: count() })
+        .from(eventsTable)
+        .where(whereClause);
+
+      // 2) fetch this page of events
+      const rows = await db.query.eventsTable.findMany({
         with: {
-          organizer: options.withOrganizer
-            ? {
-                columns: {
-                  organizerName: true,
-                },
-              }
-            : undefined,
-          categoryId: {
-            columns: {
-              title: true,
-            },
-          },
+          organizer: options.withOrganizer ? { columns: { organizerName: true } } : undefined,
+          categoryId: { columns: { title: true } },
         },
-        where: and(
-          options.publicOnly ? eq(eventsTable.isPublic, true) : undefined,
-          options.activeOnly ? eq(eventsTable.isActive, true) : undefined,
-          options.searchQuery ? like(eventsTable.eventName, `%${options.searchQuery}%`) : undefined,
-          isNull(eventsTable.deletedAt), // ensure event is not deleted
-        ),
-        // Sort events by creation date in descending order (newest first)
+        where: whereClause,
         orderBy: [desc(eventsTable.createdAt)],
-
-        // Calculate offset for pagination:
-        // If page is undefined, defaults to 1
-        // If limit is undefined, defaults to 10
-        // Example: page 2 with limit 10 = offset of 20 (skips first 20 records)
-        offset: (options.page ?? 1) * (options.limit ?? 10),
-
-        // Limit number of records returned per page
-        // Defaults to 10 if limit is undefined
-        limit: options.limit ?? 10,
+        offset,
+        limit,
         columns: {
           id: true,
           eventName: true,
@@ -171,20 +145,24 @@ export namespace EventService {
         },
       });
 
-      // Transform the response to flatten category title
-      const transformedEvents = events.map((event) => ({
-        ...event,
-        category: event.categoryId.title,
+      // flatten out category & organizer
+      const events = rows.map((e) => ({
+        ...e,
+        category: e.categoryId.title,
         categoryId: undefined,
-        organizer: event.organizer?.organizerName,
+        organizer: options.withOrganizer ? e.organizer?.organizerName : undefined,
       }));
 
-      // Calculate total number of pages
-      const totalPages = Math.ceil(events.length / (options.limit ?? 10));
+      // compute total pages
+      const totalPages = Math.ceil(totalItems / limit);
 
       return {
-        events: transformedEvents,
-        totalPages,
+        events,
+        pagination: {
+          currentPage: page,
+          itemsPerPage: limit,
+          totalPages: totalPages,
+        },
       };
     } catch (error) {
       logger.error("Error fetching all events:", {
