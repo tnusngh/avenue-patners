@@ -5,7 +5,7 @@ import {
 } from "@/db/schema/event/event_category.db";
 import logger from "@/lib/logger";
 import { db } from "@/db/connection";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import statusCodes from "@/config/status-codes";
 import { DatabaseError } from "pg";
 
@@ -48,27 +48,20 @@ export namespace EventCategoryService {
    */
   export async function create(eventCategory: NewEventCategory) {
     try {
-      // check for existing category
-      const existingCategory = await getByTitle(eventCategory.title, { getDeleted: true });
-
-      if (existingCategory && existingCategory.deletedAt) {
-        // if category is deleted, restore it
-        await db
-          .update(eventCategoryTable)
-          .set({ deletedAt: null, createdAt: new Date(), updatedAt: new Date() })
-          .where(eq(eventCategoryTable.id, existingCategory.id));
-        return [existingCategory];
-      }
-
-      // if category exists and not deleted, throw error
-      if (existingCategory && !existingCategory.deletedAt) {
-        return Promise.reject({
-          message: "Event category already exists",
-          code: statusCodes.DB_UNIQUE_VIOLATION,
-        });
-      }
-
-      const newCategory = await db.insert(eventCategoryTable).values(eventCategory);
+      const newCategory = await db
+        .insert(eventCategoryTable)
+        .values(eventCategory)
+        .onConflictDoUpdate({
+          target: eventCategoryTable.title,
+          targetWhere: isNotNull(eventCategoryTable.deletedAt),
+          set: {
+            deletedAt: null,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          },
+          setWhere: eq(eventCategoryTable.title, eventCategory.title),
+        })
+        .returning();
 
       return [newCategory];
     } catch (err) {

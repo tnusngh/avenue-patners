@@ -6,7 +6,7 @@ import {
   type NewEvent,
   type UpdateEvent,
 } from "../schema/event/events.db";
-import { type Organizer, organizersTable } from "../schema/user/organizers.db";
+import { eventCategoryTable, type Organizer, organizersTable } from "@/db/schema";
 import { and, count, desc, eq, isNull, like } from "drizzle-orm";
 import StatusCodes from "@/config/status-codes";
 import {
@@ -21,7 +21,6 @@ import {
   type NewEventTicket,
   type UpdateEventTicket,
 } from "../schema/event/event_tickets.db";
-import { eventCategoryTable } from "@/db/schema";
 
 type CreateEventServicePayload = NewEvent & { lineUps?: Omit<NewEventLineUp, "eventId">[] } & {
   tickets?: Omit<NewEventTicket, "eventId">[];
@@ -47,24 +46,38 @@ export namespace EventService {
       // create event using transaction
       const createdEvent = await db.transaction(async (tx) => {
         const [newEvent] = await tx.insert(eventsTable).values(event).returning();
+
+        /** This tasks array will insert both lineups and tickets at the same time
+         * instead of waiting for each other to resolve
+         */
+        const tasks: Promise<any>[] = [];
+
         if (event.lineUps) {
-          await tx.insert(eventsLineUpTable).values(
-            event.lineUps.map((lineUp) => ({
-              ...lineUp,
-              eventId: newEvent.id,
-              createdAt: new Date(),
-            })),
+          tasks.push(
+            tx.insert(eventsLineUpTable).values(
+              event.lineUps.map((lineUp) => ({
+                ...lineUp,
+                eventId: newEvent.id,
+                createdAt: new Date(),
+              })),
+            ),
           );
         }
+
         if (event.tickets) {
-          await tx.insert(eventTicketsTable).values(
-            event.tickets.map((ticket) => ({
-              ...ticket,
-              eventId: newEvent.id,
-              createdAt: new Date(),
-            })),
+          tasks.push(
+            tx.insert(eventTicketsTable).values(
+              event.tickets.map((ticket) => ({
+                ...ticket,
+                eventId: newEvent.id,
+                createdAt: new Date(),
+              })),
+            ),
           );
         }
+
+        await Promise.all(tasks);
+
         return newEvent;
       });
 

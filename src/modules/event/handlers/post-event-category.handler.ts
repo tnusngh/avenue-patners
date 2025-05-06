@@ -46,6 +46,7 @@ export const postEventCategoryHandler = factory.createHandlers(
         module: "event",
         action: "handler:postEventCategoryHandler",
         userId: c?.var?.user?.id,
+        error: err,
       });
 
       throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
