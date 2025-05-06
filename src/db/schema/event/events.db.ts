@@ -1,5 +1,5 @@
 import eventSchema from ".";
-import { boolean, index, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, serial, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { organizersTable } from "@/db/schema/user/organizers.db";
 import { enumToPgEnum } from "@/lib";
 import { eventCategoryTable } from "./event_category.db";
@@ -14,6 +14,7 @@ export const eventsTable = eventSchema.table(
   "events",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    serialNumber: serial("serial_number").notNull(),
     organizerId: uuid("organizer_id")
       .notNull()
       .references(() => organizersTable.id),
@@ -46,6 +47,7 @@ export const eventsTable = eventSchema.table(
   },
   (table) => [
     uniqueIndex("event_slug_idx").on(table.eventSlug),
+    uniqueIndex("event_serial_number_idx").on(table.serialNumber),
     index("event_organizer_id_idx").on(table.organizerId),
     index("event_created_at_idx").on(table.createdAt),
     index("event_is_active_idx").on(table.isActive),
