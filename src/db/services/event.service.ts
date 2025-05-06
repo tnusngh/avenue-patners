@@ -279,6 +279,7 @@ export namespace EventService {
             : undefined,
           lineUps: eventWithRelations.lineUps
             ? eventWithRelations.lineUps.map((lineUp) => ({
+                id: lineUp.id,
                 artistName: lineUp.artistName,
                 artistSocial: lineUp.artistSocial,
                 artistFlyer: lineUp.artistFlyer,
@@ -287,6 +288,7 @@ export namespace EventService {
             : undefined,
           tickets: eventWithRelations.tickets
             ? eventWithRelations.tickets.map((ticket) => ({
+                id: ticket.id,
                 name: ticket.name,
                 price: ticket.price,
                 startDate: ticket.startDate,
@@ -334,18 +336,89 @@ export namespace EventService {
           });
         }
 
-        // delete existing line ups and create new ones
+        // Handle lineups - update existing or create new ones
         if (event.lineUps) {
-          await tx.delete(eventsLineUpTable).where(eq(eventsLineUpTable.eventId, updatedEvent.id));
-          await tx.insert(eventsLineUpTable).values(
-            event.lineUps.map((lineUp) => ({
-              eventId: updatedEvent.id,
-              artistName: lineUp.artistName ?? "",
-              artistSocial: lineUp.artistSocial ?? "",
-              artistFlyer: lineUp.artistFlyer ?? "",
-              performanceOrder: lineUp.performanceOrder ?? 0,
-            })),
-          );
+          const tasks = event.lineUps.map(async (lineUp) => {
+            if (lineUp.id) {
+              // Update existing lineup
+              return tx
+                .update(eventsLineUpTable)
+                .set({
+                  artistName: lineUp.artistName ?? "",
+                  artistSocial: lineUp.artistSocial ?? "",
+                  artistFlyer: lineUp.artistFlyer ?? "",
+                  performanceOrder: lineUp.performanceOrder ?? 0,
+                })
+                .where(eq(eventsLineUpTable.id, lineUp.id))
+                .returning();
+            } else {
+              // Create new lineup
+              return tx
+                .insert(eventsLineUpTable)
+                .values({
+                  eventId: updatedEvent.id,
+                  artistName: lineUp.artistName ?? "",
+                  artistSocial: lineUp.artistSocial ?? "",
+                  artistFlyer: lineUp.artistFlyer ?? "",
+                  performanceOrder: lineUp.performanceOrder ?? 0,
+                })
+                .returning();
+            }
+          });
+          await Promise.all(tasks);
+        }
+
+        // Handle tickets - update existing or create new ones
+        if (event.tickets) {
+          const tasks = event.tickets.map(async (ticket) => {
+            if (ticket.id) {
+              // Update existing ticket
+              return tx
+                .update(eventTicketsTable)
+                .set({
+                  name: ticket.name,
+                  price: ticket.price,
+                  quantity: ticket.quantity,
+                  startDate: ticket.startDate,
+                  endDate: ticket.endDate,
+                  minPurchasePower: ticket.minPurchasePower,
+                  maxPurchasePower: ticket.maxPurchasePower,
+                  description: ticket.description,
+                  isActive: ticket.isActive,
+                })
+                .where(eq(eventTicketsTable.id, ticket.id))
+                .returning();
+            } else {
+              // Validate required fields for new ticket
+              if (
+                !ticket.name ||
+                !ticket.price ||
+                !ticket.quantity ||
+                !ticket.startDate ||
+                !ticket.endDate ||
+                !ticket.minPurchasePower ||
+                !ticket.maxPurchasePower
+              ) {
+                throw new Error("Missing required fields for new ticket");
+              }
+
+              // Create new ticket
+              const newTicket: NewEventTicket = {
+                eventId: updatedEvent.id,
+                name: ticket.name,
+                price: ticket.price,
+                quantity: ticket.quantity,
+                startDate: ticket.startDate,
+                endDate: ticket.endDate,
+                minPurchasePower: ticket.minPurchasePower,
+                maxPurchasePower: ticket.maxPurchasePower,
+                description: ticket.description,
+                isActive: ticket.isActive ?? true,
+              };
+              return tx.insert(eventTicketsTable).values(newTicket).returning();
+            }
+          });
+          await Promise.all(tasks);
         }
 
         return updatedEvent;

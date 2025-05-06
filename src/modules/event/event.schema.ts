@@ -84,8 +84,6 @@ export const postEventSchema = z
     path: ["endDate"],
   });
 
-export type PostEventSchema = z.infer<typeof postEventSchema>;
-
 export const updateEventSchema = z
   .object({
     eventName: z.string().min(1, { message: "Event name is required" }).optional(),
@@ -118,6 +116,7 @@ export const updateEventSchema = z
 
     lineUps: z
       .object({
+        id: z.string().uuid("Please enter a valid line up").optional(),
         artistName: z.string({ required_error: "please enter artist name" }).optional(),
         artistSocial: z.string({ required_error: "Please enter artist social" }).optional(),
         artistFlyer: z.string().optional(),
@@ -130,6 +129,7 @@ export const updateEventSchema = z
       .object({
         name: z.string().optional(),
         description: z.string().optional(),
+        id: z.string().uuid("Please enter a valid ticket").optional(),
         quantity: z
           .number({ required_error: "Ticket quantity is required" })
           .min(1, "Ticket quantity must be greater than 0")
@@ -188,22 +188,14 @@ export const updateEventSchema = z
     },
   );
 
-export type UpdateEventSchema = z.infer<typeof updateEventSchema>;
-
 export const getEventSlugAvailabilitySchema = z.object({
   slug: z.string({ required_error: "Event slug is required" }),
 });
-
-export type GetEventSlugAvailabilitySchema = z.infer<typeof getEventSlugAvailabilitySchema>;
 
 export const postEventCategorySchema = z.object({
   title: z.string({ required_error: "Event name is required" }),
 });
 
-export type PostEventCategorySchema = z.infer<typeof postEventCategorySchema>;
-
 export const updateEventCategorySchema = z.object({
   title: z.string({ required_error: "Event name is required" }),
 });
-
-export type UpdateEventCategorySchema = z.infer<typeof updateEventCategorySchema>;
