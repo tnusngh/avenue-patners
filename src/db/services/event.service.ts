@@ -63,6 +63,31 @@ function generateGetAllCacheKey(options: {
   return parts.join(":");
 }
 
+/**
+ * Generates a cache key for getBySlug service
+ * @param slug Event slug
+ * @param options Query options
+ */
+function generateEventBySlugCacheKey(
+  slug: string,
+  options: {
+    serialize?: boolean;
+    withOrganizer?: boolean;
+    withLineUps?: boolean;
+    withTickets?: boolean;
+  },
+) {
+  const parts: string[] = ["event", `slug=${slug}`];
+
+  // Add option flags
+  if (options.serialize) parts.push("serialize=1");
+  if (options.withOrganizer) parts.push("org=1");
+  if (options.withLineUps) parts.push("lineup=1");
+  if (options.withTickets) parts.push("tickets=1");
+
+  return parts.join(":");
+}
+
 export namespace EventService {
   /**
    * @description Creates a new event
@@ -294,20 +319,35 @@ export namespace EventService {
       withTickets: true,
     },
   ) {
+    const cacheKey = generateEventBySlugCacheKey(slug, options);
+
     try {
+      // Try to get from cache first
+      try {
+        const cachedEvent = await redis.get(cacheKey);
+
+        if (cachedEvent) {
+          return JSON.parse(cachedEvent);
+        }
+      } catch (err) {
+        logger.error("Error fetching event from cache, Falling back to DB", {
+          module: "event",
+          action: "service:getBySlug",
+          error: err,
+          slug,
+          cacheKey,
+        });
+      }
+
       // First get the event
       const [event] = await db
         .select()
         .from(eventsTable)
         .where(and(eq(eventsTable.eventSlug, slug), isNull(eventsTable.deletedAt)));
 
-      if (!event) {
-        return null;
-      }
-
       const eventWithRelations: EventWithRelations = { ...event };
 
-      // If we need organizer, fetch it
+      // If we need an organizer, fetch it
       if (options.withOrganizer) {
         const [organizer] = await db
           .select()
@@ -336,9 +376,11 @@ export namespace EventService {
         .from(eventCategoryTable)
         .where(eq(eventCategoryTable.id, eventWithRelations.categoryId));
 
+      let serializedEvent: any = null;
+
       // If we need to serialize, only return specific fields
       if (options.serialize) {
-        return {
+        serializedEvent = {
           category: eventCategory.title,
           country: eventWithRelations.country,
           createdAt: eventWithRelations.createdAt,
@@ -390,7 +432,21 @@ export namespace EventService {
         };
       }
 
-      return eventWithRelations;
+      // Set event to redis cache with 24-hour TTL
+      try {
+        const eventData = serializedEvent ?? eventWithRelations;
+
+        await redis.set(cacheKey, JSON.stringify(eventData), { EX: 60 * 60 * 24 }); // 24 hours
+      } catch (err) {
+        logger.error("Redis SET failed for event, proceeding without cache", {
+          module: "event",
+          action: "service:getBySlug",
+          error: err,
+          slug,
+        });
+      }
+
+      return serializedEvent ?? eventWithRelations;
     } catch (error) {
       logger.error("Error finding event by slug:", {
         module: "event",
@@ -520,10 +576,24 @@ export namespace EventService {
         });
       }
 
-      // Invalidate all event cache keys
-      const cacheKeys = await redis.keys("events:*");
-      if (cacheKeys.length > 0) {
-        await redis.del(cacheKeys);
+      try {
+        // Invalidate all event cache keys
+        const cacheKeys = await redis.keys("events:*");
+        if (cacheKeys.length > 0) {
+          await redis.del(cacheKeys);
+        }
+
+        // Invalidate individual event from redis
+        const singleEventCacheKey = await redis.keys(`event:slug=${updatedEvent.eventSlug}:*`);
+        if (singleEventCacheKey.length > 0) {
+          await redis.del(singleEventCacheKey);
+        }
+      } catch (error) {
+        logger.error("Error updating event:", {
+          module: "event",
+          action: "service:update",
+          error: error,
+        });
       }
 
       logger.audit(`Event updated: ${updatedEvent.id}`, {
