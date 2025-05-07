@@ -34,6 +34,35 @@ type EventWithRelations = Event & {
   tickets?: EventTicket[];
 };
 
+/**
+ * Generates a cache key for get all service
+ * @param options
+ */
+function generateGetAllCacheKey(options: {
+  page?: number;
+  limit?: number;
+  searchQuery?: string;
+  liveOnly?: boolean;
+  publicOnly?: boolean;
+  activeOnly?: boolean;
+}) {
+  const parts: string[] = ["events"];
+
+  // Add a search query or "all" as default
+  parts.push(`q=${options.searchQuery || "all"}`);
+
+  // Add pagination parameters
+  parts.push(`p=${options.page || 1}`);
+  parts.push(`l=${options.limit || 10}`);
+
+  // Only include filter flags if they're true
+  if (options.liveOnly) parts.push("live=1");
+  if (options.publicOnly) parts.push("public=1");
+  if (options.activeOnly) parts.push("active=1");
+
+  return parts.join(":");
+}
+
 export namespace EventService {
   /**
    * @description Creates a new event
@@ -78,8 +107,11 @@ export namespace EventService {
 
         await Promise.all(tasks);
 
-        // invalidate redis cache
-        await redis.del("events:first10");
+        // invalidate all redis cache keys for events
+        const cacheKeys = await redis.keys("events:*");
+        if (cacheKeys.length > 0) {
+          await redis.del(cacheKeys);
+        }
 
         return newEvent;
       });
@@ -109,44 +141,55 @@ export namespace EventService {
    */
   export async function getAll(
     options: {
-      liveOnly?: boolean;
-      publicOnly?: boolean;
-      activeOnly?: boolean;
-      serialize?: boolean;
-      withOrganizer?: boolean;
-      page?: number;
-      limit?: number;
+      liveOnly: boolean;
+      publicOnly: boolean;
+      activeOnly: boolean;
+      serialize: boolean;
+      withOrganizer: boolean;
+      page: number;
+      limit: number;
       searchQuery?: string;
-    } = {},
+    } = {
+      page: 1,
+      limit: 10,
+      liveOnly: false,
+      publicOnly: true,
+      activeOnly: true,
+      serialize: true,
+      withOrganizer: true,
+    },
   ) {
     try {
-      const page = options.page ?? 1;
-      const limit = options.limit ?? 10;
-      const offset = (page - 1) * limit;
+      const offset = (options.page - 1) * options.limit;
 
-      const shouldCache = options.page === 1 && limit === 10 && !options.searchQuery;
-      const redisKey = `events:first10`;
+      const cacheKey = generateGetAllCacheKey({
+        page: options.page,
+        limit: options.limit,
+        searchQuery: options.searchQuery ?? "",
+        liveOnly: options.liveOnly,
+        publicOnly: options.publicOnly,
+        activeOnly: options.activeOnly,
+      });
 
       // Check if records exist in the redis cache
-      if (shouldCache) {
-        try {
-          const cachedEvents = await redis.get(redisKey);
+      try {
+        const cachedEvents = await redis.get(cacheKey);
 
-          if (cachedEvents) {
-            logger.info("Fetched events from cache", {
-              module: "event",
-              action: "service:getAll",
-            });
-
-            return JSON.parse(cachedEvents);
-          }
-        } catch (err) {
-          logger.error("Error fetching events from cache, Falling back to DB", {
+        if (cachedEvents) {
+          logger.info("Fetched events from cache", {
             module: "event",
             action: "service:getAll",
-            error: err,
+            cacheKey,
           });
+
+          return JSON.parse(cachedEvents);
         }
+      } catch (err) {
+        logger.error("Error fetching events from cache, Falling back to DB", {
+          module: "event",
+          action: "service:getAll",
+          error: err,
+        });
       }
 
       // build WHERE clause
@@ -173,7 +216,7 @@ export namespace EventService {
         where: whereClause,
         orderBy: [desc(eventsTable.createdAt)],
         offset,
-        limit,
+        limit: options.limit,
         columns: {
           eventName: true,
           eventSlug: true,
@@ -196,28 +239,27 @@ export namespace EventService {
       }));
 
       // compute total pages
-      const totalPages = Math.ceil(totalItems / limit);
+      const totalPages = Math.ceil(totalItems / options.limit);
 
       const result = {
         events,
         pagination: {
-          currentPage: page,
-          itemsPerPage: limit,
+          currentPage: options.page,
+          itemsPerPage: options.limit,
           totalPages: totalPages,
         },
       };
 
-      // set the redis cache
-      if (shouldCache) {
-        try {
-          await redis.set(redisKey, JSON.stringify(result), { EX: 60 * 60 * 24 }); // 1 day
-        } catch (err) {
-          logger.error("Redis SET failed, proceeding without cache", {
-            module: "event",
-            action: "service:getAll",
-            error: err,
-          });
-        }
+      // set the redis cache (1-day TTL)
+      try {
+        await redis.set(cacheKey, JSON.stringify(result), { EX: 60 * 60 * 24 }); // 24 hours
+      } catch (err) {
+        logger.error("Redis SET failed, proceeding without cache", {
+          module: "event",
+          action: "service:getAll",
+          error: err,
+          cacheKey,
+        });
       }
 
       return result;
@@ -276,19 +318,17 @@ export namespace EventService {
 
       // If we need lineups, fetch them
       if (options.withLineUps) {
-        const lineUps = await db
+        eventWithRelations.lineUps = await db
           .select()
           .from(eventsLineUpTable)
           .where(and(eq(eventsLineUpTable.eventId, event.id), isNull(eventsLineUpTable.deletedAt)));
-        eventWithRelations.lineUps = lineUps;
       }
 
       if (options.withTickets) {
-        const tickets = await db
+        eventWithRelations.tickets = await db
           .select()
           .from(eventTicketsTable)
           .where(and(eq(eventTicketsTable.eventId, event.id), isNull(eventTicketsTable.deletedAt)));
-        eventWithRelations.tickets = tickets;
       }
 
       const [eventCategory] = await db
@@ -480,7 +520,11 @@ export namespace EventService {
         });
       }
 
-      await redis.del("events:first10");
+      // Invalidate all event cache keys
+      const cacheKeys = await redis.keys("events:*");
+      if (cacheKeys.length > 0) {
+        await redis.del(cacheKeys);
+      }
 
       logger.audit(`Event updated: ${updatedEvent.id}`, {
         module: "event",
@@ -518,6 +562,12 @@ export namespace EventService {
           code: StatusCodes.EVENT_NOT_FOUND,
           message: "Event not found",
         });
+      }
+
+      // Invalidate all event cache keys
+      const cacheKeys = await redis.keys("events:*");
+      if (cacheKeys.length > 0) {
+        await redis.del(cacheKeys);
       }
 
       logger.audit(`Event soft deleted: ${deletedEvent[0].id}`, {
