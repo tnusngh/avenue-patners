@@ -37,7 +37,18 @@ export const uploadFileHandler = factory.createHandlers(
 
       const s3 = new S3(bucketName);
 
-      const { bucketFileURL, cdnFileURL } = await s3.uploadFile(file);
+      const { bucketFileURL, cdnFileURL } = await s3.uploadFile(
+        file,
+        type === "user-avatar"
+          ? {
+              resize: {
+                height: 250,
+                width: 250,
+                fit: "cover",
+              },
+            }
+          : undefined,
+      );
 
       logger.info("File uploaded successfully", {
         module: "upload",
@@ -55,7 +66,7 @@ export const uploadFileHandler = factory.createHandlers(
       logger.error("failed to upload file in postUploadFileHandler", {
         module: "upload",
         action: "handler:uploadFileHandler",
-        error: err  ,
+        error: err,
       });
 
       if (err instanceof HTTPException) {

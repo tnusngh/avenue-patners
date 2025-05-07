@@ -36,6 +36,9 @@ export const getAllEventsHandler = factory.createHandlers(async (c) => {
       searchQuery,
       withOrganizer: true,
       serialize: true,
+      activeOnly: true,
+      liveOnly: false,
+      publicOnly: true,
     });
 
     return c.json({
@@ -52,7 +55,7 @@ export const getAllEventsHandler = factory.createHandlers(async (c) => {
     logger.error("Error fetching events in getAllEventsHandler", {
       module: "event",
       action: "handler:getAllEventsHandler",
-      error: err ,
+      error: err,
     });
     throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
       res: c.json({ message: "Internal Server Error" }),

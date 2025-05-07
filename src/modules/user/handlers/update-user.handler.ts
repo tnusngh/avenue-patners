@@ -39,7 +39,7 @@ export const updateUserHandler = factory.createHandlers(
       }
 
       // Update user in database
-      const [updatedUser] = await UserService.update(user.id, {
+      const updatedUser = await UserService.update(user.id, {
         firstName,
         lastName,
         email,
