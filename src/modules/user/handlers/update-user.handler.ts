@@ -69,7 +69,7 @@ export const updateUserHandler = factory.createHandlers(
       logger.error("Error updating user profile", {
         module: "user",
         action: "handler:updateUserHandler",
-        error: error instanceof Error ? error.message : "Unknown error",
+        error: error,
       });
       throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
         res: c.json({ message: "Error updating user profile" }, 500),

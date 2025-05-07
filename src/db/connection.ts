@@ -10,7 +10,10 @@ const pool = new Pool({
   ssl: { rejectUnauthorized: false },
 });
 
-export const db = drizzle(pool, { schema });
+export const db = drizzle(pool, {
+  schema,
+  casing: "snake_case",
+});
 
 export async function connectDB() {
   try {
@@ -23,7 +26,7 @@ export async function connectDB() {
     logger.error("PostgreSQL connection error:", {
       module: "db",
       action: "connection:connect",
-      error: error instanceof Error ? error.message : "Unknown error",
+      error: error,
     });
     process.exit(1);
   }
@@ -42,7 +45,7 @@ export async function connectRedis() {
     logger.error("Redis connection error:", {
       module: "db",
       action: "connection:connect",
-      error: error instanceof Error ? error.message : "Unknown error",
+      error: error,
     });
     process.exit(1);
   }

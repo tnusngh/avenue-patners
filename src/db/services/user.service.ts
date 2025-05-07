@@ -38,7 +38,7 @@ export namespace UserService {
       logger.error("Error getting user by phone number:", {
         module: "user",
         action: "service:getByPhoneNumber",
-        error: error instanceof Error ? error.message : "Unknown error",
+        error: error,
       });
       throw error;
     }
@@ -60,7 +60,7 @@ export namespace UserService {
       logger.error("Error getting user by id:", {
         module: "user",
         action: "service:getById",
-        error: error instanceof Error ? error.message : "Unknown error",
+        error: error,
       });
       throw error;
     }
@@ -84,7 +84,7 @@ export namespace UserService {
       logger.error("Error creating user:", {
         module: "user",
         action: "service:create",
-        error: error instanceof Error ? error.message : "Unknown error",
+        error: error,
       });
       throw error;
     }
@@ -110,7 +110,7 @@ export namespace UserService {
       logger.error("Error updating user:", {
         module: "user",
         action: "service:update",
-        error: error instanceof Error ? error.message : "Unknown error",
+        error: error,
       });
       throw error;
     }

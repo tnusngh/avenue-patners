@@ -98,7 +98,7 @@ export const postEventHandler = factory.createHandlers(
       logger.error("Error creating event in postEventHandler", {
         module: "event",
         action: "handler:postEventHandler",
-        error: err instanceof Error ? err.message : "Unknown error",
+        error: err  ,
       });
       throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
         res: c.json({ message: "Internal Server Error" }),

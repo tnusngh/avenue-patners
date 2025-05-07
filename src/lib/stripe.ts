@@ -30,7 +30,7 @@ class StripeService {
       logger.error("Error retrieving connected account:", {
         module: "stripe",
         action: "stripe:isOrganizerOnboarded",
-        error: error instanceof Error ? error.message : "Unknown error",
+        error: error,
       });
       throw error;
     }
@@ -70,7 +70,7 @@ class StripeService {
       logger.error("Error creating connected account:", {
         module: "stripe",
         action: "stripe:createConnectedAccount",
-        error: error instanceof Error ? error.message : "Unknown error",
+        error: error,
       });
       throw error;
     }
@@ -108,7 +108,7 @@ class StripeService {
       logger.error("Error creating account link:", {
         module: "stripe",
         action: "stripe:createAccountLink",
-        error: error instanceof Error ? error.message : "Unknown error",
+        error: error,
       });
       throw error;
     }
@@ -132,7 +132,7 @@ class StripeService {
       logger.error("Error verifying webhook event:", {
         module: "stripe",
         action: "stripe:verifyWebhookEvent",
-        error: error instanceof Error ? error.message : "Unknown error",
+        error: error,
       });
       throw error;
     }

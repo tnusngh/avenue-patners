@@ -71,7 +71,7 @@ export const postLoginHandler = factory.createHandlers(
       logger.error("Error in postLoginHandler", {
         module: "auth",
         action: "handler:postLoginHandler",
-        error: err instanceof Error ? err.message : "Unknown error",
+        error: err,
       });
       throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
         res: c.json({ message: "Internal server error" }),

@@ -32,7 +32,7 @@ export const getLoggedInUserHandler = factory.createHandlers(authMiddleware, (c)
     logger.error("Error getting user details", {
       module: "auth",
       action: "handler:getLoggedInUserHandler",
-      error: error instanceof Error ? error.message : "Unknown error",
+      error: error,
     });
     throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
       res: c.json({ message: "Error getting user details" }),

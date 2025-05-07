@@ -40,6 +40,7 @@ class Logger {
   private infoLogger: winston.Logger;
   private errorLogger: winston.Logger;
   private auditLogger: winston.Logger;
+  private warnLogger: winston.Logger;
 
   private constructor() {
     const baseCloudwatchConfig = {
@@ -91,6 +92,30 @@ class Logger {
                 ...baseCloudwatchConfig,
                 logGroupName: `/avenue/${environment}/api`,
                 logStreamName: `error-${new Date().toISOString().split("T")[0]}`,
+              }),
+            ]
+          : []),
+        new winston.transports.Console({
+          format: winston.format.combine(winston.format.colorize(), winston.format.simple()),
+        }),
+      ],
+    });
+
+    this.warnLogger = winston.createLogger({
+      level: "warn",
+      defaultMeta: { module: "system", type: "warn" },
+      format: winston.format.combine(
+        winston.format.timestamp(),
+        winston.format.errors({ stack: true }),
+        winston.format.json(),
+      ),
+      transports: [
+        ...(isCloudwatchEnabled
+          ? [
+              new WinstonCloudWatch({
+                ...baseCloudwatchConfig,
+                logGroupName: `/avenue/${environment}/api`,
+                logStreamName: `warn-${new Date().toISOString().split("T")[0]}`,
               }),
             ]
           : []),
@@ -162,6 +187,15 @@ class Logger {
    */
   public audit(message: string, meta: LogMeta): void {
     this.auditLogger.info(message, { ...meta, timestamp: new Date().toISOString() });
+  }
+
+  /**
+   * Log a warning message
+   * @param message The message to log
+   * @param meta The metadata to log
+   */
+  public warn(message: string, meta: LogMeta) {
+    this.warnLogger.warn(message, { ...meta, timestamp: new Date().toISOString() });
   }
 }
 

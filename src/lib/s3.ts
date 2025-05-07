@@ -1,4 +1,4 @@
-import { S3Client, PutObjectCommand, type PutObjectCommandInput } from "@aws-sdk/client-s3";
+import { PutObjectCommand, type PutObjectCommandInput, S3Client } from "@aws-sdk/client-s3";
 import { env } from "../config/env";
 import logger from "./logger";
 
@@ -64,7 +64,7 @@ class S3 {
       logger.error("Error uploading file to S3", {
         module: "s3",
         action: "s3:upload",
-        error: error instanceof Error ? error.message : "Unknown error",
+        error: error,
       });
       throw error;
     }

@@ -40,7 +40,7 @@ export const deleteEventHandler = factory.createHandlers(
       logger.error("Error deleting event in deleteEventHandler", {
         module: "event",
         action: "handler:deleteEventHandler",
-        error: err instanceof Error ? err.message : "Unknown error",
+        error: err,
       });
       throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
         res: c.json({ message: "Internal Server Error" }),

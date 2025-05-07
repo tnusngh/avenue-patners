@@ -34,7 +34,7 @@ async function start() {
     logger.error("Failed to start server", {
       module: "system",
       action: "startup",
-      error: error instanceof Error ? error.message : "Unknown error",
+      error: error,
     });
     process.exit(1);
   }

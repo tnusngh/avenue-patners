@@ -1,5 +1,5 @@
 import logger from "@/lib/logger";
-import { db } from "../connection";
+import { db, redis } from "../connection";
 import {
   type Event,
   eventsTable,
@@ -78,6 +78,9 @@ export namespace EventService {
 
         await Promise.all(tasks);
 
+        // invalidate redis cache
+        await redis.del("events:first10");
+
         return newEvent;
       });
 
@@ -92,7 +95,7 @@ export namespace EventService {
       logger.error("Error creating event:", {
         module: "event",
         action: "service:create",
-        error: error instanceof Error ? error.message : "Unknown error",
+        error: error,
       });
       throw error;
     }
@@ -120,6 +123,31 @@ export namespace EventService {
       const page = options.page ?? 1;
       const limit = options.limit ?? 10;
       const offset = (page - 1) * limit;
+
+      const shouldCache = options.page === 1 && limit === 10 && !options.searchQuery;
+      const redisKey = `events:first10`;
+
+      // Check if records exist in the redis cache
+      if (shouldCache) {
+        try {
+          const cachedEvents = await redis.get(redisKey);
+
+          if (cachedEvents) {
+            logger.info("Fetched events from cache", {
+              module: "event",
+              action: "service:getAll",
+            });
+
+            return JSON.parse(cachedEvents);
+          }
+        } catch (err) {
+          logger.error("Error fetching events from cache, Falling back to DB", {
+            module: "event",
+            action: "service:getAll",
+            error: err,
+          });
+        }
+      }
 
       // build WHERE clause
       const whereClause = and(
@@ -170,7 +198,7 @@ export namespace EventService {
       // compute total pages
       const totalPages = Math.ceil(totalItems / limit);
 
-      return {
+      const result = {
         events,
         pagination: {
           currentPage: page,
@@ -178,11 +206,26 @@ export namespace EventService {
           totalPages: totalPages,
         },
       };
+
+      // set the redis cache
+      if (shouldCache) {
+        try {
+          await redis.set(redisKey, JSON.stringify(result), { EX: 60 * 60 * 24 }); // 1 day
+        } catch (err) {
+          logger.error("Redis SET failed, proceeding without cache", {
+            module: "event",
+            action: "service:getAll",
+            error: err,
+          });
+        }
+      }
+
+      return result;
     } catch (error) {
       logger.error("Error fetching all events:", {
         module: "event",
         action: "service:getAll",
-        error: error instanceof Error ? error.message : "Unknown error",
+        error: error,
       });
       throw error;
     }
@@ -312,7 +355,7 @@ export namespace EventService {
       logger.error("Error finding event by slug:", {
         module: "event",
         action: "service:getBySlug",
-        error: error instanceof Error ? error.message : "Unknown error",
+        error: error,
       });
       throw error;
     }
@@ -437,6 +480,8 @@ export namespace EventService {
         });
       }
 
+      await redis.del("events:first10");
+
       logger.audit(`Event updated: ${updatedEvent.id}`, {
         module: "event",
         action: "service:update",
@@ -448,7 +493,7 @@ export namespace EventService {
       logger.error("Error updating event:", {
         module: "event",
         action: "service:update",
-        error: error instanceof Error ? error.message : "Unknown error",
+        error: error,
       });
       throw error;
     }
@@ -486,7 +531,7 @@ export namespace EventService {
       logger.error("Error soft deleting event:", {
         module: "event",
         action: "service:softDelete",
-        error: error instanceof Error ? error.message : "Unknown error",
+        error: error,
       });
       throw error;
     }

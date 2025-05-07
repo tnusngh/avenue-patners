@@ -65,7 +65,7 @@ export const postVerifyOrganizerOnboardingHandler = factory.createHandlers(async
     logger.error("Error verifying connected account:", {
       module: "organizer",
       action: "handler:postVerifyOrganizerOnboardingHandler",
-      error: err instanceof Error ? err.message : "Unknown error",
+      error: err  ,
     });
     throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
       res: c.json({ message: "Internal server error" }),

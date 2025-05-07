@@ -55,7 +55,7 @@ export const uploadFileHandler = factory.createHandlers(
       logger.error("failed to upload file in postUploadFileHandler", {
         module: "upload",
         action: "handler:uploadFileHandler",
-        error: err instanceof Error ? err.message : "Unknown error",
+        error: err  ,
       });
 
       if (err instanceof HTTPException) {

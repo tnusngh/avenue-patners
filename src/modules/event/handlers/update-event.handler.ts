@@ -98,7 +98,7 @@ export const updateEventHandler = factory.createHandlers(
       logger.error("Error updating event in updateEventHandler", {
         module: "event",
         action: "handler:updateEventHandler",
-        error: err instanceof Error ? err.message : "Unknown error",
+        error: err,
       });
       throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
         res: c.json({ message: "Internal Server Error" }),

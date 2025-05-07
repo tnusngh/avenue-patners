@@ -58,7 +58,7 @@ export const postOrganizerOnboardingHandler = factory.createHandlers(
       logger.error("Error creating connected account: ", {
         module: "organizer",
         action: "handler:postOrganizerOnboardingHandler",
-        error: err instanceof Error ? err.message : "Unknown error",
+        error: err  ,
       });
       throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
         message: "Internal server error",

@@ -52,7 +52,7 @@ export const getEventSlugAvailability = factory.createHandlers(
       logger.error("Error getting event slug availability", {
         module: "event",
         action: "handler:getEventSlugAvailability",
-        error: err instanceof Error ? err.message : "Unknown error",
+        error: err  ,
       });
       throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
         res: c.json({ message: "Internal server error" }),
