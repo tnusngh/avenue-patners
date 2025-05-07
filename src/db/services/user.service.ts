@@ -2,9 +2,9 @@
 
 import { eq } from "drizzle-orm";
 import { type User } from "../schema";
-import { db } from "../connection";
-import { userTable } from "../schema/user/users.db";
-import logger from "../../lib/logger";
+import { db, redis } from "../connection";
+import { userTable } from "@/db/schema";
+import logger from "@/lib/logger";
 
 export namespace UserService {
   /**
@@ -51,9 +51,37 @@ export namespace UserService {
    */
   export async function getById(userId: string) {
     try {
+      // check redis cache first
+      const cacheKey = `user:${userId}`;
+
+      try {
+        const cachedUser = await redis.get(cacheKey);
+
+        if (cachedUser) {
+          return JSON.parse(cachedUser);
+        }
+      } catch (err) {
+        logger.error("Error getting user from redis cache", {
+          module: "user",
+          action: "service:getById",
+          error: err,
+        });
+      }
+
       const user = await db.query.userTable.findFirst({
         where: eq(userTable.id, userId),
       });
+
+      // set user to cache
+      try {
+        await redis.set(cacheKey, JSON.stringify(user), { EX: 60 * 60 * 24 });
+      } catch (err) {
+        logger.error("Error setting user to redis cache", {
+          module: "user",
+          action: "service:getById",
+          error: err,
+        });
+      }
 
       return user ?? null;
     } catch (error) {
@@ -98,12 +126,29 @@ export namespace UserService {
    */
   export async function update(userId: string, data: Partial<User>) {
     try {
-      const user = await db.update(userTable).set(data).where(eq(userTable.id, userId)).returning();
-      logger.audit(`user updated: ${user[0].id}`, {
+      const [user] = await db
+        .update(userTable)
+        .set(data)
+        .where(eq(userTable.id, userId))
+        .returning();
+
+      logger.audit(`user updated: ${user.id}`, {
         module: "user",
         action: "service:update",
-        userId: user[0].id,
+        userId: user.id,
       });
+
+      // update cache
+      const cacheKey = `user:${userId}`;
+      try {
+        await redis.set(cacheKey, JSON.stringify(user), { EX: 60 * 60 * 24 });
+      } catch (err) {
+        logger.error("Error resetting user cache", {
+          module: "user",
+          action: "service:update",
+          error: err,
+        });
+      }
 
       return user;
     } catch (error) {
