@@ -139,7 +139,7 @@ class Logger {
           ? [
               new WinstonCloudWatch({
                 ...baseCloudwatchConfig,
-                logGroupName: `/avenue/${environment}/api/audit`,
+                logGroupName: `/avenue/${environment}/api`,
                 logStreamName: `audit-${new Date().toISOString().split("T")[0]}`,
               }),
             ]
