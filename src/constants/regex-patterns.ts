@@ -1,0 +1,22 @@
+/**
+ * Common regex patterns used across the application
+ */
+
+export const REGEX_PATTERNS = {
+  /**
+   * Validates slug format: lowercase letters, numbers, and hyphens
+   * Example: my-event-123, event-name
+   */
+  SLUG: /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+
+  /**
+   * Validates URLs from avenueticketing.com assets or AWS S3 buckets
+   * Examples:
+   * - https://assets.avenueticketing.com/image.jpg
+   * - https://avenue-event-flyers-development.s3.eu-north-1.amazonaws.com/image.webp
+   * - https://avenue-event-flyers-alpha.s3.eu-north-1.amazonaws.com/image.webp
+   * - https://avenue-event-flyers-production.s3.eu-north-1.amazonaws.com/image.webp
+   */
+  ASSET_URL:
+    /^https:\/\/(?:assets\.avenueticketing\.com|avenue-event-flyers-(?:alpha|development|production)\.s3\.eu-north-1\.amazonaws\.com)\/[a-zA-Z0-9\-_.]+$/,
+} as const;
