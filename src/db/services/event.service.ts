@@ -29,7 +29,7 @@ type UpdateEventServicePayload = UpdateEvent & { lineUps?: UpdateEventLineUp[] }
   tickets?: UpdateEventTicket[];
 };
 type EventWithRelations = Event & {
-  organizer?: Organizer;
+  organizer?: Organizer & { totalEvents?: number };
   lineUps?: EventLineUp[];
   tickets?: EventTicket[];
 };
@@ -140,6 +140,19 @@ export namespace EventService {
 
         return newEvent;
       });
+
+      // Invalidate organizer's total events count cache
+      try {
+        const organizerEventsCacheKey = `organizer:${createdEvent.organizerId}:total_public_events`;
+        await redis.del(organizerEventsCacheKey);
+      } catch (err) {
+        logger.error("Error invalidating organizer events count cache", {
+          module: "event",
+          action: "service:create",
+          error: err,
+          organizerId: createdEvent.organizerId,
+        });
+      }
 
       logger.audit(`Event created: ${createdEvent.id}`, {
         module: "event",
@@ -353,7 +366,57 @@ export namespace EventService {
           .select()
           .from(organizersTable)
           .where(eq(organizersTable.id, event.organizerId));
-        eventWithRelations.organizer = organizer;
+
+        // Get total public events count for this organizer
+        const organizerEventsCacheKey = `organizer:${organizer.id}:total_public_events`;
+        let totalEvents: number;
+
+        try {
+          const cachedCount = await redis.get(organizerEventsCacheKey);
+          if (cachedCount) {
+            totalEvents = parseInt(cachedCount);
+          } else {
+            // If not in cache, calculate and cache it
+            const [{ count: eventCount }] = await db
+              .select({ count: count() })
+              .from(eventsTable)
+              .where(
+                and(
+                  eq(eventsTable.organizerId, organizer.id),
+                  eq(eventsTable.isPublic, true),
+                  isNull(eventsTable.deletedAt),
+                ),
+              );
+
+            totalEvents = eventCount;
+            // Cache for 24 hours
+            await redis.set(organizerEventsCacheKey, totalEvents.toString(), { EX: 60 * 60 * 24 });
+          }
+        } catch (err) {
+          logger.error("Error handling organizer events count cache", {
+            module: "event",
+            action: "service:getBySlug",
+            error: err,
+            organizerId: organizer.id,
+          });
+          // Fallback to direct count if cache fails
+          const [{ count: eventCount }] = await db
+            .select({ count: count() })
+            .from(eventsTable)
+            .where(
+              and(
+                eq(eventsTable.organizerId, organizer.id),
+                eq(eventsTable.isPublic, true),
+                isNull(eventsTable.deletedAt),
+              ),
+            );
+          totalEvents = eventCount;
+        }
+
+        eventWithRelations.organizer = {
+          ...organizer,
+          totalEvents,
+        };
       }
 
       // If we need lineups, fetch them
@@ -387,25 +450,26 @@ export namespace EventService {
           currency: eventWithRelations.currency,
           endDate: eventWithRelations.endDate,
           startDate: eventWithRelations.startDate,
-          eventDescription: eventWithRelations.eventDescription,
+          description: eventWithRelations.eventDescription,
           refundPolicy: eventWithRelations.refundPolicy,
-          eventName: eventWithRelations.eventName,
-          eventSlug: eventWithRelations.eventSlug,
-          eventFlyer: eventWithRelations.eventFlyer,
-          eventType: eventWithRelations.eventType,
+          name: eventWithRelations.eventName,
+          slug: eventWithRelations.eventSlug,
+          flyer: eventWithRelations.eventFlyer,
+          type: eventWithRelations.eventType,
           venueAddress: eventWithRelations.venueAddress,
           venueName: eventWithRelations.venueName,
           isLive: eventWithRelations.isLive,
           organizer: eventWithRelations.organizer
             ? {
-                organizerName: eventWithRelations.organizer.organizerName,
-                organizerProfileImage: eventWithRelations.organizer.organizerProfileImage,
-                organizerEmail: eventWithRelations.organizer.organizerEmail,
-                organizerPhone: eventWithRelations.organizer.organizerPhone,
-                organizerSlug: eventWithRelations.organizer.organizerSlug,
-                organizerBio: eventWithRelations.organizer.organizerBio,
-                organizerCoverImage: eventWithRelations.organizer.organizerCoverImage,
-                organizerWebsite: eventWithRelations.organizer.organizerWebsite,
+                name: eventWithRelations.organizer.organizerName,
+                avatar: eventWithRelations.organizer.organizerProfileImage,
+                email: eventWithRelations.organizer.organizerEmail,
+                phone: eventWithRelations.organizer.organizerPhone,
+                slug: eventWithRelations.organizer.organizerSlug,
+                bio: eventWithRelations.organizer.organizerBio,
+                coverImage: eventWithRelations.organizer.organizerCoverImage,
+                website: eventWithRelations.organizer.organizerWebsite,
+                totalEvents: eventWithRelations.organizer.totalEvents,
               }
             : undefined,
           lineUps: eventWithRelations.lineUps
@@ -596,6 +660,21 @@ export namespace EventService {
         });
       }
 
+      // Invalidate organizer's total events count cache if organizer changed
+      if (event.organizerId) {
+        try {
+          const organizerEventsCacheKey = `organizer:${event.organizerId}:total_public_events`;
+          await redis.del(organizerEventsCacheKey);
+        } catch (err) {
+          logger.error("Error invalidating organizer events count cache", {
+            module: "event",
+            action: "service:update",
+            error: err,
+            organizerId: event.organizerId,
+          });
+        }
+      }
+
       logger.audit(`Event updated: ${updatedEvent.id}`, {
         module: "event",
         action: "service:update",
@@ -638,6 +717,19 @@ export namespace EventService {
       const cacheKeys = await redis.keys("events:*");
       if (cacheKeys.length > 0) {
         await redis.del(cacheKeys);
+      }
+
+      // Invalidate organizer's total events count cache
+      try {
+        const organizerEventsCacheKey = `organizer:${deletedEvent[0].organizerId}:total_public_events`;
+        await redis.del(organizerEventsCacheKey);
+      } catch (err) {
+        logger.error("Error invalidating organizer events count cache", {
+          module: "event",
+          action: "service:softDelete",
+          error: err,
+          organizerId: deletedEvent[0].organizerId,
+        });
       }
 
       logger.audit(`Event soft deleted: ${deletedEvent[0].id}`, {
