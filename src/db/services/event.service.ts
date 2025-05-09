@@ -271,17 +271,17 @@ export namespace EventService {
       const events = await db
         .select({
           id: eventsTable.id,
-          eventName: eventsTable.eventName,
-          eventSlug: eventsTable.eventSlug,
-          eventType: eventsTable.eventType,
+          name: eventsTable.eventName,
+          slug: eventsTable.eventSlug,
+          type: eventsTable.eventType,
           timezone: eventsTable.timezone,
           startDate: eventsTable.startDate,
           endDate: eventsTable.endDate,
           venueName: eventsTable.venueName,
-          eventFlyer: eventsTable.eventFlyer,
+          flyer: eventsTable.eventFlyer,
           createdAt: eventsTable.createdAt,
-          ...(options.withOrganizer ? { organizerName: organizersTable.organizerName } : {}),
-          categoryTitle: eventCategoryTable.title,
+          ...(options.withOrganizer ? { organizer: organizersTable.organizerName } : {}),
+          category: eventCategoryTable.title,
         })
         .from(eventsTable)
         .leftJoin(organizersTable, eq(eventsTable.organizerId, organizersTable.id))
@@ -291,19 +291,11 @@ export namespace EventService {
         .offset(offset)
         .limit(options.limit);
 
-      // Transform the results to match the expected format
-      const transformedEvents = events.map((e) => ({
-        ...e,
-        category: e.categoryTitle,
-        categoryId: undefined,
-        organizer: options.withOrganizer ? e.organizerName : undefined,
-      }));
-
       // compute total pages
       const totalPages = Math.ceil(totalItems / options.limit);
 
       const result = {
-        events: transformedEvents,
+        events,
         pagination: {
           currentPage: options.page,
           itemsPerPage: options.limit,
