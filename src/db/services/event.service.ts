@@ -255,7 +255,6 @@ export namespace EventService {
         });
       }
 
-      // build WHERE clause
       const whereClause = and(
         options.liveOnly ? eq(eventsTable.isLive, true) : undefined,
         options.publicOnly ? eq(eventsTable.isPublic, true) : undefined,
@@ -264,48 +263,47 @@ export namespace EventService {
         isNull(eventsTable.deletedAt),
       );
 
-      // 1) count total items (only for pages calculation)
       const [{ count: totalItems }] = await db
         .select({ count: count() })
         .from(eventsTable)
         .where(whereClause);
 
-      // 2) fetch this page of events
-      const rows = await db.query.eventsTable.findMany({
-        with: {
-          organizer: options.withOrganizer ? { columns: { organizerName: true } } : undefined,
-          categoryId: { columns: { title: true } },
-        },
-        where: whereClause,
-        orderBy: [desc(eventsTable.createdAt)],
-        offset,
-        limit: options.limit,
-        columns: {
-          eventName: true,
-          eventSlug: true,
-          eventType: true,
-          timezone: true,
-          startDate: true,
-          endDate: true,
-          venueName: true,
-          eventFlyer: true,
-          createdAt: true,
-        },
-      });
+      const events = await db
+        .select({
+          id: eventsTable.id,
+          eventName: eventsTable.eventName,
+          eventSlug: eventsTable.eventSlug,
+          eventType: eventsTable.eventType,
+          timezone: eventsTable.timezone,
+          startDate: eventsTable.startDate,
+          endDate: eventsTable.endDate,
+          venueName: eventsTable.venueName,
+          eventFlyer: eventsTable.eventFlyer,
+          createdAt: eventsTable.createdAt,
+          ...(options.withOrganizer ? { organizerName: organizersTable.organizerName } : {}),
+          categoryTitle: eventCategoryTable.title,
+        })
+        .from(eventsTable)
+        .leftJoin(organizersTable, eq(eventsTable.organizerId, organizersTable.id))
+        .leftJoin(eventCategoryTable, eq(eventsTable.categoryId, eventCategoryTable.id))
+        .where(whereClause)
+        .orderBy(desc(eventsTable.createdAt))
+        .offset(offset)
+        .limit(options.limit);
 
-      // flatten out category & organizer
-      const events = rows.map((e) => ({
+      // Transform the results to match the expected format
+      const transformedEvents = events.map((e) => ({
         ...e,
-        category: e.categoryId.title,
+        category: e.categoryTitle,
         categoryId: undefined,
-        organizer: options.withOrganizer ? e.organizer?.organizerName : undefined,
+        organizer: options.withOrganizer ? e.organizerName : undefined,
       }));
 
       // compute total pages
       const totalPages = Math.ceil(totalItems / options.limit);
 
       const result = {
-        events,
+        events: transformedEvents,
         pagination: {
           currentPage: options.page,
           itemsPerPage: options.limit,
@@ -327,7 +325,7 @@ export namespace EventService {
 
       return result;
     } catch (error) {
-      logger.error("Error fetching all events:", {
+      logger.error("Error getting all events:", {
         module: "event",
         action: "service:getAll",
         error: error,
@@ -377,14 +375,65 @@ export namespace EventService {
         });
       }
 
-      // First get the event
+      // First get the event with organizer and category info
       const [event] = await db
-        .select()
+        .select({
+          id: eventsTable.id,
+          serialNumber: eventsTable.serialNumber,
+          organizerId: eventsTable.organizerId,
+          eventName: eventsTable.eventName,
+          eventSlug: eventsTable.eventSlug,
+          eventType: eventsTable.eventType,
+          timezone: eventsTable.timezone,
+          startDate: eventsTable.startDate,
+          endDate: eventsTable.endDate,
+          openTime: eventsTable.openTime,
+          categoryId: eventsTable.categoryId,
+          venueName: eventsTable.venueName,
+          venueAddress: eventsTable.venueAddress,
+          eventDescription: eventsTable.eventDescription,
+          eventFlyer: eventsTable.eventFlyer,
+          refundPolicy: eventsTable.refundPolicy,
+          currency: eventsTable.currency,
+          country: eventsTable.country,
+          isLive: eventsTable.isLive,
+          isShowAttendee: eventsTable.isShowAttendee,
+          isPublic: eventsTable.isPublic,
+          isActive: eventsTable.isActive,
+          createdAt: eventsTable.createdAt,
+          updatedAt: eventsTable.updatedAt,
+          deletedAt: eventsTable.deletedAt,
+          ...(options.withOrganizer
+            ? {
+                organizerName: organizersTable.organizerName,
+                organizerProfileImage: organizersTable.organizerProfileImage,
+                organizerEmail: organizersTable.organizerEmail,
+                organizerPhone: organizersTable.organizerPhone,
+                organizerSlug: organizersTable.organizerSlug,
+                organizerBio: organizersTable.organizerBio,
+                organizerCoverImage: organizersTable.organizerCoverImage,
+                organizerWebsite: organizersTable.organizerWebsite,
+                organizerCreatedAt: organizersTable.createdAt,
+                organizerUpdatedAt: organizersTable.updatedAt,
+                organizerUserId: organizersTable.userId,
+                organizerStripeAccountId: organizersTable.stripeAccountId,
+                organizerIsStripeOnboarded: organizersTable.isStripeOnboarded,
+              }
+            : {}),
+          categoryTitle: eventCategoryTable.title,
+        })
         .from(eventsTable)
+        .leftJoin(organizersTable, eq(eventsTable.organizerId, organizersTable.id))
+        .leftJoin(eventCategoryTable, eq(eventsTable.categoryId, eventCategoryTable.id))
         .where(and(eq(eventsTable.eventSlug, slug), isNull(eventsTable.deletedAt)));
+
+      if (!event) {
+        return null;
+      }
 
       const eventWithRelations: EventWithRelations = { ...event };
 
+      // Get attachments
       const attachments = await db
         .select()
         .from(eventAttachmentsTable)
@@ -392,15 +441,9 @@ export namespace EventService {
 
       eventWithRelations.attachments = attachments;
 
-      // If we need an organizer, fetch it
+      // If we need an organizer, get total events count
       if (options.withOrganizer) {
-        const [organizer] = await db
-          .select()
-          .from(organizersTable)
-          .where(eq(organizersTable.id, event.organizerId));
-
-        // Get total public events count for this organizer
-        const organizerEventsCacheKey = `organizer:${organizer.id}:total_public_events`;
+        const organizerEventsCacheKey = `organizer:${event.organizerId}:total_public_events`;
         let totalEvents: number;
 
         try {
@@ -414,7 +457,7 @@ export namespace EventService {
               .from(eventsTable)
               .where(
                 and(
-                  eq(eventsTable.organizerId, organizer.id),
+                  eq(eventsTable.organizerId, event.organizerId),
                   eq(eventsTable.isPublic, true),
                   isNull(eventsTable.deletedAt),
                 ),
@@ -425,11 +468,11 @@ export namespace EventService {
             await redis.set(organizerEventsCacheKey, totalEvents.toString(), { EX: 60 * 60 * 24 });
           }
         } catch (err) {
-          logger.error("Error handling organizer events count cache", {
+          logger.error("Error getting organizer events count from cache", {
             module: "event",
             action: "service:getBySlug",
             error: err,
-            organizerId: organizer.id,
+            organizerId: event.organizerId,
           });
           // Fallback to direct count if cache fails
           const [{ count: eventCount }] = await db
@@ -437,7 +480,7 @@ export namespace EventService {
             .from(eventsTable)
             .where(
               and(
-                eq(eventsTable.organizerId, organizer.id),
+                eq(eventsTable.organizerId, event.organizerId),
                 eq(eventsTable.isPublic, true),
                 isNull(eventsTable.deletedAt),
               ),
@@ -446,7 +489,20 @@ export namespace EventService {
         }
 
         eventWithRelations.organizer = {
-          ...organizer,
+          id: event.organizerId,
+          createdAt: event.organizerCreatedAt as Date,
+          updatedAt: event.organizerUpdatedAt as Date,
+          userId: event.organizerUserId as string,
+          organizerName: event.organizerName as string,
+          stripeAccountId: event.organizerStripeAccountId as string,
+          organizerProfileImage: event.organizerProfileImage as string | null,
+          organizerCoverImage: event.organizerCoverImage as string | null,
+          organizerEmail: event.organizerEmail as string,
+          organizerPhone: event.organizerPhone as string,
+          organizerSlug: event.organizerSlug as string,
+          organizerBio: event.organizerBio as string | null,
+          organizerWebsite: event.organizerWebsite as string | null,
+          isStripeOnboarded: event.organizerIsStripeOnboarded as boolean,
           totalEvents,
         };
       }
@@ -466,22 +522,16 @@ export namespace EventService {
           .where(and(eq(eventTicketsTable.eventId, event.id), isNull(eventTicketsTable.deletedAt)));
       }
 
-      const [eventCategory] = await db
-        .select()
-        .from(eventCategoryTable)
-        .where(eq(eventCategoryTable.id, eventWithRelations.categoryId));
-
       let serializedEvent: any = null;
 
       // If we need to serialize, only return specific fields
       if (options.serialize) {
         serializedEvent = {
-          category: eventCategory.title,
+          category: event.categoryTitle,
           country: eventWithRelations.country,
           createdAt: eventWithRelations.createdAt,
           currency: eventWithRelations.currency,
           endDate: eventWithRelations.endDate,
-          startDate: eventWithRelations.startDate,
           description: eventWithRelations.eventDescription,
           refundPolicy: eventWithRelations.refundPolicy,
           name: eventWithRelations.eventName,
@@ -535,24 +585,26 @@ export namespace EventService {
 
       // Set event to redis cache with 24-hour TTL
       try {
-        const eventData = serializedEvent ?? eventWithRelations;
-
-        await redis.set(cacheKey, JSON.stringify(eventData), { EX: 60 * 60 * 24 }); // 24 hours
+        await redis.set(cacheKey, JSON.stringify(serializedEvent || eventWithRelations), {
+          EX: 60 * 60 * 24,
+        });
       } catch (err) {
-        logger.error("Redis SET failed for event, proceeding without cache", {
+        logger.error("Error setting event to cache", {
           module: "event",
           action: "service:getBySlug",
           error: err,
           slug,
+          cacheKey,
         });
       }
 
-      return serializedEvent ?? eventWithRelations;
+      return serializedEvent || eventWithRelations;
     } catch (error) {
-      logger.error("Error finding event by slug:", {
+      logger.error("Error getting event by slug:", {
         module: "event",
         action: "service:getBySlug",
         error: error,
+        slug,
       });
       throw error;
     }
