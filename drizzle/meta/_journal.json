@@ -50,6 +50,13 @@
       "when": 1746807062978,
       "tag": "0006_empty_rictor",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1746812199406,
+      "tag": "0007_secret_jack_power",
+      "breakpoints": true
     }
   ]
 }

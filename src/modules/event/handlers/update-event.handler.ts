@@ -6,6 +6,7 @@ import { customZValidator } from "@/middlewares/validate-request.middleware";
 import { updateEventSchema } from "../event.schema";
 import { authMiddleware, checkOrganizerMiddleware } from "@/middlewares";
 import { EventService } from "@/db/services/event.service";
+import { hash } from "bcrypt";
 
 export const updateEventHandler = factory.createHandlers(
   authMiddleware,
@@ -45,6 +46,13 @@ export const updateEventHandler = factory.createHandlers(
         attachments,
       } = c.req.valid("json");
 
+      const transformedTickets = await Promise.all(
+        (tickets ?? []).map(async (ticket) => ({
+          ...ticket,
+          password: ticket.password ? await hash(ticket.password, 10) : undefined,
+        })),
+      );
+
       const event = await EventService.update(slug, {
         eventName,
         eventType,
@@ -66,7 +74,7 @@ export const updateEventHandler = factory.createHandlers(
         venueName,
         eventFlyer,
         lineUps,
-        tickets,
+        tickets: transformedTickets,
         attachments,
         updatedAt: new Date(),
       });

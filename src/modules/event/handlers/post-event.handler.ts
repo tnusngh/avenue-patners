@@ -7,6 +7,7 @@ import { postEventSchema } from "../event.schema";
 import logger from "@/lib/logger";
 import { authMiddleware, checkOrganizerMiddleware } from "@/middlewares";
 import { DatabaseError } from "pg";
+import { hash } from "bcrypt";
 
 /**
  * Create new event
@@ -44,6 +45,13 @@ export const postEventHandler = factory.createHandlers(
 
       const organizerId = c.var.organizer.id;
 
+      const transformedTickets = await Promise.all(
+        tickets.map(async (ticket) => ({
+          ...ticket,
+          password: ticket.password ? await hash(ticket.password, 10) : undefined,
+        })),
+      );
+
       const event = await EventService.create({
         eventName,
         eventType,
@@ -68,11 +76,7 @@ export const postEventHandler = factory.createHandlers(
         createdAt: new Date(),
         lineUps,
         attachments,
-        tickets: tickets.map((ticket) => ({
-          ...ticket,
-          startDate: ticket.startDate,
-          endDate: ticket.endDate,
-        })),
+        tickets: transformedTickets,
       });
 
       logger.info("Event created successfully", {

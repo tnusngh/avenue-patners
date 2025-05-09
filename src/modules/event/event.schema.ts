@@ -73,6 +73,7 @@ export const postEventSchema = z
           .number({ required_error: "Ticket max purchase power is required" })
           .min(1, "Ticket max purchase power must be greater than 0"),
         isActive: z.boolean().default(true),
+        password: z.string().optional(),
       })
       .refine((tic) => tic.endDate > tic.startDate, {
         message: "End date should be after start date",
@@ -127,7 +128,6 @@ export const updateEventSchema = z
     isPublic: z.boolean().optional(),
     isActive: z.boolean().optional(),
     eventFlyer: z.string().optional(),
-
     lineUps: z
       .object({
         id: z.string().uuid("Please enter a valid line up").optional(),
@@ -171,6 +171,7 @@ export const updateEventSchema = z
           .min(1, "Ticket max purchase power must be greater than 0")
           .optional(),
         isActive: z.boolean().default(true).optional(),
+        password: z.string().optional(),
       })
       .refine(
         (ev) => {
