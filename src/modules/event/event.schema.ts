@@ -40,8 +40,7 @@ export const postEventSchema = z
     refundPolicy: z
       .string()
       .max(1000, { message: "Refund policy must be less than 1000 characters" })
-      .trim()
-      .optional(),
+      .trim(),
     currency: z
       .string({ required_error: "Currency is required" })
       .length(3, { message: "Currency must be a 3-letter code" })

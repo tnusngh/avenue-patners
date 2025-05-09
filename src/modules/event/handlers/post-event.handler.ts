@@ -74,7 +74,10 @@ export const postEventHandler = factory.createHandlers(
         isShowAttendee,
         isPublic,
         createdAt: new Date(),
-        lineUps,
+        lineUps: lineUps?.map((lineUp) => ({
+          ...lineUp,
+          artistFlyer: lineUp.artistFlyer || "",
+        })),
         attachments,
         tickets: transformedTickets,
       });
