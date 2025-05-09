@@ -39,6 +39,7 @@ export const postEventHandler = factory.createHandlers(
         lineUps,
         eventSlug,
         tickets,
+        attachments,
       } = c.req.valid("json");
 
       const organizerId = c.var.organizer.id;
@@ -66,6 +67,7 @@ export const postEventHandler = factory.createHandlers(
         isPublic,
         createdAt: new Date(),
         lineUps,
+        attachments,
         tickets: tickets.map((ticket) => ({
           ...ticket,
           startDate: ticket.startDate,
@@ -98,7 +100,7 @@ export const postEventHandler = factory.createHandlers(
       logger.error("Error creating event in postEventHandler", {
         module: "event",
         action: "handler:postEventHandler",
-        error: err  ,
+        error: err,
       });
       throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
         res: c.json({ message: "Internal Server Error" }),

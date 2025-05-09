@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { EventType } from "@/db/schema/event/events.db";
 import { Timezones } from "@/constants/timezones-enum";
+import { EventAttachmentType } from "../../db/schema/event/event_attachments.db";
 
 export const postEventSchema = z
   .object({
@@ -78,6 +79,19 @@ export const postEventSchema = z
         path: ["endDate"],
       })
       .array(),
+
+    attachments: z
+      .object({
+        attachmentType: z.nativeEnum(EventAttachmentType, {
+          required_error: "Attachment type is required",
+          invalid_type_error: "Invalid attachment type",
+        }),
+        attachmentUrl: z
+          .string({ required_error: "Attachment URL is required" })
+          .url("Invalid attachment URL"),
+      })
+      .array()
+      .optional(),
   })
   .refine((ev) => ev.endDate > ev.startDate, {
     message: "End date should be after start date",
@@ -171,6 +185,20 @@ export const updateEventSchema = z
           path: ["endDate"],
         },
       )
+      .array()
+      .optional(),
+
+    attachments: z
+      .object({
+        id: z.string().uuid("Please enter a valid attachment").optional(),
+        attachmentType: z
+          .nativeEnum(EventAttachmentType, {
+            required_error: "Attachment type is required",
+            invalid_type_error: "Invalid attachment type",
+          })
+          .optional(),
+        attachmentUrl: z.string().optional(),
+      })
       .array()
       .optional(),
   })

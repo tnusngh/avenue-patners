@@ -21,17 +21,29 @@ import {
   type NewEventTicket,
   type UpdateEventTicket,
 } from "../schema/event/event_tickets.db";
+import {
+  type UpdateEventAttachment,
+  type NewEventAttachment,
+  eventAttachmentsTable,
+  EventAttachmentType,
+  type EventAttachment,
+} from "../schema/event/event_attachments.db";
 
 type CreateEventServicePayload = NewEvent & { lineUps?: Omit<NewEventLineUp, "eventId">[] } & {
   tickets?: Omit<NewEventTicket, "eventId">[];
+} & {
+  attachments?: Omit<NewEventAttachment, "eventId">[];
 };
 type UpdateEventServicePayload = UpdateEvent & { lineUps?: UpdateEventLineUp[] } & {
   tickets?: UpdateEventTicket[];
+} & {
+  attachments?: UpdateEventAttachment[];
 };
 type EventWithRelations = Event & {
   organizer?: Organizer & { totalEvents?: number };
   lineUps?: EventLineUp[];
   tickets?: EventTicket[];
+  attachments?: EventAttachment[];
 };
 
 /**
@@ -123,6 +135,19 @@ export namespace EventService {
             tx.insert(eventTicketsTable).values(
               event.tickets.map((ticket) => ({
                 ...ticket,
+                eventId: newEvent.id,
+                createdAt: new Date(),
+              })),
+            ),
+          );
+        }
+
+        if (event.attachments) {
+          tasks.push(
+            tx.insert(eventAttachmentsTable).values(
+              event.attachments.map((attachment) => ({
+                attachmentType: attachment.attachmentType,
+                attachmentUrl: attachment.attachmentUrl,
                 eventId: newEvent.id,
                 createdAt: new Date(),
               })),
@@ -360,6 +385,13 @@ export namespace EventService {
 
       const eventWithRelations: EventWithRelations = { ...event };
 
+      const attachments = await db
+        .select()
+        .from(eventAttachmentsTable)
+        .where(eq(eventAttachmentsTable.eventId, event.id));
+
+      eventWithRelations.attachments = attachments;
+
       // If we need an organizer, fetch it
       if (options.withOrganizer) {
         const [organizer] = await db
@@ -459,6 +491,11 @@ export namespace EventService {
           venueAddress: eventWithRelations.venueAddress,
           venueName: eventWithRelations.venueName,
           isLive: eventWithRelations.isLive,
+          attachments: eventWithRelations.attachments.map((attachment) => ({
+            id: attachment.id,
+            attachmentType: attachment.attachmentType,
+            attachmentUrl: attachment.attachmentUrl,
+          })),
           organizer: eventWithRelations.organizer
             ? {
                 name: eventWithRelations.organizer.organizerName,
@@ -630,6 +667,32 @@ export namespace EventService {
           await Promise.all(tasks);
         }
 
+        if (event.attachments) {
+          const tasks = event.attachments.map(async (attachment) => {
+            if (attachment.id) {
+              return tx
+                .update(eventAttachmentsTable)
+                .set({
+                  attachmentType: attachment.attachmentType ?? EventAttachmentType.IMAGE,
+                  attachmentUrl: attachment.attachmentUrl ?? "",
+                  updatedAt: new Date(),
+                })
+                .where(eq(eventAttachmentsTable.id, attachment.id))
+                .returning();
+            } else {
+              return tx
+                .insert(eventAttachmentsTable)
+                .values({
+                  attachmentType: attachment.attachmentType ?? EventAttachmentType.IMAGE,
+                  attachmentUrl: attachment.attachmentUrl ?? "",
+                  eventId: updatedEvent.id,
+                  createdAt: new Date(),
+                })
+                .returning();
+            }
+          });
+          await Promise.all(tasks);
+        }
         return updatedEvent;
       });
 

@@ -42,6 +42,7 @@ export const updateEventHandler = factory.createHandlers(
         eventSlug,
         lineUps,
         tickets,
+        attachments,
       } = c.req.valid("json");
 
       const event = await EventService.update(slug, {
@@ -66,6 +67,7 @@ export const updateEventHandler = factory.createHandlers(
         eventFlyer,
         lineUps,
         tickets,
+        attachments,
         updatedAt: new Date(),
       });
 
