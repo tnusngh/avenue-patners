@@ -248,7 +248,7 @@ export namespace EventService {
           return JSON.parse(cachedEvents);
         }
       } catch (err) {
-        logger.error("Error fetching events from cache, Falling back to DB", {
+        logger.warn("Error fetching events from cache, Falling back to DB", {
           module: "event",
           action: "service:getAll",
           error: err,
@@ -358,7 +358,7 @@ export namespace EventService {
           return JSON.parse(cachedEvent);
         }
       } catch (err) {
-        logger.error("Error fetching event from cache, Falling back to DB", {
+        logger.warn("Error fetching event from cache, Falling back to DB", {
           module: "event",
           action: "service:getBySlug",
           error: err,
