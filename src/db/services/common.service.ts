@@ -13,7 +13,23 @@ export namespace CommonService {
    */
   export async function createCountry(country: NewCountry) {
     try {
-      const newCountry = await db.insert(countryTable).values(country).returning();
+      const newCountry = await db
+        .insert(countryTable)
+        .values(country)
+        .onConflictDoUpdate({
+          target: countryTable.code,
+          set: {
+            deletedAt: null,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            name: country.name,
+            nationality: country.nationality,
+            currency: country.currency,
+            phoneCode: country.phoneCode,
+          },
+          setWhere: eq(countryTable.code, country.code),
+        })
+        .returning();
       try {
         await redis.del(cacheKey);
       } catch (error) {
@@ -83,36 +99,12 @@ export namespace CommonService {
    * @param country - The country to update
    * @returns The updated country
    */
-  export async function updateCountry(id: string, country: UpdateCountry) {
-    const updatedCountry = await db
-      .update(countryTable)
-      .set(country)
-      .where(eq(countryTable.id, id))
-      .returning();
-
+  export async function updateCountryByCode(code: string, country: UpdateCountry) {
     try {
-      await redis.del(cacheKey);
-    } catch (error) {
-      logger.error("Failed to delete cache", {
-        module: "common",
-        action: "service:updateCountry",
-        error,
-      });
-    }
-    return updatedCountry;
-  }
-
-  /**
-   * Delete a country
-   * @param id - The id of the country to delete
-   * @returns The deleted country
-   */
-  export async function deleteCountry(id: string) {
-    try {
-      const deletedCountry = await db
+      const updatedCountry = await db
         .update(countryTable)
-        .set({ deletedAt: new Date() })
-        .where(eq(countryTable.id, id))
+        .set(country)
+        .where(eq(countryTable.code, code))
         .returning();
 
       try {
@@ -120,7 +112,42 @@ export namespace CommonService {
       } catch (error) {
         logger.error("Failed to delete cache", {
           module: "common",
-          action: "service:deleteCountry",
+          action: "service:updateCountryByCode",
+          error,
+          cacheKey,
+        });
+      }
+      return updatedCountry;
+    } catch (err) {
+      logger.error("Failed to update country", {
+        module: "common",
+        action: "service:updateCountryByCode",
+        error: err,
+      });
+
+      throw err;
+    }
+  }
+
+  /**
+   * Delete a country
+   * @param id - The id of the country to delete
+   * @returns The deleted country
+   */
+  export async function deleteCountryByCode(code: string) {
+    try {
+      const deletedCountry = await db
+        .update(countryTable)
+        .set({ deletedAt: new Date() })
+        .where(eq(countryTable.code, code))
+        .returning();
+
+      try {
+        await redis.del(cacheKey);
+      } catch (error) {
+        logger.error("Failed to delete cache", {
+          module: "common",
+          action: "service:deleteCountryByCode",
           error,
           cacheKey,
         });
@@ -130,7 +157,7 @@ export namespace CommonService {
     } catch (err) {
       logger.error("Failed to delete country", {
         module: "common",
-        action: "deleteCountry",
+        action: "service:deleteCountryByCode",
         error: err,
       });
     }

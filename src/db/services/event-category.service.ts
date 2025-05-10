@@ -60,6 +60,7 @@ export namespace EventCategoryService {
             deletedAt: null,
             createdAt: new Date(),
             updatedAt: new Date(),
+            title: eventCategory.title,
           },
           setWhere: eq(eventCategoryTable.title, eventCategory.title),
         })

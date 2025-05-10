@@ -17,4 +17,4 @@ export const postCommonCountrySchema = z.object({
     .min(1, { message: "Phone code is required" }),
 });
 
-export const patchCommonCountrySchema = postCommonCountrySchema.partial();
+export const updateCommonCountrySchema = postCommonCountrySchema.partial();
