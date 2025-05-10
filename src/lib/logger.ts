@@ -19,7 +19,8 @@ type LogModule =
   | "s3"
   | "open-phone"
   | "stripe"
-  | "upload";
+  | "upload"
+  | "common";
 
 interface LogMeta {
   module: LogModule;
