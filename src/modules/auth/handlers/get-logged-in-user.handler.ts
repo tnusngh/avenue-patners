@@ -1,6 +1,7 @@
 import factory from "@/lib/factory";
 import { authMiddleware } from "@/middlewares";
 import { UserService } from "@/db/services/user.service";
+import { OrganizerService } from "@/db/services/organizer.service";
 import logger from "@/lib/logger";
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
@@ -11,17 +12,25 @@ import StatusCodes from "@/config/status-codes";
  * @param c - The context object
  * @returns The logged in user's details
  */
-export const getLoggedInUserHandler = factory.createHandlers(authMiddleware, (c) => {
+export const getLoggedInUserHandler = factory.createHandlers(authMiddleware, async (c) => {
   try {
-    const user = c.get("user");
+    const user = c.var.user;
     if (!user) {
       throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
         res: c.json({ message: "User not found" }),
       });
     }
 
+    const organizer = await OrganizerService.getByUserId(user.id);
+
     return c.json(
-      { message: "User details", payload: UserService.serialize(user) },
+      {
+        message: "User details",
+        payload: {
+          user: UserService.serialize(user),
+          organizer: organizer ? OrganizerService.serialize(organizer) : null,
+        },
+      },
       StatusCodes.HTTP_200_OK,
     );
   } catch (error) {

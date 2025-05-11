@@ -2,6 +2,7 @@ import factory from "@/lib/factory";
 import { customZValidator } from "@/middlewares/validate-request.middleware";
 import { postVerifyOtpSchema } from "../auth.schema";
 import { UserService } from "@/db/services/user.service";
+import { OrganizerService } from "@/db/services/organizer.service";
 import { redis } from "@/db/connection";
 import { SessionService } from "@/db/services/session.service";
 import { JWT } from "@/lib/jwt";
@@ -32,6 +33,8 @@ export const postVerifyOtpHandler = factory.createHandlers(
           res: c.json({ message: "User not found" }),
         });
       }
+
+      const organizer = await OrganizerService.getByUserId(user.id);
 
       // Check if OTP is valid
       const otpFromRedis = await redis.get(`otp:${user.id}`);
@@ -71,6 +74,7 @@ export const postVerifyOtpHandler = factory.createHandlers(
           message: "OTP verified successfully",
           payload: {
             user: UserService.serialize(user),
+            organizer: organizer ? OrganizerService.serialize(organizer) : null,
             accessToken,
             refreshToken: session.refreshToken,
           },
@@ -85,7 +89,7 @@ export const postVerifyOtpHandler = factory.createHandlers(
       logger.error("Error in postVerifyOtpHandler", {
         module: "auth",
         action: "handler:postVerifyOtpHandler",
-        error: err  ,
+        error: err,
       });
       throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
         res: c.json({ message: "Internal server error" }),

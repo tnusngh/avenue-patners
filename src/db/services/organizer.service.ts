@@ -11,7 +11,20 @@ export namespace OrganizerService {
    * @param organizer - The organizer object to serialize
    * @returns The serialized organizer object
    */
-  export function serialize(_organizer: Organizer) {}
+  export function serialize(_organizer: Organizer) {
+    return {
+      organizerName: _organizer.organizerName,
+      organizerBio: _organizer.organizerBio,
+      organizerWebsite: _organizer.organizerWebsite,
+      organizerEmail: _organizer.organizerEmail,
+      organizerPhone: _organizer.organizerPhone,
+      organizerSlug: _organizer.organizerSlug,
+      organizerProfileImage: _organizer.organizerProfileImage,
+      organizerCoverImage: _organizer.organizerCoverImage,
+      isStripeOnboarded: _organizer.isStripeOnboarded,
+      stripeAccountId: _organizer.stripeAccountId,
+    };
+  }
 
   /**
    * Get an organizer by id
