@@ -44,7 +44,18 @@ class StripeService {
    * @returns The connected account object
    * @throws An error if the account creation fails
    */
-  async createConnectedAccount(type: "standard" | "express" = "express") {
+  async createConnectedAccount(
+    type: "standard" | "express" = "express",
+    {
+      email,
+      name,
+      userId,
+    }: {
+      email: string;
+      name: string;
+      userId: string;
+    },
+  ) {
     try {
       const account = await this.stripe.accounts.create({
         type: type,
@@ -55,6 +66,13 @@ class StripeService {
           transfers: {
             requested: true,
           },
+        },
+        email: email,
+        business_profile: {
+          name: name,
+        },
+        metadata: {
+          userId: userId,
         },
       });
 

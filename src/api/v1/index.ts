@@ -5,6 +5,8 @@ import userRouter from "@/modules/user/user.routes";
 import eventRouter from "@/modules/event/event.routes";
 import uploadRouter from "@/modules/upload/upload.routes";
 import commonRoutes from "../../modules/common/common.routes";
+import webhookRouter from "@/modules/webhook/webhook.routes";
+
 const v1Router = new Hono();
 
 v1Router.route("/auth", authRoutes);
@@ -13,5 +15,6 @@ v1Router.route("/user", userRouter);
 v1Router.route("/event", eventRouter);
 v1Router.route("/upload", uploadRouter);
 v1Router.route("/common", commonRoutes);
+v1Router.route("/webhooks", webhookRouter);
 
 export default v1Router;

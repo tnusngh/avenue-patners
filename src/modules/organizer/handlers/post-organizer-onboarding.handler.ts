@@ -16,16 +16,40 @@ export const postOrganizerOnboardingHandler = factory.createHandlers(
       const { organizerName, organizerEmail } = c.req.valid("json");
       const user = c.get("user");
 
-      // Check if organizer exists with same name or email
+      /**
+       * Assuming that the organizer name and email are unique, we can check if the organizer exists with the same name or email
+       */
       const existingOrganizer = await OrganizerService.doesExist(organizerName, organizerEmail);
-      if (existingOrganizer) {
-        throw new HTTPException(StatusCodes.HTTP_409_CONFLICT, {
-          res: c.json({ message: "Organizer already exists with same name or email" }),
-        });
+      if (existingOrganizer.exists) {
+        if (existingOrganizer.violation === "organizerName") {
+          throw new HTTPException(StatusCodes.HTTP_409_CONFLICT, {
+            res: c.json({
+              message: "Organizer already exists with same name",
+              errors: {
+                organizerName: "Organizer already exists with same name",
+              },
+            }),
+          });
+        }
+
+        if (existingOrganizer.violation === "organizerEmail") {
+          throw new HTTPException(StatusCodes.HTTP_409_CONFLICT, {
+            res: c.json({
+              message: "Organizer already exists with same email",
+              errors: {
+                organizerEmail: "Organizer already exists with same email",
+              },
+            }),
+          });
+        }
       }
 
       const stripeService = new StripeService();
-      const account = await stripeService.createConnectedAccount();
+      const account = await stripeService.createConnectedAccount("express", {
+        email: organizerEmail,
+        name: organizerName,
+        userId: user.id,
+      });
       const organizer = await OrganizerService.create(
         organizerName,
         organizerEmail,
@@ -55,13 +79,16 @@ export const postOrganizerOnboardingHandler = factory.createHandlers(
       if (err instanceof HTTPException) {
         throw err;
       }
+
       logger.error("Error creating connected account: ", {
         module: "organizer",
         action: "handler:postOrganizerOnboardingHandler",
-        error: err  ,
+        error: err,
       });
       throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
-        message: "Internal server error",
+        res: c.json({
+          message: "Internal server error",
+        }),
       });
     }
   },

@@ -74,18 +74,37 @@ export namespace OrganizerService {
    * @returns The organizer object if found, otherwise null
    */
   export async function doesExist(organizerName: string, organizerEmail: string) {
-    const organizer = await db
-      .select()
-      .from(organizersTable)
-      .where(
-        or(
-          eq(organizersTable.organizerName, organizerName),
-          eq(organizersTable.organizerEmail, organizerEmail),
-        ),
-      )
-      .limit(1); // Ensure only one record is fetched
+    try {
+      const organizer = await db
+        .select()
+        .from(organizersTable)
+        .where(
+          or(
+            eq(organizersTable.organizerName, organizerName),
+            eq(organizersTable.organizerEmail, organizerEmail),
+          ),
+        )
+        .limit(1); // Ensure only one record is fetched
 
-    return organizer.length > 0 ? organizer[0] : null;
+      if (organizer.length > 0) {
+        const existing = organizer[0];
+        if (existing.organizerName === organizerName) {
+          return { exists: true, violation: "organizerName" };
+        }
+        if (existing.organizerEmail === organizerEmail) {
+          return { exists: true, violation: "organizerEmail" };
+        }
+      }
+
+      return { exists: false, violation: null };
+    } catch (error) {
+      logger.error("Error checking if organizer exists:", {
+        module: "organizer",
+        action: "service:doesExist",
+        error: error instanceof Error ? error.message : "Unknown error",
+      });
+      throw error;
+    }
   }
 
   /**

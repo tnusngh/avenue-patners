@@ -20,7 +20,8 @@ type LogModule =
   | "open-phone"
   | "stripe"
   | "upload"
-  | "common";
+  | "common"
+  | "webhook";
 
 interface LogMeta {
   module: LogModule;
