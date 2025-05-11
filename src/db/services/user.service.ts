@@ -19,6 +19,7 @@ export namespace UserService {
       firstName: user.firstName,
       lastName: user.lastName,
       avatarUrl: user.avatarUrl,
+      isShowInAttendees: user.isShowInAttendees,
     };
   }
 
