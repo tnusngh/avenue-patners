@@ -345,3 +345,10 @@ export const postEventCategorySchema = z.object({
 export const updateEventCategorySchema = z.object({
   title: z.string({ required_error: "Event name is required" }),
 });
+
+export const postBuyEventTicketsSchema = z.object({
+  quantity: z
+    .number({ required_error: "Quantity is required" })
+    .min(1, "Quantity must be greater than 0"),
+  password: z.string().optional(),
+});
