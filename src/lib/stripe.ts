@@ -201,6 +201,33 @@ class StripeService {
     }
   }
 
+  public async createCustomerId(userId: string, phoneNumber: string) {
+    try {
+      const customer = await this.stripe.customers.create({
+        phone: phoneNumber,
+        metadata: {
+          userId,
+        },
+      });
+
+      logger.audit("Customer created:", {
+        module: "stripe",
+        action: "stripe:createCustomerId",
+        customer,
+      });
+
+      return customer.id;
+    } catch (err) {
+      logger.error("Error creating customer id", {
+        module: "stripe",
+        action: "stripe:createCustomerId",
+        error: err,
+      });
+
+      throw err;
+    }
+  }
+
   public async simulatePaymentIntentState(
     intentId: string,
     paymentMethod: "pm_card_visa" | "pm_card_chargeDeclined",

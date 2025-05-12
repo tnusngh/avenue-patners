@@ -6,7 +6,7 @@ import logger from "@/lib/logger";
 import { checkEnvironmentMiddleware } from "@/middlewares/check-environment.middleware";
 import { z } from "zod";
 import { HTTPException } from "hono/http-exception";
-import StatusCodes from "../../../config/status-codes";
+import StatusCodes from "@/config/status-codes";
 
 export const postSimulatePaymentIntent = factory.createHandlers(
   checkEnvironmentMiddleware("development"),

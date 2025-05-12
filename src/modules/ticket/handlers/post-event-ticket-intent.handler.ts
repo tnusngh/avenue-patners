@@ -8,6 +8,7 @@ import { EventTicketService } from "@/db/services/event-ticket.service";
 import { postEventTicketIntentSchema } from "@/modules/ticket/ticket.schema";
 import { compare } from "bcrypt";
 import StripeService from "../../../lib/stripe";
+import { UserService } from "../../../db/services/user.service";
 
 export const postEventTicketIntentHandler = factory.createHandlers(
   authMiddleware,
@@ -123,6 +124,8 @@ export const postEventTicketIntentHandler = factory.createHandlers(
         }
       }
 
+      const stripeService = new StripeService();
+
       // Calculate total price
       const baseTicketPrice = ticket.price * quantity * 100; // Convert to cents
       const platformFee = baseTicketPrice * 0.09; // 9% platform fee
@@ -131,10 +134,28 @@ export const postEventTicketIntentHandler = factory.createHandlers(
 
       // TODO: Check for existing payment intent
 
-      // TODO: If customer account id is not provided, create a new one
+      // If customer account id is not provided, create a new one
+      if (!user.stripeCustomerId) {
+        const newStripeCustomer = await stripeService.createCustomerId(user.id, user.phoneNumber);
+
+        if (!newStripeCustomer) {
+          throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
+            res: c.json({
+              message: "Error creating stripe customer",
+            }),
+          });
+        }
+
+        // update user with new stripe customer id in memory
+        user.stripeCustomerId = newStripeCustomer;
+
+        // update user with new stripe customer id in db
+        await UserService.update(user.id, {
+          stripeCustomerId: newStripeCustomer,
+        });
+      }
 
       // Create a payment intent on stripe
-      const stripeService = new StripeService();
       const paymentIntent = await stripeService.createConnectedAccountPaymentIntent({
         amount: totalPrice,
         currency: "usd", // TODO: Make this dynamic based on organizer currency
