@@ -34,7 +34,7 @@ export const postVerifyOtpHandler = factory.createHandlers(
         });
       }
 
-      const organizer = await OrganizerService.getByUserId(user.id);
+      const organizers = await OrganizerService.getByUserId(user.id);
 
       // Check if OTP is valid
       const otpFromRedis = await redis.get(`otp:${user.id}`);
@@ -74,7 +74,7 @@ export const postVerifyOtpHandler = factory.createHandlers(
           message: "OTP verified successfully",
           payload: {
             user: UserService.serialize(user),
-            organizer: organizer ? OrganizerService.serialize(organizer) : null,
+            organizers: organizers ? organizers.map(OrganizerService.serialize) : null,
             accessToken,
             refreshToken: session.refreshToken,
           },

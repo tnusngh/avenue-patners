@@ -159,6 +159,8 @@ export namespace EventService {
             minPurchasePower: ticket.minPurchasePower,
             maxPurchasePower: ticket.maxPurchasePower,
             description: ticket.description,
+            availableTickets: ticket.currentQuantity,
+            soldTickets: ticket.quantity - ticket.currentQuantity,
           }))
         : undefined,
     };

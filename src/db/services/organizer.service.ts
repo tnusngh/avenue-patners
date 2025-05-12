@@ -45,11 +45,11 @@ export namespace OrganizerService {
    * @returns The organizer object
    */
   export async function getByUserId(userId: string) {
-    const organizer = await db.query.organizersTable.findFirst({
+    const organizers = await db.query.organizersTable.findMany({
       where: eq(organizersTable.userId, userId),
     });
 
-    return organizer;
+    return organizers;
   }
 
   /**
