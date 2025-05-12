@@ -5,7 +5,7 @@ import {
   type UpdateEventTicketIntent,
   type NewEventTicketIntent,
 } from "../schema/payments/event_ticket_intent.db";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 export namespace EventTicketIntentService {
   /**
@@ -72,6 +72,43 @@ export namespace EventTicketIntentService {
       logger.error("Error updating event ticket intent", {
         module: "payments",
         action: "service:eventTicketIntent:update",
+        error: err,
+      });
+
+      throw err;
+    }
+  }
+
+  export async function getByConditions(conditions: {
+    customerId: string;
+    eventId: string;
+    ticketId: string;
+    organizerId: string;
+    tickets: number;
+    totalAmount: number;
+    currency: string;
+  }) {
+    try {
+      const whereConditions = and(
+        eq(eventTicketIntentTable.customerId, conditions.customerId),
+        eq(eventTicketIntentTable.eventId, conditions.eventId),
+        eq(eventTicketIntentTable.ticketId, conditions.ticketId),
+        eq(eventTicketIntentTable.organizerId, conditions.organizerId),
+        eq(eventTicketIntentTable.tickets, conditions.tickets),
+        eq(eventTicketIntentTable.totalAmount, conditions.totalAmount),
+        eq(eventTicketIntentTable.currency, conditions.currency),
+      );
+
+      const eventTicketIntents = await db
+        .select()
+        .from(eventTicketIntentTable)
+        .where(whereConditions);
+
+      return [eventTicketIntents];
+    } catch (err) {
+      logger.error("Error finding event ticket intent", {
+        module: "payments",
+        action: "service:eventTicketIntent:find",
         error: err,
       });
 

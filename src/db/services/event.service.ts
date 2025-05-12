@@ -123,7 +123,6 @@ export namespace EventService {
       venueName: event.venueName,
       isLive: event.isLive,
       attachments: event?.attachments?.map((attachment) => ({
-        id: attachment.id,
         attachmentType: attachment.attachmentType,
         attachmentUrl: attachment.attachmentUrl,
       })),
@@ -142,7 +141,6 @@ export namespace EventService {
         : undefined,
       lineUps: event.lineUps
         ? event.lineUps.map((lineUp) => ({
-            id: lineUp.id,
             artistName: lineUp.artistName,
             artistSocial: lineUp.artistSocial,
             artistFlyer: lineUp.artistFlyer,
@@ -161,6 +159,7 @@ export namespace EventService {
             description: ticket.description,
             availableTickets: ticket.currentQuantity,
             soldTickets: ticket.quantity - ticket.currentQuantity,
+            isPasswordProtected: !!ticket.password,
           }))
         : undefined,
     };
@@ -644,7 +643,7 @@ export namespace EventService {
       }
 
       try {
-        await redis.set(cacheKey, JSON.stringify(event), {
+        await redis.set(cacheKey, JSON.stringify(serializeEvent(event)), {
           EX: 60 * 60 * 24, // 24h TTL
         });
       } catch (err) {

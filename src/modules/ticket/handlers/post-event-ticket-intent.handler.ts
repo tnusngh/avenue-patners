@@ -133,8 +133,6 @@ export const postEventTicketIntentHandler = factory.createHandlers(
       const transactionFee = 89; // $0.89 transaction fee
       const totalPrice = Math.floor(baseTicketPrice + platformFee + transactionFee);
 
-      // TODO: Check for existing payment intent
-
       // If customer account id is not provided, create a new one
       if (!user.stripeCustomerId) {
         const newStripeCustomer = await stripeService.createCustomerId(user.id, user.phoneNumber);
