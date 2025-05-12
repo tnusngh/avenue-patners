@@ -7,6 +7,7 @@ import uploadRouter from "@/modules/upload/upload.routes";
 import commonRoutes from "@/modules/common/common.routes";
 import webhookRouter from "@/modules/webhook/webhook.routes";
 import ticketRoutes from "@/modules/ticket/ticket.routes";
+import paymentRoutes from "@/modules/payments/payment.routes";
 
 const v1Router = new Hono();
 
@@ -18,5 +19,6 @@ v1Router.route("/upload", uploadRouter);
 v1Router.route("/common", commonRoutes);
 v1Router.route("/webhooks", webhookRouter);
 v1Router.route("/ticket", ticketRoutes);
+v1Router.route("/payment", paymentRoutes);
 
 export default v1Router;

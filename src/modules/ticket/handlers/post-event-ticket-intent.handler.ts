@@ -14,18 +14,6 @@ export const postEventTicketIntentHandler = factory.createHandlers(
   customZValidator("json", postEventTicketIntentSchema),
   async (c) => {
     try {
-      /**
-       * 1. Get event and ticket details from db
-       * 2. Check if event is active
-       * 3. Check if we are not booking a ticket after the event is finished
-       * 4. If password is required, check if password is correct
-       * 5. Check if ticket is available
-       * 6. Validate if min purchase power is met
-       * 7. Validate if max purchase power is met
-       * 8. Create a payment intent on stripe
-       * 9. Store that payment intent in our db
-       * 10. Return client secret
-       */
       const { quantity, password, eventSlug, ticketId } = c.req.valid("json");
       const user = c.var.user;
 
@@ -141,9 +129,9 @@ export const postEventTicketIntentHandler = factory.createHandlers(
       const transactionFee = 89; // $0.89 transaction fee
       const totalPrice = Math.floor(baseTicketPrice + platformFee + transactionFee);
 
-      // Check for existing payment intent
+      // TODO: Check for existing payment intent
 
-      // If customer account id is not provided, create a new one
+      // TODO: If customer account id is not provided, create a new one
 
       // Create a payment intent on stripe
       const stripeService = new StripeService();
@@ -161,7 +149,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
         },
       });
 
-      // Save payment intent to db
+      // TODO: Save payment intent to db
 
       return c.json(
         {

@@ -200,6 +200,33 @@ class StripeService {
       throw err;
     }
   }
+
+  public async simulatePaymentIntentState(
+    intentId: string,
+    paymentMethod: "pm_card_visa" | "pm_card_chargeDeclined",
+  ) {
+    try {
+      const response = await this.stripe.paymentIntents.confirm(intentId, {
+        payment_method: paymentMethod,
+      });
+
+      logger.audit("Payment intent simulated successfully:", {
+        module: "stripe",
+        action: "stripe:simulatePaymentIntentSuccess",
+        response,
+      });
+
+      return response;
+    } catch (err) {
+      logger.error("Error simulating payment intent success:", {
+        module: "stripe",
+        action: "stripe:simulatePaymentIntentSuccess",
+        error: err,
+      });
+
+      throw err;
+    }
+  }
 }
 
 export default StripeService;
