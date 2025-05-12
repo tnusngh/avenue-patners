@@ -4,8 +4,9 @@ import organizerRouter from "@/modules/organizer/organizer.routes";
 import userRouter from "@/modules/user/user.routes";
 import eventRouter from "@/modules/event/event.routes";
 import uploadRouter from "@/modules/upload/upload.routes";
-import commonRoutes from "../../modules/common/common.routes";
+import commonRoutes from "@/modules/common/common.routes";
 import webhookRouter from "@/modules/webhook/webhook.routes";
+import ticketRoutes from "@/modules/ticket/ticket.routes";
 
 const v1Router = new Hono();
 
@@ -16,5 +17,6 @@ v1Router.route("/event", eventRouter);
 v1Router.route("/upload", uploadRouter);
 v1Router.route("/common", commonRoutes);
 v1Router.route("/webhooks", webhookRouter);
+v1Router.route("/ticket", ticketRoutes);
 
 export default v1Router;

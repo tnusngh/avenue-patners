@@ -22,15 +22,15 @@ import {
   type UpdateEventTicket,
 } from "../schema/event/event_tickets.db";
 import {
-  type UpdateEventAttachment,
-  type NewEventAttachment,
+  type EventAttachment,
   eventAttachmentsTable,
   EventAttachmentType,
-  type EventAttachment,
+  type NewEventAttachment,
+  type UpdateEventAttachment,
 } from "../schema/event/event_attachments.db";
 
 type CreateEventServicePayload = NewEvent & { lineUps?: Omit<NewEventLineUp, "eventId">[] } & {
-  tickets?: Omit<NewEventTicket, "eventId">[];
+  tickets?: Omit<NewEventTicket, "eventId" | "currentQuantity">[];
 } & {
   attachments?: Omit<NewEventAttachment, "eventId">[];
 };
@@ -44,6 +44,7 @@ type EventWithRelations = Event & {
   lineUps?: EventLineUp[];
   tickets?: EventTicket[];
   attachments?: EventAttachment[];
+  category?: string;
 };
 
 /**
@@ -95,12 +96,74 @@ function generateEventBySlugCacheKey(
   if (options.serialize) parts.push("serialize=1");
   if (options.withOrganizer) parts.push("org=1");
   if (options.withLineUps) parts.push("lineup=1");
-  if (options.withTickets) parts.push("tickets=1");
+  if (options.withTickets) parts.push("ticket=1");
 
   return parts.join(":");
 }
 
 export namespace EventService {
+  /**
+   * @description Serializes an event object to a more readable format
+   * @param event The event object to serialize
+   */
+  export function serializeEvent(event: EventWithRelations) {
+    return {
+      category: event?.category,
+      country: event.country,
+      createdAt: event.createdAt,
+      currency: event.currency,
+      endDate: event.endDate,
+      description: event.eventDescription,
+      refundPolicy: event.refundPolicy,
+      name: event.eventName,
+      slug: event.eventSlug,
+      flyer: event.eventFlyer,
+      type: event.eventType,
+      venueAddress: event.venueAddress,
+      venueName: event.venueName,
+      isLive: event.isLive,
+      attachments: event?.attachments?.map((attachment) => ({
+        id: attachment.id,
+        attachmentType: attachment.attachmentType,
+        attachmentUrl: attachment.attachmentUrl,
+      })),
+      organizer: event.organizer
+        ? {
+            name: event.organizer.organizerName,
+            avatar: event.organizer.organizerProfileImage,
+            email: event.organizer.organizerEmail,
+            phone: event.organizer.organizerPhone,
+            slug: event.organizer.organizerSlug,
+            bio: event.organizer.organizerBio,
+            coverImage: event.organizer.organizerCoverImage,
+            website: event.organizer.organizerWebsite,
+            totalEvents: event.organizer.totalEvents,
+          }
+        : undefined,
+      lineUps: event.lineUps
+        ? event.lineUps.map((lineUp) => ({
+            id: lineUp.id,
+            artistName: lineUp.artistName,
+            artistSocial: lineUp.artistSocial,
+            artistFlyer: lineUp.artistFlyer,
+            performanceOrder: lineUp.performanceOrder,
+          }))
+        : undefined,
+      tickets: event.tickets
+        ? event.tickets.map((ticket) => ({
+            id: ticket.id,
+            name: ticket.name,
+            price: ticket.price,
+            startDate: ticket.startDate,
+            endDate: ticket.endDate,
+            minPurchasePower: ticket.minPurchasePower,
+            maxPurchasePower: ticket.maxPurchasePower,
+            description: ticket.description,
+          }))
+        : undefined,
+    };
+  }
+
   /**
    * @description Creates a new event
    *
@@ -113,7 +176,7 @@ export namespace EventService {
       const createdEvent = await db.transaction(async (tx) => {
         const [newEvent] = await tx.insert(eventsTable).values(event).returning();
 
-        /** This tasks array will insert both lineups and tickets at the same time
+        /** This tasks array will insert both lineups and ticket at the same time
          * instead of waiting for each other to resolve
          */
         const tasks: Promise<any>[] = [];
@@ -136,6 +199,7 @@ export namespace EventService {
               event.tickets.map((ticket) => ({
                 ...ticket,
                 eventId: newEvent.id,
+                currentQuantity: ticket.quantity,
                 createdAt: new Date(),
               })),
             ),
@@ -336,18 +400,16 @@ export namespace EventService {
   export async function getBySlug(
     slug: string,
     options: {
-      serialize?: boolean;
       withOrganizer?: boolean;
       withLineUps?: boolean;
       withTickets?: boolean;
     } = {
-      serialize: false,
       withOrganizer: false,
       withLineUps: true,
       withTickets: true,
     },
-  ) {
-    const cacheKey = generateEventBySlugCacheKey(slug, options);
+  ): Promise<EventWithRelations | null> {
+    const cacheKey = generateEventBySlugCacheKey(slug, { serialize: false, ...options });
 
     try {
       // Try to get from cache first
@@ -395,6 +457,7 @@ export namespace EventService {
           createdAt: eventsTable.createdAt,
           updatedAt: eventsTable.updatedAt,
           deletedAt: eventsTable.deletedAt,
+          category: eventCategoryTable.title,
           ...(options.withOrganizer
             ? {
                 organizerName: organizersTable.organizerName,
@@ -412,7 +475,6 @@ export namespace EventService {
                 organizerIsStripeOnboarded: organizersTable.isStripeOnboarded,
               }
             : {}),
-          categoryTitle: eventCategoryTable.title,
         })
         .from(eventsTable)
         .leftJoin(organizersTable, eq(eventsTable.organizerId, organizersTable.id))
@@ -423,15 +485,14 @@ export namespace EventService {
         return null;
       }
 
-      const eventWithRelations: EventWithRelations = { ...event };
+      // If we have no category, set it to empty string
+      const eventWithRelations: EventWithRelations = { ...event, category: event.category ?? "" };
 
       // Get attachments
-      const attachments = await db
+      eventWithRelations.attachments = await db
         .select()
         .from(eventAttachmentsTable)
         .where(eq(eventAttachmentsTable.eventId, event.id));
-
-      eventWithRelations.attachments = attachments;
 
       // If we need an organizer, get total events count
       if (options.withOrganizer) {
@@ -514,70 +575,9 @@ export namespace EventService {
           .where(and(eq(eventTicketsTable.eventId, event.id), isNull(eventTicketsTable.deletedAt)));
       }
 
-      let serializedEvent: any = null;
-
-      // If we need to serialize, only return specific fields
-      if (options.serialize) {
-        serializedEvent = {
-          category: event.categoryTitle,
-          country: eventWithRelations.country,
-          createdAt: eventWithRelations.createdAt,
-          currency: eventWithRelations.currency,
-          endDate: eventWithRelations.endDate,
-          description: eventWithRelations.eventDescription,
-          refundPolicy: eventWithRelations.refundPolicy,
-          name: eventWithRelations.eventName,
-          slug: eventWithRelations.eventSlug,
-          flyer: eventWithRelations.eventFlyer,
-          type: eventWithRelations.eventType,
-          venueAddress: eventWithRelations.venueAddress,
-          venueName: eventWithRelations.venueName,
-          isLive: eventWithRelations.isLive,
-          attachments: eventWithRelations.attachments.map((attachment) => ({
-            id: attachment.id,
-            attachmentType: attachment.attachmentType,
-            attachmentUrl: attachment.attachmentUrl,
-          })),
-          organizer: eventWithRelations.organizer
-            ? {
-                name: eventWithRelations.organizer.organizerName,
-                avatar: eventWithRelations.organizer.organizerProfileImage,
-                email: eventWithRelations.organizer.organizerEmail,
-                phone: eventWithRelations.organizer.organizerPhone,
-                slug: eventWithRelations.organizer.organizerSlug,
-                bio: eventWithRelations.organizer.organizerBio,
-                coverImage: eventWithRelations.organizer.organizerCoverImage,
-                website: eventWithRelations.organizer.organizerWebsite,
-                totalEvents: eventWithRelations.organizer.totalEvents,
-              }
-            : undefined,
-          lineUps: eventWithRelations.lineUps
-            ? eventWithRelations.lineUps.map((lineUp) => ({
-                id: lineUp.id,
-                artistName: lineUp.artistName,
-                artistSocial: lineUp.artistSocial,
-                artistFlyer: lineUp.artistFlyer,
-                performanceOrder: lineUp.performanceOrder,
-              }))
-            : undefined,
-          tickets: eventWithRelations.tickets
-            ? eventWithRelations.tickets.map((ticket) => ({
-                id: ticket.id,
-                name: ticket.name,
-                price: ticket.price,
-                startDate: ticket.startDate,
-                endDate: ticket.endDate,
-                minPurchasePower: ticket.minPurchasePower,
-                maxPurchasePower: ticket.maxPurchasePower,
-                description: ticket.description,
-              }))
-            : undefined,
-        };
-      }
-
       // Set event to redis cache with 24-hour TTL
       try {
-        await redis.set(cacheKey, JSON.stringify(serializedEvent || eventWithRelations), {
+        await redis.set(cacheKey, JSON.stringify(eventWithRelations), {
           EX: 60 * 60 * 24,
         });
       } catch (err) {
@@ -590,7 +590,7 @@ export namespace EventService {
         });
       }
 
-      return serializedEvent || eventWithRelations;
+      return eventWithRelations;
     } catch (error) {
       logger.error("Error getting event by slug:", {
         module: "event",
@@ -599,6 +599,72 @@ export namespace EventService {
         slug,
       });
       throw error;
+    }
+  }
+
+  export async function getSerializedBySlug(slug: string) {
+    try {
+      const cacheKey = generateEventBySlugCacheKey(slug, {
+        serialize: true,
+        withOrganizer: true,
+        withLineUps: true,
+        withTickets: true,
+      });
+
+      try {
+        const cached = await redis.get(cacheKey);
+        if (cached) {
+          logger.info("Fetched serialized event from cache", {
+            module: "event",
+            action: "service:getSerializedBySlug",
+            cacheKey,
+          });
+          return JSON.parse(cached);
+        }
+      } catch (err) {
+        logger.warn("Error fetching serialized event from cache, falling back", {
+          module: "event",
+          action: "service:getSerializedBySlug",
+          error: err,
+          slug,
+          cacheKey,
+        });
+      }
+
+      const event = await getBySlug(slug, {
+        withLineUps: true,
+        withOrganizer: true,
+        withTickets: true,
+      });
+
+      if (!event) {
+        return null;
+      }
+
+      try {
+        await redis.set(cacheKey, JSON.stringify(event), {
+          EX: 60 * 60 * 24, // 24h TTL
+        });
+      } catch (err) {
+        logger.error("Error setting serialized event to cache", {
+          module: "event",
+          action: "service:getSerializedBySlug",
+          error: err,
+          slug,
+          cacheKey,
+        });
+      }
+
+      return serializeEvent(event);
+    } catch (err) {
+      logger.error("Error getting event by slug:", {
+        module: "event",
+        action: "service:getSerializedBySlug",
+        error: err,
+        slug,
+      });
+
+      throw err;
     }
   }
 
@@ -658,7 +724,7 @@ export namespace EventService {
           await Promise.all(tasks);
         }
 
-        // Handle tickets - update existing or create new ones
+        // Handle ticket - update existing or create new ones
         if (event.tickets) {
           const tasks = event.tickets.map(async (ticket) => {
             if (ticket.id) {
@@ -669,6 +735,7 @@ export namespace EventService {
                   name: ticket.name,
                   price: ticket.price,
                   quantity: ticket.quantity,
+                  currentQuantity: ticket.currentQuantity,
                   startDate: ticket.startDate,
                   endDate: ticket.endDate,
                   minPurchasePower: ticket.minPurchasePower,
@@ -698,6 +765,7 @@ export namespace EventService {
                 name: ticket.name,
                 price: ticket.price,
                 quantity: ticket.quantity,
+                currentQuantity: ticket.quantity,
                 startDate: ticket.startDate,
                 endDate: ticket.endDate,
                 minPurchasePower: ticket.minPurchasePower,
@@ -854,13 +922,5 @@ export namespace EventService {
       });
       throw error;
     }
-  }
-
-  export async function getSlugCount(slug: string) {
-    const [slugCount] = await db
-      .select({ count: count() })
-      .from(eventsTable)
-      .where(eq(eventsTable.eventSlug, slug));
-    return slugCount.count;
   }
 }

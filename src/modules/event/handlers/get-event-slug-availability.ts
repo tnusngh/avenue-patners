@@ -17,7 +17,7 @@ export const getEventSlugAvailability = factory.createHandlers(
     try {
       const { slug } = c.req.valid("query");
 
-      const event = await EventService.getBySlug(slug);
+      const event = await EventService.getSerializedBySlug(slug);
 
       if (event) {
         // Find the next available number for the slug
@@ -52,7 +52,7 @@ export const getEventSlugAvailability = factory.createHandlers(
       logger.error("Error getting event slug availability", {
         module: "event",
         action: "handler:getEventSlugAvailability",
-        error: err  ,
+        error: err,
       });
       throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
         res: c.json({ message: "Internal server error" }),

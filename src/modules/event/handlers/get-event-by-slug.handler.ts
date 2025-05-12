@@ -22,12 +22,7 @@ export const getEventBySlugHandler = factory.createHandlers(
         });
       }
 
-      const event = await EventService.getBySlug(slug, {
-        serialize: true,
-        withOrganizer: true,
-        withLineUps: true,
-        withTickets: true,
-      });
+      const event = await EventService.getSerializedBySlug(slug);
 
       if (!event) {
         throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {

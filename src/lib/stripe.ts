@@ -155,6 +155,51 @@ class StripeService {
       throw error;
     }
   }
+
+  public async createConnectedAccountPaymentIntent(options: {
+    /**
+     * Amount in cents
+     */
+    amount: number;
+    currency: string;
+    applicationFeesAmount: number;
+    connectedAccountId: string;
+    customerAccountId?: string;
+    meta?: {
+      [key: string]: string;
+    };
+  }) {
+    try {
+      const paymentIntent = await this.stripe.paymentIntents.create({
+        amount: options.amount,
+        currency: options.currency,
+        application_fee_amount: options.applicationFeesAmount,
+        customer: options?.customerAccountId,
+        transfer_data: {
+          destination: options.connectedAccountId,
+        },
+        on_behalf_of: options.connectedAccountId,
+        payment_method_types: ["card"],
+        metadata: options.meta,
+      });
+
+      logger.audit("Payment intent created:", {
+        module: "stripe",
+        action: "stripe:createConnectedAccountPaymentIntent",
+        paymentIntent,
+      });
+
+      return paymentIntent;
+    } catch (err) {
+      logger.error("Error creating payment intent:", {
+        module: "stripe",
+        action: "stripe:createPaymentIntent",
+        error: err,
+      });
+
+      throw err;
+    }
+  }
 }
 
 export default StripeService;

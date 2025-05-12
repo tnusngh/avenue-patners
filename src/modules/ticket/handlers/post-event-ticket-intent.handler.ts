@@ -1,0 +1,196 @@
+import factory from "@/lib/factory";
+import { authMiddleware, customZValidator } from "@/middlewares";
+import { HTTPException } from "hono/http-exception";
+import logger from "@/lib/logger";
+import StatusCodes from "@/config/status-codes";
+import { EventService } from "@/db/services/event.service";
+import { EventTicketService } from "@/db/services/event-ticket.service";
+import { postEventTicketIntentSchema } from "@/modules/ticket/ticket.schema";
+import { compare } from "bcrypt";
+import StripeService from "../../../lib/stripe";
+
+export const postEventTicketIntentHandler = factory.createHandlers(
+  authMiddleware,
+  customZValidator("json", postEventTicketIntentSchema),
+  async (c) => {
+    try {
+      /**
+       * 1. Get event and ticket details from db
+       * 2. Check if event is active
+       * 3. Check if we are not booking a ticket after the event is finished
+       * 4. If password is required, check if password is correct
+       * 5. Check if ticket is available
+       * 6. Validate if min purchase power is met
+       * 7. Validate if max purchase power is met
+       * 8. Create a payment intent on stripe
+       * 9. Store that payment intent in our db
+       * 10. Return client secret
+       */
+      const { quantity, password, eventSlug, ticketId } = c.req.valid("json");
+      const user = c.var.user;
+
+      const event = await EventService.getBySlug(eventSlug, {
+        withOrganizer: true,
+      });
+
+      // Check if event is available
+      if (!event) {
+        throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
+          res: c.json({
+            message: "Event not found",
+          }),
+        });
+      }
+
+      // Check if organizer has stripe account
+      if (!event?.organizer?.stripeAccountId || !event?.organizer?.isStripeOnboarded) {
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          res: c.json({
+            message: "Organizer is not onboarded on stripe",
+          }),
+        });
+      }
+
+      // Check if event is active
+      if (!event.isActive) {
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          res: c.json({
+            message: "Event is no longer active",
+          }),
+        });
+      }
+
+      // Check if we are booking ticket for past events
+      if (new Date() > event.endDate) {
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          res: c.json({
+            message: "You can't book ticket after it's over",
+          }),
+        });
+      }
+
+      const ticket = await EventTicketService.getById(ticketId, {
+        eventId: event.id,
+      });
+
+      // Check if ticket exists
+      if (!ticket) {
+        throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
+          res: c.json({
+            message: "Ticket not found",
+          }),
+        });
+      }
+
+      // Check if the requested amount of ticket is available
+      if (ticket.currentQuantity < quantity) {
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          res: c.json({
+            message: "Requested amount of ticket are not available",
+            errors: {
+              quantity: "Requested amount of ticket are not available",
+            },
+          }),
+        });
+      }
+
+      // Check if quantity is less than max purchase power and greater than min purchase power
+      if (quantity < ticket.minPurchasePower || quantity > ticket.maxPurchasePower) {
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          res: c.json({
+            message: "Invalid quantity",
+            errors: {
+              quantity: `Quantity must be between ${ticket.minPurchasePower} and ${ticket.maxPurchasePower}`,
+            },
+          }),
+        });
+      }
+
+      // Check if password is required then verify it
+      if (ticket.password) {
+        // Check if password is provided
+        if (!password) {
+          throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+            res: c.json({
+              message: "Password is required",
+              errors: {
+                password: "Password is required",
+              },
+            }),
+          });
+        }
+
+        // Check if password is correct
+        const isPasswordValid = await compare(password, ticket.password);
+
+        if (!isPasswordValid) {
+          throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+            res: c.json({
+              message: "Invalid password",
+              errors: {
+                password: "Invalid password",
+              },
+            }),
+          });
+        }
+      }
+
+      // Calculate total price
+      const baseTicketPrice = ticket.price * quantity * 100; // Convert to cents
+      const platformFee = baseTicketPrice * 0.09; // 9% platform fee
+      const transactionFee = 89; // $0.89 transaction fee
+      const totalPrice = Math.floor(baseTicketPrice + platformFee + transactionFee);
+
+      // Check for existing payment intent
+
+      // If customer account id is not provided, create a new one
+
+      // Create a payment intent on stripe
+      const stripeService = new StripeService();
+      const paymentIntent = await stripeService.createConnectedAccountPaymentIntent({
+        amount: totalPrice,
+        currency: "usd", // TODO: Make this dynamic based on organizer currency
+        applicationFeesAmount: Math.floor(platformFee + transactionFee),
+        connectedAccountId: event.organizer.stripeAccountId,
+        customerAccountId: user?.stripeCustomerId ?? undefined,
+        meta: {
+          customerName: user.firstName ?? "" + user.lastName ?? "",
+          userId: user.id,
+          eventId: event.id,
+          organizerId: event.organizerId,
+        },
+      });
+
+      // Save payment intent to db
+
+      return c.json(
+        {
+          message: "Payment intent created successfully",
+          payload: {
+            clientSecret: paymentIntent.client_secret,
+            paymentIntentId: paymentIntent.id,
+            totalPrice: totalPrice / 100, // Convert back to dollars
+          },
+        },
+        StatusCodes.HTTP_200_OK,
+      );
+    } catch (err) {
+      if (err instanceof HTTPException) {
+        throw err;
+      }
+
+      logger.error("Error buying event ticket", {
+        module: "event",
+        action: "handler:postBuyEventTicketsHandler",
+        error: err,
+        userId: c.var.user.id,
+      });
+
+      throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
+        res: c.json({
+          message: "Internal server error",
+        }),
+      });
+    }
+  },
+);

@@ -85,6 +85,20 @@
       "when": 1746967303962,
       "tag": "0011_broken_mesmero",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1747028005260,
+      "tag": "0012_motionless_mysterio",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1747028626662,
+      "tag": "0013_sloppy_squadron_sinister",
+      "breakpoints": true
     }
   ]
 }
