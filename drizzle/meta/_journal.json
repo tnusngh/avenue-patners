@@ -99,6 +99,13 @@
       "when": 1747028626662,
       "tag": "0013_sloppy_squadron_sinister",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1747068240577,
+      "tag": "0014_same_sinister_six",
+      "breakpoints": true
     }
   ]
 }

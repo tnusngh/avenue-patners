@@ -1,0 +1,61 @@
+import { index, integer, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import paymentsSchema from ".";
+import { userTable } from "../user/users.db";
+import { eventsTable } from "../event/events.db";
+import { organizersTable } from "../user/organizers.db";
+import { enumToPgEnum } from "../../../lib";
+import { eventTicketsTable } from "../event/event_tickets.db";
+
+export enum EventTicketIntentStatus {
+  PENDING = "pending",
+  SUCCEEDED = "succeeded",
+  FAILED = "failed",
+}
+
+export const eventTicketIntentStatusEnum = paymentsSchema.enum(
+  "event_ticket_intent_status",
+  enumToPgEnum(EventTicketIntentStatus),
+);
+
+export const eventTicketIntentTable = paymentsSchema.table(
+  "event_ticket_intent",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => userTable.id),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => eventsTable.id),
+    ticketId: uuid("ticket_id")
+      .notNull()
+      .references(() => eventTicketsTable.id),
+    organizerId: uuid("organizer_id")
+      .notNull()
+      .references(() => organizersTable.id),
+    stripeIntentId: text("stripe_intent_id").notNull(),
+    stripeCustomerId: text("stripe_customer_id").notNull(),
+    tickets: integer("tickets").notNull(),
+    totalAmount: integer("amount").notNull(),
+    currency: text("currency").notNull(),
+    status: eventTicketIntentStatusEnum("status")
+      .notNull()
+      .default(EventTicketIntentStatus.PENDING),
+    failureReason: text("failure_reason"),
+    succeededAt: timestamp("succeeded_at", { withTimezone: true }),
+    failedAt: timestamp("failed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("event_ticket_intent_customer_id_idx").on(table.customerId),
+    index("event_ticket_intent_event_id_idx").on(table.eventId),
+    index("event_ticket_intent_organizer_id_idx").on(table.organizerId),
+    index("event_ticket_intent_status_idx").on(table.status),
+  ],
+);
+
+export type EventTicketIntent = typeof eventTicketIntentTable.$inferSelect;
+export type NewEventTicketIntent = typeof eventTicketIntentTable.$inferInsert;
+export type UpdateEventTicketIntent = Partial<NewEventTicketIntent>;

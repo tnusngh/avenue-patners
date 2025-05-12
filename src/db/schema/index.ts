@@ -10,6 +10,7 @@ export { permissionsTable } from "./permissions.db";
 export { eventRolePermissionsTable } from "./event/event_role_permissions.db";
 export { eventTicketsTable } from "./event/event_tickets.db";
 export { sessionTable } from "./user/sessions.db";
+export { eventTicketIntentTable } from "./payments/event_ticket_intent.db";
 
 export type { User } from "./user/users.db";
 export type { Organizer } from "./user/organizers.db";

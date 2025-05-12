@@ -9,6 +9,7 @@ import { postEventTicketIntentSchema } from "@/modules/ticket/ticket.schema";
 import { compare } from "bcrypt";
 import StripeService from "../../../lib/stripe";
 import { UserService } from "../../../db/services/user.service";
+import { EventTicketIntentService } from "../../../db/services/event-ticket-intent.service";
 
 export const postEventTicketIntentHandler = factory.createHandlers(
   authMiddleware,
@@ -170,7 +171,20 @@ export const postEventTicketIntentHandler = factory.createHandlers(
         },
       });
 
-      // TODO: Save payment intent to db
+      // Create a new event ticket intent
+      await EventTicketIntentService.create({
+        customerId: user.id,
+        eventId: event.id,
+        ticketId: ticket.id,
+        organizerId: event.organizerId,
+        stripeIntentId: paymentIntent.id,
+        tickets: quantity,
+        totalAmount: totalPrice,
+        currency: "usd", // TODO: Make this dynamic based on organizer currency
+        stripeCustomerId: user.stripeCustomerId,
+      });
+
+      // TODO: Lock seats in db
 
       return c.json(
         {
