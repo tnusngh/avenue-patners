@@ -173,9 +173,12 @@ export const postEventTicketIntentHandler = factory.createHandlers(
           customerEmail: email ?? user.email,
           customerPhoneNumber: phoneNumber ?? user.phoneNumber,
           eventName: event.eventName,
-          userId: user.id,
+          customerId: user.id,
           eventId: event.id,
+          eventSlug: event.eventSlug,
           organizerId: event.organizerId,
+          ticketId: ticket.id,
+          ticketQuantity: quantity.toString(),
         },
       });
 
@@ -186,10 +189,20 @@ export const postEventTicketIntentHandler = factory.createHandlers(
         ticketId: ticket.id,
         organizerId: event.organizerId,
         stripeIntentId: paymentIntent.id,
-        tickets: quantity,
+        ticketQuantity: quantity,
         totalAmount: totalPrice,
         currency: "usd", // TODO: Make this dynamic based on organizer currency
         stripeCustomerId: user.stripeCustomerId,
+      });
+
+      logger.info("Payment intent created successfully", {
+        module: "ticket",
+        action: "handler:postEventTicketIntentHandler",
+        userId: user.id,
+        eventId: event.id,
+        ticketId: ticket.id,
+        paymentIntentId: paymentIntent.id,
+        organizerId: event.organizerId,
       });
 
       // TODO: Lock seats in db
@@ -211,7 +224,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
       }
 
       logger.error("Error buying event ticket", {
-        module: "event",
+        module: "ticket",
         action: "handler:postBuyEventTicketsHandler",
         error: err,
         userId: c.var.user.id,

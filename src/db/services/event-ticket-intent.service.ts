@@ -23,7 +23,7 @@ export namespace EventTicketIntentService {
           ticketId: payload.ticketId,
           organizerId: payload.organizerId,
           stripeIntentId: payload.stripeIntentId,
-          tickets: payload.tickets,
+          ticketQuantity: payload.ticketQuantity,
           totalAmount: payload.totalAmount,
           currency: payload.currency,
           stripeCustomerId: payload.stripeCustomerId,
@@ -84,7 +84,7 @@ export namespace EventTicketIntentService {
     eventId: string;
     ticketId: string;
     organizerId: string;
-    tickets: number;
+    ticketQuantity: number;
     totalAmount: number;
     currency: string;
   }) {
@@ -94,7 +94,7 @@ export namespace EventTicketIntentService {
         eq(eventTicketIntentTable.eventId, conditions.eventId),
         eq(eventTicketIntentTable.ticketId, conditions.ticketId),
         eq(eventTicketIntentTable.organizerId, conditions.organizerId),
-        eq(eventTicketIntentTable.tickets, conditions.tickets),
+        eq(eventTicketIntentTable.ticketQuantity, conditions.ticketQuantity),
         eq(eventTicketIntentTable.totalAmount, conditions.totalAmount),
         eq(eventTicketIntentTable.currency, conditions.currency),
       );
@@ -109,6 +109,26 @@ export namespace EventTicketIntentService {
       logger.error("Error finding event ticket intent", {
         module: "payments",
         action: "service:eventTicketIntent:find",
+        error: err,
+      });
+
+      throw err;
+    }
+  }
+
+  export async function getByStripIntentId(stripeIntentId: string) {
+    try {
+      const [eventTicketIntent] = await db
+        .select()
+        .from(eventTicketIntentTable)
+        .where(eq(eventTicketIntentTable.stripeIntentId, stripeIntentId))
+        .limit(1);
+
+      return eventTicketIntent;
+    } catch (err) {
+      logger.error("Error getting event ticket intent", {
+        module: "payments",
+        action: "service:eventTicketIntent:getByStripeIntentId",
         error: err,
       });
 

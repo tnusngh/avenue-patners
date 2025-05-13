@@ -6,6 +6,7 @@ import StripeService from "@/lib/stripe";
 import type { Stripe } from "stripe";
 import { handleOrganizerVerification } from "@/modules/organizer/handlers/post-organizer-verify-onboarding.handler";
 import type { WebhookContext } from "../types";
+import { handleEventTicketIntentSucceeded } from "../../ticket/handlers/webhook-event-ticket-intent-succeded.handler";
 
 export const stripeWebhookHandler = factory.createHandlers(async (c: WebhookContext) => {
   try {
@@ -36,6 +37,10 @@ export const stripeWebhookHandler = factory.createHandlers(async (c: WebhookCont
     switch (event.type) {
       case "capability.updated": {
         return handleOrganizerVerification(c);
+      }
+
+      case "payment_intent.succeeded": {
+        return handleEventTicketIntentSucceeded(c);
       }
 
       // Add more event types here as needed

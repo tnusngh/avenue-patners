@@ -1,0 +1,1 @@
+ALTER TABLE "payments"."event_ticket_intent" RENAME COLUMN "tickets" TO "ticket_quantity";

@@ -10,6 +10,7 @@ export enum EventTicketIntentStatus {
   PENDING = "pending",
   SUCCEEDED = "succeeded",
   FAILED = "failed",
+  REFUNDED = "refunded",
 }
 
 export const eventTicketIntentStatusEnum = paymentsSchema.enum(
@@ -35,7 +36,7 @@ export const eventTicketIntentTable = paymentsSchema.table(
       .references(() => organizersTable.id),
     stripeIntentId: text("stripe_intent_id").notNull(),
     stripeCustomerId: text("stripe_customer_id").notNull(),
-    tickets: integer("tickets").notNull(),
+    ticketQuantity: integer("ticket_quantity").notNull(),
     totalAmount: integer("amount").notNull(),
     currency: text("currency").notNull(),
     status: eventTicketIntentStatusEnum("status")

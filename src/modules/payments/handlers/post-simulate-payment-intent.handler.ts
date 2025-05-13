@@ -75,6 +75,15 @@ export const postSimulatePaymentIntent = factory.createHandlers(
         throw err;
       }
 
+      if (err?.code === "payment_intent_unexpected_state") {
+        return c.json(
+          {
+            message: err?.message || "Payment intent is already simulated",
+          },
+          StatusCodes.HTTP_400_BAD_REQUEST,
+        );
+      }
+
       if (err?.code === "card_declined") {
         return c.json(
           {

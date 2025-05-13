@@ -244,6 +244,8 @@ class StripeService {
     try {
       const response = await this.stripe.paymentIntents.confirm(intentId, {
         payment_method: paymentMethod,
+        expand: ["latest_charge.balance_transaction"],
+        capture_method: "automatic",
       });
 
       logger.audit("Payment intent simulated successfully:", {
@@ -257,6 +259,34 @@ class StripeService {
       logger.error("Error simulating payment intent success:", {
         module: "stripe",
         action: "stripe:simulatePaymentIntentSuccess",
+        error: err,
+      });
+
+      throw err;
+    }
+  }
+
+  public async getPaymentIntent(intentId: string) {
+    try {
+      const paymentIntent = (await this.stripe.paymentIntents.retrieve(intentId, {
+        expand: ["latest_charge.balance_transaction"],
+      })) as Stripe.PaymentIntent & {
+        latest_charge: Stripe.Charge & {
+          balance_transaction: Stripe.BalanceTransaction;
+        };
+      };
+
+      logger.audit("Payment intent retrieved successfully:", {
+        module: "stripe",
+        action: "stripe:getPaymentIntent",
+        paymentIntent,
+      });
+
+      return paymentIntent;
+    } catch (err) {
+      logger.error("Error getting payment intent:", {
+        module: "stripe",
+        action: "stripe:getPaymentIntent",
         error: err,
       });
 

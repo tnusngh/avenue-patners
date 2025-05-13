@@ -22,7 +22,8 @@ type LogModule =
   | "upload"
   | "common"
   | "webhook"
-  | "payments";
+  | "payments"
+  | "ticket";
 
 interface LogMeta {
   module: LogModule;
