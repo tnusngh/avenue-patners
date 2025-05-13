@@ -17,6 +17,7 @@ export namespace EventTicketTransactionService {
       const [eventTicketTransaction] = await db
         .insert(eventTicketTransactionTable)
         .values({
+          saleReference: payload.saleReference,
           currency: payload.currency,
           customerId: payload.customerId,
           eventId: payload.eventId,

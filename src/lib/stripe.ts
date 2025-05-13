@@ -184,6 +184,7 @@ class StripeService {
         receipt_email: options?.email,
         on_behalf_of: options.connectedAccountId,
         payment_method_types: ["card"],
+        setup_future_usage: "off_session",
         metadata: options.meta,
       });
 
@@ -198,6 +199,39 @@ class StripeService {
       logger.error("Error creating payment intent:", {
         module: "stripe",
         action: "stripe:createPaymentIntent",
+        error: err,
+      });
+
+      throw err;
+    }
+  }
+
+  public async updateConnectedAccountPaymentIntent(
+    stripeIntentId: string,
+    options: {
+      metadata: {
+        [key: string]: string;
+      };
+    },
+  ) {
+    try {
+      const paymentIntent = await this.stripe.paymentIntents.update(stripeIntentId, {
+        metadata: {
+          ...options.metadata,
+        },
+      });
+
+      logger.audit("Payment intent updated:", {
+        module: "stripe",
+        action: "stripe:updateConnectedAccountIntent",
+        paymentIntent,
+      });
+
+      return paymentIntent;
+    } catch (err) {
+      logger.error("Error updating payment intent:", {
+        module: "stripe",
+        action: "stripe:updateConnectedAccountIntent",
         error: err,
       });
 

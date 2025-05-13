@@ -9,6 +9,7 @@ import { EventTicketIntentStatus } from "@/db/schema/payments/event_ticket_inten
 import { EventTicketTransactionService } from "@/db/services/event-ticket-transaction.service";
 import { TransactionStatus } from "@/db/schema/event/event_tickets_transactions.db";
 import { EventTicketService } from "@/db/services/event-ticket.service";
+import { EventCounterService } from "../../../db/services/event-counter.service";
 
 export async function handleEventTicketIntentSucceeded(c: WebhookContext) {
   try {
@@ -74,7 +75,6 @@ export async function handleEventTicketIntentSucceeded(c: WebhookContext) {
     }
 
     // TODO: if ticket is not available, issue a refund
-    // TODO: generate a sale reference for the transaction and save it in the db, stripe intent
 
     // set payment intent to succeeded in db
     await EventTicketIntentService.update(intentFromDb.id, {
@@ -83,8 +83,11 @@ export async function handleEventTicketIntentSucceeded(c: WebhookContext) {
       updatedAt: new Date(),
     });
 
+    const saleReference = await EventCounterService.generateSaleReference(metaData.eventId);
+
     // create a new transaction in db
     await EventTicketTransactionService.create({
+      saleReference: saleReference,
       currency: intentFromAPI.currency,
       customerId: metaData.customerId,
       eventId: metaData.eventId,
@@ -113,6 +116,13 @@ export async function handleEventTicketIntentSucceeded(c: WebhookContext) {
         eventSlug: metaData.eventSlug,
       },
     );
+
+    // add sale ref in stripe
+    await stripeService.updateConnectedAccountPaymentIntent(stripeIntentId, {
+      metadata: {
+        saleReference: saleReference,
+      },
+    });
 
     // TODO: send email to user with ticket details and receipt
 

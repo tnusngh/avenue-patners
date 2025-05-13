@@ -22,6 +22,7 @@ export const eventTicketTransactionTable = eventSchema.table(
   "event_ticket_transactions",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    saleReference: text("sale_reference").notNull(),
     eventId: uuid("event_id")
       .notNull()
       .references(() => eventsTable.id),
