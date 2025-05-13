@@ -37,6 +37,7 @@ export const stripeWebhookHandler = factory.createHandlers(async (c: WebhookCont
       case "capability.updated": {
         return handleOrganizerVerification(c);
       }
+
       // Add more event types here as needed
       default: {
         // FOR ALL OTHER CASES JUST LOG

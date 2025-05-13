@@ -16,7 +16,8 @@ export const postEventTicketIntentHandler = factory.createHandlers(
   customZValidator("json", postEventTicketIntentSchema),
   async (c) => {
     try {
-      const { quantity, password, eventSlug, ticketId } = c.req.valid("json");
+      const { quantity, password, eventSlug, ticketId, email, name, phoneNumber } =
+        c.req.valid("json");
       const user = c.var.user;
 
       const event = await EventService.getBySlug(eventSlug, {
@@ -135,7 +136,11 @@ export const postEventTicketIntentHandler = factory.createHandlers(
 
       // If customer account id is not provided, create a new one
       if (!user.stripeCustomerId) {
-        const newStripeCustomer = await stripeService.createCustomerId(user.id, user.phoneNumber);
+        const newStripeCustomer = await stripeService.createCustomerId(user.id, {
+          email: email ?? user.email,
+          name: name ?? `${user.firstName} ${user.lastName}`,
+          phoneNumber: phoneNumber ?? user.phoneNumber,
+        });
 
         if (!newStripeCustomer) {
           throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
@@ -161,8 +166,13 @@ export const postEventTicketIntentHandler = factory.createHandlers(
         applicationFeesAmount: Math.floor(platformFee + transactionFee),
         connectedAccountId: event.organizer.stripeAccountId,
         customerAccountId: user?.stripeCustomerId ?? undefined,
+        email: email ?? user.email,
+        description: `Event ticket for ${event.eventName} - ${ticket.name} x ${quantity}`,
         meta: {
-          customerName: user.firstName ?? "" + user.lastName ?? "",
+          customerName: name ?? `${user.firstName} ${user.lastName}`,
+          customerEmail: email ?? user.email,
+          customerPhoneNumber: phoneNumber ?? user.phoneNumber,
+          eventName: event.eventName,
           userId: user.id,
           eventId: event.id,
           organizerId: event.organizerId,

@@ -165,6 +165,8 @@ class StripeService {
     applicationFeesAmount: number;
     connectedAccountId: string;
     customerAccountId?: string;
+    description?: string;
+    email?: string;
     meta?: {
       [key: string]: string;
     };
@@ -175,9 +177,11 @@ class StripeService {
         currency: options.currency,
         application_fee_amount: options.applicationFeesAmount,
         customer: options?.customerAccountId,
+        description: options.description,
         transfer_data: {
           destination: options.connectedAccountId,
         },
+        receipt_email: options?.email,
         on_behalf_of: options.connectedAccountId,
         payment_method_types: ["card"],
         metadata: options.meta,
@@ -201,10 +205,15 @@ class StripeService {
     }
   }
 
-  public async createCustomerId(userId: string, phoneNumber: string) {
+  public async createCustomerId(
+    userId: string,
+    options: { phoneNumber: string; email: string; name: string },
+  ) {
     try {
       const customer = await this.stripe.customers.create({
-        phone: phoneNumber,
+        phone: options.phoneNumber,
+        email: options.email,
+        name: options.name,
         metadata: {
           userId,
         },

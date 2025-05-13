@@ -8,4 +8,7 @@ export const postEventTicketIntentSchema = z.object({
     .int()
     .min(1, "Quantity must be greater than 0"),
   password: z.string().optional(),
+  name: z.string({ message: "Please enter a valid name" }).min(1, "Name is required"),
+  email: z.string().email("Please enter a valid email").min(1, "Email is required"),
+  phoneNumber: z.string({ required_error: "Please enter a phone number" }),
 });
