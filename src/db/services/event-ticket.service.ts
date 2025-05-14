@@ -68,7 +68,10 @@ export namespace EventTicketService {
 
       if (options?.eventSlug) {
         try {
-          await redis.del(`event:slug=${options.eventSlug}:*`);
+          const cacheKeys = await redis.keys(`event:slug=${options.eventSlug}:*`);
+          if (cacheKeys.length > 0) {
+            await redis.del(cacheKeys);
+          }
         } catch (err) {
           logger.error("Error invalidating event cache", {
             module: "event",
