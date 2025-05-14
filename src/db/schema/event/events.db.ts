@@ -3,6 +3,7 @@ import { boolean, index, serial, text, timestamp, uniqueIndex, uuid } from "driz
 import { organizersTable } from "@/db/schema/user/organizers.db";
 import { enumToPgEnum } from "@/lib";
 import { eventCategoryTable } from "./event_category.db";
+import { countryTable } from "../common/country.db";
 
 export enum EventType {
   TICKETED = "ticketed",
@@ -36,7 +37,9 @@ export const eventsTable = eventSchema.table(
     eventFlyer: text("event_flyer").notNull(),
     refundPolicy: text("refund_policy").notNull(),
     currency: text("currency").notNull(),
-    country: text("country").notNull(),
+    country: uuid("country")
+      .notNull()
+      .references(() => countryTable.id),
     isLive: boolean("is_live").default(false).notNull(),
     isShowAttendee: boolean("is_show_attendee").default(true).notNull(),
     isPublic: boolean("is_public").default(true).notNull(),

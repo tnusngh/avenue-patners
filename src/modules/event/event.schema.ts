@@ -47,8 +47,7 @@ export const postEventSchema = z
       .toUpperCase(),
     country: z
       .string({ required_error: "Country is required" })
-      .min(2, { message: "Country must be at least 2 characters" })
-      .max(100, { message: "Country can't be longer than 100 characters" })
+      .length(3, { message: "Country must be a 3-letter code" })
       .toUpperCase(),
     isLive: z.boolean().default(false),
     isShowAttendee: z.boolean().default(true),
@@ -201,7 +200,7 @@ export const updateEventSchema = z
       .optional(),
     country: z
       .string()
-      .length(2, { message: "Country must be a 2-letter code" })
+      .length(3, { message: "Country must be a 3-letter code" })
       .toUpperCase()
       .optional(),
     isLive: z.boolean().optional(),
