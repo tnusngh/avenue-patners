@@ -1,6 +1,7 @@
 import factory from "@/lib/factory";
 import { customZValidator } from "@/middlewares/validate-request.middleware";
 import { postRefreshTokenSchema } from "../auth.schema";
+import { OrganizerService } from "@/db/services/organizer.service";
 import { SessionService } from "@/db/services/session.service";
 import { JWT } from "@/lib/jwt";
 import logger from "@/lib/logger";
@@ -40,6 +41,8 @@ export const postRefreshTokenHandler = factory.createHandlers(
         });
       }
 
+      const organizers = await OrganizerService.getByUserId(user.id);
+
       const accessToken = JWT.signAccessToken({
         userId: session.userId,
         sessionId: session.id,
@@ -55,6 +58,8 @@ export const postRefreshTokenHandler = factory.createHandlers(
         {
           message: "Refresh token refreshed successfully",
           payload: {
+            user: UserService.serialize(user),
+            organizers: organizers ? organizers.map(OrganizerService.serialize) : null,
             accessToken,
             refreshToken: session.refreshToken,
           },
