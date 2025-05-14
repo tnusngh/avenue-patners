@@ -36,6 +36,7 @@ export namespace EventTicketTransactionService {
           totalAmount: payload.totalAmount,
           stripeFee: payload.stripeFee,
           netTransactionAmount: payload.netTransactionAmount,
+          ticketPrice: payload.ticketPrice,
         })
         .returning();
 

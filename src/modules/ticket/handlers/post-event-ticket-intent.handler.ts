@@ -179,6 +179,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
           organizerId: event.organizerId,
           ticketId: ticket.id,
           ticketQuantity: quantity.toString(),
+          ticketPrice: ticket.price.toString(),
         },
       });
 

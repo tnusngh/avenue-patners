@@ -79,7 +79,9 @@ export async function handleEventTicketIntentSucceeded(c: WebhookContext) {
     // set payment intent to succeeded in db
     await EventTicketIntentService.update(intentFromDb.id, {
       status: EventTicketIntentStatus.SUCCEEDED,
-      succeededAt: new Date(),
+      succeededAt: intentFromAPI?.latest_charge?.created
+        ? new Date(intentFromAPI.latest_charge?.created * 1000)
+        : new Date(),
       updatedAt: new Date(),
     });
 
@@ -103,6 +105,7 @@ export async function handleEventTicketIntentSucceeded(c: WebhookContext) {
       totalAmount: totalAmount,
       receiptUrl: intentFromAPI.latest_charge.receipt_url,
       netTransactionAmount: netAmount,
+      ticketPrice: metaData.ticketPrice,
     });
 
     // subtract current quantity from ticket table

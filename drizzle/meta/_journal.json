@@ -127,6 +127,20 @@
       "when": 1747158921295,
       "tag": "0017_faulty_the_twelve",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1747243612812,
+      "tag": "0018_absurd_captain_marvel",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1747243683189,
+      "tag": "0019_low_scalphunter",
+      "breakpoints": true
     }
   ]
 }

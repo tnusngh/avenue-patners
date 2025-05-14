@@ -48,6 +48,7 @@ export const eventTicketTransactionTable = eventSchema.table(
     stripeFee: integer("stripe_fee").notNull(),
     organizerShare: integer("organizer_share").notNull(),
     netTransactionAmount: integer("net_transaction_amount").notNull(),
+    ticketPrice: text("ticket_price").notNull(),
 
     // transaction status
     status: transactionStatusEnum("status").notNull().default(TransactionStatus.COMPLETED),
