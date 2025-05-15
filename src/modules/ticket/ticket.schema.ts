@@ -1,14 +1,18 @@
 import { z } from "zod";
 
-export const postEventTicketIntentSchema = z.object({
-  eventSlug: z.string().min(1, "Invalid event slug"),
-  ticketId: z.string().uuid("Invalid ticket id"),
-  quantity: z
-    .number({ required_error: "Quantity is required" })
-    .int()
-    .min(1, "Quantity must be greater than 0"),
+export const ticketItemSchema = z.object({
+  ticketId: z.string().uuid(),
+  quantity: z.number().int().positive(),
   password: z.string().optional(),
-  name: z.string({ message: "Please enter a valid name" }).min(1, "Name is required"),
-  email: z.string().email("Please enter a valid email").min(1, "Email is required"),
-  phoneNumber: z.string({ required_error: "Please enter a phone number" }),
 });
+
+export const postEventTicketIntentSchema = z.object({
+  eventSlug: z.string(),
+  tickets: z.array(ticketItemSchema).min(1),
+  email: z.string().email().optional(),
+  name: z.string().optional(),
+  phoneNumber: z.string().optional(),
+});
+
+export type PostEventTicketIntentSchema = z.infer<typeof postEventTicketIntentSchema>;
+export type TicketItemSchema = z.infer<typeof ticketItemSchema>;

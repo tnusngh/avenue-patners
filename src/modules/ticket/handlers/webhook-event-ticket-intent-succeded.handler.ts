@@ -10,6 +10,7 @@ import { EventTicketTransactionService } from "@/db/services/event-ticket-transa
 import { TransactionStatus } from "@/db/schema/event/event_tickets_transactions.db";
 import { EventTicketService } from "@/db/services/event-ticket.service";
 import { EventCounterService } from "../../../db/services/event-counter.service";
+import { EventTicketIntentItemsService } from "@/db/services/event-ticket-intent-items.service";
 
 export async function handleEventTicketIntentSucceeded(c: WebhookContext) {
   try {
@@ -29,11 +30,8 @@ export async function handleEventTicketIntentSucceeded(c: WebhookContext) {
       });
     }
 
-    const totalAmount = intentFromAPI.amount;
-    const platformFee = intentFromAPI.application_fee_amount ?? 0;
     const stripeFee = intentFromAPI.latest_charge.balance_transaction.fee ?? 0;
     const netAmount = intentFromAPI.latest_charge.balance_transaction.net ?? 0;
-    const organizerShare = totalAmount - platformFee;
     const metaData = intentFromAPI.metadata;
 
     const intentFromDb = await EventTicketIntentService.getByStripIntentId(stripeIntentId);
@@ -64,17 +62,38 @@ export async function handleEventTicketIntentSucceeded(c: WebhookContext) {
       );
     }
 
-    const ticket = await EventTicketService.getById(metaData.ticketId);
+    // Get all ticket items for this intent
+    const ticketItems = await EventTicketIntentItemsService.getByIntentId(intentFromDb.id);
 
-    if (!ticket) {
+    if (!ticketItems.length) {
       throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
         res: c.json({
-          message: "Ticket not found",
+          message: "No ticket items found for this intent",
         }),
       });
     }
 
-    // TODO: if ticket is not available, issue a refund
+    // Validate all tickets are available
+    for (const item of ticketItems) {
+      const ticket = await EventTicketService.getById(item.ticketId);
+
+      if (!ticket) {
+        throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
+          res: c.json({
+            message: `Ticket with id ${item.ticketId} not found`,
+          }),
+        });
+      }
+
+      if (ticket.currentQuantity < item.ticketQuantity) {
+        // TODO: if ticket is not available, issue a refund
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          res: c.json({
+            message: `Not enough tickets available for ${ticket.name}`,
+          }),
+        });
+      }
+    }
 
     // set payment intent to succeeded in db
     await EventTicketIntentService.update(intentFromDb.id, {
@@ -87,37 +106,53 @@ export async function handleEventTicketIntentSucceeded(c: WebhookContext) {
 
     const saleReference = await EventCounterService.generateSaleReference(metaData.eventId);
 
-    // create a new transaction in db
-    await EventTicketTransactionService.create({
-      saleReference: saleReference,
-      currency: intentFromAPI.currency,
-      customerId: metaData.customerId,
-      eventId: metaData.eventId,
-      intentId: intentFromDb.id,
-      organizerId: metaData.organizerId,
-      platformFee: platformFee,
-      organizerShare: organizerShare,
-      status: TransactionStatus.COMPLETED,
-      stripeChargeId: intentFromAPI.latest_charge.id,
-      ticketId: metaData.ticketId,
-      ticketQuantity: Number(metaData.ticketQuantity),
-      stripeFee: stripeFee,
-      totalAmount: totalAmount,
-      receiptUrl: intentFromAPI.latest_charge.receipt_url,
-      netTransactionAmount: netAmount,
-      ticketPrice: metaData.ticketPrice,
-    });
+    // Create transactions for each ticket type
+    await Promise.all(
+      ticketItems.map(async (item) => {
+        const ticket = await EventTicketService.getById(item.ticketId);
+        if (!ticket) return;
 
-    // subtract current quantity from ticket table
-    await EventTicketService.updateById(
-      metaData.ticketId,
-      {
-        currentQuantity: ticket.currentQuantity - Number(metaData.ticketQuantity),
-        updatedAt: new Date(),
-      },
-      {
-        eventSlug: metaData.eventSlug,
-      },
+        // Calculate amounts for this ticket type
+        const ticketTotalAmount = item.ticketPrice * item.ticketQuantity;
+        const ticketPlatformFee = Math.floor(
+          (ticketTotalAmount * 0.09 * item.ticketQuantity) / ticketItems.length,
+        );
+        const ticketStripeFee = Math.floor(stripeFee / ticketItems.length);
+        const ticketOrganizerShare = ticketTotalAmount - ticketPlatformFee;
+
+        // Create transaction
+        await EventTicketTransactionService.create({
+          saleReference: saleReference,
+          currency: intentFromAPI.currency,
+          customerId: metaData.customerId,
+          eventId: metaData.eventId,
+          intentId: intentFromDb.id,
+          organizerId: metaData.organizerId,
+          platformFee: ticketPlatformFee,
+          organizerShare: ticketOrganizerShare,
+          status: TransactionStatus.COMPLETED,
+          stripeChargeId: intentFromAPI.latest_charge.id,
+          ticketId: item.ticketId,
+          ticketQuantity: item.ticketQuantity,
+          stripeFee: ticketStripeFee,
+          totalAmount: ticketTotalAmount,
+          receiptUrl: intentFromAPI.latest_charge.receipt_url,
+          netTransactionAmount: Math.floor(netAmount / ticketItems.length),
+          ticketPrice: item.ticketPrice.toString(),
+        });
+
+        // Update ticket quantity
+        await EventTicketService.updateById(
+          item.ticketId,
+          {
+            currentQuantity: ticket.currentQuantity - item.ticketQuantity,
+            updatedAt: new Date(),
+          },
+          {
+            eventSlug: metaData.eventSlug,
+          },
+        );
+      }),
     );
 
     // add sale ref in stripe
@@ -138,12 +173,16 @@ export async function handleEventTicketIntentSucceeded(c: WebhookContext) {
       throw err;
     }
 
-    logger.error("Error handling ticket intent succeeded event:", {
+    logger.error("Error handling event ticket intent succeeded", {
       module: "ticket",
       action: "webhook:handleEventTicketIntentSucceeded",
       error: err,
     });
 
-    throw err;
+    throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
+      res: c.json({
+        message: "Internal server error",
+      }),
+    });
   }
 }
