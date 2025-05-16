@@ -1,0 +1,1 @@
+DROP TABLE "event"."saved_events" CASCADE;

@@ -3,7 +3,6 @@ export { eventsTable } from "./event/events.db";
 export { eventCategoryTable } from "./event/event_category.db";
 export { eventMembersTable } from "./event/event_members.db";
 export { eventRolesTable } from "./event/event_roles.db";
-export { savedEventsTable } from "./event/saved_events.db";
 export { organizersTable } from "./user/organizers.db";
 export { socialsTable } from "./socials/socials.db";
 export { permissionsTable } from "./permissions.db";
