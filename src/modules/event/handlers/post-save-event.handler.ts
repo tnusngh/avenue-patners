@@ -5,29 +5,31 @@ import { postSaveEventSchema } from "../event.schema";
 import logger from "@/lib/logger";
 import StatusCodes from "@/config/status-codes";
 import { UserSavedEventsService } from "@/db/services/users-saved-event.service";
+import { EventService } from "@/db/services/event.service";
 
 export const postSaveEventHandler = factory.createHandlers(
   authMiddleware,
   customZValidator("json", postSaveEventSchema),
   async (c) => {
     try {
-      const { eventId } = c.req.valid("json");
+      const { eventSlug } = c.req.valid("json");
       const user = c.var.user;
 
+      const event = await EventService.getBySlug(eventSlug);
+
+      if (!event) {
+        return c.json({ message: "Event not found" }, StatusCodes.HTTP_404_NOT_FOUND);
+      }
+
       // check if event is already saved
-      const savedEvent = await UserSavedEventsService.getSavedEventById(user.id, eventId);
+      const savedEvent = await UserSavedEventsService.getSavedEventById(user.id, event.id);
 
       if (savedEvent) {
-        return c.json(
-          {
-            message: "Event is already saved",
-          },
-          StatusCodes.HTTP_409_CONFLICT,
-        );
+        return c.json({ message: "Event is already saved" }, StatusCodes.HTTP_409_CONFLICT);
       }
 
       await UserSavedEventsService.create({
-        eventId,
+        eventId: event.id,
         userId: user.id,
       });
 
@@ -35,7 +37,7 @@ export const postSaveEventHandler = factory.createHandlers(
         module: "event",
         action: "handler:postSaveEventHandler",
         userId: user.id,
-        eventId,
+        eventId: event.id,
       });
 
       return c.json(

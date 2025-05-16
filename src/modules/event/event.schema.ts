@@ -347,7 +347,5 @@ export const updateEventCategorySchema = z.object({
 });
 
 export const postSaveEventSchema = z.object({
-  eventId: z
-    .string({ required_error: "Event id is required" })
-    .uuid("Please enter a valid event id"),
+  eventSlug: z.string({ required_error: "Event slug is required" }),
 });
