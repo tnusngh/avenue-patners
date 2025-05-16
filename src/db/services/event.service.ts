@@ -335,7 +335,6 @@ export namespace EventService {
 
       const events = await db
         .select({
-          id: eventsTable.id,
           name: eventsTable.eventName,
           slug: eventsTable.eventSlug,
           type: eventsTable.eventType,
