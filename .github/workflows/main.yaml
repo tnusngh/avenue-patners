@@ -21,5 +21,5 @@ jobs:
             docker compose down
             git pull origin main
             docker compose up -d --build
-            docker system prune -f
+            docker system prune -a -f
             sudo nginx -t && sudo systemctl reload nginx
