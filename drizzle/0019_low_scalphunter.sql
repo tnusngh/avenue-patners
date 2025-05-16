@@ -1,1 +1,0 @@
-ALTER TABLE "event"."event_ticket_transactions" ALTER COLUMN "ticket_price" SET NOT NULL;

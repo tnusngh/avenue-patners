@@ -1,1 +1,0 @@
-ALTER TABLE "event"."event_tickets" ADD COLUMN "current_quantity" integer;

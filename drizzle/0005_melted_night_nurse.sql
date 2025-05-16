@@ -1,1 +1,0 @@
-CREATE UNIQUE INDEX "event_serial_number_idx" ON "event"."events" USING btree ("serial_number");

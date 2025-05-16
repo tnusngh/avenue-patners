@@ -1,1 +1,0 @@
-ALTER TABLE "event"."event_ticket_transactions" ADD COLUMN "ticket_price" text;

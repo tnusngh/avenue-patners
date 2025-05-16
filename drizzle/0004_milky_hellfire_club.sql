@@ -1,1 +1,0 @@
-ALTER TABLE "event"."events" ADD COLUMN "serial_number" serial NOT NULL;
