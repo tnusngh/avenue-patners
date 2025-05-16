@@ -4,7 +4,7 @@ import {
   type UserSavedEventsInsert,
   userSavedEventsTable,
 } from "../schema/user/users_saved_events.db";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { eventCategoryTable, eventsTable, organizersTable } from "../schema";
 
 export namespace UserSavedEventsService {
@@ -35,7 +35,7 @@ export namespace UserSavedEventsService {
       logger.error("Error saving user saved event", {
         module: "user",
         action: "service:create",
-        err,
+        error: err,
       });
 
       throw err;
@@ -60,7 +60,7 @@ export namespace UserSavedEventsService {
           organizer: organizersTable.organizerName,
         })
         .from(userSavedEventsTable)
-        .where(eq(userSavedEventsTable.userId, userId))
+        .where(and(eq(userSavedEventsTable.userId, userId), isNull(userSavedEventsTable.deletedAt)))
         .leftJoin(eventsTable, eq(userSavedEventsTable.eventId, eventsTable.id))
         .leftJoin(eventCategoryTable, eq(eventsTable.categoryId, eventCategoryTable.id))
         .leftJoin(organizersTable, eq(eventsTable.organizerId, organizersTable.id));
@@ -70,7 +70,62 @@ export namespace UserSavedEventsService {
       logger.error("Error fetching user saved events", {
         module: "user",
         action: "service:getSavedEventsByUserId",
-        err,
+        error: err,
+      });
+
+      throw err;
+    }
+  }
+
+  export async function deleteSavedEvent(userId: string, eventId: string) {
+    try {
+      const deletedEvent = await db
+        .update(userSavedEventsTable)
+        .set({ deletedAt: new Date() })
+        .where(
+          and(eq(userSavedEventsTable.userId, userId), eq(userSavedEventsTable.eventId, eventId)),
+        )
+        .returning();
+
+      logger.audit("User saved event deleted", {
+        module: "user",
+        action: "service:deleteSavedEvent",
+        eventId: eventId,
+        userId: userId,
+      });
+
+      return deletedEvent;
+    } catch (err) {
+      logger.error("Error deleting user saved event", {
+        module: "user",
+        action: "service:deleteSavedEvent",
+        error: err,
+      });
+
+      throw err;
+    }
+  }
+
+  export async function getSavedEventById(userId: string, eventId: string) {
+    try {
+      const [savedEvent] = await db
+        .select()
+        .from(userSavedEventsTable)
+        .where(
+          and(
+            eq(userSavedEventsTable.userId, userId),
+            eq(userSavedEventsTable.eventId, eventId),
+            isNull(userSavedEventsTable.deletedAt),
+          ),
+        )
+        .limit(1);
+
+      return savedEvent;
+    } catch (err) {
+      logger.error("Error fetching user saved event by ID", {
+        module: "user",
+        action: "service:getSavedEventById",
+        error: err,
       });
 
       throw err;

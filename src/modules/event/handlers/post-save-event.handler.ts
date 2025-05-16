@@ -14,6 +14,18 @@ export const postSaveEventHandler = factory.createHandlers(
       const { eventId } = c.req.valid("json");
       const user = c.var.user;
 
+      // check if event is already saved
+      const savedEvent = await UserSavedEventsService.getSavedEventById(user.id, eventId);
+
+      if (savedEvent) {
+        return c.json(
+          {
+            message: "Event is already saved",
+          },
+          StatusCodes.HTTP_409_CONFLICT,
+        );
+      }
+
       await UserSavedEventsService.create({
         eventId,
         userId: user.id,

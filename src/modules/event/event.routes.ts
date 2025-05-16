@@ -11,6 +11,7 @@ import { updateEventCategoryHandler } from "@/modules/event/handlers/update-even
 import { deleteEventCategoryHandler } from "@/modules/event/handlers/delete-event-category.handler";
 import { postSaveEventHandler } from "./handlers/post-save-event.handler";
 import { getSavedEventHandler } from "./handlers/get-saved-event.handler";
+import { deleteSavedEventHandler } from "./handlers/delete-saved-event.handler";
 
 const eventRoutes = new Hono();
 
@@ -23,6 +24,7 @@ eventRoutes.delete("/category/:id", ...deleteEventCategoryHandler);
 eventRoutes.get("/slug-availability", ...getEventSlugAvailability);
 eventRoutes.post("/save", ...postSaveEventHandler);
 eventRoutes.get("/save", ...getSavedEventHandler);
+eventRoutes.delete("/save/:id", ...deleteSavedEventHandler);
 eventRoutes.get("/:slug", ...getEventBySlugHandler);
 
 eventRoutes.post("/", ...postEventHandler);
