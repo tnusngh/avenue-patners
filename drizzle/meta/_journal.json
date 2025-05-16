@@ -155,6 +155,13 @@
       "when": 1747320358745,
       "tag": "0021_freezing_outlaw_kid",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1747410987817,
+      "tag": "0022_white_kinsey_walden",
+      "breakpoints": true
     }
   ]
 }

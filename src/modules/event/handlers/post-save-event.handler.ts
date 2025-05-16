@@ -1,0 +1,53 @@
+import { HTTPException } from "hono/http-exception";
+import factory from "@/lib/factory";
+import { authMiddleware, customZValidator } from "@/middlewares";
+import { postSaveEventSchema } from "../event.schema";
+import logger from "@/lib/logger";
+import StatusCodes from "@/config/status-codes";
+import { UserSavedEventsService } from "@/db/services/users-saved-event.service";
+
+export const postSaveEventHandler = factory.createHandlers(
+  authMiddleware,
+  customZValidator("json", postSaveEventSchema),
+  async (c) => {
+    try {
+      const { eventId } = c.req.valid("json");
+      const user = c.var.user;
+
+      await UserSavedEventsService.create({
+        eventId,
+        userId: user.id,
+      });
+
+      logger.info("User saved event created", {
+        module: "event",
+        action: "handler:postSaveEventHandler",
+        userId: user.id,
+        eventId,
+      });
+
+      return c.json(
+        {
+          message: "Event saved successfully",
+        },
+        StatusCodes.HTTP_201_CREATED,
+      );
+    } catch (err) {
+      if (err instanceof HTTPException) {
+        throw err;
+      }
+
+      logger.error("Error in postSaveEventHandler", {
+        module: "event",
+        action: "handler:postSaveEventHandler",
+        userId: c.var.user.id,
+      });
+
+      throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
+        res: c.json({
+          message: "Internal server error",
+        }),
+      });
+    }
+  },
+);
