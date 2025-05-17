@@ -43,9 +43,10 @@ export const postEventHandler = factory.createHandlers(
         attachments,
         organizerId,
       } = c.req.valid("json");
+      const userId = c.var.user.id;
 
       // check if organizerId is that id which is linked to the user
-      const isOrganizerValid = c.var.organizers.some((org) => org.id === organizerId);
+      const isOrganizerValid = c.var.organizers.some((org) => org.userId === userId);
       if (!isOrganizerValid) {
         throw new HTTPException(StatusCodes.HTTP_403_FORBIDDEN, {
           res: c.json({ message: "You are not authorized to create this event" }),

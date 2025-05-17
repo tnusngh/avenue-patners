@@ -88,32 +88,51 @@ CREATE TABLE "event"."event_roles" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "event"."event_ticket_transactions" (
+CREATE TABLE "event"."event_ticket_cart_items" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"sale_reference" text NOT NULL,
-	"event_id" uuid NOT NULL,
+	"cart_id" uuid NOT NULL,
 	"ticket_id" uuid NOT NULL,
-	"intent_id" uuid NOT NULL,
+	"quantity" integer NOT NULL,
+	"price" integer NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "event"."event_ticket_cart" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"customer_id" uuid NOT NULL,
+	"event_id" uuid NOT NULL,
 	"organizer_id" uuid NOT NULL,
-	"ticket_quantity" integer NOT NULL,
 	"total_amount" integer NOT NULL,
 	"currency" text NOT NULL,
-	"platform_fee" integer NOT NULL,
-	"stripe_fee" integer NOT NULL,
-	"organizer_share" integer NOT NULL,
-	"net_transaction_amount" integer NOT NULL,
-	"ticket_price" text NOT NULL,
-	"status" "event"."transaction_status" DEFAULT 'completed' NOT NULL,
-	"stripe_charge_id" text NOT NULL,
-	"receipt_url" text,
-	"refund_amount" integer,
-	"refund_reason" text,
-	"refund_date" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"deleted_at" timestamp with time zone,
-	CONSTRAINT "event_ticket_transactions_intent_id_unique" UNIQUE("intent_id")
+	"deleted_at" timestamp with time zone
+);
+--> statement-breakpoint
+CREATE TABLE "event"."event_ticket_transactions" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"event_id" uuid NOT NULL,
+	"cart_id" uuid NOT NULL,
+	"customer_id" uuid NOT NULL,
+	"organizer_id" uuid NOT NULL,
+	"intent_id" uuid NOT NULL,
+	"stripe_charge_id" text NOT NULL,
+	"sale_reference" text NOT NULL,
+	"receipt_url" text,
+	"transaction_amount" integer NOT NULL,
+	"platform_fee" integer NOT NULL,
+	"organizer_share" integer NOT NULL,
+	"net_transaction_amount" integer NOT NULL,
+	"stripe_fee" integer NOT NULL,
+	"currency" text NOT NULL,
+	"status" "event"."transaction_status" DEFAULT 'completed' NOT NULL,
+	"refund_amount" integer,
+	"refund_reason" text,
+	"refunded_at" timestamp with time zone,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"deleted_at" timestamp with time zone
 );
 --> statement-breakpoint
 CREATE TABLE "event"."event_tickets" (
@@ -168,11 +187,10 @@ CREATE TABLE "payments"."event_ticket_intent" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"customer_id" uuid NOT NULL,
 	"event_id" uuid NOT NULL,
-	"ticket_id" uuid NOT NULL,
+	"cart_id" uuid NOT NULL,
 	"organizer_id" uuid NOT NULL,
 	"stripe_intent_id" text NOT NULL,
 	"stripe_customer_id" text NOT NULL,
-	"ticket_quantity" integer NOT NULL,
 	"amount" integer NOT NULL,
 	"currency" text NOT NULL,
 	"status" "payments"."event_ticket_intent_status" DEFAULT 'pending' NOT NULL,
@@ -251,17 +269,6 @@ CREATE TABLE "marketing"."subscriptions" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "payments"."event_ticket_intent_items" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"intent_id" uuid NOT NULL,
-	"ticket_id" uuid NOT NULL,
-	"ticket_quantity" integer NOT NULL,
-	"ticket_price" integer NOT NULL,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"deleted_at" timestamp with time zone
-);
---> statement-breakpoint
 CREATE TABLE "user"."user_saved_events" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"user_id" uuid NOT NULL,
@@ -280,24 +287,27 @@ ALTER TABLE "event"."event_members" ADD CONSTRAINT "event_members_role_id_event_
 ALTER TABLE "event"."event_role_permissions" ADD CONSTRAINT "event_role_permissions_event_role_id_event_roles_id_fk" FOREIGN KEY ("event_role_id") REFERENCES "event"."event_roles"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "event"."event_role_permissions" ADD CONSTRAINT "event_role_permissions_permission_id_permissions_id_fk" FOREIGN KEY ("permission_id") REFERENCES "public"."permissions"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "event"."event_roles" ADD CONSTRAINT "event_roles_event_id_events_id_fk" FOREIGN KEY ("event_id") REFERENCES "event"."events"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "event"."event_ticket_cart_items" ADD CONSTRAINT "event_ticket_cart_items_cart_id_event_ticket_cart_id_fk" FOREIGN KEY ("cart_id") REFERENCES "event"."event_ticket_cart"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "event"."event_ticket_cart_items" ADD CONSTRAINT "event_ticket_cart_items_ticket_id_event_tickets_id_fk" FOREIGN KEY ("ticket_id") REFERENCES "event"."event_tickets"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "event"."event_ticket_cart" ADD CONSTRAINT "event_ticket_cart_customer_id_users_id_fk" FOREIGN KEY ("customer_id") REFERENCES "user"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "event"."event_ticket_cart" ADD CONSTRAINT "event_ticket_cart_event_id_events_id_fk" FOREIGN KEY ("event_id") REFERENCES "event"."events"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "event"."event_ticket_cart" ADD CONSTRAINT "event_ticket_cart_organizer_id_organizers_id_fk" FOREIGN KEY ("organizer_id") REFERENCES "user"."organizers"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "event"."event_ticket_transactions" ADD CONSTRAINT "event_ticket_transactions_event_id_events_id_fk" FOREIGN KEY ("event_id") REFERENCES "event"."events"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "event"."event_ticket_transactions" ADD CONSTRAINT "event_ticket_transactions_ticket_id_event_tickets_id_fk" FOREIGN KEY ("ticket_id") REFERENCES "event"."event_tickets"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "event"."event_ticket_transactions" ADD CONSTRAINT "event_ticket_transactions_intent_id_event_ticket_intent_id_fk" FOREIGN KEY ("intent_id") REFERENCES "payments"."event_ticket_intent"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "event"."event_ticket_transactions" ADD CONSTRAINT "event_ticket_transactions_cart_id_event_ticket_cart_id_fk" FOREIGN KEY ("cart_id") REFERENCES "event"."event_ticket_cart"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "event"."event_ticket_transactions" ADD CONSTRAINT "event_ticket_transactions_customer_id_users_id_fk" FOREIGN KEY ("customer_id") REFERENCES "user"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "event"."event_ticket_transactions" ADD CONSTRAINT "event_ticket_transactions_organizer_id_organizers_id_fk" FOREIGN KEY ("organizer_id") REFERENCES "user"."organizers"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "event"."event_ticket_transactions" ADD CONSTRAINT "event_ticket_transactions_intent_id_event_ticket_intent_id_fk" FOREIGN KEY ("intent_id") REFERENCES "payments"."event_ticket_intent"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "event"."event_tickets" ADD CONSTRAINT "event_tickets_event_id_events_id_fk" FOREIGN KEY ("event_id") REFERENCES "event"."events"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "event"."events" ADD CONSTRAINT "events_organizer_id_organizers_id_fk" FOREIGN KEY ("organizer_id") REFERENCES "user"."organizers"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "event"."events" ADD CONSTRAINT "events_event_category_id_event_category_id_fk" FOREIGN KEY ("event_category_id") REFERENCES "event"."event_category"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "event"."events" ADD CONSTRAINT "events_country_country_id_fk" FOREIGN KEY ("country") REFERENCES "common"."country"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "payments"."event_ticket_intent" ADD CONSTRAINT "event_ticket_intent_customer_id_users_id_fk" FOREIGN KEY ("customer_id") REFERENCES "user"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "payments"."event_ticket_intent" ADD CONSTRAINT "event_ticket_intent_event_id_events_id_fk" FOREIGN KEY ("event_id") REFERENCES "event"."events"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "payments"."event_ticket_intent" ADD CONSTRAINT "event_ticket_intent_ticket_id_event_tickets_id_fk" FOREIGN KEY ("ticket_id") REFERENCES "event"."event_tickets"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "payments"."event_ticket_intent" ADD CONSTRAINT "event_ticket_intent_cart_id_event_ticket_cart_id_fk" FOREIGN KEY ("cart_id") REFERENCES "event"."event_ticket_cart"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "payments"."event_ticket_intent" ADD CONSTRAINT "event_ticket_intent_organizer_id_organizers_id_fk" FOREIGN KEY ("organizer_id") REFERENCES "user"."organizers"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "user"."organizers" ADD CONSTRAINT "organizers_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "user"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "user"."sessions" ADD CONSTRAINT "sessions_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "user"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "socials"."organizer_socials" ADD CONSTRAINT "organizer_socials_organizer_id_organizers_id_fk" FOREIGN KEY ("organizer_id") REFERENCES "user"."organizers"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "payments"."event_ticket_intent_items" ADD CONSTRAINT "event_ticket_intent_items_intent_id_event_ticket_intent_id_fk" FOREIGN KEY ("intent_id") REFERENCES "payments"."event_ticket_intent"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "payments"."event_ticket_intent_items" ADD CONSTRAINT "event_ticket_intent_items_ticket_id_event_tickets_id_fk" FOREIGN KEY ("ticket_id") REFERENCES "event"."event_tickets"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "user"."user_saved_events" ADD CONSTRAINT "user_saved_events_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "user"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "user"."user_saved_events" ADD CONSTRAINT "user_saved_events_event_id_events_id_fk" FOREIGN KEY ("event_id") REFERENCES "event"."events"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "unique_name" ON "common"."country" USING btree ("name");--> statement-breakpoint
@@ -306,8 +316,13 @@ CREATE UNIQUE INDEX "event_category_title_idx" ON "event"."event_category" USING
 CREATE INDEX "event_counters_event_id_idx" ON "event"."event_counters" USING btree ("event_id");--> statement-breakpoint
 CREATE INDEX "event_counters_counter_type_idx" ON "event"."event_counters" USING btree ("counter_type");--> statement-breakpoint
 CREATE INDEX "events_line_up_event_idx" ON "event"."events_line_up" USING btree ("event_id");--> statement-breakpoint
+CREATE INDEX "event_ticket_cart_items_cart_id_idx" ON "event"."event_ticket_cart_items" USING btree ("cart_id");--> statement-breakpoint
+CREATE INDEX "event_ticket_cart_items_ticket_id_idx" ON "event"."event_ticket_cart_items" USING btree ("ticket_id");--> statement-breakpoint
+CREATE INDEX "event_ticket_cart_customer_id_idx" ON "event"."event_ticket_cart" USING btree ("customer_id");--> statement-breakpoint
+CREATE INDEX "event_ticket_cart_event_id_idx" ON "event"."event_ticket_cart" USING btree ("event_id");--> statement-breakpoint
+CREATE INDEX "event_ticket_cart_organizer_id_idx" ON "event"."event_ticket_cart" USING btree ("organizer_id");--> statement-breakpoint
 CREATE INDEX "event_ticket_transaction_event_id_idx" ON "event"."event_ticket_transactions" USING btree ("event_id");--> statement-breakpoint
-CREATE INDEX "event_ticket_transaction_ticket_id_idx" ON "event"."event_ticket_transactions" USING btree ("ticket_id");--> statement-breakpoint
+CREATE INDEX "event_ticket_transaction_cart_id_idx" ON "event"."event_ticket_transactions" USING btree ("cart_id");--> statement-breakpoint
 CREATE INDEX "event_ticket_transaction_customer_id_idx" ON "event"."event_ticket_transactions" USING btree ("customer_id");--> statement-breakpoint
 CREATE INDEX "event_ticket_transaction_organizer_id_idx" ON "event"."event_ticket_transactions" USING btree ("organizer_id");--> statement-breakpoint
 CREATE INDEX "event_ticket_transaction_status_idx" ON "event"."event_ticket_transactions" USING btree ("status");--> statement-breakpoint
@@ -329,6 +344,7 @@ CREATE INDEX "event_end_date_idx" ON "event"."events" USING btree ("end_date");-
 CREATE INDEX "event_category_idx" ON "event"."events" USING btree ("event_category_id");--> statement-breakpoint
 CREATE INDEX "event_ticket_intent_customer_id_idx" ON "payments"."event_ticket_intent" USING btree ("customer_id");--> statement-breakpoint
 CREATE INDEX "event_ticket_intent_event_id_idx" ON "payments"."event_ticket_intent" USING btree ("event_id");--> statement-breakpoint
+CREATE INDEX "event_ticket_intent_cart_id_idx" ON "payments"."event_ticket_intent" USING btree ("cart_id");--> statement-breakpoint
 CREATE INDEX "event_ticket_intent_organizer_id_idx" ON "payments"."event_ticket_intent" USING btree ("organizer_id");--> statement-breakpoint
 CREATE INDEX "event_ticket_intent_status_idx" ON "payments"."event_ticket_intent" USING btree ("status");--> statement-breakpoint
 CREATE INDEX "organizers_id_idx" ON "user"."organizers" USING btree ("id");--> statement-breakpoint
@@ -337,6 +353,4 @@ CREATE UNIQUE INDEX "organizers_slug_idx" ON "user"."organizers" USING btree ("o
 CREATE UNIQUE INDEX "refresh_token_idx" ON "user"."sessions" USING btree ("refresh_token");--> statement-breakpoint
 CREATE INDEX "expires_at_idx" ON "user"."sessions" USING btree ("expires_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "phone_number_idx" ON "user"."users" USING btree ("phone_number");--> statement-breakpoint
-CREATE INDEX "deleted_at_idx" ON "user"."users" USING btree ("deleted_at");--> statement-breakpoint
-CREATE INDEX "event_ticket_intent_items_intent_id_idx" ON "payments"."event_ticket_intent_items" USING btree ("intent_id");--> statement-breakpoint
-CREATE INDEX "event_ticket_intent_items_ticket_id_idx" ON "payments"."event_ticket_intent_items" USING btree ("ticket_id");
+CREATE INDEX "deleted_at_idx" ON "user"."users" USING btree ("deleted_at");

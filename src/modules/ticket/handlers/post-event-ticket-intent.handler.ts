@@ -9,8 +9,8 @@ import { postEventTicketIntentSchema } from "@/modules/ticket/ticket.schema";
 import { compare } from "bcrypt";
 import StripeService from "../../../lib/stripe";
 import { UserService } from "../../../db/services/user.service";
-import { EventTicketIntentService } from "../../../db/services/event-ticket-intent.service";
-import { EventTicketIntentItemsService } from "@/db/services/event-ticket-intent-items.service";
+import { EventTicketCartService } from "@/db/services/event-ticket-cart.service";
+import { EventTicketIntentService } from "@/db/services/event-ticket-intent.service";
 
 export const postEventTicketIntentHandler = factory.createHandlers(
   authMiddleware,
@@ -176,6 +176,20 @@ export const postEventTicketIntentHandler = factory.createHandlers(
         });
       }
 
+      // Create a cart
+      const cart = await EventTicketCartService.create({
+        customerId: user.id,
+        eventId: event.id,
+        organizerId: event.organizerId,
+        totalAmount: totalPrice,
+        currency: "usd", // TODO: Make this dynamic based on organizer currency
+        tickets: ticketDetails.map(({ ticket, quantity }) => ({
+          ticketId: ticket.id,
+          quantity: quantity,
+          price: ticket.price * 100, // Store in cents
+        })),
+      });
+
       // Create a payment intent on stripe
       const paymentIntent = await stripeService.createConnectedAccountPaymentIntent({
         amount: totalPrice,
@@ -194,31 +208,21 @@ export const postEventTicketIntentHandler = factory.createHandlers(
           eventId: event.id,
           eventSlug: event.eventSlug,
           organizerId: event.organizerId,
+          cartId: cart.id,
         },
       });
 
-      // Create a new event ticket intent
-      const intent = await EventTicketIntentService.create({
+      // Create intent in database
+      await EventTicketIntentService.create({
         customerId: user.id,
         eventId: event.id,
-        ticketId: ticketDetails[0].ticket.id, // Keep this for backward compatibility
         organizerId: event.organizerId,
         stripeIntentId: paymentIntent.id,
-        ticketQuantity: ticketDetails.reduce((sum, { quantity }) => sum + quantity, 0),
         totalAmount: totalPrice,
         currency: "usd", // TODO: Make this dynamic based on organizer currency
         stripeCustomerId: user.stripeCustomerId,
+        cartId: cart.id,
       });
-
-      // Create ticket intent items
-      await EventTicketIntentItemsService.createMany(
-        ticketDetails.map(({ ticket, quantity }) => ({
-          intentId: intent.id,
-          ticketId: ticket.id,
-          ticketQuantity: quantity,
-          ticketPrice: ticket.price * 100, // Store in cents
-        })),
-      );
 
       logger.info("Payment intent created successfully", {
         module: "ticket",
@@ -227,6 +231,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
         eventId: event.id,
         paymentIntentId: paymentIntent.id,
         organizerId: event.organizerId,
+        cartId: cart.id,
       });
 
       return c.json(

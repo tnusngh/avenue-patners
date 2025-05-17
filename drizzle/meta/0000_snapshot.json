@@ -1,5 +1,5 @@
 {
-  "id": "9741ff4a-779a-409d-8ba5-b270dbf735cd",
+  "id": "3b5699e9-7f95-4c9b-9156-6f9f4dbd3a3c",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -652,6 +652,283 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "event.event_ticket_cart_items": {
+      "name": "event_ticket_cart_items",
+      "schema": "event",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "cart_id": {
+          "name": "cart_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ticket_id": {
+          "name": "ticket_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "quantity": {
+          "name": "quantity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "price": {
+          "name": "price",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "event_ticket_cart_items_cart_id_idx": {
+          "name": "event_ticket_cart_items_cart_id_idx",
+          "columns": [
+            {
+              "expression": "cart_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "event_ticket_cart_items_ticket_id_idx": {
+          "name": "event_ticket_cart_items_ticket_id_idx",
+          "columns": [
+            {
+              "expression": "ticket_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "event_ticket_cart_items_cart_id_event_ticket_cart_id_fk": {
+          "name": "event_ticket_cart_items_cart_id_event_ticket_cart_id_fk",
+          "tableFrom": "event_ticket_cart_items",
+          "tableTo": "event_ticket_cart",
+          "schemaTo": "event",
+          "columnsFrom": [
+            "cart_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "event_ticket_cart_items_ticket_id_event_tickets_id_fk": {
+          "name": "event_ticket_cart_items_ticket_id_event_tickets_id_fk",
+          "tableFrom": "event_ticket_cart_items",
+          "tableTo": "event_tickets",
+          "schemaTo": "event",
+          "columnsFrom": [
+            "ticket_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "event.event_ticket_cart": {
+      "name": "event_ticket_cart",
+      "schema": "event",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "customer_id": {
+          "name": "customer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "organizer_id": {
+          "name": "organizer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "total_amount": {
+          "name": "total_amount",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "event_ticket_cart_customer_id_idx": {
+          "name": "event_ticket_cart_customer_id_idx",
+          "columns": [
+            {
+              "expression": "customer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "event_ticket_cart_event_id_idx": {
+          "name": "event_ticket_cart_event_id_idx",
+          "columns": [
+            {
+              "expression": "event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "event_ticket_cart_organizer_id_idx": {
+          "name": "event_ticket_cart_organizer_id_idx",
+          "columns": [
+            {
+              "expression": "organizer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "event_ticket_cart_customer_id_users_id_fk": {
+          "name": "event_ticket_cart_customer_id_users_id_fk",
+          "tableFrom": "event_ticket_cart",
+          "tableTo": "users",
+          "schemaTo": "user",
+          "columnsFrom": [
+            "customer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "event_ticket_cart_event_id_events_id_fk": {
+          "name": "event_ticket_cart_event_id_events_id_fk",
+          "tableFrom": "event_ticket_cart",
+          "tableTo": "events",
+          "schemaTo": "event",
+          "columnsFrom": [
+            "event_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "event_ticket_cart_organizer_id_organizers_id_fk": {
+          "name": "event_ticket_cart_organizer_id_organizers_id_fk",
+          "tableFrom": "event_ticket_cart",
+          "tableTo": "organizers",
+          "schemaTo": "user",
+          "columnsFrom": [
+            "organizer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "event.event_ticket_transactions": {
       "name": "event_ticket_transactions",
       "schema": "event",
@@ -663,26 +940,14 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
-        "sale_reference": {
-          "name": "sale_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
         "event_id": {
           "name": "event_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "ticket_id": {
-          "name": "ticket_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "intent_id": {
-          "name": "intent_id",
+        "cart_id": {
+          "name": "cart_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
@@ -699,32 +964,38 @@
           "primaryKey": false,
           "notNull": true
         },
-        "ticket_quantity": {
-          "name": "ticket_quantity",
-          "type": "integer",
+        "intent_id": {
+          "name": "intent_id",
+          "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "total_amount": {
-          "name": "total_amount",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "currency": {
-          "name": "currency",
+        "stripe_charge_id": {
+          "name": "stripe_charge_id",
           "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sale_reference": {
+          "name": "sale_reference",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "receipt_url": {
+          "name": "receipt_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "transaction_amount": {
+          "name": "transaction_amount",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true
         },
         "platform_fee": {
           "name": "platform_fee",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "stripe_fee": {
-          "name": "stripe_fee",
           "type": "integer",
           "primaryKey": false,
           "notNull": true
@@ -741,8 +1012,14 @@
           "primaryKey": false,
           "notNull": true
         },
-        "ticket_price": {
-          "name": "ticket_price",
+        "stripe_fee": {
+          "name": "stripe_fee",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency": {
+          "name": "currency",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -754,18 +1031,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'completed'"
-        },
-        "stripe_charge_id": {
-          "name": "stripe_charge_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "receipt_url": {
-          "name": "receipt_url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "refund_amount": {
           "name": "refund_amount",
@@ -779,8 +1044,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "refund_date": {
-          "name": "refund_date",
+        "refunded_at": {
+          "name": "refunded_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
@@ -822,11 +1087,11 @@
           "method": "btree",
           "with": {}
         },
-        "event_ticket_transaction_ticket_id_idx": {
-          "name": "event_ticket_transaction_ticket_id_idx",
+        "event_ticket_transaction_cart_id_idx": {
+          "name": "event_ticket_transaction_cart_id_idx",
           "columns": [
             {
-              "expression": "ticket_id",
+              "expression": "cart_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -913,27 +1178,13 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "event_ticket_transactions_ticket_id_event_tickets_id_fk": {
-          "name": "event_ticket_transactions_ticket_id_event_tickets_id_fk",
+        "event_ticket_transactions_cart_id_event_ticket_cart_id_fk": {
+          "name": "event_ticket_transactions_cart_id_event_ticket_cart_id_fk",
           "tableFrom": "event_ticket_transactions",
-          "tableTo": "event_tickets",
+          "tableTo": "event_ticket_cart",
           "schemaTo": "event",
           "columnsFrom": [
-            "ticket_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "event_ticket_transactions_intent_id_event_ticket_intent_id_fk": {
-          "name": "event_ticket_transactions_intent_id_event_ticket_intent_id_fk",
-          "tableFrom": "event_ticket_transactions",
-          "tableTo": "event_ticket_intent",
-          "schemaTo": "payments",
-          "columnsFrom": [
-            "intent_id"
+            "cart_id"
           ],
           "columnsTo": [
             "id"
@@ -968,18 +1219,24 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
+        },
+        "event_ticket_transactions_intent_id_event_ticket_intent_id_fk": {
+          "name": "event_ticket_transactions_intent_id_event_ticket_intent_id_fk",
+          "tableFrom": "event_ticket_transactions",
+          "tableTo": "event_ticket_intent",
+          "schemaTo": "payments",
+          "columnsFrom": [
+            "intent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "event_ticket_transactions_intent_id_unique": {
-          "name": "event_ticket_transactions_intent_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "intent_id"
-          ]
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -1584,8 +1841,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "ticket_id": {
-          "name": "ticket_id",
+        "cart_id": {
+          "name": "cart_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
@@ -1605,12 +1862,6 @@
         "stripe_customer_id": {
           "name": "stripe_customer_id",
           "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ticket_quantity": {
-          "name": "ticket_quantity",
-          "type": "integer",
           "primaryKey": false,
           "notNull": true
         },
@@ -1704,6 +1955,21 @@
           "method": "btree",
           "with": {}
         },
+        "event_ticket_intent_cart_id_idx": {
+          "name": "event_ticket_intent_cart_id_idx",
+          "columns": [
+            {
+              "expression": "cart_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "event_ticket_intent_organizer_id_idx": {
           "name": "event_ticket_intent_organizer_id_idx",
           "columns": [
@@ -1764,13 +2030,13 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "event_ticket_intent_ticket_id_event_tickets_id_fk": {
-          "name": "event_ticket_intent_ticket_id_event_tickets_id_fk",
+        "event_ticket_intent_cart_id_event_ticket_cart_id_fk": {
+          "name": "event_ticket_intent_cart_id_event_ticket_cart_id_fk",
           "tableFrom": "event_ticket_intent",
-          "tableTo": "event_tickets",
+          "tableTo": "event_ticket_cart",
           "schemaTo": "event",
           "columnsFrom": [
-            "ticket_id"
+            "cart_id"
           ],
           "columnsTo": [
             "id"
@@ -2344,130 +2610,6 @@
       },
       "indexes": {},
       "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "payments.event_ticket_intent_items": {
-      "name": "event_ticket_intent_items",
-      "schema": "payments",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "intent_id": {
-          "name": "intent_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ticket_id": {
-          "name": "ticket_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ticket_quantity": {
-          "name": "ticket_quantity",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ticket_price": {
-          "name": "ticket_price",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "deleted_at": {
-          "name": "deleted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "event_ticket_intent_items_intent_id_idx": {
-          "name": "event_ticket_intent_items_intent_id_idx",
-          "columns": [
-            {
-              "expression": "intent_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "event_ticket_intent_items_ticket_id_idx": {
-          "name": "event_ticket_intent_items_ticket_id_idx",
-          "columns": [
-            {
-              "expression": "ticket_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "event_ticket_intent_items_intent_id_event_ticket_intent_id_fk": {
-          "name": "event_ticket_intent_items_intent_id_event_ticket_intent_id_fk",
-          "tableFrom": "event_ticket_intent_items",
-          "tableTo": "event_ticket_intent",
-          "schemaTo": "payments",
-          "columnsFrom": [
-            "intent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "event_ticket_intent_items_ticket_id_event_tickets_id_fk": {
-          "name": "event_ticket_intent_items_ticket_id_event_tickets_id_fk",
-          "tableFrom": "event_ticket_intent_items",
-          "tableTo": "event_tickets",
-          "schemaTo": "event",
-          "columnsFrom": [
-            "ticket_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},

@@ -26,7 +26,7 @@ export const getEventBySlugHandler = factory.createHandlers(
 
       if (!event) {
         throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
-          message: "Event not found",
+          res: c.json({ message: "Event not found" }),
         });
       }
 

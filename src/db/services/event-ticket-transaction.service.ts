@@ -5,6 +5,7 @@ import {
 } from "../schema/event/event_tickets_transactions.db";
 import { db } from "../connection";
 import { eq } from "drizzle-orm";
+import { eventsTable, organizersTable } from "../schema";
 
 export namespace EventTicketTransactionService {
   /**
@@ -27,16 +28,14 @@ export namespace EventTicketTransactionService {
           receiptUrl: payload.receiptUrl,
           refundAmount: payload.refundAmount,
           refundReason: payload.refundReason,
-          refundDate: payload.refundDate,
+          refundedAt: payload.refundedAt,
           organizerShare: payload.organizerShare,
           status: payload.status,
           stripeChargeId: payload.stripeChargeId,
-          ticketId: payload.ticketId,
-          ticketQuantity: payload.ticketQuantity,
-          totalAmount: payload.totalAmount,
+          cartId: payload.cartId,
+          transactionAmount: payload.transactionAmount,
           stripeFee: payload.stripeFee,
           netTransactionAmount: payload.netTransactionAmount,
-          ticketPrice: payload.ticketPrice,
         })
         .returning();
 
@@ -75,6 +74,41 @@ export namespace EventTicketTransactionService {
       logger.error("Error getting event ticket transaction", {
         module: "ticket",
         action: "service:eventTicketTransaction:getByIntentId",
+      });
+
+      throw err;
+    }
+  }
+
+  export async function getByCustomerId(customerId: string) {
+    try {
+      const eventTicketTransaction = await db
+        .select({
+          id: eventTicketTransactionTable.id,
+          saleReference: eventTicketTransactionTable.saleReference,
+          transactionAmount: eventTicketTransactionTable.transactionAmount,
+          currency: eventTicketTransactionTable.currency,
+          status: eventTicketTransactionTable.status,
+          receiptUrl: eventTicketTransactionTable.receiptUrl,
+          event: {
+            slug: eventsTable.eventSlug,
+            name: eventsTable.eventName,
+            description: eventsTable.eventDescription,
+          },
+          organizer: {
+            name: organizersTable.organizerName,
+          },
+        })
+        .from(eventTicketTransactionTable)
+        .where(eq(eventTicketTransactionTable.customerId, customerId))
+        .leftJoin(eventsTable, eq(eventsTable.id, eventTicketTransactionTable.eventId))
+        .leftJoin(organizersTable, eq(organizersTable.id, eventTicketTransactionTable.organizerId));
+
+      return eventTicketTransaction ?? null;
+    } catch (err) {
+      logger.error("Error getting event ticket transaction", {
+        module: "ticket",
+        action: "service:eventTicketTransaction:getByCustomerId",
       });
 
       throw err;

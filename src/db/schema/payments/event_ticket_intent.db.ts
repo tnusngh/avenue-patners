@@ -4,7 +4,7 @@ import { userTable } from "../user/users.db";
 import { eventsTable } from "../event/events.db";
 import { organizersTable } from "../user/organizers.db";
 import { enumToPgEnum } from "../../../lib";
-import { eventTicketsTable } from "../event/event_tickets.db";
+import { eventTicketCartTable } from "../event/event_ticket_cart.db";
 
 export enum EventTicketIntentStatus {
   PENDING = "pending",
@@ -28,15 +28,14 @@ export const eventTicketIntentTable = paymentsSchema.table(
     eventId: uuid("event_id")
       .notNull()
       .references(() => eventsTable.id),
-    ticketId: uuid("ticket_id")
+    cartId: uuid("cart_id")
       .notNull()
-      .references(() => eventTicketsTable.id),
+      .references(() => eventTicketCartTable.id),
     organizerId: uuid("organizer_id")
       .notNull()
       .references(() => organizersTable.id),
     stripeIntentId: text("stripe_intent_id").notNull(),
     stripeCustomerId: text("stripe_customer_id").notNull(),
-    ticketQuantity: integer("ticket_quantity").notNull(),
     totalAmount: integer("amount").notNull(),
     currency: text("currency").notNull(),
     status: eventTicketIntentStatusEnum("status")
@@ -52,6 +51,7 @@ export const eventTicketIntentTable = paymentsSchema.table(
   (table) => [
     index("event_ticket_intent_customer_id_idx").on(table.customerId),
     index("event_ticket_intent_event_id_idx").on(table.eventId),
+    index("event_ticket_intent_cart_id_idx").on(table.cartId),
     index("event_ticket_intent_organizer_id_idx").on(table.organizerId),
     index("event_ticket_intent_status_idx").on(table.status),
   ],

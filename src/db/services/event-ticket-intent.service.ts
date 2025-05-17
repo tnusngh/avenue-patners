@@ -20,13 +20,12 @@ export namespace EventTicketIntentService {
         .values({
           customerId: payload.customerId,
           eventId: payload.eventId,
-          ticketId: payload.ticketId,
           organizerId: payload.organizerId,
           stripeIntentId: payload.stripeIntentId,
-          ticketQuantity: payload.ticketQuantity,
           totalAmount: payload.totalAmount,
           currency: payload.currency,
           stripeCustomerId: payload.stripeCustomerId,
+          cartId: payload.cartId,
         })
         .returning();
 
@@ -82,21 +81,19 @@ export namespace EventTicketIntentService {
   export async function getByConditions(conditions: {
     customerId: string;
     eventId: string;
-    ticketId: string;
     organizerId: string;
-    ticketQuantity: number;
     totalAmount: number;
     currency: string;
+    cartId: string;
   }) {
     try {
       const whereConditions = and(
         eq(eventTicketIntentTable.customerId, conditions.customerId),
         eq(eventTicketIntentTable.eventId, conditions.eventId),
-        eq(eventTicketIntentTable.ticketId, conditions.ticketId),
         eq(eventTicketIntentTable.organizerId, conditions.organizerId),
-        eq(eventTicketIntentTable.ticketQuantity, conditions.ticketQuantity),
         eq(eventTicketIntentTable.totalAmount, conditions.totalAmount),
         eq(eventTicketIntentTable.currency, conditions.currency),
+        eq(eventTicketIntentTable.cartId, conditions.cartId),
       );
 
       const eventTicketIntents = await db

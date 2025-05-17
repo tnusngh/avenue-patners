@@ -23,7 +23,8 @@ type LogModule =
   | "common"
   | "webhook"
   | "payments"
-  | "ticket";
+  | "ticket"
+  | "cart";
 
 interface LogMeta {
   module: LogModule;
