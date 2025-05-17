@@ -84,7 +84,6 @@ export const updateEventHandler = factory.createHandlers(
         action: "handler:updateEventHandler",
         eventId: event.id,
         userId: c.var.user.id,
-        organizerId: c.var.organizer.id,
       });
 
       return c.json({ message: "Event updated successfully" }, StatusCodes.HTTP_200_OK);

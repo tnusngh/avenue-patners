@@ -8,6 +8,11 @@ import factory from "@/lib/factory";
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "../config/status-codes";
 
+/**
+ * NOTE: This middleware is not in use currently. When the need arises, it can be used to check if the organizer is onboarded onto Stripe.
+ * You'll need to change the implementation because when this middleware was created, there was only one organizer account per user but
+ * now there can be multiple organizer accounts per user.
+ */
 export const isOrganizerOnboardedMiddleware = factory.createMiddleware(
   async (c: Context, next: Next) => {
     try {

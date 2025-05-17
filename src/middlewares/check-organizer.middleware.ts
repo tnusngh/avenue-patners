@@ -12,7 +12,7 @@ interface Env {
   Variables: {
     user: User;
     session: Session;
-    organizer: Organizer;
+    organizers: Organizer[];
   };
 }
 
@@ -23,16 +23,16 @@ export const checkOrganizerMiddleware = createMiddleware<Env>(async (c: Context,
   try {
     const user = c.var.user;
 
-    const organizer = await OrganizerService.getByUserId(user.id);
+    const organizers = await OrganizerService.getByUserId(user.id);
 
-    if (!organizer || !organizer.length) {
+    if (!organizers || !organizers.length) {
       throw new HTTPException(StatusCodes.HTTP_403_FORBIDDEN, {
         message: "You are not an organizer",
         res: c.json({ message: "You are not an organizer" }, StatusCodes.HTTP_403_FORBIDDEN),
       });
     }
 
-    c.set("organizer", organizer);
+    c.set("organizers", organizers);
 
     await next();
   } catch (error) {

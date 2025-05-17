@@ -44,6 +44,14 @@ export const postEventHandler = factory.createHandlers(
         organizerId,
       } = c.req.valid("json");
 
+      // check if organizerId is that id which is linked to the user
+      const isOrganizerValid = c.var.organizers.some((org) => org.id === organizerId);
+      if (!isOrganizerValid) {
+        throw new HTTPException(StatusCodes.HTTP_403_FORBIDDEN, {
+          res: c.json({ message: "You are not authorized to create this event" }),
+        });
+      }
+
       const transformedTickets = await Promise.all(
         tickets.map(async (ticket) => ({
           ...ticket,
