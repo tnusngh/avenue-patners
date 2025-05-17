@@ -24,7 +24,7 @@ eventRoutes.delete("/category/:id", ...deleteEventCategoryHandler);
 eventRoutes.get("/slug-availability", ...getEventSlugAvailability);
 eventRoutes.post("/save", ...postSaveEventHandler);
 eventRoutes.get("/save", ...getSavedEventHandler);
-eventRoutes.delete("/save/:id", ...deleteSavedEventHandler);
+eventRoutes.delete("/save/:slug", ...deleteSavedEventHandler);
 eventRoutes.get("/:slug", ...getEventBySlugHandler);
 
 eventRoutes.post("/", ...postEventHandler);

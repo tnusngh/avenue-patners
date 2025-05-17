@@ -41,9 +41,8 @@ export const postEventHandler = factory.createHandlers(
         eventSlug,
         tickets,
         attachments,
+        organizerId,
       } = c.req.valid("json");
-
-      const organizerId = c.var.organizer.id;
 
       const transformedTickets = await Promise.all(
         tickets.map(async (ticket) => ({

@@ -72,6 +72,7 @@ export namespace CommonService {
 
       const countries = await db
         .select({
+          id: countryTable.id,
           name: countryTable.name,
           code: countryTable.code,
           nationality: countryTable.nationality,

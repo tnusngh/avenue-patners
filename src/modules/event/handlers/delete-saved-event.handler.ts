@@ -5,21 +5,28 @@ import logger from "@/lib/logger";
 import { z } from "zod";
 import { UserSavedEventsService } from "@/db/services/users-saved-event.service";
 import StatusCodes from "@/config/status-codes";
+import { EventService } from "../../../db/services/event.service";
 
 export const deleteSavedEventHandler = factory.createHandlers(
   authMiddleware,
   customZValidator(
     "param",
     z.object({
-      id: z.string({ required_error: "Please enter an event ID" }).uuid("Invalid event ID"),
+      slug: z.string({ required_error: "Please enter an event slug" }),
     }),
   ),
   async (c) => {
     try {
       const user = c.var.user;
-      const { id } = c.req.valid("param");
+      const { slug } = c.req.valid("param");
 
-      await UserSavedEventsService.deleteSavedEvent(user.id, id);
+      const event = await EventService.getBySlug(slug);
+
+      if (!event) {
+        return c.json({ message: "Event not found" }, StatusCodes.HTTP_404_NOT_FOUND);
+      }
+
+      await UserSavedEventsService.deleteSavedEvent(user.id, event.id);
 
       return c.json(
         {

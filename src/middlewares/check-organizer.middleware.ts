@@ -25,7 +25,7 @@ export const checkOrganizerMiddleware = createMiddleware<Env>(async (c: Context,
 
     const organizer = await OrganizerService.getByUserId(user.id);
 
-    if (!organizer) {
+    if (!organizer || !organizer.length) {
       throw new HTTPException(StatusCodes.HTTP_403_FORBIDDEN, {
         message: "You are not an organizer",
         res: c.json({ message: "You are not an organizer" }, StatusCodes.HTTP_403_FORBIDDEN),

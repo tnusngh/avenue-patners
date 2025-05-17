@@ -6,6 +6,7 @@ import { REGEX_PATTERNS } from "@/constants/regex-patterns";
 
 export const postEventSchema = z
   .object({
+    organizerId: z.string().uuid("Please enter a valid organizer"),
     eventName: z
       .string({ required_error: "Event name is required" })
       .min(1, { message: "Event name is required" })
@@ -47,8 +48,7 @@ export const postEventSchema = z
       .toUpperCase(),
     country: z
       .string({ required_error: "Country is required" })
-      .length(3, { message: "Country must be a 3-letter code" })
-      .toUpperCase(),
+      .uuid("Please enter a valid country"),
     isLive: z.boolean().default(false),
     isShowAttendee: z.boolean().default(true),
     isPublic: z.boolean().default(true),
