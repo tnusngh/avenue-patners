@@ -665,6 +665,40 @@ export namespace EventService {
     }
   }
 
+  export async function getByOrganizerId(organizerId: string) {
+    try {
+      return await db
+        .select({
+          name: eventsTable.eventName,
+          slug: eventsTable.eventSlug,
+          type: eventsTable.eventType,
+          timezone: eventsTable.timezone,
+          startDate: eventsTable.startDate,
+          endDate: eventsTable.endDate,
+          venueName: eventsTable.venueName,
+          flyer: eventsTable.eventFlyer,
+          createdAt: eventsTable.createdAt,
+          // TODO: CATEGORY IN THE FUTURE
+        })
+        .from(eventsTable)
+        .where(
+          and(
+            eq(eventsTable.organizerId, organizerId),
+            eq(eventsTable.isPublic, true),
+            isNull(eventsTable.deletedAt),
+          ),
+        );
+    } catch (err) {
+      logger.error("Error getting events by organizer id:", {
+        module: "event",
+        action: "service:getByOrganizerId",
+        error: err,
+        organizerId,
+      });
+      throw err;
+    }
+  }
+
   /**
    * @description Update an event
    *

@@ -74,7 +74,7 @@ export const postVerifyOtpHandler = factory.createHandlers(
           message: "OTP verified successfully",
           payload: {
             user: UserService.serialize(user),
-            organizers: organizers ? organizers.map(OrganizerService.serialize) : null,
+            organizers: organizers ? organizers.map(OrganizerService.loginSerialize) : null,
             accessToken,
             refreshToken: session.refreshToken,
           },

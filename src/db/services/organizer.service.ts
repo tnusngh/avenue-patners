@@ -11,7 +11,7 @@ export namespace OrganizerService {
    * @param organizer - The organizer object to serialize
    * @returns The serialized organizer object
    */
-  export function serialize(_organizer: Organizer) {
+  export function loginSerialize(_organizer: Organizer) {
     return {
       organizerName: _organizer.organizerName,
       organizerBio: _organizer.organizerBio,
@@ -23,6 +23,20 @@ export namespace OrganizerService {
       organizerCoverImage: _organizer.organizerCoverImage,
       isStripeOnboarded: _organizer.isStripeOnboarded,
       stripeAccountId: _organizer.stripeAccountId,
+    };
+  }
+
+  export function infoSerialize(_organizer: Organizer) {
+    return {
+      name: _organizer.organizerName,
+      bio: _organizer.organizerBio,
+      website: _organizer.organizerWebsite,
+      email: _organizer.organizerEmail,
+      phone: _organizer.organizerPhone,
+      slug: _organizer.organizerSlug,
+      profileImage: _organizer.organizerProfileImage,
+      coverImage: _organizer.organizerCoverImage,
+      isStripeOnboarded: _organizer.isStripeOnboarded,
     };
   }
 
@@ -50,6 +64,18 @@ export namespace OrganizerService {
     });
 
     return organizers;
+  }
+
+  /**
+   * Get an organizer by slug
+   * @param slug - The slug of the organizer
+   * @returns The organizer object
+   */
+  export async function getBySlug(slug: string) {
+    const organizer = await db.query.organizersTable.findFirst({
+      where: eq(organizersTable.organizerSlug, slug),
+    });
+    return organizer;
   }
 
   /**

@@ -28,7 +28,7 @@ export const getLoggedInUserHandler = factory.createHandlers(authMiddleware, asy
         message: "User details",
         payload: {
           user: UserService.serialize(user),
-          organizers: organizers ? organizers.map(OrganizerService.serialize) : null,
+          organizers: organizers ? organizers.map(OrganizerService.loginSerialize) : null,
         },
       },
       StatusCodes.HTTP_200_OK,

@@ -59,7 +59,7 @@ export const postRefreshTokenHandler = factory.createHandlers(
           message: "Refresh token refreshed successfully",
           payload: {
             user: UserService.serialize(user),
-            organizers: organizers ? organizers.map(OrganizerService.serialize) : null,
+            organizers: organizers ? organizers.map(OrganizerService.loginSerialize) : null,
             accessToken,
             refreshToken: session.refreshToken,
           },
