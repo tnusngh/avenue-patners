@@ -1,5 +1,5 @@
 import logger from "@/lib/logger";
-import { db, redis } from "@/db/connection";
+import { db, deleteRedisKeysByPattern } from "@/db/connection";
 import { eventTicketsTable } from "@/db/schema";
 import { and, eq } from "drizzle-orm";
 import { type UpdateEventTicket } from "../schema/event/event_tickets.db";
@@ -36,6 +36,7 @@ export namespace EventTicketService {
       logger.error("Error getting event ticket", {
         module: "event",
         action: "service:eventTicketService:getById",
+        error: err,
       });
 
       throw err;
@@ -68,10 +69,7 @@ export namespace EventTicketService {
 
       if (options?.eventSlug) {
         try {
-          const cacheKeys = await redis.keys(`event:slug=${options.eventSlug}:*`);
-          if (cacheKeys.length > 0) {
-            await redis.del(cacheKeys);
-          }
+          await deleteRedisKeysByPattern(`event:slug=${options.eventSlug}:*`);
         } catch (err) {
           logger.error("Error invalidating event cache", {
             module: "event",
