@@ -19,7 +19,8 @@ jobs:
           script: |
             cd avenue-server
             docker compose down
+            docker system prune -a -f
+            sudo systemctl restart docker
             git pull origin main
             docker compose up -d --build
-            docker system prune -a -f
             sudo nginx -t && sudo systemctl reload nginx
