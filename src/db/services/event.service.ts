@@ -113,6 +113,7 @@ export namespace EventService {
       country: event.country,
       createdAt: event.createdAt,
       currency: event.currency,
+      startDate: event.startDate,
       endDate: event.endDate,
       description: event.eventDescription,
       refundPolicy: event.refundPolicy,
