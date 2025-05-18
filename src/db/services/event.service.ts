@@ -28,6 +28,7 @@ import {
   type NewEventAttachment,
   type UpdateEventAttachment,
 } from "../schema/event/event_attachments.db";
+import { OrganizerService } from "./organizer.service";
 
 type CreateEventServicePayload = NewEvent & { lineUps?: Omit<NewEventLineUp, "eventId">[] } & {
   tickets?: Omit<NewEventTicket, "eventId" | "currentQuantity">[];
@@ -128,14 +129,7 @@ export namespace EventService {
       })),
       organizer: event.organizer
         ? {
-            name: event.organizer.organizerName,
-            avatar: event.organizer.organizerProfileImage,
-            email: event.organizer.organizerEmail,
-            phone: event.organizer.organizerPhone,
-            slug: event.organizer.organizerSlug,
-            bio: event.organizer.organizerBio,
-            coverImage: event.organizer.organizerCoverImage,
-            website: event.organizer.organizerWebsite,
+            ...OrganizerService.eventInfoSerialize(event.organizer),
             totalEvents: event.organizer.totalEvents,
           }
         : undefined,

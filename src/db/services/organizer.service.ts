@@ -13,16 +13,27 @@ export namespace OrganizerService {
    */
   export function loginSerialize(_organizer: Organizer) {
     return {
-      organizerName: _organizer.organizerName,
-      organizerBio: _organizer.organizerBio,
-      organizerWebsite: _organizer.organizerWebsite,
-      organizerEmail: _organizer.organizerEmail,
-      organizerPhone: _organizer.organizerPhone,
-      organizerSlug: _organizer.organizerSlug,
-      organizerProfileImage: _organizer.organizerProfileImage,
-      organizerCoverImage: _organizer.organizerCoverImage,
+      name: _organizer.organizerName,
+      bio: _organizer.organizerBio,
+      website: _organizer.organizerWebsite,
+      email: _organizer.organizerEmail,
+      phone: _organizer.organizerPhone,
+      slug: _organizer.organizerSlug,
+      profileImage: _organizer.organizerProfileImage,
+      coverImage: _organizer.organizerCoverImage,
       isStripeOnboarded: _organizer.isStripeOnboarded,
       stripeAccountId: _organizer.stripeAccountId,
+      joinedAt: _organizer.createdAt,
+    };
+  }
+
+  export function eventInfoSerialize(_organizer: Organizer) {
+    return {
+      name: _organizer.organizerName,
+      profileImage: _organizer.organizerProfileImage,
+      email: _organizer.organizerEmail,
+      phone: _organizer.organizerPhone,
+      slug: _organizer.organizerSlug,
     };
   }
 
@@ -37,6 +48,7 @@ export namespace OrganizerService {
       profileImage: _organizer.organizerProfileImage,
       coverImage: _organizer.organizerCoverImage,
       isStripeOnboarded: _organizer.isStripeOnboarded,
+      joinedAt: _organizer.createdAt,
     };
   }
 
