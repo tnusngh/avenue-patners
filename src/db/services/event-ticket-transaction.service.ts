@@ -4,8 +4,36 @@ import {
   type NewEventTicketTransaction,
 } from "../schema/event/event_tickets_transactions.db";
 import { db } from "../connection";
-import { eq } from "drizzle-orm";
-import { eventsTable, organizersTable } from "../schema";
+import { eq, sql } from "drizzle-orm";
+import { eventsTable, organizersTable, eventTicketsTable } from "../schema";
+import { eventTicketCartItemsTable } from "../schema/event/event_ticket_cart.db";
+
+type Ticket = {
+  id: string | null;
+  name: string | null;
+  description: string | null;
+  price: number | null;
+  quantity: number | null;
+};
+
+type TransactionWithTickets = {
+  id: string;
+  saleReference: string;
+  transactionAmount: number;
+  currency: string;
+  status: string;
+  receiptUrl: string | null;
+  cartId: string;
+  event: {
+    slug: string;
+    name: string;
+    description: string | null;
+  } | null;
+  organizer: {
+    name: string;
+  } | null;
+  tickets: Ticket[];
+};
 
 export namespace EventTicketTransactionService {
   /**
@@ -82,7 +110,8 @@ export namespace EventTicketTransactionService {
 
   export async function getByCustomerId(customerId: string) {
     try {
-      const eventTicketTransaction = await db
+      // Get transactions with all related data in a single query
+      const transactions = await db
         .select({
           id: eventTicketTransactionTable.id,
           saleReference: eventTicketTransactionTable.saleReference,
@@ -90,25 +119,62 @@ export namespace EventTicketTransactionService {
           currency: eventTicketTransactionTable.currency,
           status: eventTicketTransactionTable.status,
           receiptUrl: eventTicketTransactionTable.receiptUrl,
+          cartId: eventTicketTransactionTable.cartId,
+          createdAt: eventTicketTransactionTable.createdAt,
           event: {
             slug: eventsTable.eventSlug,
             name: eventsTable.eventName,
             description: eventsTable.eventDescription,
+            flyer: eventsTable.eventFlyer,
           },
           organizer: {
             name: organizersTable.organizerName,
+          },
+          tickets: {
+            id: eventTicketsTable.id,
+            name: eventTicketsTable.name,
+            description: eventTicketsTable.description,
+            price: eventTicketsTable.price,
+            quantity: eventTicketCartItemsTable.quantity,
           },
         })
         .from(eventTicketTransactionTable)
         .where(eq(eventTicketTransactionTable.customerId, customerId))
         .leftJoin(eventsTable, eq(eventsTable.id, eventTicketTransactionTable.eventId))
-        .leftJoin(organizersTable, eq(organizersTable.id, eventTicketTransactionTable.organizerId));
+        .leftJoin(organizersTable, eq(organizersTable.id, eventTicketTransactionTable.organizerId))
+        .leftJoin(
+          eventTicketCartItemsTable,
+          eq(eventTicketCartItemsTable.cartId, eventTicketTransactionTable.cartId),
+        )
+        .leftJoin(eventTicketsTable, eq(eventTicketsTable.id, eventTicketCartItemsTable.ticketId))
+        .orderBy(sql`${eventTicketTransactionTable.createdAt} desc`);
 
-      return eventTicketTransaction ?? null;
+      // Group tickets by transaction using array
+      const groupedTransactions = transactions.reduce(
+        (acc: TransactionWithTickets[], transaction) => {
+          const existingTransaction = acc.find((t) => t.id === transaction.id);
+
+          if (existingTransaction) {
+            if (transaction.tickets.id) {
+              existingTransaction.tickets.push(transaction.tickets);
+            }
+          } else {
+            acc.push({
+              ...transaction,
+              tickets: transaction.tickets.id ? [transaction.tickets] : [],
+            });
+          }
+          return acc;
+        },
+        [],
+      );
+
+      return groupedTransactions;
     } catch (err) {
       logger.error("Error getting event ticket transaction", {
         module: "ticket",
         action: "service:eventTicketTransaction:getByCustomerId",
+        error: err,
       });
 
       throw err;
