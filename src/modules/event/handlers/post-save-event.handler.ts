@@ -1,6 +1,6 @@
 import { HTTPException } from "hono/http-exception";
 import factory from "@/lib/factory";
-import { authMiddleware, customZValidator } from "@/middlewares";
+import { enforceAuthMiddleware, customZValidator, getUserMiddleware } from "@/middlewares";
 import { postSaveEventSchema } from "../event.schema";
 import logger from "@/lib/logger";
 import StatusCodes from "@/config/status-codes";
@@ -8,7 +8,8 @@ import { UserSavedEventsService } from "@/db/services/users-saved-event.service"
 import { EventService } from "@/db/services/event.service";
 
 export const postSaveEventHandler = factory.createHandlers(
-  authMiddleware,
+  getUserMiddleware,
+  enforceAuthMiddleware,
   customZValidator("json", postSaveEventSchema),
   async (c) => {
     try {

@@ -1,14 +1,13 @@
+import type { User } from "@/db/schema";
+import type { Session } from "@/db/schema/user/sessions.db";
 import type { Context, Next } from "hono";
+import StatusCodes from "@/config/status-codes";
+import { JWT, type JWTPayload } from "@/lib/jwt";
+import { UserService } from "@/db/services/user.service";
+import { SessionService } from "@/db/services/session.service";
 import logger from "@/lib/logger";
-import { JWT } from "@/lib/jwt";
-import { type JWTPayload } from "@/lib/jwt";
-import { SessionService } from "../db/services/session.service";
-import { HTTPException } from "hono/http-exception";
-import StatusCodes from "../config/status-codes";
-import type { User } from "../db/schema";
-import type { Session } from "../db/schema/user/sessions.db";
 import { createMiddleware } from "hono/factory";
-import { UserService } from "../db/services/user.service";
+import { HTTPException } from "hono/http-exception";
 
 interface Env {
   Variables: {
@@ -17,16 +16,14 @@ interface Env {
   };
 }
 
-export const authMiddleware = createMiddleware<Env>(async (c: Context, next: Next) => {
+export const getUserMiddleware = createMiddleware<Env>(async (c: Context, next: Next) => {
   try {
     const authHeader = c.req.header("Authorization");
 
     if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      throw new HTTPException(StatusCodes.HTTP_401_UNAUTHORIZED, {
-        message: "You must be logged in to access this resource",
-        res: c.json({ message: "You must be logged in to access this resource" }),
-      });
+      return next();
     }
+
     const token = authHeader.split(" ")[1];
 
     const payload = JWT.verifyAccessToken(token) as JWTPayload;
@@ -55,7 +52,7 @@ export const authMiddleware = createMiddleware<Env>(async (c: Context, next: Nex
   } catch (error) {
     logger.error("Auth error:", {
       module: "auth",
-      action: "authMiddleware",
+      action: "getUserMiddleware",
       error: error instanceof Error ? error.message : "Unknown error",
     });
     if (error instanceof HTTPException) {

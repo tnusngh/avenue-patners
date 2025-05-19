@@ -5,7 +5,7 @@ import StatusCodes from "@/config/status-codes";
 import { customZValidator } from "@/middlewares/validate-request.middleware";
 import { postEventSchema } from "../event.schema";
 import logger from "@/lib/logger";
-import { authMiddleware, checkOrganizerMiddleware } from "@/middlewares";
+import { enforceAuthMiddleware, checkOrganizerMiddleware, getUserMiddleware } from "@/middlewares";
 import { DatabaseError } from "pg";
 import { hash } from "bcrypt";
 
@@ -13,7 +13,8 @@ import { hash } from "bcrypt";
  * Create new event
  */
 export const postEventHandler = factory.createHandlers(
-  authMiddleware,
+  getUserMiddleware,
+  enforceAuthMiddleware,
   checkOrganizerMiddleware,
   customZValidator("json", postEventSchema),
   async (c) => {

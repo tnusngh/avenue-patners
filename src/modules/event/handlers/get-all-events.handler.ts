@@ -3,10 +3,13 @@ import { EventService } from "@/db/services/event.service";
 import logger from "@/lib/logger";
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
+import { UserSavedEventsService } from "@/db/services/users-saved-event.service";
+import { getUserMiddleware } from "@/middlewares/get-user.middleware";
 
-export const getAllEventsHandler = factory.createHandlers(async (c) => {
+export const getAllEventsHandler = factory.createHandlers(getUserMiddleware, async (c) => {
   try {
     const { page = 1, limit = 10, searchQuery } = c.req.query();
+    const userId = c.get("user")?.id;
 
     if (Number(page) < 1) {
       throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
@@ -40,6 +43,16 @@ export const getAllEventsHandler = factory.createHandlers(async (c) => {
       liveOnly: false,
       publicOnly: true,
     });
+
+    if (userId) {
+      const savedEvents = await UserSavedEventsService.getSavedEventsByUserId(userId);
+      const savedEventSlugs = savedEvents.map((event) => event.slug);
+
+      result.events = result.events.map((event: { slug: string }) => ({
+        ...event,
+        isSavedByUser: savedEventSlugs.includes(event.slug),
+      }));
+    }
 
     return c.json({
       message: "Events fetched successfully",

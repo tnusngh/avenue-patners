@@ -1,5 +1,5 @@
 import factory from "@/lib/factory";
-import { authMiddleware, customZValidator } from "@/middlewares";
+import { enforceAuthMiddleware, customZValidator, getUserMiddleware } from "@/middlewares";
 import { postSimulatePaymentIntentSchema } from "../payment.schema";
 import StripeService from "@/lib/stripe";
 import logger from "@/lib/logger";
@@ -10,7 +10,8 @@ import StatusCodes from "@/config/status-codes";
 
 export const postSimulatePaymentIntent = factory.createHandlers(
   checkEnvironmentMiddleware("development"),
-  authMiddleware,
+  getUserMiddleware,
+  enforceAuthMiddleware,
   customZValidator(
     "query",
     z.object({

@@ -1,5 +1,5 @@
 import factory from "@/lib/factory";
-import { authMiddleware, customZValidator } from "@/middlewares";
+import { enforceAuthMiddleware, customZValidator, getUserMiddleware } from "@/middlewares";
 import { z } from "zod";
 import logger from "@/lib/logger";
 import { HTTPException } from "hono/http-exception";
@@ -7,7 +7,8 @@ import StatusCodes from "@/config/status-codes";
 import { EventCategoryService } from "@/db/services/event-category.service";
 
 export const deleteEventCategoryHandler = factory.createHandlers(
-  authMiddleware,
+  getUserMiddleware,
+  enforceAuthMiddleware,
   customZValidator(
     "param",
     z.object({

@@ -4,12 +4,13 @@ import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
 import { customZValidator } from "@/middlewares/validate-request.middleware";
 import { updateEventSchema } from "../event.schema";
-import { authMiddleware, checkOrganizerMiddleware } from "@/middlewares";
+import { enforceAuthMiddleware, checkOrganizerMiddleware, getUserMiddleware } from "@/middlewares";
 import { EventService } from "@/db/services/event.service";
 import { hash } from "bcrypt";
 
 export const updateEventHandler = factory.createHandlers(
-  authMiddleware,
+  getUserMiddleware,
+  enforceAuthMiddleware,
   checkOrganizerMiddleware,
   customZValidator("json", updateEventSchema),
   async (c) => {

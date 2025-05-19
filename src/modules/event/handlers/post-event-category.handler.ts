@@ -1,5 +1,5 @@
 import factory from "@/lib/factory";
-import { authMiddleware, customZValidator } from "@/middlewares";
+import { enforceAuthMiddleware, customZValidator, getUserMiddleware } from "@/middlewares";
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
 import logger from "@/lib/logger";
@@ -10,7 +10,8 @@ import { EventCategoryService } from "@/db/services/event-category.service";
  * Create new event category
  */
 export const postEventCategoryHandler = factory.createHandlers(
-  authMiddleware,
+  getUserMiddleware,
+  enforceAuthMiddleware,
   customZValidator("json", postEventCategorySchema),
   async (c) => {
     try {

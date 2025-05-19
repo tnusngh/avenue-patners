@@ -5,7 +5,7 @@ import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
 import { UserService } from "@/db/services/user.service";
 import logger from "@/lib/logger";
-import { authMiddleware } from "../../../middlewares";
+import { enforceAuthMiddleware, getUserMiddleware } from "../../../middlewares";
 
 /**
  * @description This handler is used to update the user's profile
@@ -14,7 +14,8 @@ import { authMiddleware } from "../../../middlewares";
  * @returns The updated user
  */
 export const updateUserHandler = factory.createHandlers(
-  authMiddleware,
+  getUserMiddleware,
+  enforceAuthMiddleware,
   customZValidator("json", updateUserSchema),
   async (c) => {
     try {

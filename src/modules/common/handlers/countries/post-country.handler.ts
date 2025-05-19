@@ -1,13 +1,15 @@
 import factory from "@/lib/factory";
-import { authMiddleware, customZValidator } from "@/middlewares";
+import { enforceAuthMiddleware, customZValidator } from "@/middlewares";
 import { postCommonCountrySchema } from "../../common.schema";
 import { CommonService } from "@/db/services/common.service";
 import StatusCodes from "@/config/status-codes";
 import { HTTPException } from "hono/http-exception";
 import { DatabaseError } from "pg";
+import { getUserMiddleware } from "@/middlewares/get-user.middleware";
 
 export const postCountryHandler = factory.createHandlers(
-  authMiddleware,
+  getUserMiddleware,
+  enforceAuthMiddleware,
   customZValidator("json", postCommonCountrySchema),
   async (c) => {
     try {

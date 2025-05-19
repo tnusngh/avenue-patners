@@ -1,5 +1,5 @@
 import factory from "@/lib/factory";
-import { authMiddleware } from "@/middlewares";
+import { enforceAuthMiddleware, getUserMiddleware } from "@/middlewares";
 import S3 from "@/lib/s3";
 import logger from "@/lib/logger";
 import { HTTPException } from "hono/http-exception";
@@ -13,7 +13,8 @@ import { z } from "zod";
  * @returns A JSON response with the file URL
  */
 export const uploadFileHandler = factory.createHandlers(
-  authMiddleware,
+  getUserMiddleware,
+  enforceAuthMiddleware,
   zValidator("param", z.object({ type: z.enum(["user-avatar", "event-flyer"]) })),
   async (c) => {
     try {

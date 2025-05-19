@@ -4,12 +4,13 @@ import logger from "@/lib/logger";
 import { OrganizerService } from "@/db/services/organizer.service";
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
-import { authMiddleware } from "@/middlewares";
+import { enforceAuthMiddleware, getUserMiddleware } from "@/middlewares";
 import { postOnboardingSchema } from "../organizer.schema";
 import { customZValidator } from "@/middlewares/validate-request.middleware";
 
 export const postOrganizerOnboardingHandler = factory.createHandlers(
-  authMiddleware,
+  getUserMiddleware,
+  enforceAuthMiddleware,
   customZValidator("json", postOnboardingSchema),
   async (c) => {
     try {

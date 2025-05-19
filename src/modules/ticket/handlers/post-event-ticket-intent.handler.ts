@@ -1,5 +1,5 @@
 import factory from "@/lib/factory";
-import { authMiddleware, customZValidator } from "@/middlewares";
+import { enforceAuthMiddleware, customZValidator, getUserMiddleware } from "@/middlewares";
 import { HTTPException } from "hono/http-exception";
 import logger from "@/lib/logger";
 import StatusCodes from "@/config/status-codes";
@@ -13,7 +13,8 @@ import { EventTicketCartService } from "@/db/services/event-ticket-cart.service"
 import { EventTicketIntentService } from "@/db/services/event-ticket-intent.service";
 
 export const postEventTicketIntentHandler = factory.createHandlers(
-  authMiddleware,
+  getUserMiddleware,
+  enforceAuthMiddleware,
   customZValidator("json", postEventTicketIntentSchema),
   async (c) => {
     try {

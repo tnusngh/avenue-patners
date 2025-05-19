@@ -1,13 +1,15 @@
 import factory from "@/lib/factory";
-import { authMiddleware, customZValidator } from "../../../../middlewares";
+import { enforceAuthMiddleware, customZValidator } from "../../../../middlewares";
 import { z } from "zod";
 import { HTTPException } from "hono/http-exception";
 import logger from "../../../../lib/logger";
 import StatusCodes from "../../../../config/status-codes";
 import { CommonService } from "../../../../db/services/common.service";
+import { getUserMiddleware } from "@/middlewares/get-user.middleware";
 
 export const deleteCountryHandler = factory.createHandlers(
-  authMiddleware,
+  getUserMiddleware,
+  enforceAuthMiddleware,
   customZValidator("param", z.object({ code: z.string() })),
   async (c) => {
     try {
