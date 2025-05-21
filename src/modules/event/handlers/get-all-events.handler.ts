@@ -37,7 +37,6 @@ export const getAllEventsHandler = factory.createHandlers(getUserMiddleware, asy
       page: Number(page),
       limit: Number(limit),
       searchQuery,
-      withOrganizer: true,
       serialize: true,
       activeOnly: true,
       liveOnly: false,
