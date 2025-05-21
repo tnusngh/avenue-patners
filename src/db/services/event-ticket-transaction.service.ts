@@ -5,7 +5,7 @@ import {
 } from "../schema/event/event_tickets_transactions.db";
 import { db } from "../connection";
 import { eq, sql } from "drizzle-orm";
-import { eventsTable, organizersTable, eventTicketsTable } from "../schema";
+import { eventCategoryTable, eventsTable, eventTicketsTable } from "../schema";
 import { eventTicketCartItemsTable } from "../schema/event/event_ticket_cart.db";
 
 type Ticket = {
@@ -25,12 +25,16 @@ type TransactionWithTickets = {
   receiptUrl: string | null;
   cartId: string;
   event: {
-    slug: string;
-    name: string;
-    description: string | null;
-  } | null;
-  organizer: {
-    name: string;
+    name: string | null;
+    slug: string | null;
+    type: string | null;
+    timezone: string | null;
+    startDate: Date | null;
+    endDate: Date | null;
+    venueName: string | null;
+    flyer: string | null;
+    createdAt: Date | null;
+    category: string | null;
   } | null;
   tickets: Ticket[];
 };
@@ -122,13 +126,16 @@ export namespace EventTicketTransactionService {
           cartId: eventTicketTransactionTable.cartId,
           createdAt: eventTicketTransactionTable.createdAt,
           event: {
-            slug: eventsTable.eventSlug,
             name: eventsTable.eventName,
-            description: eventsTable.eventDescription,
+            slug: eventsTable.eventSlug,
+            type: eventsTable.eventType,
+            timezone: eventsTable.timezone,
+            startDate: eventsTable.startDate,
+            endDate: eventsTable.endDate,
+            venueName: eventsTable.venueName,
             flyer: eventsTable.eventFlyer,
-          },
-          organizer: {
-            name: organizersTable.organizerName,
+            createdAt: eventsTable.createdAt,
+            category: eventCategoryTable.title,
           },
           tickets: {
             id: eventTicketsTable.id,
@@ -141,7 +148,7 @@ export namespace EventTicketTransactionService {
         .from(eventTicketTransactionTable)
         .where(eq(eventTicketTransactionTable.customerId, customerId))
         .leftJoin(eventsTable, eq(eventsTable.id, eventTicketTransactionTable.eventId))
-        .leftJoin(organizersTable, eq(organizersTable.id, eventTicketTransactionTable.organizerId))
+        .leftJoin(eventCategoryTable, eq(eventsTable.categoryId, eventCategoryTable.id))
         .leftJoin(
           eventTicketCartItemsTable,
           eq(eventTicketCartItemsTable.cartId, eventTicketTransactionTable.cartId),

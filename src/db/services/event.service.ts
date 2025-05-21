@@ -265,7 +265,6 @@ export namespace EventService {
       publicOnly: boolean;
       activeOnly: boolean;
       serialize: boolean;
-      withOrganizer: boolean;
       page: number;
       limit: number;
       searchQuery?: string;
@@ -276,7 +275,6 @@ export namespace EventService {
       publicOnly: true,
       activeOnly: true,
       serialize: true,
-      withOrganizer: true,
     },
   ) {
     try {
@@ -336,11 +334,9 @@ export namespace EventService {
           venueName: eventsTable.venueName,
           flyer: eventsTable.eventFlyer,
           createdAt: eventsTable.createdAt,
-          ...(options.withOrganizer ? { organizer: organizersTable.organizerName } : {}),
           category: eventCategoryTable.title,
         })
         .from(eventsTable)
-        .leftJoin(organizersTable, eq(eventsTable.organizerId, organizersTable.id))
         .leftJoin(eventCategoryTable, eq(eventsTable.categoryId, eventCategoryTable.id))
         .where(whereClause)
         .orderBy(desc(eventsTable.createdAt))

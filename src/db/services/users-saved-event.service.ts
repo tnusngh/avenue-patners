@@ -51,19 +51,21 @@ export namespace UserSavedEventsService {
     try {
       const savedEvents = await db
         .select({
-          slug: eventsTable.eventSlug,
           name: eventsTable.eventName,
-          description: eventsTable.eventDescription,
-          flyer: eventsTable.eventFlyer,
+          slug: eventsTable.eventSlug,
+          type: eventsTable.eventType,
+          timezone: eventsTable.timezone,
           startDate: eventsTable.startDate,
+          endDate: eventsTable.endDate,
+          venueName: eventsTable.venueName,
+          flyer: eventsTable.eventFlyer,
+          createdAt: eventsTable.createdAt,
           category: eventCategoryTable.title,
-          organizer: organizersTable.organizerName,
         })
         .from(userSavedEventsTable)
         .where(and(eq(userSavedEventsTable.userId, userId), isNull(userSavedEventsTable.deletedAt)))
         .leftJoin(eventsTable, eq(userSavedEventsTable.eventId, eventsTable.id))
-        .leftJoin(eventCategoryTable, eq(eventsTable.categoryId, eventCategoryTable.id))
-        .leftJoin(organizersTable, eq(eventsTable.organizerId, organizersTable.id));
+        .leftJoin(eventCategoryTable, eq(eventsTable.categoryId, eventCategoryTable.id));
 
       return savedEvents;
     } catch (err) {
