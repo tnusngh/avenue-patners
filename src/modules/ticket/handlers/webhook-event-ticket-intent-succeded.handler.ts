@@ -166,6 +166,8 @@ export async function handleEventTicketIntentSucceeded(c: WebhookContext) {
       throw err;
     }
 
+    console.log(err);
+
     logger.error("Error handling event ticket intent succeeded", {
       module: "ticket",
       action: "webhook:handleEventTicketIntentSucceeded",

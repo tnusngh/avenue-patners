@@ -186,6 +186,7 @@ class StripeService {
         payment_method_types: ["card"],
         setup_future_usage: "off_session",
         metadata: options.meta,
+        capture_method: "automatic",
       });
 
       logger.audit("Payment intent created:", {
