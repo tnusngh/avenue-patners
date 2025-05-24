@@ -1,14 +1,17 @@
 import factory from "@/lib/factory";
-import { enforceAuthMiddleware, customZValidator, getUserMiddleware } from "@/middlewares";
+import { customZValidator, enforceAuthMiddleware, getUserMiddleware } from "@/middlewares";
 import { z } from "zod";
 import logger from "@/lib/logger";
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
 import { EventCategoryService } from "@/db/services/event-category.service";
+import { enforceUserRoleMiddleware } from "@/middlewares/enforce-user-role.middleware";
+import { UserRole } from "@/db/schema/user/users.db";
 
 export const deleteEventCategoryHandler = factory.createHandlers(
   getUserMiddleware,
   enforceAuthMiddleware,
+  enforceUserRoleMiddleware([UserRole.SUPER_ADMIN]),
   customZValidator(
     "param",
     z.object({

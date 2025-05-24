@@ -6,10 +6,13 @@ import logger from "@/lib/logger";
 import StatusCodes from "@/config/status-codes";
 import { z } from "zod";
 import { EventCategoryService } from "@/db/services/event-category.service";
+import { enforceUserRoleMiddleware } from "@/middlewares/enforce-user-role.middleware";
+import { UserRole } from "@/db/schema/user/users.db";
 
 export const updateEventCategoryHandler = factory.createHandlers(
   getUserMiddleware,
   enforceAuthMiddleware,
+  enforceUserRoleMiddleware([UserRole.SUPER_ADMIN]),
   customZValidator(
     "param",
     z.object({

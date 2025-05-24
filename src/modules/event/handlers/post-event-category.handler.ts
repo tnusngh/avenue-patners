@@ -5,6 +5,8 @@ import StatusCodes from "@/config/status-codes";
 import logger from "@/lib/logger";
 import { postEventCategorySchema } from "@/modules/event/event.schema";
 import { EventCategoryService } from "@/db/services/event-category.service";
+import { enforceUserRoleMiddleware } from "@/middlewares/enforce-user-role.middleware";
+import { UserRole } from "@/db/schema/user/users.db";
 
 /**
  * Create new event category
@@ -12,6 +14,7 @@ import { EventCategoryService } from "@/db/services/event-category.service";
 export const postEventCategoryHandler = factory.createHandlers(
   getUserMiddleware,
   enforceAuthMiddleware,
+  enforceUserRoleMiddleware([UserRole.SUPER_ADMIN]),
   customZValidator("json", postEventCategorySchema),
   async (c) => {
     try {
