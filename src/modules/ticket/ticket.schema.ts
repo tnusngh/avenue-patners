@@ -14,5 +14,11 @@ export const postEventTicketIntentSchema = z.object({
   phoneNumber: z.string().optional(),
 });
 
-export type PostEventTicketIntentSchema = z.infer<typeof postEventTicketIntentSchema>;
-export type TicketItemSchema = z.infer<typeof ticketItemSchema>;
+export const postEventTicketVerifyPasswordSchema = z.object({
+  ticketId: z
+    .string({ required_error: "Please provide a ticket ID" })
+    .uuid("Please provide a valid ticket ID"),
+  password: z.string({
+    required_error: "Please provide a password",
+  }),
+});
