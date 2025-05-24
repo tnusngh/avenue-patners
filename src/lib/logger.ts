@@ -24,7 +24,8 @@ type LogModule =
   | "webhook"
   | "payments"
   | "ticket"
-  | "cart";
+  | "cart"
+  | "admin";
 
 interface LogMeta {
   module: LogModule;
