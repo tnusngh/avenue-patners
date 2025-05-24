@@ -161,6 +161,76 @@ export namespace EventService {
   }
 
   /**
+   * Invalidate Redis caches related to events
+   * @param options Options for invalidating specific caches
+   */
+  export async function invalidateEventCaches(options?: {
+    eventSlug?: string;
+    organizerId?: string;
+  }) {
+    try {
+      const tasks: Promise<any>[] = [];
+
+      // Invalidate all events cache
+      tasks.push(
+        deleteRedisKeysByPattern("events:*").catch((err) => {
+          logger.error("Error invalidating events cache", {
+            module: "event",
+            action: "service:invalidateEventCaches",
+            error: err,
+          });
+        }),
+      );
+
+      // Invalidate specific event cache if slug provided
+      if (options?.eventSlug) {
+        tasks.push(
+          deleteRedisKeysByPattern(`event:slug=${options.eventSlug}:*`).catch((err) => {
+            logger.error("Error invalidating event by slug cache", {
+              module: "event",
+              action: "service:invalidateEventCaches",
+              eventSlug: options.eventSlug,
+              error: err,
+            });
+          }),
+        );
+      }
+
+      // Invalidate organizer's total events count cache
+      if (options?.organizerId) {
+        const organizerEventsCacheKey = `organizer:${options.organizerId}:total_public_events`;
+        tasks.push(
+          redis.del(organizerEventsCacheKey).catch((err) => {
+            logger.error("Error invalidating organizer events count cache", {
+              module: "event",
+              action: "service:invalidateEventCaches",
+              organizerId: options.organizerId,
+              error: err,
+            });
+          }),
+        );
+      }
+
+      // Execute all cache invalidation tasks
+      await Promise.allSettled(tasks);
+
+      logger.info("Event caches invalidated successfully", {
+        module: "event",
+        action: "service:invalidateEventCaches",
+        eventSlug: options?.eventSlug,
+        organizerId: options?.organizerId,
+      });
+    } catch (err) {
+      logger.error("Error in cache invalidation", {
+        module: "event",
+        action: "service:invalidateEventCaches",
+        error: err,
+      });
+      // Don't rethrow to prevent operation failure
+    }
+  }
+
+  /**
    * @description Creates a new event
    *
    * @param event - The event to create
@@ -221,12 +291,9 @@ export namespace EventService {
 
       // After transaction is complete, invalidate caches
       try {
-        // invalidate all redis cache keys for events
-        await deleteRedisKeysByPattern("events:*");
-
-        // Invalidate organizer's total events count cache
-        const organizerEventsCacheKey = `organizer:${createdEvent.organizerId}:total_public_events`;
-        await redis.del(organizerEventsCacheKey);
+        await invalidateEventCaches({
+          organizerId: createdEvent.organizerId,
+        });
 
         logger.audit(`Event created: ${createdEvent.id}`, {
           module: "event",
@@ -838,32 +905,16 @@ export namespace EventService {
       }
 
       try {
-        // invalidate all event cache keys
-        await deleteRedisKeysByPattern("events:*");
-
-        // invalidate individual event from redis
-        await deleteRedisKeysByPattern(`event:slug=${updatedEvent.eventSlug}:*`);
+        await invalidateEventCaches({
+          eventSlug: updatedEvent.eventSlug,
+          organizerId: event.organizerId,
+        });
       } catch (error) {
         logger.error("Error updating event:", {
           module: "event",
           action: "service:update",
           error: error,
         });
-      }
-
-      // Invalidate organizer's total events count cache if organizer changed
-      if (event.organizerId) {
-        try {
-          const organizerEventsCacheKey = `organizer:${event.organizerId}:total_public_events`;
-          await redis.del(organizerEventsCacheKey);
-        } catch (err) {
-          logger.error("Error invalidating organizer events count cache", {
-            module: "event",
-            action: "service:update",
-            error: err,
-            organizerId: event.organizerId,
-          });
-        }
       }
 
       logger.audit(`Event updated: ${updatedEvent.id}`, {
@@ -904,21 +955,9 @@ export namespace EventService {
         });
       }
 
-      // invalidate all event cache keys
-      await deleteRedisKeysByPattern("events:*");
-
-      // invalidate organizer's total events count cache
-      try {
-        const organizerEventsCacheKey = `organizer:${deletedEvent[0].organizerId}:total_public_events`;
-        await redis.del(organizerEventsCacheKey);
-      } catch (err) {
-        logger.error("Error invalidating organizer events count cache", {
-          module: "event",
-          action: "service:softDelete",
-          error: err,
-          organizerId: deletedEvent[0].organizerId,
-        });
-      }
+      await invalidateEventCaches({
+        organizerId: deletedEvent[0].organizerId,
+      });
 
       logger.audit(`Event soft deleted: ${deletedEvent[0].id}`, {
         module: "event",

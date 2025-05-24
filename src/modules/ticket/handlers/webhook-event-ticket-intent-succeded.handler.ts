@@ -11,6 +11,7 @@ import { TransactionStatus } from "@/db/schema/event/event_tickets_transactions.
 import { EventTicketService } from "@/db/services/event-ticket.service";
 import { EventCounterService } from "../../../db/services/event-counter.service";
 import { EventTicketCartService } from "@/db/services/event-ticket-cart.service";
+import { EventService } from "@/db/services/event.service";
 
 export async function handleEventTicketIntentSucceeded(c: WebhookContext) {
   try {
@@ -183,7 +184,7 @@ export async function handleEventTicketIntentSucceeded(c: WebhookContext) {
     });
 
     // Update ticket quantities
-    await Promise.all(
+    await Promise.allSettled(
       cart.tickets.map(async (ticket) => {
         const ticketDetails = await EventTicketService.getById(ticket.ticketId);
         if (!ticketDetails) return;
@@ -198,8 +199,12 @@ export async function handleEventTicketIntentSucceeded(c: WebhookContext) {
     // Invalidate event cache once after all tickets are updated
     try {
       await EventTicketService.invalidateEventCache(metaData.eventSlug);
+      await EventService.invalidateEventCaches({
+        eventSlug: metaData.eventSlug,
+        organizerId: metaData.organizerId,
+      });
     } catch (err) {
-      logger.warn("Failed to invalidate event cache, but tickets were updated successfully", {
+      logger.warn("Failed to invalidate caches, but tickets were updated successfully", {
         module: "ticket",
         action: "webhook:handleEventTicketIntentSucceeded",
         eventSlug: metaData.eventSlug,
