@@ -49,11 +49,70 @@ export async function handleEventTicketIntentSucceeded(c: WebhookContext) {
     const existingTransaction = await EventTicketTransactionService.getByIntentId(intentFromDb.id);
 
     if (existingTransaction) {
-      logger.info("Event ignored", {
+      logger.info("Event processing", {
         module: "ticket",
         action: "webhook:handleEventTicketIntentSucceeded",
-        message: "Transaction already exists for this payment intent",
+        message:
+          "Transaction exists for this payment intent, checking metadata and ticket quantities",
+        transactionId: existingTransaction.id,
+        intentId: intentFromDb.id,
+        stripeIntentId,
       });
+
+      // Get the cart for this intent
+      const cart = await EventTicketCartService.getById(intentFromDb.cartId);
+      if (!cart) {
+        throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
+          res: c.json({
+            message: "Cart not found",
+          }),
+        });
+      }
+
+      // Verify and update ticket quantities
+      for (const ticket of cart.tickets) {
+        const ticketDetails = await EventTicketService.getById(ticket.ticketId);
+        if (!ticketDetails) continue;
+
+        // If the ticket quantity hasn't been reduced yet, update it
+        if (ticketDetails.currentQuantity >= ticket.quantity) {
+          await EventTicketService.updateById(
+            ticket.ticketId,
+            {
+              currentQuantity: ticketDetails.currentQuantity - ticket.quantity,
+              updatedAt: new Date(),
+            },
+            {
+              eventSlug: metaData.eventSlug,
+            },
+          );
+
+          logger.info("Updated ticket quantity", {
+            module: "ticket",
+            action: "webhook:handleEventTicketIntentSucceeded",
+            ticketId: ticket.ticketId,
+            oldQuantity: ticketDetails.currentQuantity,
+            newQuantity: ticketDetails.currentQuantity - ticket.quantity,
+          });
+        }
+      }
+
+      // Check if sale reference is present in Stripe metadata
+      if (!intentFromAPI.metadata.saleReference && existingTransaction.saleReference) {
+        // Update sale reference in Stripe if it's missing
+        await stripeService.updateConnectedAccountPaymentIntent(stripeIntentId, {
+          metadata: {
+            saleReference: existingTransaction.saleReference,
+          },
+        });
+
+        logger.info("Updated sale reference in Stripe metadata", {
+          module: "ticket",
+          action: "webhook:handleEventTicketIntentSucceeded",
+          transactionId: existingTransaction.id,
+          saleReference: existingTransaction.saleReference,
+        });
+      }
 
       return c.json(
         { message: "Transaction with same intent already exists", payload: event.data.object },
@@ -62,7 +121,7 @@ export async function handleEventTicketIntentSucceeded(c: WebhookContext) {
     }
 
     // Get the cart for this intent
-    const cart = await EventTicketCartService.getById(metaData.cartId);
+    const cart = await EventTicketCartService.getById(intentFromDb.cartId);
 
     if (!cart) {
       throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
@@ -165,8 +224,6 @@ export async function handleEventTicketIntentSucceeded(c: WebhookContext) {
     if (err instanceof HTTPException) {
       throw err;
     }
-
-    console.log(err);
 
     logger.error("Error handling event ticket intent succeeded", {
       module: "ticket",

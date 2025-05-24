@@ -98,8 +98,7 @@ export namespace EventTicketTransactionService {
       const [eventTicketTransaction] = await db
         .select()
         .from(eventTicketTransactionTable)
-        .where(eq(eventTicketTransactionTable.intentId, intentId))
-        .limit(1);
+        .where(eq(eventTicketTransactionTable.intentId, intentId));
 
       return eventTicketTransaction ?? null;
     } catch (err) {
