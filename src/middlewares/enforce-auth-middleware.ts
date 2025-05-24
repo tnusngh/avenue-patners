@@ -26,14 +26,16 @@ export const enforceAuthMiddleware = createMiddleware<Env>(async (c: Context, ne
 
     await next();
   } catch (error) {
+    if (error instanceof HTTPException) {
+      throw error;
+    }
+
     logger.error("Auth error:", {
       module: "auth",
       action: "authMiddleware",
       error: error instanceof Error ? error.message : "Unknown error",
     });
-    if (error instanceof HTTPException) {
-      throw error;
-    }
+
     throw new HTTPException(StatusCodes.HTTP_401_UNAUTHORIZED, {
       message: "Invalid or expired token",
       res: c.json({ message: "Invalid or expired token" }),

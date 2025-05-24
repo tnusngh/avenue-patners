@@ -3,13 +3,13 @@ import logger from "@/lib/logger";
 import { EventService } from "@/db/services/event.service";
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
-import { enforceAuthMiddleware, checkOrganizerMiddleware } from "@/middlewares";
+import { enforceAuthMiddleware, enforceOrganizerMiddleware } from "@/middlewares";
 import { getUserMiddleware } from "@/middlewares/get-user.middleware";
 
 export const deleteEventHandler = factory.createHandlers(
   getUserMiddleware,
   enforceAuthMiddleware,
-  checkOrganizerMiddleware,
+  enforceOrganizerMiddleware,
   async (c) => {
     try {
       const slug = c.req.param("slug");

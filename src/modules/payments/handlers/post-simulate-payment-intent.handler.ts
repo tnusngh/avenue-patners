@@ -3,13 +3,13 @@ import { enforceAuthMiddleware, customZValidator, getUserMiddleware } from "@/mi
 import { postSimulatePaymentIntentSchema } from "../payment.schema";
 import StripeService from "@/lib/stripe";
 import logger from "@/lib/logger";
-import { checkEnvironmentMiddleware } from "@/middlewares/check-environment.middleware";
+import { enforceEnvironmentMiddleware } from "@/middlewares/enforce-environment.middleware";
 import { z } from "zod";
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
 
 export const postSimulatePaymentIntent = factory.createHandlers(
-  checkEnvironmentMiddleware(["development", "alpha"]),
+  enforceEnvironmentMiddleware(["development", "alpha"]),
   getUserMiddleware,
   enforceAuthMiddleware,
   customZValidator(

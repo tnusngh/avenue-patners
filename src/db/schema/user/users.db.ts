@@ -1,5 +1,13 @@
 import { uuid, text, boolean, timestamp, uniqueIndex, index } from "drizzle-orm/pg-core";
 import userSchema from ".";
+import { enumToPgEnum } from "@/lib";
+
+export enum UserRole {
+  SUPER_ADMIN = "super_admin",
+  USER = "user",
+}
+
+export const userRoleEnum = userSchema.enum("user_role", enumToPgEnum(UserRole));
 
 export const userTable = userSchema.table(
   "users",
@@ -18,6 +26,8 @@ export const userTable = userSchema.table(
 
     avatarUrl: text("avatar_url"),
     stripeCustomerId: text("stripe_customer_id"),
+
+    role: userRoleEnum("role").notNull().default(UserRole.USER),
 
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).defaultNow().notNull(),

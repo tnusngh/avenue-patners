@@ -19,7 +19,7 @@ interface Env {
 /**
  * Check if the user is an organizer and set the organizerId in the context
  */
-export const checkOrganizerMiddleware = createMiddleware<Env>(async (c: Context, next: Next) => {
+export const enforceOrganizerMiddleware = createMiddleware<Env>(async (c: Context, next: Next) => {
   try {
     const user = c.var.user;
 
