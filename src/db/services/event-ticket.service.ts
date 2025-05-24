@@ -50,35 +50,13 @@ export namespace EventTicketService {
    * @param options additional options for query
    * @returns updated event ticket
    */
-  export async function updateById(
-    id: string,
-    payload: UpdateEventTicket,
-    options?: {
-      /**
-       * Pass event slug to invalidate cache for the event
-       */
-      eventSlug?: string;
-    },
-  ) {
+  export async function updateById(id: string, payload: UpdateEventTicket) {
     try {
       const [ticket] = await db
         .update(eventTicketsTable)
         .set(payload)
         .where(eq(eventTicketsTable.id, id))
         .returning();
-
-      if (options?.eventSlug) {
-        try {
-          await deleteRedisKeysByPattern(`event:slug=${options.eventSlug}:*`);
-        } catch (err) {
-          logger.error("Error invalidating event cache", {
-            module: "event",
-            action: "service:eventTicketService:updateById",
-            error: err,
-          });
-          throw err;
-        }
-      }
 
       logger.audit("Event ticket updated", {
         module: "event",
@@ -94,6 +72,30 @@ export namespace EventTicketService {
       });
 
       throw err;
+    }
+  }
+
+  /**
+   * Invalidate Redis cache for an event
+   * @param eventSlug the slug of the event to invalidate cache for
+   */
+  export async function invalidateEventCache(eventSlug: string) {
+    if (!eventSlug) return;
+
+    try {
+      await deleteRedisKeysByPattern(`event:slug=${eventSlug}:*`);
+      logger.info("Event cache invalidated", {
+        module: "event",
+        action: "service:eventTicketService:invalidateEventCache",
+        eventSlug,
+      });
+    } catch (err) {
+      logger.error("Error invalidating event cache", {
+        module: "event",
+        action: "service:eventTicketService:invalidateEventCache",
+        error: err,
+      });
+      // Don't throw the error, just log it to prevent transaction failure
     }
   }
 }

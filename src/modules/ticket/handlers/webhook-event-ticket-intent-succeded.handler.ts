@@ -76,16 +76,10 @@ export async function handleEventTicketIntentSucceeded(c: WebhookContext) {
 
         // If the ticket quantity hasn't been reduced yet, update it
         if (ticketDetails.currentQuantity >= ticket.quantity) {
-          await EventTicketService.updateById(
-            ticket.ticketId,
-            {
-              currentQuantity: ticketDetails.currentQuantity - ticket.quantity,
-              updatedAt: new Date(),
-            },
-            {
-              eventSlug: metaData.eventSlug,
-            },
-          );
+          await EventTicketService.updateById(ticket.ticketId, {
+            currentQuantity: ticketDetails.currentQuantity - ticket.quantity,
+            updatedAt: new Date(),
+          });
 
           logger.info("Updated ticket quantity", {
             module: "ticket",
@@ -194,18 +188,24 @@ export async function handleEventTicketIntentSucceeded(c: WebhookContext) {
         const ticketDetails = await EventTicketService.getById(ticket.ticketId);
         if (!ticketDetails) return;
 
-        await EventTicketService.updateById(
-          ticket.ticketId,
-          {
-            currentQuantity: ticketDetails.currentQuantity - ticket.quantity,
-            updatedAt: new Date(),
-          },
-          {
-            eventSlug: metaData.eventSlug,
-          },
-        );
+        await EventTicketService.updateById(ticket.ticketId, {
+          currentQuantity: ticketDetails.currentQuantity - ticket.quantity,
+          updatedAt: new Date(),
+        });
       }),
     );
+
+    // Invalidate event cache once after all tickets are updated
+    try {
+      await EventTicketService.invalidateEventCache(metaData.eventSlug);
+    } catch (err) {
+      logger.warn("Failed to invalidate event cache, but tickets were updated successfully", {
+        module: "ticket",
+        action: "webhook:handleEventTicketIntentSucceeded",
+        eventSlug: metaData.eventSlug,
+        error: err,
+      });
+    }
 
     // add sale ref in stripe
     await stripeService.updateConnectedAccountPaymentIntent(stripeIntentId, {
