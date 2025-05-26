@@ -734,6 +734,7 @@ export namespace EventService {
 
       const whereClause = and(
         eq(eventsTable.organizerId, organizerId),
+        options.searchQuery ? like(eventsTable.eventName, `%${options.searchQuery}%`) : undefined,
         isNull(eventsTable.deletedAt),
       );
 

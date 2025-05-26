@@ -4,8 +4,8 @@ import {
   type NewEventTicketTransaction,
 } from "../schema/event/event_tickets_transactions.db";
 import { db } from "../connection";
-import { eq, sql } from "drizzle-orm";
-import { eventCategoryTable, eventsTable, eventTicketsTable } from "../schema";
+import { count, eq, sql } from "drizzle-orm";
+import { eventsTable, eventTicketsTable } from "../schema";
 import { eventTicketCartItemsTable } from "../schema/event/event_ticket_cart.db";
 
 type Ticket = {
@@ -34,7 +34,6 @@ type TransactionWithTickets = {
     venueName: string | null;
     flyer: string | null;
     createdAt: Date | null;
-    category: string | null;
   } | null;
   tickets: Ticket[];
 };
@@ -134,7 +133,6 @@ export namespace EventTicketTransactionService {
             venueName: eventsTable.venueName,
             flyer: eventsTable.eventFlyer,
             createdAt: eventsTable.createdAt,
-            category: eventCategoryTable.title,
           },
           tickets: {
             id: eventTicketsTable.id,
@@ -147,7 +145,6 @@ export namespace EventTicketTransactionService {
         .from(eventTicketTransactionTable)
         .where(eq(eventTicketTransactionTable.customerId, customerId))
         .leftJoin(eventsTable, eq(eventsTable.id, eventTicketTransactionTable.eventId))
-        .leftJoin(eventCategoryTable, eq(eventsTable.categoryId, eventCategoryTable.id))
         .leftJoin(
           eventTicketCartItemsTable,
           eq(eventTicketCartItemsTable.cartId, eventTicketTransactionTable.cartId),
@@ -176,6 +173,104 @@ export namespace EventTicketTransactionService {
       );
 
       return groupedTransactions;
+    } catch (err) {
+      logger.error("Error getting event ticket transaction", {
+        module: "ticket",
+        action: "service:eventTicketTransaction:getByCustomerId",
+        error: err,
+      });
+
+      throw err;
+    }
+  }
+
+  export async function getByOrganizerId(
+    organizerId: string,
+    options: {
+      page: number;
+      limit: number;
+    },
+  ) {
+    try {
+      const offset = (options.page - 1) * options.limit;
+
+      const whereClause = eq(eventTicketTransactionTable.organizerId, organizerId);
+
+      const [{ count: totalItems }] = await db
+        .select({ count: count() })
+        .from(eventTicketTransactionTable)
+        .where(whereClause);
+
+      // Get transactions with all related data in a single query
+      const transactions = await db
+        .select({
+          id: eventTicketTransactionTable.id,
+          saleReference: eventTicketTransactionTable.saleReference,
+          transactionAmount: eventTicketTransactionTable.transactionAmount,
+          currency: eventTicketTransactionTable.currency,
+          status: eventTicketTransactionTable.status,
+          receiptUrl: eventTicketTransactionTable.receiptUrl,
+          cartId: eventTicketTransactionTable.cartId,
+          createdAt: eventTicketTransactionTable.createdAt,
+          event: {
+            name: eventsTable.eventName,
+            slug: eventsTable.eventSlug,
+            type: eventsTable.eventType,
+            timezone: eventsTable.timezone,
+            startDate: eventsTable.startDate,
+            endDate: eventsTable.endDate,
+            venueName: eventsTable.venueName,
+            flyer: eventsTable.eventFlyer,
+            createdAt: eventsTable.createdAt,
+          },
+          tickets: {
+            id: eventTicketsTable.id,
+            name: eventTicketsTable.name,
+            description: eventTicketsTable.description,
+            price: eventTicketsTable.price,
+            quantity: eventTicketCartItemsTable.quantity,
+          },
+        })
+        .from(eventTicketTransactionTable)
+        .where(whereClause)
+        .leftJoin(eventsTable, eq(eventsTable.id, eventTicketTransactionTable.eventId))
+        .leftJoin(
+          eventTicketCartItemsTable,
+          eq(eventTicketCartItemsTable.cartId, eventTicketTransactionTable.cartId),
+        )
+        .leftJoin(eventTicketsTable, eq(eventTicketsTable.id, eventTicketCartItemsTable.ticketId))
+        .offset(offset)
+        .limit(options.limit)
+        .orderBy(sql`${eventTicketTransactionTable.createdAt} desc`);
+
+      // Group tickets by transaction using array
+      const groupedTransactions = transactions.reduce(
+        (acc: TransactionWithTickets[], transaction) => {
+          const existingTransaction = acc.find((t) => t.id === transaction.id);
+
+          if (existingTransaction) {
+            if (transaction.tickets.id) {
+              existingTransaction.tickets.push(transaction.tickets);
+            }
+          } else {
+            acc.push({
+              ...transaction,
+              tickets: transaction.tickets.id ? [transaction.tickets] : [],
+            });
+          }
+          return acc;
+        },
+        [],
+      );
+
+      return {
+        transactions: groupedTransactions,
+        pagination: {
+          page: options.page,
+          limit: options.limit,
+          totalPages: Math.ceil(totalItems / options.limit),
+        },
+      };
     } catch (err) {
       logger.error("Error getting event ticket transaction", {
         module: "ticket",
