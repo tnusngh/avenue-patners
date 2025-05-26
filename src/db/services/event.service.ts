@@ -335,6 +335,7 @@ export namespace EventService {
       page: number;
       limit: number;
       searchQuery?: string;
+      organizerId?: string;
     } = {
       page: 1,
       limit: 10,
@@ -382,6 +383,7 @@ export namespace EventService {
         options.publicOnly ? eq(eventsTable.isPublic, true) : undefined,
         options.activeOnly ? eq(eventsTable.isActive, true) : undefined,
         options.searchQuery ? like(eventsTable.eventName, `%${options.searchQuery}%`) : undefined,
+        options.organizerId ? eq(eventsTable.organizerId, options.organizerId) : undefined,
         isNull(eventsTable.deletedAt),
       );
 
@@ -723,29 +725,56 @@ export namespace EventService {
     }
   }
 
-  export async function getByOrganizerId(organizerId: string) {
+  export async function getByOrganizerId(
+    organizerId: string,
+    options: { serialize?: boolean; page: number; limit: number; searchQuery?: string },
+  ) {
     try {
-      return await db
+      const offset = (options.page - 1) * options.limit;
+
+      const whereClause = and(
+        eq(eventsTable.organizerId, organizerId),
+        isNull(eventsTable.deletedAt),
+      );
+
+      const [{ count: totalItems }] = await db
+        .select({ count: count() })
+        .from(eventsTable)
+        .where(whereClause);
+
+      const events = await db
         .select({
-          name: eventsTable.eventName,
-          slug: eventsTable.eventSlug,
-          type: eventsTable.eventType,
-          timezone: eventsTable.timezone,
-          startDate: eventsTable.startDate,
-          endDate: eventsTable.endDate,
-          venueName: eventsTable.venueName,
-          flyer: eventsTable.eventFlyer,
-          createdAt: eventsTable.createdAt,
-          // TODO: CATEGORY IN THE FUTURE
+          ...(options?.serialize
+            ? {
+                name: eventsTable.eventName,
+                slug: eventsTable.eventSlug,
+                type: eventsTable.eventType,
+                timezone: eventsTable.timezone,
+                startDate: eventsTable.startDate,
+                endDate: eventsTable.endDate,
+                venueName: eventsTable.venueName,
+                flyer: eventsTable.eventFlyer,
+                createdAt: eventsTable.createdAt,
+                isLive: eventsTable.isLive,
+                isActive: eventsTable.isActive,
+                isPublic: eventsTable.isPublic,
+              }
+            : undefined),
         })
         .from(eventsTable)
-        .where(
-          and(
-            eq(eventsTable.organizerId, organizerId),
-            eq(eventsTable.isPublic, true),
-            isNull(eventsTable.deletedAt),
-          ),
-        );
+        .where(whereClause)
+        .orderBy(desc(eventsTable.createdAt))
+        .offset(offset)
+        .limit(options.limit);
+
+      return {
+        events: events || [],
+        pagination: {
+          page: options.page,
+          limit: options.limit,
+          totalPages: Math.ceil(totalItems / options.limit),
+        },
+      };
     } catch (err) {
       logger.error("Error getting events by organizer id:", {
         module: "event",

@@ -13,6 +13,7 @@ export namespace OrganizerService {
    */
   export function loginSerialize(_organizer: Organizer) {
     return {
+      id: _organizer.id,
       name: _organizer.organizerName,
       bio: _organizer.organizerBio,
       website: _organizer.organizerWebsite,

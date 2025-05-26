@@ -19,9 +19,19 @@ import { redis } from "@/db/connection";
  */
 export const getOrganizerBySlugHandler = factory.createHandlers(
   zValidator("param", z.object({ slug: z.string() })),
+  zValidator(
+    "query",
+    z.object({
+      page: z.number().optional(),
+      limit: z.number().optional(),
+      searchQuery: z.string().optional(),
+    }),
+  ),
   async (c) => {
     try {
       const slug = c.req.valid("param").slug;
+      const { page = 1, limit = 10, searchQuery } = c.req.valid("query");
+
       if (!slug) {
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           message: "Slug is required",
@@ -50,7 +60,16 @@ export const getOrganizerBySlugHandler = factory.createHandlers(
         message: "Organizer fetched successfully",
         payload: {
           ...OrganizerService.infoSerialize(organizer),
-          events: await EventService.getByOrganizerId(organizer.id),
+          events: await EventService.getAll({
+            activeOnly: true,
+            publicOnly: true,
+            organizerId: organizer.id,
+            limit,
+            page,
+            searchQuery,
+            serialize: true,
+            liveOnly: false,
+          }),
         },
       };
 
