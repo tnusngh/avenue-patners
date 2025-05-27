@@ -11,8 +11,8 @@ import { eventTicketCartItemsTable } from "../schema/event/event_ticket_cart.db"
 type Ticket = {
   id: string | null;
   name: string | null;
-  description: string | null;
-  price: number | null;
+  description?: string | null;
+  price?: number | null;
   quantity: number | null;
 };
 
@@ -22,18 +22,18 @@ type TransactionWithTickets = {
   transactionAmount: number;
   currency: string;
   status: string;
-  receiptUrl: string | null;
-  cartId: string;
-  event: {
-    name: string | null;
-    slug: string | null;
-    type: string | null;
-    timezone: string | null;
-    startDate: Date | null;
-    endDate: Date | null;
-    venueName: string | null;
-    flyer: string | null;
-    createdAt: Date | null;
+  receiptUrl?: string | null;
+  cartId?: string;
+  event?: {
+    name?: string | null;
+    slug?: string | null;
+    type?: string | null;
+    timezone?: string | null;
+    startDate?: Date | null;
+    endDate?: Date | null;
+    venueName?: string | null;
+    flyer?: string | null;
+    createdAt?: Date | null;
   } | null;
   tickets: Ticket[];
 };
@@ -152,25 +152,33 @@ export namespace EventTicketTransactionService {
         .leftJoin(eventTicketsTable, eq(eventTicketsTable.id, eventTicketCartItemsTable.ticketId))
         .orderBy(sql`${eventTicketTransactionTable.createdAt} desc`);
 
-      // Group tickets by transaction using array
-      const groupedTransactions = transactions.reduce(
-        (acc: TransactionWithTickets[], transaction) => {
-          const existingTransaction = acc.find((t) => t.id === transaction.id);
+      // Group tickets by transaction using Map for efficient lookups
+      const transactionMap = new Map<string, TransactionWithTickets>();
 
-          if (existingTransaction) {
-            if (transaction.tickets.id) {
-              existingTransaction.tickets.push(transaction.tickets);
-            }
-          } else {
-            acc.push({
-              ...transaction,
-              tickets: transaction.tickets.id ? [transaction.tickets] : [],
-            });
+      for (const transaction of transactions) {
+        const existingTransaction = transactionMap.get(transaction.id);
+
+        if (existingTransaction) {
+          if (transaction.tickets.id) {
+            existingTransaction.tickets.push(transaction.tickets);
           }
-          return acc;
-        },
-        [],
-      );
+        } else {
+          const newTransaction: TransactionWithTickets = {
+            id: transaction.id,
+            saleReference: transaction.saleReference,
+            transactionAmount: transaction.transactionAmount,
+            currency: transaction.currency,
+            status: transaction.status,
+            receiptUrl: null,
+            cartId: transaction.cartId,
+            event: transaction.event ?? null,
+            tickets: transaction.tickets.id ? [transaction.tickets] : [],
+          };
+          transactionMap.set(transaction.id, newTransaction);
+        }
+      }
+
+      const groupedTransactions = Array.from(transactionMap.values());
 
       return groupedTransactions;
     } catch (err) {
@@ -216,18 +224,11 @@ export namespace EventTicketTransactionService {
             name: eventsTable.eventName,
             slug: eventsTable.eventSlug,
             type: eventsTable.eventType,
-            timezone: eventsTable.timezone,
-            startDate: eventsTable.startDate,
-            endDate: eventsTable.endDate,
-            venueName: eventsTable.venueName,
             flyer: eventsTable.eventFlyer,
-            createdAt: eventsTable.createdAt,
           },
           tickets: {
             id: eventTicketsTable.id,
             name: eventTicketsTable.name,
-            description: eventTicketsTable.description,
-            price: eventTicketsTable.price,
             quantity: eventTicketCartItemsTable.quantity,
           },
         })
@@ -243,25 +244,33 @@ export namespace EventTicketTransactionService {
         .limit(options.limit)
         .orderBy(sql`${eventTicketTransactionTable.createdAt} desc`);
 
-      // Group tickets by transaction using array
-      const groupedTransactions = transactions.reduce(
-        (acc: TransactionWithTickets[], transaction) => {
-          const existingTransaction = acc.find((t) => t.id === transaction.id);
+      // Group tickets by transaction using Map for efficient lookups
+      const transactionMap = new Map<string, TransactionWithTickets>();
 
-          if (existingTransaction) {
-            if (transaction.tickets.id) {
-              existingTransaction.tickets.push(transaction.tickets);
-            }
-          } else {
-            acc.push({
-              ...transaction,
-              tickets: transaction.tickets.id ? [transaction.tickets] : [],
-            });
+      for (const transaction of transactions) {
+        const existingTransaction = transactionMap.get(transaction.id);
+
+        if (existingTransaction) {
+          if (transaction.tickets.id) {
+            existingTransaction.tickets.push(transaction.tickets);
           }
-          return acc;
-        },
-        [],
-      );
+        } else {
+          const newTransaction: TransactionWithTickets = {
+            id: transaction.id,
+            saleReference: transaction.saleReference,
+            transactionAmount: transaction.transactionAmount,
+            currency: transaction.currency,
+            status: transaction.status,
+            receiptUrl: null,
+            cartId: transaction.cartId,
+            event: transaction.event ?? null,
+            tickets: transaction.tickets.id ? [transaction.tickets] : [],
+          };
+          transactionMap.set(transaction.id, newTransaction);
+        }
+      }
+
+      const groupedTransactions = Array.from(transactionMap.values());
 
       return {
         transactions: groupedTransactions,
@@ -276,6 +285,94 @@ export namespace EventTicketTransactionService {
         module: "ticket",
         action: "service:eventTicketTransaction:getByCustomerId",
         error: err,
+      });
+
+      throw err;
+    }
+  }
+
+  export async function getByEventId(
+    eventId: string,
+    options: {
+      page: number;
+      limit: number;
+    },
+  ) {
+    try {
+      const offset = (options.page - 1) * options.limit;
+
+      const whereClause = eq(eventTicketTransactionTable.eventId, eventId);
+
+      const [{ count: totalItems }] = await db
+        .select({ count: count() })
+        .from(eventTicketTransactionTable)
+        .where(whereClause);
+
+      // Get transactions with all related data in a single query
+      const transactions = await db
+        .select({
+          id: eventTicketTransactionTable.id,
+          saleReference: eventTicketTransactionTable.saleReference,
+          transactionAmount: eventTicketTransactionTable.transactionAmount,
+          currency: eventTicketTransactionTable.currency,
+          status: eventTicketTransactionTable.status,
+          createdAt: eventTicketTransactionTable.createdAt,
+          tickets: {
+            id: eventTicketsTable.id,
+            name: eventTicketsTable.name,
+            quantity: eventTicketCartItemsTable.quantity,
+          },
+        })
+        .from(eventTicketTransactionTable)
+        .where(whereClause)
+        .leftJoin(
+          eventTicketCartItemsTable,
+          eq(eventTicketCartItemsTable.cartId, eventTicketTransactionTable.cartId),
+        )
+        .leftJoin(eventTicketsTable, eq(eventTicketsTable.id, eventTicketCartItemsTable.ticketId))
+        .offset(offset)
+        .limit(options.limit)
+        .orderBy(sql`${eventTicketTransactionTable.createdAt} desc`);
+
+      // Group tickets by transaction using Map for efficient lookups
+      const transactionMap = new Map<string, TransactionWithTickets>();
+
+      for (const transaction of transactions) {
+        const existingTransaction = transactionMap.get(transaction.id);
+
+        if (existingTransaction) {
+          if (transaction.tickets.id) {
+            existingTransaction.tickets.push(transaction.tickets);
+          }
+        } else {
+          const newTransaction: TransactionWithTickets = {
+            id: transaction.id,
+            saleReference: transaction.saleReference,
+            transactionAmount: transaction.transactionAmount,
+            currency: transaction.currency,
+            status: transaction.status,
+            tickets: transaction.tickets.id ? [transaction.tickets] : [],
+          };
+          transactionMap.set(transaction.id, newTransaction);
+        }
+      }
+
+      const groupedTransactions = Array.from(transactionMap.values());
+
+      return {
+        transactions: groupedTransactions,
+        pagination: {
+          page: options.page,
+          limit: options.limit,
+          totalPages: Math.ceil(totalItems / options.limit),
+        },
+      };
+    } catch (err) {
+      logger.error("Error getting event ticket transaction by eventId", {
+        module: "ticket",
+        action: "service:eventTicketTransaction:getByEventId",
+        error: err,
+        eventId,
       });
 
       throw err;

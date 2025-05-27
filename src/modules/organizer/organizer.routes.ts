@@ -3,6 +3,7 @@ import { postOrganizerOnboardingHandler, getOrganizerBySlugHandler } from "./han
 import { getAllOrganizerEventsHandler } from "@/modules/organizer/handlers/get-all-organizer-events.handler";
 import { getOrganizerSalesHandler } from "@/modules/organizer/handlers/get-organizer-sales.handler";
 import { getOrganizerEventHandler } from "@/modules/organizer/handlers/get-organizer-event.handler";
+import { getOrganizerEventSalesHandler } from "@/modules/organizer/handlers/get-organizer-event-sales.handler";
 
 const organizerRouter = new Hono();
 
@@ -10,6 +11,7 @@ organizerRouter.post("/onboard", ...postOrganizerOnboardingHandler);
 organizerRouter.get("/:slug", ...getOrganizerBySlugHandler);
 organizerRouter.get("/:organizerId/events", ...getAllOrganizerEventsHandler);
 organizerRouter.get("/:organizerId/events/:eventId", ...getOrganizerEventHandler);
+organizerRouter.get("/:organizerId/events/:eventId/sales", ...getOrganizerEventSalesHandler);
 organizerRouter.get("/:organizerId/sales", ...getOrganizerSalesHandler);
 
 export default organizerRouter;
