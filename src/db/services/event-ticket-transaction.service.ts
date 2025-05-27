@@ -5,7 +5,7 @@ import {
 } from "../schema/event/event_tickets_transactions.db";
 import { db } from "../connection";
 import { count, eq, sql } from "drizzle-orm";
-import { eventsTable, eventTicketsTable } from "../schema";
+import { eventsTable, eventTicketsTable, userTable } from "../schema";
 import { eventTicketCartItemsTable } from "../schema/event/event_ticket_cart.db";
 
 type Ticket = {
@@ -24,6 +24,7 @@ type TransactionWithTickets = {
   status: string;
   receiptUrl?: string | null;
   cartId?: string;
+  customer?: string;
   event?: {
     name?: string | null;
     slug?: string | null;
@@ -220,6 +221,10 @@ export namespace EventTicketTransactionService {
           receiptUrl: eventTicketTransactionTable.receiptUrl,
           cartId: eventTicketTransactionTable.cartId,
           createdAt: eventTicketTransactionTable.createdAt,
+          customer: {
+            firstName: userTable.firstName,
+            lastName: userTable.lastName,
+          },
           event: {
             name: eventsTable.eventName,
             slug: eventsTable.eventSlug,
@@ -234,6 +239,7 @@ export namespace EventTicketTransactionService {
         })
         .from(eventTicketTransactionTable)
         .where(whereClause)
+        .leftJoin(userTable, eq(userTable.id, eventTicketTransactionTable.customerId))
         .leftJoin(eventsTable, eq(eventsTable.id, eventTicketTransactionTable.eventId))
         .leftJoin(
           eventTicketCartItemsTable,
@@ -265,6 +271,7 @@ export namespace EventTicketTransactionService {
             cartId: transaction.cartId,
             event: transaction.event ?? null,
             tickets: transaction.tickets.id ? [transaction.tickets] : [],
+            customer: transaction?.customer?.firstName + " " + transaction?.customer?.lastName,
           };
           transactionMap.set(transaction.id, newTransaction);
         }
@@ -322,9 +329,14 @@ export namespace EventTicketTransactionService {
             name: eventTicketsTable.name,
             quantity: eventTicketCartItemsTable.quantity,
           },
+          customer: {
+            firstName: userTable.firstName,
+            lastName: userTable.lastName,
+          },
         })
         .from(eventTicketTransactionTable)
         .where(whereClause)
+        .leftJoin(userTable, eq(userTable.id, eventTicketTransactionTable.customerId))
         .leftJoin(
           eventTicketCartItemsTable,
           eq(eventTicketCartItemsTable.cartId, eventTicketTransactionTable.cartId),
@@ -352,6 +364,7 @@ export namespace EventTicketTransactionService {
             currency: transaction.currency,
             status: transaction.status,
             tickets: transaction.tickets.id ? [transaction.tickets] : [],
+            customer: transaction?.customer?.firstName + " " + transaction?.customer?.lastName,
           };
           transactionMap.set(transaction.id, newTransaction);
         }
