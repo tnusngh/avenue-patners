@@ -7,6 +7,7 @@ import { createMiddleware } from "hono/factory";
 import type { User } from "../db/schema";
 import type { Session } from "../db/schema/user/sessions.db";
 import { OrganizerService } from "../db/services/organizer.service";
+import { UserRole } from "@/db/schema/user/users.db";
 
 interface Env {
   Variables: {
@@ -22,6 +23,10 @@ interface Env {
 export const enforceOrganizerMiddleware = createMiddleware<Env>(async (c: Context, next: Next) => {
   try {
     const user = c.var.user;
+
+    if (user.role === UserRole.SUPER_ADMIN) {
+      return await next();
+    }
 
     const organizers = await OrganizerService.getByUserId(user.id);
 
