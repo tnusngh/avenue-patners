@@ -1,5 +1,5 @@
 import factory from "@/lib/factory";
-import { customZValidator, enforceAuthMiddleware, getUserMiddleware } from "@/middlewares";
+import { customZValidator, getUserMiddleware } from "@/middlewares";
 import { HTTPException } from "hono/http-exception";
 import logger from "@/lib/logger";
 import StatusCodes from "@/config/status-codes";
@@ -9,7 +9,6 @@ import { compare } from "bcrypt";
 
 export const postEventTicketVerifyPasswordHandler = factory.createHandlers(
   getUserMiddleware,
-  enforceAuthMiddleware,
   customZValidator("json", postEventTicketVerifyPasswordSchema),
   async (c) => {
     try {
