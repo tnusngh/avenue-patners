@@ -14,6 +14,11 @@ export const postEventTicketIntentSchema = z.object({
   phoneNumber: z.string().optional(),
 });
 
+export const postEventTicketIntentPaymentBreakdownSchema = z.object({
+  eventSlug: z.string(),
+  tickets: z.array(ticketItemSchema).min(1),
+});
+
 export const postEventTicketVerifyPasswordSchema = z.object({
   ticketId: z
     .string({ required_error: "Please provide a ticket ID" })
