@@ -11,7 +11,7 @@ import logger from "@/lib/logger";
 import StatusCodes from "@/config/status-codes";
 import { EventService } from "@/db/services/event.service";
 
-export const getOrganizerEventsHandler = factory.createHandlers(
+export const getAllOrganizerEventsHandler = factory.createHandlers(
   getUserMiddleware,
   enforceAuthMiddleware,
   enforceOrganizerMiddleware,
@@ -24,8 +24,14 @@ export const getOrganizerEventsHandler = factory.createHandlers(
   customZValidator(
     "query",
     z.object({
-      page: z.number().optional(),
-      limit: z.number().optional(),
+      page: z
+        .string()
+        .transform((val) => parseInt(val))
+        .optional(),
+      limit: z
+        .string()
+        .transform((val) => parseInt(val))
+        .optional(),
       searchQuery: z.string().optional(),
     }),
   ),
@@ -34,7 +40,7 @@ export const getOrganizerEventsHandler = factory.createHandlers(
       const { organizerId } = c.req.valid("param");
       const { page = 1, limit = 10, searchQuery } = c.req.valid("query");
 
-      const result = await EventService.getByOrganizerId(organizerId, {
+      const result = await EventService.getAllByOrganizerId(organizerId, {
         serialize: true,
         searchQuery,
         limit,
@@ -55,7 +61,7 @@ export const getOrganizerEventsHandler = factory.createHandlers(
 
       logger.error("Error fetching organizer events:", {
         module: "organizer",
-        action: "handler:getOrganizerEventsHandler",
+        action: "handler:getAllOrganizerEventsHandler",
         error: err,
       });
 

@@ -24,8 +24,14 @@ export const getOrganizerSalesHandler = factory.createHandlers(
   customZValidator(
     "query",
     z.object({
-      page: z.number().optional(),
-      limit: z.number().optional(),
+      page: z
+        .string()
+        .transform((val) => parseInt(val))
+        .optional(),
+      limit: z
+        .string()
+        .transform((val) => parseInt(val))
+        .optional(),
     }),
   ),
   async (c) => {

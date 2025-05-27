@@ -412,15 +412,12 @@ export namespace EventService {
         .offset(offset)
         .limit(options.limit);
 
-      // compute total pages
-      const totalPages = Math.ceil(totalItems / options.limit);
-
       const result = {
         events,
         pagination: {
-          currentPage: options.page,
-          itemsPerPage: options.limit,
-          totalPages: totalPages,
+          page: options.page,
+          limit: options.limit,
+          totalPages: Math.ceil(totalItems / options.limit),
         },
       };
 
@@ -725,7 +722,13 @@ export namespace EventService {
     }
   }
 
-  export async function getByOrganizerId(
+  /**
+   * This is used in organizer side to get all events by organizer id.
+   * We'll send extra sensitive data in this
+   * @param organizerId - The id of the organizer
+   * @param options - The options for the query
+   */
+  export async function getAllByOrganizerId(
     organizerId: string,
     options: { serialize?: boolean; page: number; limit: number; searchQuery?: string },
   ) {
@@ -747,6 +750,7 @@ export namespace EventService {
         .select({
           ...(options?.serialize
             ? {
+                id: eventsTable.id,
                 name: eventsTable.eventName,
                 slug: eventsTable.eventSlug,
                 type: eventsTable.eventType,
@@ -783,6 +787,44 @@ export namespace EventService {
         error: err,
         organizerId,
       });
+      throw err;
+    }
+  }
+
+  /**
+   * Get an event by its ID
+   *
+   * This is used in the organizer side to get event details. This will contain
+   * extra sensitive data in the future.
+   *
+   * @param id - The ID of the event
+   */
+  export async function getById(id: string) {
+    try {
+      const [event] = await db
+        .select({
+          id: eventsTable.id,
+          name: eventsTable.eventName,
+          venue: eventsTable.venueName,
+          venueAddress: eventsTable.venueAddress,
+          slug: eventsTable.eventSlug,
+          description: eventsTable.eventDescription,
+          openTime: eventsTable.openTime,
+          startDate: eventsTable.startDate,
+          isActive: eventsTable.isActive,
+        })
+        .from(eventsTable)
+        .where(and(eq(eventsTable.id, id), isNull(eventsTable.deletedAt)));
+
+      return event;
+    } catch (err) {
+      logger.error("Error getting event by id:", {
+        module: "event",
+        action: "service:getById",
+        error: err,
+        eventId: id,
+      });
+
       throw err;
     }
   }
