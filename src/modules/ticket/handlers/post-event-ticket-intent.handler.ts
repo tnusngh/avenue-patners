@@ -25,6 +25,8 @@ export const postEventTicketIntentHandler = factory.createHandlers(
         withOrganizer: true,
       });
 
+      console.log(event);
+
       // Check if event is available
       if (!event) {
         throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {

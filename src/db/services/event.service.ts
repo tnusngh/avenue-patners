@@ -384,8 +384,8 @@ export namespace EventService {
       serialize?: boolean;
     } = {
       withOrganizer: false,
-      withLineUps: true,
-      withTickets: true,
+      withLineUps: false,
+      withTickets: false,
       serialize: false,
     },
   ) {
@@ -412,24 +412,25 @@ export namespace EventService {
       const whereClause = and(eq(eventsTable.slug, slug), isNull(eventsTable.deletedAt));
 
       const event = await db.query.eventsTable.findFirst({
-        columns: {
-          id: true,
-          serialNumber: true,
-          organizerId: !options.serialize, // set to false if we want to serialize
-          name: true,
-          slug: true,
-          type: true,
-          timezone: true,
-          startDate: true,
-          endDate: true,
-          openTime: true,
-          venueName: true,
-          venueAddress: true,
-          description: true,
-          flyer: true,
-          refundPolicy: true,
-          isLive: true,
-        },
+        columns: options.serialize
+          ? {
+              id: true,
+              serialNumber: true,
+              name: true,
+              slug: true,
+              type: true,
+              timezone: true,
+              startDate: true,
+              endDate: true,
+              openTime: true,
+              venueName: true,
+              venueAddress: true,
+              description: true,
+              flyer: true,
+              refundPolicy: true,
+              isLive: true,
+            }
+          : undefined,
         with: {
           category: {
             columns: {
@@ -438,42 +439,51 @@ export namespace EventService {
           },
           organizer: options?.withOrganizer
             ? {
-                columns: {
-                  name: true,
-                  email: true,
-                  phone: true,
-                  profileImage: true,
-                  slug: true,
-                },
+                columns: options.serialize
+                  ? {
+                      name: true,
+                      email: true,
+                      phone: true,
+                      profileImage: true,
+                      slug: true,
+                    }
+                  : undefined,
               }
             : undefined,
           attachments: {
-            columns: {
-              url: true,
-              type: true,
-            },
+            columns: options?.serialize
+              ? {
+                  url: true,
+                  type: true,
+                }
+              : undefined,
             where: isNull(eventAttachmentsTable.deletedAt),
           },
           lineUps: options?.withLineUps
             ? {
-                columns: {
-                  artistName: true,
-                  artistSocial: true,
-                  artistFlyer: true,
-                  performanceOrder: true,
-                },
+                columns: options?.serialize
+                  ? {
+                      artistName: true,
+                      artistSocial: true,
+                      artistFlyer: true,
+                      performanceOrder: true,
+                    }
+                  : undefined,
                 where: isNull(eventsLineUpTable.deletedAt),
               }
             : undefined,
           tickets: options?.withTickets
             ? {
-                columns: {
-                  name: true,
-                  description: true,
-                  price: true,
-                  quantity: true,
-                  currentQuantity: true,
-                },
+                columns: options?.serialize
+                  ? {
+                      id: true,
+                      name: true,
+                      description: true,
+                      price: true,
+                      quantity: true,
+                      currentQuantity: true,
+                    }
+                  : undefined,
                 where: isNull(eventTicketsTable.deletedAt),
               }
             : undefined,
