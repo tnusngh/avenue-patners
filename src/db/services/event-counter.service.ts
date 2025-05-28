@@ -8,7 +8,7 @@ export namespace EventCounterService {
   export async function generateSaleReference(eventId: string) {
     try {
       const [event] = await db
-        .select({ name: eventsTable.eventName })
+        .select({ name: eventsTable.name })
         .from(eventsTable)
         .where(eq(eventsTable.id, eventId));
 
@@ -18,7 +18,7 @@ export namespace EventCounterService {
 
       const initials = event.name
         .split(/\s+/)
-        .map((word) => word.charAt(0).toUpperCase())
+        .map((word: string) => word.charAt(0).toUpperCase())
         .join("")
         .substring(0, 3);
 
