@@ -14,40 +14,30 @@ export namespace OrganizerService {
   export function loginSerialize(_organizer: Organizer) {
     return {
       id: _organizer.id,
-      name: _organizer.organizerName,
-      bio: _organizer.organizerBio,
-      website: _organizer.organizerWebsite,
-      email: _organizer.organizerEmail,
-      phone: _organizer.organizerPhone,
-      slug: _organizer.organizerSlug,
-      profileImage: _organizer.organizerProfileImage,
-      coverImage: _organizer.organizerCoverImage,
+      name: _organizer.name,
+      bio: _organizer.bio,
+      website: _organizer.website,
+      email: _organizer.email,
+      phone: _organizer.phone,
+      slug: _organizer.slug,
+      profileImage: _organizer.profileImage,
+      coverImage: _organizer.coverImage,
       isStripeOnboarded: _organizer.isStripeOnboarded,
       stripeAccountId: _organizer.stripeAccountId,
       joinedAt: _organizer.createdAt,
     };
   }
 
-  export function eventInfoSerialize(_organizer: Organizer) {
-    return {
-      name: _organizer.organizerName,
-      profileImage: _organizer.organizerProfileImage,
-      email: _organizer.organizerEmail,
-      phone: _organizer.organizerPhone,
-      slug: _organizer.organizerSlug,
-    };
-  }
-
   export function infoSerialize(_organizer: Organizer) {
     return {
-      name: _organizer.organizerName,
-      bio: _organizer.organizerBio,
-      website: _organizer.organizerWebsite,
-      email: _organizer.organizerEmail,
-      phone: _organizer.organizerPhone,
-      slug: _organizer.organizerSlug,
-      profileImage: _organizer.organizerProfileImage,
-      coverImage: _organizer.organizerCoverImage,
+      name: _organizer.name,
+      bio: _organizer.bio,
+      website: _organizer.website,
+      email: _organizer.email,
+      phone: _organizer.phone,
+      slug: _organizer.slug,
+      profileImage: _organizer.profileImage,
+      coverImage: _organizer.coverImage,
       isStripeOnboarded: _organizer.isStripeOnboarded,
       joinedAt: _organizer.createdAt,
     };
@@ -86,7 +76,7 @@ export namespace OrganizerService {
    */
   export async function getBySlug(slug: string) {
     const organizer = await db.query.organizersTable.findFirst({
-      where: eq(organizersTable.organizerSlug, slug),
+      where: eq(organizersTable.slug, slug),
     });
     return organizer;
   }
@@ -131,19 +121,16 @@ export namespace OrganizerService {
         .select()
         .from(organizersTable)
         .where(
-          or(
-            eq(organizersTable.organizerName, organizerName),
-            eq(organizersTable.organizerEmail, organizerEmail),
-          ),
+          or(eq(organizersTable.name, organizerName), eq(organizersTable.email, organizerEmail)),
         )
         .limit(1); // Ensure only one record is fetched
 
       if (organizer.length > 0) {
         const existing = organizer[0];
-        if (existing.organizerName === organizerName) {
+        if (existing.name === organizerName) {
           return { exists: true, violation: "organizerName" };
         }
-        if (existing.organizerEmail === organizerEmail) {
+        if (existing.email === organizerEmail) {
           return { exists: true, violation: "organizerEmail" };
         }
       }
@@ -176,11 +163,11 @@ export namespace OrganizerService {
       const organizer = await db
         .insert(organizersTable)
         .values({
-          organizerName: organizerName,
-          organizerEmail: organizerEmail,
+          name: organizerName,
+          email: organizerEmail,
           stripeAccountId: stripeAccountId,
           userId: userId,
-          organizerSlug: generateSlug(organizerName),
+          slug: generateSlug(organizerName),
         })
         .returning();
       logger.audit(`new organizer created: ${organizer[0].id}`, {
