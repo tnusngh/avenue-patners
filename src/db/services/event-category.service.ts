@@ -13,38 +13,6 @@ const cacheKey = "event-categories";
 
 export namespace EventCategoryService {
   /**
-   * Get event category by title
-   * @param title title of event category
-   * @param options getDeleted - if true, return deleted event category
-   */
-  export async function getByTitle(
-    title: string,
-    options: { getDeleted: boolean } = { getDeleted: false },
-  ) {
-    try {
-      const [eventCategory] = await db
-        .select()
-        .from(eventCategoryTable)
-        .where(
-          and(
-            eq(eventCategoryTable.title, title),
-            options?.getDeleted ? undefined : isNull(eventCategoryTable.deletedAt),
-          ),
-        );
-
-      return eventCategory;
-    } catch (err) {
-      logger.error("Error getting event category", {
-        module: "event",
-        action: "service:getEventCategoryById",
-        error: err,
-      });
-
-      throw err;
-    }
-  }
-
-  /**
    * Create a new event category
    * @param eventCategory category details
    */
@@ -115,17 +83,15 @@ export namespace EventCategoryService {
       });
     }
 
-    const result = await db
-      .select({
-        ...(options?.serialize
-          ? {
-              id: eventCategoryTable.id,
-              title: eventCategoryTable.title,
-            }
-          : undefined),
-      })
-      .from(eventCategoryTable)
-      .where(isNull(eventCategoryTable.deletedAt));
+    const result = await db.query.eventCategoryTable.findMany({
+      columns: options?.serialize
+        ? {
+            id: true,
+            title: true,
+          }
+        : undefined,
+      where: isNull(eventCategoryTable.deletedAt),
+    });
 
     // set categories to cache
     try {
