@@ -70,17 +70,20 @@ export namespace CommonService {
         });
       }
 
-      const countries = await db
-        .select({
-          id: countryTable.id,
-          name: countryTable.name,
-          code: countryTable.code,
-          nationality: countryTable.nationality,
-          currency: countryTable.currency,
-          phoneCode: countryTable.phoneCode,
-        })
-        .from(countryTable)
-        .where(isNull(countryTable.deletedAt));
+      const whereClause = isNull(countryTable.deletedAt);
+
+      const countries = await db.query.countryTable.findMany({
+        columns: {
+          id: true,
+          name: true,
+          code: true,
+          nationality: true,
+          currency: true,
+          phoneCode: true,
+        },
+        where: whereClause,
+      });
+
       await redis.set(cacheKey, JSON.stringify(countries), { EX: 60 * 60 * 24 * 30 }); // Cache for 30 days as this won't change much
       return countries;
     } catch (err) {

@@ -5,7 +5,7 @@ import {
 } from "@/db/schema/event/event_category.db";
 import logger from "@/lib/logger";
 import { db, redis } from "@/db/connection";
-import { and, eq, isNotNull, isNull } from "drizzle-orm";
+import { eq, isNotNull, isNull } from "drizzle-orm";
 import statusCodes from "@/config/status-codes";
 import { DatabaseError } from "pg";
 

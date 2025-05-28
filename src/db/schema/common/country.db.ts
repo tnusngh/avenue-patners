@@ -14,10 +14,7 @@ export const countryTable = commonSchema.table(
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
-  (t) => ({
-    uniqueName: uniqueIndex("unique_name").on(t.name),
-    uniqueCode: uniqueIndex("unique_code").on(t.code),
-  }),
+  (t) => [uniqueIndex("unique_name").on(t.name), uniqueIndex("unique_code").on(t.code)],
 );
 
 export type Country = typeof countryTable.$inferSelect;
