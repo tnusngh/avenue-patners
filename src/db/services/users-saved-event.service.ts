@@ -5,7 +5,6 @@ import {
   userSavedEventsTable,
 } from "../schema/user/users_saved_events.db";
 import { and, eq, isNull } from "drizzle-orm";
-import { eventCategoryTable, eventsTable, organizersTable } from "../schema";
 
 export namespace UserSavedEventsService {
   /**
@@ -49,25 +48,44 @@ export namespace UserSavedEventsService {
    */
   export async function getSavedEventsByUserId(userId: string) {
     try {
-      const savedEvents = await db
-        .select({
-          name: eventsTable.eventName,
-          slug: eventsTable.eventSlug,
-          type: eventsTable.eventType,
-          timezone: eventsTable.timezone,
-          startDate: eventsTable.startDate,
-          endDate: eventsTable.endDate,
-          venueName: eventsTable.venueName,
-          flyer: eventsTable.eventFlyer,
-          createdAt: eventsTable.createdAt,
-          category: eventCategoryTable.title,
-        })
-        .from(userSavedEventsTable)
-        .where(and(eq(userSavedEventsTable.userId, userId), isNull(userSavedEventsTable.deletedAt)))
-        .leftJoin(eventsTable, eq(userSavedEventsTable.eventId, eventsTable.id))
-        .leftJoin(eventCategoryTable, eq(eventsTable.categoryId, eventCategoryTable.id));
+      const whereClause = and(
+        eq(userSavedEventsTable.userId, userId),
+        isNull(userSavedEventsTable.deletedAt),
+      );
 
-      return savedEvents;
+      const events = await db.query.userSavedEventsTable.findMany({
+        columns: {},
+        with: {
+          event: {
+            columns: {
+              name: true,
+              slug: true,
+              type: true,
+              timezone: true,
+              startDate: true,
+              endDate: true,
+              venueName: true,
+              flyer: true,
+              createdAt: true,
+            },
+            with: {
+              category: {
+                columns: {
+                  title: true,
+                },
+              },
+            },
+          },
+        },
+        where: whereClause,
+      });
+
+      return events.map((event) => {
+        return {
+          ...event.event,
+          category: event.event.category.title,
+        };
+      });
     } catch (err) {
       logger.error("Error fetching user saved events", {
         module: "user",

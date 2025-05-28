@@ -14,6 +14,7 @@ export { sessionTable } from "./user/sessions.db";
 export { eventTicketIntentTable } from "./payments/event_ticket_intent.db";
 export { eventTicketTransactionTable } from "./event/event_tickets_transactions.db";
 export { countryTable } from "./common/country.db";
+export { userSavedEventsTable, userSavedEventsRelations } from "./user/users_saved_events.db";
 
 export type { User } from "./user/users.db";
 export type { Organizer } from "./user/organizers.db";
