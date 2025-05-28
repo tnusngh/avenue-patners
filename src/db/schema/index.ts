@@ -12,9 +12,18 @@ export { eventRolePermissionsTable } from "./event/event_role_permissions.db";
 export { eventTicketsTable, eventTicketsRelations } from "./event/event_tickets.db";
 export { sessionTable } from "./user/sessions.db";
 export { eventTicketIntentTable } from "./payments/event_ticket_intent.db";
-export { eventTicketTransactionTable } from "./event/event_tickets_transactions.db";
+export {
+  eventTicketTransactionTable,
+  eventTicketTransactionRelations,
+} from "./event/event_tickets_transactions.db";
 export { countryTable } from "./common/country.db";
 export { userSavedEventsTable, userSavedEventsRelations } from "./user/users_saved_events.db";
+export {
+  eventTicketCartTable,
+  eventTicketCartItemsTable,
+  eventTicketCartItemsRelations,
+  eventTicketCartRelations,
+} from "./event/event_ticket_cart.db";
 
 export type { User } from "./user/users.db";
 export type { Organizer } from "./user/organizers.db";

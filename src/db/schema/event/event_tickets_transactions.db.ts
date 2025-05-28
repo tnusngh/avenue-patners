@@ -6,6 +6,7 @@ import { userTable } from "../user/users.db";
 import { enumToPgEnum } from "../../../lib";
 import { organizersTable } from "../user/organizers.db";
 import { eventTicketCartTable } from "./event_ticket_cart.db";
+import { relations } from "drizzle-orm";
 
 export enum TransactionStatus {
   COMPLETED = "completed",
@@ -62,6 +63,32 @@ export const eventTicketTransactionTable = eventSchema.table(
     index("event_ticket_transaction_status_idx").on(table.status),
     uniqueIndex("event_ticket_transaction_intent_id_idx").on(table.intentId),
   ],
+);
+
+export const eventTicketTransactionRelations = relations(
+  eventTicketTransactionTable,
+  ({ one }) => ({
+    event: one(eventsTable, {
+      fields: [eventTicketTransactionTable.eventId],
+      references: [eventsTable.id],
+    }),
+    cart: one(eventTicketCartTable, {
+      fields: [eventTicketTransactionTable.cartId],
+      references: [eventTicketCartTable.id],
+    }),
+    customer: one(userTable, {
+      fields: [eventTicketTransactionTable.customerId],
+      references: [userTable.id],
+    }),
+    organizer: one(organizersTable, {
+      fields: [eventTicketTransactionTable.organizerId],
+      references: [organizersTable.id],
+    }),
+    intent: one(eventTicketIntentTable, {
+      fields: [eventTicketTransactionTable.intentId],
+      references: [eventTicketIntentTable.id],
+    }),
+  }),
 );
 
 export type EventTicketTransaction = typeof eventTicketTransactionTable.$inferSelect;

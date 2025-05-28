@@ -4,40 +4,7 @@ import {
   type NewEventTicketTransaction,
 } from "../schema/event/event_tickets_transactions.db";
 import { db } from "../connection";
-import { count, eq, sql } from "drizzle-orm";
-import { eventsTable, eventTicketsTable, userTable } from "../schema";
-import { eventTicketCartItemsTable } from "../schema/event/event_ticket_cart.db";
-
-type Ticket = {
-  id: string | null;
-  name: string | null;
-  description?: string | null;
-  price?: number | null;
-  quantity: number | null;
-};
-
-type TransactionWithTickets = {
-  id: string;
-  saleReference: string;
-  transactionAmount: number;
-  currency: string;
-  status: string;
-  receiptUrl?: string | null;
-  cartId?: string;
-  customer?: string;
-  event?: {
-    name?: string | null;
-    slug?: string | null;
-    type?: string | null;
-    timezone?: string | null;
-    startDate?: Date | null;
-    endDate?: Date | null;
-    venueName?: string | null;
-    flyer?: string | null;
-    createdAt?: Date | null;
-  } | null;
-  tickets: Ticket[];
-};
+import { count, eq } from "drizzle-orm";
 
 export namespace EventTicketTransactionService {
   /**
@@ -113,73 +80,74 @@ export namespace EventTicketTransactionService {
 
   export async function getByCustomerId(customerId: string) {
     try {
-      // Get transactions with all related data in a single query
-      const transactions = await db
-        .select({
-          id: eventTicketTransactionTable.id,
-          saleReference: eventTicketTransactionTable.saleReference,
-          transactionAmount: eventTicketTransactionTable.transactionAmount,
-          currency: eventTicketTransactionTable.currency,
-          status: eventTicketTransactionTable.status,
-          receiptUrl: eventTicketTransactionTable.receiptUrl,
-          cartId: eventTicketTransactionTable.cartId,
-          createdAt: eventTicketTransactionTable.createdAt,
+      const transactions = await db.query.eventTicketTransactionTable.findMany({
+        columns: {
+          id: true,
+          saleReference: true,
+          transactionAmount: true,
+          currency: true,
+          status: true,
+          receiptUrl: true,
+          cartId: true,
+          createdAt: true,
+        },
+        with: {
           event: {
-            name: eventsTable.eventName,
-            slug: eventsTable.eventSlug,
-            type: eventsTable.eventType,
-            timezone: eventsTable.timezone,
-            startDate: eventsTable.startDate,
-            endDate: eventsTable.endDate,
-            venueName: eventsTable.venueName,
-            flyer: eventsTable.eventFlyer,
-            createdAt: eventsTable.createdAt,
+            columns: {
+              name: true,
+              slug: true,
+              type: true,
+              timezone: true,
+              startDate: true,
+              endDate: true,
+              venueName: true,
+              flyer: true,
+              createdAt: true,
+            },
           },
-          tickets: {
-            id: eventTicketsTable.id,
-            name: eventTicketsTable.name,
-            description: eventTicketsTable.description,
-            price: eventTicketsTable.price,
-            quantity: eventTicketCartItemsTable.quantity,
+          cart: {
+            with: {
+              items: {
+                with: {
+                  ticket: {
+                    columns: {
+                      id: true,
+                      name: true,
+                      description: true,
+                      price: true,
+                    },
+                  },
+                },
+                columns: {
+                  quantity: true,
+                },
+              },
+            },
           },
-        })
-        .from(eventTicketTransactionTable)
-        .where(eq(eventTicketTransactionTable.customerId, customerId))
-        .leftJoin(eventsTable, eq(eventsTable.id, eventTicketTransactionTable.eventId))
-        .leftJoin(
-          eventTicketCartItemsTable,
-          eq(eventTicketCartItemsTable.cartId, eventTicketTransactionTable.cartId),
-        )
-        .leftJoin(eventTicketsTable, eq(eventTicketsTable.id, eventTicketCartItemsTable.ticketId))
-        .orderBy(sql`${eventTicketTransactionTable.createdAt} desc`);
+        },
+        where: eq(eventTicketTransactionTable.customerId, customerId),
+        orderBy: (transactions, { desc }) => [desc(transactions.createdAt)],
+      });
 
-      // Group tickets by transaction using Map for efficient lookups
-      const transactionMap = new Map<string, TransactionWithTickets>();
-
-      for (const transaction of transactions) {
-        const existingTransaction = transactionMap.get(transaction.id);
-
-        if (existingTransaction) {
-          if (transaction.tickets.id) {
-            existingTransaction.tickets.push(transaction.tickets);
-          }
-        } else {
-          const newTransaction: TransactionWithTickets = {
-            id: transaction.id,
-            saleReference: transaction.saleReference,
-            transactionAmount: transaction.transactionAmount,
-            currency: transaction.currency,
-            status: transaction.status,
-            receiptUrl: null,
-            cartId: transaction.cartId,
-            event: transaction.event ?? null,
-            tickets: transaction.tickets.id ? [transaction.tickets] : [],
-          };
-          transactionMap.set(transaction.id, newTransaction);
-        }
-      }
-
-      const groupedTransactions = Array.from(transactionMap.values());
+      // Transform the data to match the expected output structure
+      const groupedTransactions = transactions.map((transaction) => ({
+        id: transaction.id,
+        saleReference: transaction.saleReference,
+        transactionAmount: transaction.transactionAmount,
+        currency: transaction.currency,
+        status: transaction.status,
+        receiptUrl: transaction.receiptUrl,
+        cartId: transaction.cartId,
+        event: transaction.event,
+        tickets:
+          transaction.cart?.items.map((item) => ({
+            id: item.ticket.id,
+            name: item.ticket.name,
+            description: item.ticket.description,
+            price: item.ticket.price,
+            quantity: item.quantity,
+          })) ?? [],
+      }));
 
       return groupedTransactions;
     } catch (err) {
@@ -203,81 +171,84 @@ export namespace EventTicketTransactionService {
     try {
       const offset = (options.page - 1) * options.limit;
 
-      const whereClause = eq(eventTicketTransactionTable.organizerId, organizerId);
-
       const [{ count: totalItems }] = await db
         .select({ count: count() })
         .from(eventTicketTransactionTable)
-        .where(whereClause);
+        .where(eq(eventTicketTransactionTable.organizerId, organizerId));
 
-      // Get transactions with all related data in a single query
-      const transactions = await db
-        .select({
-          id: eventTicketTransactionTable.id,
-          saleReference: eventTicketTransactionTable.saleReference,
-          transactionAmount: eventTicketTransactionTable.transactionAmount,
-          currency: eventTicketTransactionTable.currency,
-          status: eventTicketTransactionTable.status,
-          receiptUrl: eventTicketTransactionTable.receiptUrl,
-          cartId: eventTicketTransactionTable.cartId,
-          createdAt: eventTicketTransactionTable.createdAt,
+      const transactions = await db.query.eventTicketTransactionTable.findMany({
+        columns: {
+          id: true,
+          saleReference: true,
+          transactionAmount: true,
+          currency: true,
+          status: true,
+          receiptUrl: true,
+          cartId: true,
+          createdAt: true,
+        },
+        with: {
           customer: {
-            firstName: userTable.firstName,
-            lastName: userTable.lastName,
+            columns: {
+              firstName: true,
+              lastName: true,
+            },
           },
           event: {
-            name: eventsTable.eventName,
-            slug: eventsTable.eventSlug,
-            type: eventsTable.eventType,
-            flyer: eventsTable.eventFlyer,
+            columns: {
+              name: true,
+              slug: true,
+              type: true,
+              flyer: true,
+            },
           },
-          tickets: {
-            id: eventTicketsTable.id,
-            name: eventTicketsTable.name,
-            quantity: eventTicketCartItemsTable.quantity,
+          cart: {
+            with: {
+              items: {
+                with: {
+                  ticket: {
+                    columns: {
+                      id: true,
+                      name: true,
+                      description: true,
+                      price: true,
+                    },
+                  },
+                },
+                columns: {
+                  quantity: true,
+                },
+              },
+            },
           },
-        })
-        .from(eventTicketTransactionTable)
-        .where(whereClause)
-        .leftJoin(userTable, eq(userTable.id, eventTicketTransactionTable.customerId))
-        .leftJoin(eventsTable, eq(eventsTable.id, eventTicketTransactionTable.eventId))
-        .leftJoin(
-          eventTicketCartItemsTable,
-          eq(eventTicketCartItemsTable.cartId, eventTicketTransactionTable.cartId),
-        )
-        .leftJoin(eventTicketsTable, eq(eventTicketsTable.id, eventTicketCartItemsTable.ticketId))
-        .offset(offset)
-        .limit(options.limit)
-        .orderBy(sql`${eventTicketTransactionTable.createdAt} desc`);
+        },
+        where: eq(eventTicketTransactionTable.organizerId, organizerId),
+        offset,
+        limit: options.limit,
+        orderBy: (transactions, { desc }) => [desc(transactions.createdAt)],
+      });
 
-      // Group tickets by transaction using Map for efficient lookups
-      const transactionMap = new Map<string, TransactionWithTickets>();
-
-      for (const transaction of transactions) {
-        const existingTransaction = transactionMap.get(transaction.id);
-
-        if (existingTransaction) {
-          if (transaction.tickets.id) {
-            existingTransaction.tickets.push(transaction.tickets);
-          }
-        } else {
-          const newTransaction: TransactionWithTickets = {
-            id: transaction.id,
-            saleReference: transaction.saleReference,
-            transactionAmount: transaction.transactionAmount,
-            currency: transaction.currency,
-            status: transaction.status,
-            receiptUrl: null,
-            cartId: transaction.cartId,
-            event: transaction.event ?? null,
-            tickets: transaction.tickets.id ? [transaction.tickets] : [],
-            customer: transaction?.customer?.firstName + " " + transaction?.customer?.lastName,
-          };
-          transactionMap.set(transaction.id, newTransaction);
-        }
-      }
-
-      const groupedTransactions = Array.from(transactionMap.values());
+      const groupedTransactions = transactions.map((transaction) => ({
+        id: transaction.id,
+        saleReference: transaction.saleReference,
+        transactionAmount: transaction.transactionAmount,
+        currency: transaction.currency,
+        status: transaction.status,
+        receiptUrl: transaction.receiptUrl,
+        cartId: transaction.cartId,
+        event: transaction.event,
+        tickets:
+          transaction.cart?.items.map((item) => ({
+            id: item.ticket.id,
+            name: item.ticket.name,
+            description: item.ticket.description,
+            price: item.ticket.price,
+            quantity: item.quantity,
+          })) ?? [],
+        customer: transaction.customer
+          ? `${transaction.customer.firstName} ${transaction.customer.lastName}`
+          : undefined,
+      }));
 
       return {
         transactions: groupedTransactions,
@@ -290,7 +261,7 @@ export namespace EventTicketTransactionService {
     } catch (err) {
       logger.error("Error getting event ticket transaction", {
         module: "ticket",
-        action: "service:eventTicketTransaction:getByCustomerId",
+        action: "service:eventTicketTransaction:getByOrganizerId",
         error: err,
       });
 
@@ -308,69 +279,71 @@ export namespace EventTicketTransactionService {
     try {
       const offset = (options.page - 1) * options.limit;
 
-      const whereClause = eq(eventTicketTransactionTable.eventId, eventId);
-
       const [{ count: totalItems }] = await db
         .select({ count: count() })
         .from(eventTicketTransactionTable)
-        .where(whereClause);
+        .where(eq(eventTicketTransactionTable.eventId, eventId));
 
-      // Get transactions with all related data in a single query
-      const transactions = await db
-        .select({
-          id: eventTicketTransactionTable.id,
-          saleReference: eventTicketTransactionTable.saleReference,
-          transactionAmount: eventTicketTransactionTable.transactionAmount,
-          currency: eventTicketTransactionTable.currency,
-          status: eventTicketTransactionTable.status,
-          createdAt: eventTicketTransactionTable.createdAt,
-          tickets: {
-            id: eventTicketsTable.id,
-            name: eventTicketsTable.name,
-            quantity: eventTicketCartItemsTable.quantity,
-          },
+      const transactions = await db.query.eventTicketTransactionTable.findMany({
+        columns: {
+          id: true,
+          saleReference: true,
+          transactionAmount: true,
+          currency: true,
+          status: true,
+          createdAt: true,
+        },
+        with: {
           customer: {
-            firstName: userTable.firstName,
-            lastName: userTable.lastName,
+            columns: {
+              firstName: true,
+              lastName: true,
+            },
           },
-        })
-        .from(eventTicketTransactionTable)
-        .where(whereClause)
-        .leftJoin(userTable, eq(userTable.id, eventTicketTransactionTable.customerId))
-        .leftJoin(
-          eventTicketCartItemsTable,
-          eq(eventTicketCartItemsTable.cartId, eventTicketTransactionTable.cartId),
-        )
-        .leftJoin(eventTicketsTable, eq(eventTicketsTable.id, eventTicketCartItemsTable.ticketId))
-        .offset(offset)
-        .limit(options.limit)
-        .orderBy(sql`${eventTicketTransactionTable.createdAt} desc`);
+          cart: {
+            with: {
+              items: {
+                with: {
+                  ticket: {
+                    columns: {
+                      id: true,
+                      name: true,
+                      description: true,
+                      price: true,
+                    },
+                  },
+                },
+                columns: {
+                  quantity: true,
+                },
+              },
+            },
+          },
+        },
+        where: eq(eventTicketTransactionTable.eventId, eventId),
+        offset,
+        limit: options.limit,
+        orderBy: (transactions, { desc }) => [desc(transactions.createdAt)],
+      });
 
-      // Group tickets by transaction using Map for efficient lookups
-      const transactionMap = new Map<string, TransactionWithTickets>();
-
-      for (const transaction of transactions) {
-        const existingTransaction = transactionMap.get(transaction.id);
-
-        if (existingTransaction) {
-          if (transaction.tickets.id) {
-            existingTransaction.tickets.push(transaction.tickets);
-          }
-        } else {
-          const newTransaction: TransactionWithTickets = {
-            id: transaction.id,
-            saleReference: transaction.saleReference,
-            transactionAmount: transaction.transactionAmount,
-            currency: transaction.currency,
-            status: transaction.status,
-            tickets: transaction.tickets.id ? [transaction.tickets] : [],
-            customer: transaction?.customer?.firstName + " " + transaction?.customer?.lastName,
-          };
-          transactionMap.set(transaction.id, newTransaction);
-        }
-      }
-
-      const groupedTransactions = Array.from(transactionMap.values());
+      const groupedTransactions = transactions.map((transaction) => ({
+        id: transaction.id,
+        saleReference: transaction.saleReference,
+        transactionAmount: transaction.transactionAmount,
+        currency: transaction.currency,
+        status: transaction.status,
+        tickets:
+          transaction.cart?.items.map((item) => ({
+            id: item.ticket.id,
+            name: item.ticket.name,
+            description: item.ticket.description,
+            price: item.ticket.price,
+            quantity: item.quantity,
+          })) ?? [],
+        customer: transaction.customer
+          ? `${transaction.customer.firstName} ${transaction.customer.lastName}`
+          : undefined,
+      }));
 
       return {
         transactions: groupedTransactions,
