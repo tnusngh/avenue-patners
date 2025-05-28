@@ -17,7 +17,7 @@ export const getEventSlugAvailability = factory.createHandlers(
     try {
       const { slug } = c.req.valid("query");
 
-      const event = await EventService.getSerializedBySlug(slug);
+      const event = await EventService.getBySlug(slug);
 
       if (event) {
         // Find the next available number for the slug

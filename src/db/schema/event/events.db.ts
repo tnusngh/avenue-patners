@@ -5,6 +5,9 @@ import { enumToPgEnum } from "@/lib";
 import { eventCategoryTable } from "./event_category.db";
 import { countryTable } from "../common/country.db";
 import { relations } from "drizzle-orm";
+import { eventAttachmentsTable } from "@/db/schema/event/event_attachments.db";
+import { eventsLineUpTable } from "@/db/schema/event/event_lineup.db";
+import { eventTicketsTable } from "@/db/schema";
 
 export enum EventType {
   TICKETED = "ticketed",
@@ -64,7 +67,7 @@ export const eventsTable = eventSchema.table(
   ],
 );
 
-export const eventsRelations = relations(eventsTable, ({ one }) => ({
+export const eventsRelations = relations(eventsTable, ({ one, many }) => ({
   organizer: one(organizersTable, {
     fields: [eventsTable.organizerId],
     references: [organizersTable.id],
@@ -77,6 +80,9 @@ export const eventsRelations = relations(eventsTable, ({ one }) => ({
     fields: [eventsTable.country],
     references: [countryTable.id],
   }),
+  attachments: many(eventAttachmentsTable),
+  lineUps: many(eventsLineUpTable),
+  tickets: many(eventTicketsTable),
 }));
 
 export type Event = typeof eventsTable.$inferSelect;

@@ -3,6 +3,7 @@ import { index, numeric, text, timestamp } from "drizzle-orm/pg-core";
 import { uuid } from "drizzle-orm/pg-core";
 import eventSchema from ".";
 import { eventsTable } from "./events.db";
+import { relations } from "drizzle-orm";
 
 export const eventsLineUpTable = eventSchema.table(
   "events_line_up",
@@ -21,6 +22,13 @@ export const eventsLineUpTable = eventSchema.table(
   },
   (table) => [index("events_line_up_event_idx").on(table.eventId)],
 );
+
+export const eventsLineUpRelations = relations(eventsLineUpTable, ({ one }) => ({
+  event: one(eventsTable, {
+    fields: [eventsLineUpTable.eventId],
+    references: [eventsTable.id],
+  }),
+}));
 
 export type EventLineUp = typeof eventsLineUpTable.$inferSelect;
 export type NewEventLineUp = typeof eventsLineUpTable.$inferInsert;

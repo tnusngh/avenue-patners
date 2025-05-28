@@ -1,34 +1,24 @@
 import logger from "@/lib/logger";
 import { db, redis, deleteRedisKeysByPattern } from "../connection";
-import {
-  type Event,
-  eventsTable,
-  type NewEvent,
-  type UpdateEvent,
-} from "../schema/event/events.db";
-import { eventCategoryTable, type Organizer, organizersTable } from "@/db/schema";
-import { and, count, desc, eq, isNull, like } from "drizzle-orm";
+import { eventsTable, type NewEvent, type UpdateEvent } from "../schema/event/events.db";
+import { and, count, desc, eq, isNull, like, sql } from "drizzle-orm";
 import StatusCodes from "@/config/status-codes";
 import {
-  type EventLineUp,
   eventsLineUpTable,
   type NewEventLineUp,
   type UpdateEventLineUp,
 } from "../schema/event/event_lineup.db";
 import {
-  type EventTicket,
   eventTicketsTable,
   type NewEventTicket,
   type UpdateEventTicket,
 } from "../schema/event/event_tickets.db";
 import {
-  type EventAttachment,
   eventAttachmentsTable,
   EventAttachmentType,
   type NewEventAttachment,
   type UpdateEventAttachment,
 } from "../schema/event/event_attachments.db";
-import { OrganizerService } from "./organizer.service";
 
 type CreateEventServicePayload = NewEvent & { lineUps?: Omit<NewEventLineUp, "eventId">[] } & {
   tickets?: Omit<NewEventTicket, "eventId" | "currentQuantity">[];
@@ -39,13 +29,6 @@ type UpdateEventServicePayload = UpdateEvent & { lineUps?: UpdateEventLineUp[] }
   tickets?: UpdateEventTicket[];
 } & {
   attachments?: UpdateEventAttachment[];
-};
-type EventWithRelations = Event & {
-  organizer?: Organizer & { totalEvents?: number };
-  lineUps?: EventLineUp[];
-  tickets?: EventTicket[];
-  attachments?: EventAttachment[];
-  category?: string;
 };
 
 /**
@@ -103,63 +86,6 @@ function generateEventBySlugCacheKey(
 }
 
 export namespace EventService {
-  /**
-   * @description Serializes an event object to a more readable format
-   * @param event The event object to serialize
-   */
-  export function serializeEvent(event: EventWithRelations) {
-    return {
-      category: event?.category,
-      country: event.country,
-      createdAt: event.createdAt,
-      currency: event.currency,
-      startDate: event.startDate,
-      endDate: event.endDate,
-      description: event.description,
-      refundPolicy: event.refundPolicy,
-      name: event.name,
-      slug: event.slug,
-      flyer: event.flyer,
-      type: event.type,
-      venueAddress: event.venueAddress,
-      venueName: event.venueName,
-      isLive: event.isLive,
-      attachments: event?.attachments?.map((attachment) => ({
-        attachmentType: attachment.attachmentType,
-        attachmentUrl: attachment.attachmentUrl,
-      })),
-      organizer: event.organizer
-        ? {
-            ...OrganizerService.eventInfoSerialize(event.organizer),
-            totalEvents: event.organizer.totalEvents,
-          }
-        : undefined,
-      lineUps: event.lineUps
-        ? event.lineUps.map((lineUp) => ({
-            artistName: lineUp.artistName,
-            artistSocial: lineUp.artistSocial,
-            artistFlyer: lineUp.artistFlyer,
-            performanceOrder: lineUp.performanceOrder,
-          }))
-        : undefined,
-      tickets: event.tickets
-        ? event.tickets.map((ticket) => ({
-            id: ticket.id,
-            name: ticket.name,
-            price: ticket.price,
-            startDate: ticket.startDate,
-            endDate: ticket.endDate,
-            minPurchasePower: ticket.minPurchasePower,
-            maxPurchasePower: ticket.maxPurchasePower,
-            description: ticket.description,
-            availableTickets: ticket.currentQuantity,
-            soldTickets: ticket.quantity - ticket.currentQuantity,
-            isPasswordProtected: !!ticket.password,
-          }))
-        : undefined,
-    };
-  }
-
   /**
    * Invalidate Redis caches related to events
    * @param options Options for invalidating specific caches
@@ -276,8 +202,8 @@ export namespace EventService {
           tasks.push(
             tx.insert(eventAttachmentsTable).values(
               event.attachments.map((attachment) => ({
-                attachmentType: attachment.attachmentType,
-                attachmentUrl: attachment.attachmentUrl,
+                type: attachment.type,
+                url: attachment.url,
                 eventId: newEvent.id,
                 createdAt: new Date(),
               })),
@@ -455,16 +381,18 @@ export namespace EventService {
       withOrganizer?: boolean;
       withLineUps?: boolean;
       withTickets?: boolean;
+      serialize?: boolean;
     } = {
       withOrganizer: false,
       withLineUps: true,
       withTickets: true,
+      serialize: false,
     },
-  ): Promise<EventWithRelations | null> {
+  ) {
     const cacheKey = generateEventBySlugCacheKey(slug, { serialize: false, ...options });
 
     try {
-      // Try to get from cache first
+      // Try to get from the cache first
       try {
         const cachedEvent = await redis.get(cacheKey);
 
@@ -481,156 +409,105 @@ export namespace EventService {
         });
       }
 
-      // First get the event with organizer and category info
-      const [event] = await db
-        .select({
-          id: eventsTable.id,
-          serialNumber: eventsTable.serialNumber,
-          organizerId: eventsTable.organizerId,
-          name: eventsTable.name,
-          slug: eventsTable.slug,
-          eventType: eventsTable.type,
-          timezone: eventsTable.timezone,
-          startDate: eventsTable.startDate,
-          endDate: eventsTable.endDate,
-          openTime: eventsTable.openTime,
-          categoryId: eventsTable.categoryId,
-          venueName: eventsTable.venueName,
-          venueAddress: eventsTable.venueAddress,
-          description: eventsTable.description,
-          flyer: eventsTable.flyer,
-          type: eventsTable.type,
-          refundPolicy: eventsTable.refundPolicy,
-          currency: eventsTable.currency,
-          country: eventsTable.country,
-          isLive: eventsTable.isLive,
-          isShowAttendee: eventsTable.isShowAttendee,
-          isPublic: eventsTable.isPublic,
-          isActive: eventsTable.isActive,
-          createdAt: eventsTable.createdAt,
-          updatedAt: eventsTable.updatedAt,
-          deletedAt: eventsTable.deletedAt,
-          category: eventCategoryTable.title,
-          ...(options.withOrganizer
+      const whereClause = and(eq(eventsTable.slug, slug), isNull(eventsTable.deletedAt));
+
+      const event = await db.query.eventsTable.findFirst({
+        columns: {
+          id: true,
+          serialNumber: true,
+          organizerId: !options.serialize, // set to false if we want to serialize
+          name: true,
+          slug: true,
+          type: true,
+          timezone: true,
+          startDate: true,
+          endDate: true,
+          openTime: true,
+          venueName: true,
+          venueAddress: true,
+          description: true,
+          flyer: true,
+          refundPolicy: true,
+          isLive: true,
+        },
+        with: {
+          category: {
+            columns: {
+              title: true,
+            },
+          },
+          organizer: options?.withOrganizer
             ? {
-                organizerName: organizersTable.organizerName,
-                organizerProfileImage: organizersTable.organizerProfileImage,
-                organizerEmail: organizersTable.organizerEmail,
-                organizerPhone: organizersTable.organizerPhone,
-                organizerSlug: organizersTable.organizerSlug,
-                organizerBio: organizersTable.organizerBio,
-                organizerCoverImage: organizersTable.organizerCoverImage,
-                organizerWebsite: organizersTable.organizerWebsite,
-                organizerCreatedAt: organizersTable.createdAt,
-                organizerUpdatedAt: organizersTable.updatedAt,
-                organizerUserId: organizersTable.userId,
-                organizerStripeAccountId: organizersTable.stripeAccountId,
-                organizerIsStripeOnboarded: organizersTable.isStripeOnboarded,
+                columns: {
+                  name: true,
+                  email: true,
+                  phone: true,
+                  profileImage: true,
+                  slug: true,
+                },
               }
-            : {}),
-        })
-        .from(eventsTable)
-        .leftJoin(organizersTable, eq(eventsTable.organizerId, organizersTable.id))
-        .leftJoin(eventCategoryTable, eq(eventsTable.categoryId, eventCategoryTable.id))
-        .where(and(eq(eventsTable.slug, slug), isNull(eventsTable.deletedAt)));
+            : undefined,
+          attachments: {
+            columns: {
+              url: true,
+              type: true,
+            },
+            where: isNull(eventAttachmentsTable.deletedAt),
+          },
+          lineUps: options?.withLineUps
+            ? {
+                columns: {
+                  artistName: true,
+                  artistSocial: true,
+                  artistFlyer: true,
+                  performanceOrder: true,
+                },
+                where: isNull(eventsLineUpTable.deletedAt),
+              }
+            : undefined,
+          tickets: options?.withTickets
+            ? {
+                columns: {
+                  name: true,
+                  description: true,
+                  price: true,
+                  quantity: true,
+                  currentQuantity: true,
+                },
+                where: isNull(eventTicketsTable.deletedAt),
+              }
+            : undefined,
+        },
+        extras: {
+          totalOrganizerEvents: sql<number>`(
+            CASE WHEN ${options?.withOrganizer} THEN (
+              SELECT COUNT(*)::int
+              FROM ${eventsTable}
+              WHERE ${eventsTable.organizerId} = ${eventsTable.organizerId}
+              AND ${eventsTable.isPublic} = true
+              AND ${eventsTable.deletedAt} IS NULL
+            ) ELSE 0 END
+          )`.as("organizerTotalEvents"),
+        },
+        where: whereClause,
+      });
 
       if (!event) {
         return null;
       }
 
-      // If we have no category, set it to empty string
-      const eventWithRelations: EventWithRelations = { ...event, category: event.category ?? "" };
-
-      // Get attachments
-      eventWithRelations.attachments = await db
-        .select()
-        .from(eventAttachmentsTable)
-        .where(eq(eventAttachmentsTable.eventId, event.id));
-
-      // If we need an organizer, get total events count
-      if (options.withOrganizer) {
-        const organizerEventsCacheKey = `organizer:${event.organizerId}:total_public_events`;
-        let totalEvents: number;
-
-        try {
-          const cachedCount = await redis.get(organizerEventsCacheKey);
-          if (cachedCount) {
-            totalEvents = parseInt(cachedCount);
-          } else {
-            // If not in cache, calculate and cache it
-            const [{ count: eventCount }] = await db
-              .select({ count: count() })
-              .from(eventsTable)
-              .where(
-                and(
-                  eq(eventsTable.organizerId, event.organizerId),
-                  eq(eventsTable.isPublic, true),
-                  isNull(eventsTable.deletedAt),
-                ),
-              );
-
-            totalEvents = eventCount;
-            // Cache for 24 hours
-            await redis.set(organizerEventsCacheKey, totalEvents.toString(), { EX: 60 * 60 * 24 });
-          }
-        } catch (err) {
-          logger.error("Error getting organizer events count from cache", {
-            module: "event",
-            action: "service:getBySlug",
-            error: err,
-            organizerId: event.organizerId,
-          });
-          // Fallback to direct count if cache fails
-          const [{ count: eventCount }] = await db
-            .select({ count: count() })
-            .from(eventsTable)
-            .where(
-              and(
-                eq(eventsTable.organizerId, event.organizerId),
-                eq(eventsTable.isPublic, true),
-                isNull(eventsTable.deletedAt),
-              ),
-            );
-          totalEvents = eventCount;
-        }
-
-        eventWithRelations.organizer = {
-          id: event.organizerId,
-          createdAt: event.organizerCreatedAt as Date,
-          updatedAt: event.organizerUpdatedAt as Date,
-          userId: event.organizerUserId as string,
-          organizerName: event.organizerName as string,
-          stripeAccountId: event.organizerStripeAccountId as string,
-          organizerProfileImage: event.organizerProfileImage as string | null,
-          organizerCoverImage: event.organizerCoverImage as string | null,
-          organizerEmail: event.organizerEmail as string,
-          organizerPhone: event.organizerPhone as string,
-          organizerSlug: event.organizerSlug as string,
-          organizerBio: event.organizerBio as string | null,
-          organizerWebsite: event.organizerWebsite as string | null,
-          isStripeOnboarded: event.organizerIsStripeOnboarded as boolean,
-          totalEvents,
-        };
-      }
-
-      // If we need lineups, fetch them
-      if (options.withLineUps) {
-        eventWithRelations.lineUps = await db
-          .select()
-          .from(eventsLineUpTable)
-          .where(and(eq(eventsLineUpTable.eventId, event.id), isNull(eventsLineUpTable.deletedAt)));
-      }
-
-      if (options.withTickets) {
-        eventWithRelations.tickets = await db
-          .select()
-          .from(eventTicketsTable)
-          .where(and(eq(eventTicketsTable.eventId, event.id), isNull(eventTicketsTable.deletedAt)));
-      }
+      const transformedEvent = {
+        ...event,
+        category: event.category?.title ?? "",
+        organizer: {
+          ...event.organizer,
+          totalEvents: event.totalOrganizerEvents ?? 0,
+        },
+      };
 
       // Set event to redis cache with 24-hour TTL
       try {
-        await redis.set(cacheKey, JSON.stringify(eventWithRelations), {
+        await redis.set(cacheKey, JSON.stringify(transformedEvent), {
           EX: 60 * 60 * 24,
         });
       } catch (err) {
@@ -643,7 +520,7 @@ export namespace EventService {
         });
       }
 
-      return eventWithRelations;
+      return transformedEvent;
     } catch (error) {
       logger.error("Error getting event by slug:", {
         module: "event",
@@ -652,72 +529,6 @@ export namespace EventService {
         slug,
       });
       throw error;
-    }
-  }
-
-  export async function getSerializedBySlug(slug: string) {
-    try {
-      const cacheKey = generateEventBySlugCacheKey(slug, {
-        serialize: true,
-        withOrganizer: true,
-        withLineUps: true,
-        withTickets: true,
-      });
-
-      try {
-        const cached = await redis.get(cacheKey);
-        if (cached) {
-          logger.info("Fetched serialized event from cache", {
-            module: "event",
-            action: "service:getSerializedBySlug",
-            cacheKey,
-          });
-          return JSON.parse(cached);
-        }
-      } catch (err) {
-        logger.warn("Error fetching serialized event from cache, falling back", {
-          module: "event",
-          action: "service:getSerializedBySlug",
-          error: err,
-          slug,
-          cacheKey,
-        });
-      }
-
-      const event = await getBySlug(slug, {
-        withLineUps: true,
-        withOrganizer: true,
-        withTickets: true,
-      });
-
-      if (!event) {
-        return null;
-      }
-
-      try {
-        await redis.set(cacheKey, JSON.stringify(serializeEvent(event)), {
-          EX: 60 * 60 * 24, // 24h TTL
-        });
-      } catch (err) {
-        logger.error("Error setting serialized event to cache", {
-          module: "event",
-          action: "service:getSerializedBySlug",
-          error: err,
-          slug,
-          cacheKey,
-        });
-      }
-
-      return serializeEvent(event);
-    } catch (err) {
-      logger.error("Error getting event by slug:", {
-        module: "event",
-        action: "service:getSerializedBySlug",
-        error: err,
-        slug,
-      });
-
-      throw err;
     }
   }
 
@@ -945,8 +756,8 @@ export namespace EventService {
               return tx
                 .update(eventAttachmentsTable)
                 .set({
-                  attachmentType: attachment.attachmentType ?? EventAttachmentType.IMAGE,
-                  attachmentUrl: attachment.attachmentUrl ?? "",
+                  type: attachment.type ?? EventAttachmentType.IMAGE,
+                  url: attachment.url ?? "",
                   updatedAt: new Date(),
                 })
                 .where(eq(eventAttachmentsTable.id, attachment.id))
@@ -955,8 +766,8 @@ export namespace EventService {
               return tx
                 .insert(eventAttachmentsTable)
                 .values({
-                  attachmentType: attachment.attachmentType ?? EventAttachmentType.IMAGE,
-                  attachmentUrl: attachment.attachmentUrl ?? "",
+                  type: attachment.type ?? EventAttachmentType.IMAGE,
+                  url: attachment.url ?? "",
                   eventId: updatedEvent.id,
                   createdAt: new Date(),
                 })

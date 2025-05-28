@@ -1,4 +1,6 @@
 export { userTable } from "./user/users.db";
+export { eventAttachmentsTable, eventAttachmentsRelations } from "./event/event_attachments.db";
+export { eventsLineUpTable, eventsLineUpRelations } from "./event/event_lineup.db";
 export { eventsTable, eventsRelations } from "./event/events.db";
 export { eventCategoryTable } from "./event/event_category.db";
 export { eventMembersTable } from "./event/event_members.db";

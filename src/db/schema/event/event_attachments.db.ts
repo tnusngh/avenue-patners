@@ -2,6 +2,7 @@ import { text, timestamp, uuid } from "drizzle-orm/pg-core";
 import eventSchema from ".";
 import { eventsTable } from "./events.db";
 import { enumToPgEnum } from "@/lib";
+import { relations } from "drizzle-orm";
 
 export enum EventAttachmentType {
   IMAGE = "image",
@@ -19,12 +20,19 @@ export const eventAttachmentsTable = eventSchema.table("event_attachments", {
   eventId: uuid("event_id")
     .notNull()
     .references(() => eventsTable.id),
-  attachmentType: eventAttachmentType("attachment_type").notNull(),
-  attachmentUrl: text("attachment_url").notNull(),
+  type: eventAttachmentType("type").notNull(),
+  url: text("url").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
 });
+
+export const eventAttachmentsRelations = relations(eventAttachmentsTable, ({ one }) => ({
+  event: one(eventsTable, {
+    fields: [eventAttachmentsTable.eventId],
+    references: [eventsTable.id],
+  }),
+}));
 
 export type EventAttachment = typeof eventAttachmentsTable.$inferSelect;
 export type NewEventAttachment = typeof eventAttachmentsTable.$inferInsert;

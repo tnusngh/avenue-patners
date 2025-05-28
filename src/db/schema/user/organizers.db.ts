@@ -9,15 +9,15 @@ export const organizersTable = userSchema.table(
     userId: uuid("user_id")
       .notNull()
       .references(() => userTable.id),
-    organizerName: text("organizer_name").notNull(),
+    name: text("name").notNull(),
     stripeAccountId: text("stripe_account_id").notNull(),
-    organizerProfileImage: text("organizer_profile_image"),
-    organizerCoverImage: text("organizer_cover_image"),
-    organizerBio: text("organizer_bio"),
-    organizerEmail: text("organizer_email").notNull(),
-    organizerPhone: text("organizer_phone"), // TODO: make this not null
-    organizerSlug: text("organizer_slug").unique().notNull(),
-    organizerWebsite: text("organizer_website"),
+    profileImage: text("profile_image"),
+    coverImage: text("cover_image"),
+    bio: text("bio"),
+    email: text("email").notNull(),
+    phone: text("phone"), // TODO: make this not null
+    slug: text("slug").unique().notNull(),
+    website: text("website"),
     isStripeOnboarded: boolean("is_stripe_onboarded").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
@@ -25,7 +25,7 @@ export const organizersTable = userSchema.table(
   (table) => [
     index("organizers_id_idx").on(table.id),
     index("organizers_user_id_idx").on(table.userId),
-    uniqueIndex("organizers_slug_idx").on(table.organizerSlug),
+    uniqueIndex("organizers_slug_idx").on(table.slug),
   ],
 );
 
