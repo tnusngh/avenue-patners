@@ -1,6 +1,7 @@
 import { uuid, text, timestamp, boolean, integer, index } from "drizzle-orm/pg-core";
 import { eventsTable } from "./events.db";
 import eventSchema from ".";
+import { relations } from "drizzle-orm";
 
 export const eventTicketsTable = eventSchema.table(
   "event_tickets",
@@ -31,6 +32,13 @@ export const eventTicketsTable = eventSchema.table(
     index("event_ticket_deleted_at_idx").on(table.deletedAt),
   ],
 );
+
+export const eventTicketsRelations = relations(eventTicketsTable, ({ one }) => ({
+  event: one(eventsTable, {
+    fields: [eventTicketsTable.eventId],
+    references: [eventsTable.id],
+  }),
+}));
 
 export type EventTicket = typeof eventTicketsTable.$inferSelect;
 export type NewEventTicket = typeof eventTicketsTable.$inferInsert;

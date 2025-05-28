@@ -115,12 +115,12 @@ export namespace EventService {
       currency: event.currency,
       startDate: event.startDate,
       endDate: event.endDate,
-      description: event.eventDescription,
+      description: event.description,
       refundPolicy: event.refundPolicy,
-      name: event.eventName,
-      slug: event.eventSlug,
-      flyer: event.eventFlyer,
-      type: event.eventType,
+      name: event.name,
+      slug: event.slug,
+      flyer: event.flyer,
+      type: event.type,
       venueAddress: event.venueAddress,
       venueName: event.venueName,
       isLive: event.isLive,
@@ -382,7 +382,7 @@ export namespace EventService {
         options.liveOnly ? eq(eventsTable.isLive, true) : undefined,
         options.publicOnly ? eq(eventsTable.isPublic, true) : undefined,
         options.activeOnly ? eq(eventsTable.isActive, true) : undefined,
-        options.searchQuery ? like(eventsTable.eventName, `%${options.searchQuery}%`) : undefined,
+        options.searchQuery ? like(eventsTable.name, `%${options.searchQuery}%`) : undefined,
         options.organizerId ? eq(eventsTable.organizerId, options.organizerId) : undefined,
         isNull(eventsTable.deletedAt),
       );
@@ -392,25 +392,23 @@ export namespace EventService {
         .from(eventsTable)
         .where(whereClause);
 
-      const events = await db
-        .select({
-          name: eventsTable.eventName,
-          slug: eventsTable.eventSlug,
-          type: eventsTable.eventType,
-          timezone: eventsTable.timezone,
-          startDate: eventsTable.startDate,
-          endDate: eventsTable.endDate,
-          venueName: eventsTable.venueName,
-          flyer: eventsTable.eventFlyer,
-          createdAt: eventsTable.createdAt,
-          category: eventCategoryTable.title,
-        })
-        .from(eventsTable)
-        .leftJoin(eventCategoryTable, eq(eventsTable.categoryId, eventCategoryTable.id))
-        .where(whereClause)
-        .orderBy(desc(eventsTable.createdAt))
-        .offset(offset)
-        .limit(options.limit);
+      const events = await db.query.eventsTable.findMany({
+        columns: {
+          name: true,
+          slug: true,
+          type: true,
+          timezone: true,
+          startDate: true,
+          endDate: true,
+          venueName: true,
+          flyer: true,
+          createdAt: true,
+        },
+        orderBy: desc(eventsTable.createdAt),
+        offset: offset,
+        limit: options.limit,
+        where: whereClause,
+      });
 
       const result = {
         events,
@@ -489,9 +487,9 @@ export namespace EventService {
           id: eventsTable.id,
           serialNumber: eventsTable.serialNumber,
           organizerId: eventsTable.organizerId,
-          eventName: eventsTable.eventName,
-          eventSlug: eventsTable.eventSlug,
-          eventType: eventsTable.eventType,
+          name: eventsTable.name,
+          slug: eventsTable.slug,
+          eventType: eventsTable.type,
           timezone: eventsTable.timezone,
           startDate: eventsTable.startDate,
           endDate: eventsTable.endDate,
@@ -499,8 +497,9 @@ export namespace EventService {
           categoryId: eventsTable.categoryId,
           venueName: eventsTable.venueName,
           venueAddress: eventsTable.venueAddress,
-          eventDescription: eventsTable.eventDescription,
-          eventFlyer: eventsTable.eventFlyer,
+          description: eventsTable.description,
+          flyer: eventsTable.flyer,
+          type: eventsTable.type,
           refundPolicy: eventsTable.refundPolicy,
           currency: eventsTable.currency,
           country: eventsTable.country,
@@ -533,7 +532,7 @@ export namespace EventService {
         .from(eventsTable)
         .leftJoin(organizersTable, eq(eventsTable.organizerId, organizersTable.id))
         .leftJoin(eventCategoryTable, eq(eventsTable.categoryId, eventCategoryTable.id))
-        .where(and(eq(eventsTable.eventSlug, slug), isNull(eventsTable.deletedAt)));
+        .where(and(eq(eventsTable.slug, slug), isNull(eventsTable.deletedAt)));
 
       if (!event) {
         return null;
@@ -737,7 +736,7 @@ export namespace EventService {
 
       const whereClause = and(
         eq(eventsTable.organizerId, organizerId),
-        options.searchQuery ? like(eventsTable.eventName, `%${options.searchQuery}%`) : undefined,
+        options.searchQuery ? like(eventsTable.name, `%${options.searchQuery}%`) : undefined,
         isNull(eventsTable.deletedAt),
       );
 
@@ -751,14 +750,14 @@ export namespace EventService {
           ...(options?.serialize
             ? {
                 id: eventsTable.id,
-                name: eventsTable.eventName,
-                slug: eventsTable.eventSlug,
-                type: eventsTable.eventType,
+                name: eventsTable.name,
+                slug: eventsTable.slug,
+                type: eventsTable.type,
                 timezone: eventsTable.timezone,
                 startDate: eventsTable.startDate,
                 endDate: eventsTable.endDate,
                 venueName: eventsTable.venueName,
-                flyer: eventsTable.eventFlyer,
+                flyer: eventsTable.flyer,
                 createdAt: eventsTable.createdAt,
                 isLive: eventsTable.isLive,
                 isActive: eventsTable.isActive,
@@ -804,11 +803,11 @@ export namespace EventService {
       const [event] = await db
         .select({
           id: eventsTable.id,
-          name: eventsTable.eventName,
+          name: eventsTable.name,
           venue: eventsTable.venueName,
           venueAddress: eventsTable.venueAddress,
-          slug: eventsTable.eventSlug,
-          description: eventsTable.eventDescription,
+          slug: eventsTable.slug,
+          description: eventsTable.description,
           openTime: eventsTable.openTime,
           startDate: eventsTable.startDate,
           isActive: eventsTable.isActive,
@@ -842,7 +841,7 @@ export namespace EventService {
         const [updatedEvent] = await tx
           .update(eventsTable)
           .set(event)
-          .where(eq(eventsTable.eventSlug, slug))
+          .where(eq(eventsTable.slug, slug))
           .returning();
 
         // if we have end date then check if it's greater than start date
@@ -978,7 +977,7 @@ export namespace EventService {
 
       try {
         await invalidateEventCaches({
-          eventSlug: updatedEvent.eventSlug,
+          eventSlug: updatedEvent.slug,
           organizerId: event.organizerId,
         });
       } catch (error) {
@@ -1017,7 +1016,7 @@ export namespace EventService {
       const deletedEvent = await db
         .update(eventsTable)
         .set({ deletedAt: new Date() })
-        .where(and(eq(eventsTable.eventSlug, slug), isNull(eventsTable.deletedAt)))
+        .where(and(eq(eventsTable.slug, slug), isNull(eventsTable.deletedAt)))
         .returning();
 
       if (!deletedEvent.length) {
