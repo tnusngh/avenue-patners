@@ -59,28 +59,31 @@ export const updateEventHandler = factory.createHandlers(
       );
 
       const event = await EventService.update(slug, {
-        eventName,
-        eventType,
+        name: eventName,
+        type: eventType,
         timezone,
         startDate,
         endDate,
         categoryId,
         country,
         currency,
-        eventDescription,
+        description: eventDescription,
         isLive,
         isActive,
         isShowAttendee,
         isPublic,
         openTime,
         refundPolicy,
-        eventSlug,
+        slug: eventSlug,
         venueAddress,
         venueName,
-        eventFlyer,
+        flyer: eventFlyer,
         lineUps,
         tickets: transformedTickets,
-        attachments,
+        attachments: attachments?.map((attachment) => ({
+          url: attachment.attachmentUrl,
+          type: attachment.attachmentType,
+        })),
         updatedAt: new Date(),
       });
 

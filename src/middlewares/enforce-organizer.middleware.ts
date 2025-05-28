@@ -24,13 +24,9 @@ export const enforceOrganizerMiddleware = createMiddleware<Env>(async (c: Contex
   try {
     const user = c.var.user;
 
-    if (user.role === UserRole.SUPER_ADMIN) {
-      return await next();
-    }
-
     const organizers = await OrganizerService.getByUserId(user.id);
 
-    if (!organizers || !organizers.length) {
+    if ((!organizers || !organizers.length) && user.role !== UserRole.SUPER_ADMIN) {
       throw new HTTPException(StatusCodes.HTTP_403_FORBIDDEN, {
         message: "You are not an organizer",
         res: c.json({ message: "You are not an organizer" }, StatusCodes.HTTP_403_FORBIDDEN),
