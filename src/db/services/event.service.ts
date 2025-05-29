@@ -526,7 +526,6 @@ export namespace EventService {
           ? event.tickets.map((ticket) => ({
               ...ticket,
               soldTickets: ticket.quantity - ticket.currentQuantity,
-              availableTickets: ticket.currentQuantity,
             }))
           : undefined,
         organizer: {
