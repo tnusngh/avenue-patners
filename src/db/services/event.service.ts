@@ -414,7 +414,6 @@ export namespace EventService {
       const event = await db.query.eventsTable.findFirst({
         columns: options.serialize
           ? {
-              id: true,
               serialNumber: true,
               name: true,
               slug: true,
@@ -483,6 +482,10 @@ export namespace EventService {
                       price: true,
                       quantity: true,
                       currentQuantity: true,
+                      startDate: true,
+                      endDate: true,
+                      minPurchasePower: true,
+                      maxPurchasePower: true,
                     }
                   : undefined,
                 where: isNull(eventTicketsTable.deletedAt),
@@ -516,6 +519,13 @@ export namespace EventService {
       const transformedEvent = {
         ...event,
         category: event.category?.title ?? "",
+        tickets: options?.withTickets
+          ? event.tickets.map((ticket) => ({
+              ...ticket,
+              soldTickets: ticket.quantity - ticket.currentQuantity,
+              availableTickets: ticket.currentQuantity,
+            }))
+          : undefined,
         organizer: {
           ...event.organizer,
           totalEvents: organizerTotalEvents ?? 0,
