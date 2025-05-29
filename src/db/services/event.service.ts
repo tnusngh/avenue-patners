@@ -491,7 +491,10 @@ export namespace EventService {
                       maxPurchasePower: true,
                     }
                   : undefined,
-                where: isNull(eventTicketsTable.deletedAt),
+                where: and(
+                  isNull(eventTicketsTable.deletedAt),
+                  options.serialize ? eq(eventTicketsTable.isActive, true) : undefined,
+                ),
               }
             : undefined,
         },
