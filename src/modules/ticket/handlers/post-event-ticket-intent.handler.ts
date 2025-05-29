@@ -69,7 +69,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
           });
 
           // Check if ticket exists
-          if (!ticket) {
+          if (!ticket || !ticket.isActive) {
             throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
               res: c.json({
                 message: `Ticket with id ${ticketItem.ticketId} not found`,
