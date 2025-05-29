@@ -389,7 +389,7 @@ export namespace EventService {
       serialize: false,
     },
   ) {
-    const cacheKey = generateEventBySlugCacheKey(slug, { serialize: false, ...options });
+    const cacheKey = generateEventBySlugCacheKey(slug, { ...options });
 
     try {
       // Try to get from the cache first
@@ -441,6 +441,7 @@ export namespace EventService {
             ? {
                 columns: options.serialize
                   ? {
+                      id: true,
                       name: true,
                       email: true,
                       phone: true,
@@ -488,17 +489,6 @@ export namespace EventService {
               }
             : undefined,
         },
-        extras: {
-          totalOrganizerEvents: sql<number>`(
-            CASE WHEN ${options?.withOrganizer} THEN (
-              SELECT COUNT(*)::int
-              FROM ${eventsTable}
-              WHERE ${eventsTable.organizerId} = ${eventsTable.organizerId}
-              AND ${eventsTable.isPublic} = true
-              AND ${eventsTable.deletedAt} IS NULL
-            ) ELSE 0 END
-          )`.as("organizerTotalEvents"),
-        },
         where: whereClause,
       });
 
@@ -506,12 +496,29 @@ export namespace EventService {
         return null;
       }
 
+      let organizerTotalEvents = 0;
+
+      if (options?.withOrganizer) {
+        const [{ count: totalItems }] = await db
+          .select({ count: count() })
+          .from(eventsTable)
+          .where(
+            and(
+              eq(eventsTable.organizerId, event.organizer.id),
+              eq(eventsTable.isPublic, true),
+              isNull(eventsTable.deletedAt),
+            ),
+          );
+
+        organizerTotalEvents = totalItems;
+      }
+
       const transformedEvent = {
         ...event,
         category: event.category?.title ?? "",
         organizer: {
           ...event.organizer,
-          totalEvents: event.totalOrganizerEvents ?? 0,
+          totalEvents: organizerTotalEvents ?? 0,
         },
       };
 
