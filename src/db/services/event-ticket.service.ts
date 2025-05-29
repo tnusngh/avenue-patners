@@ -1,7 +1,7 @@
 import logger from "@/lib/logger";
 import { db, deleteRedisKeysByPattern } from "@/db/connection";
 import { eventTicketsTable } from "@/db/schema";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { type UpdateEventTicket } from "../schema/event/event_tickets.db";
 
 export namespace EventTicketService {
@@ -36,6 +36,52 @@ export namespace EventTicketService {
       logger.error("Error getting event ticket", {
         module: "event",
         action: "service:eventTicketService:getById",
+        error: err,
+      });
+
+      throw err;
+    }
+  }
+
+  /**
+   * Get all tickets by event id
+   * @param eventId the event id to get tickets for
+   * @param options additional options for a query
+   */
+  export async function getByEventId(
+    eventId: string,
+    options: {
+      serialize: boolean;
+    },
+  ) {
+    try {
+      return await db.query.eventTicketsTable.findMany({
+        columns: options.serialize
+          ? {
+              id: true,
+              name: true,
+              price: true,
+              quantity: true,
+              currentQuantity: true,
+              startDate: true,
+              endDate: true,
+              isActive: true,
+              minPurchasePower: true,
+              maxPurchasePower: true,
+              description: true,
+            }
+          : undefined,
+        extras: {
+          isPasswordProtected: sql<boolean>`${eventTicketsTable.password} IS NOT NULL`.as(
+            "isPasswordProtected",
+          ),
+        },
+        where: eq(eventTicketsTable.eventId, eventId),
+      });
+    } catch (err) {
+      logger.error("Error getting event ticket", {
+        module: "ticket",
+        action: "service:eventTicketService:getByEventId",
         error: err,
       });
 
