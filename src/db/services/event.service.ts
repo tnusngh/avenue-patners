@@ -42,6 +42,7 @@ function generateGetAllCacheKey(options: {
   liveOnly?: boolean;
   publicOnly?: boolean;
   activeOnly?: boolean;
+  organizerId?: string;
 }) {
   const parts: string[] = ["events"];
 
@@ -56,6 +57,7 @@ function generateGetAllCacheKey(options: {
   if (options.liveOnly) parts.push("live=1");
   if (options.publicOnly) parts.push("public=1");
   if (options.activeOnly) parts.push("active=1");
+  if (options.organizerId) parts.push(`orgId=${options.organizerId}`);
 
   return parts.join(":");
 }
@@ -281,6 +283,7 @@ export namespace EventService {
         liveOnly: options.liveOnly,
         publicOnly: options.publicOnly,
         activeOnly: options.activeOnly,
+        organizerId: options.organizerId,
       });
 
       // Check if records exist in the redis cache
