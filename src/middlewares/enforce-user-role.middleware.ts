@@ -10,8 +10,6 @@ export function enforceUserRoleMiddleware(roles: UserRole[]) {
     try {
       const user = c.get("user") as User;
 
-      console.log(user);
-
       if (!user) {
         throw new HTTPException(StatusCodes.HTTP_401_UNAUTHORIZED, {
           res: c.json({
