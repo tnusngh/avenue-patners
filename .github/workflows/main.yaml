@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: SSH into AWS EC2 and Deploy
+      - name: SSH into AWS EC2, Deploy and Clear Redis Cache
         uses: appleboy/ssh-action@v0.1.7
         with:
           host: ${{ secrets.EC2_HOST }}
@@ -24,3 +24,4 @@ jobs:
             git pull origin main
             docker compose up -d --build
             sudo nginx -t && sudo systemctl reload nginx
+            redis6-cli -h ${{ secrets.REDIS_HOST }} -p 6379 --tls FLUSHALL
