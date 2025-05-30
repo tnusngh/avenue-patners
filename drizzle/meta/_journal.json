@@ -43,6 +43,13 @@
       "when": 1748441739678,
       "tag": "0005_tan_centennial",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1748619928946,
+      "tag": "0006_absurd_nuke",
+      "breakpoints": true
     }
   ]
 }

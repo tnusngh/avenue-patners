@@ -1,6 +1,6 @@
 import { type Organizer } from "../schema";
 import { db } from "../connection";
-import { organizersTable } from "../schema/user/organizers.db";
+import { organizersTable, UpdateOrganizer } from "../schema/user/organizers.db";
 import logger from "@/lib/logger";
 import { generateSlug } from "@/lib";
 import { or, eq } from "drizzle-orm";
@@ -184,6 +184,52 @@ export namespace OrganizerService {
         error: error instanceof Error ? error.message : "Unknown error",
       });
       throw error;
+    }
+  }
+
+  export async function updateById(organizerId: string, payload: UpdateOrganizer) {
+    try {
+      const [updatedOrganizer] = await db
+        .update(organizersTable)
+        .set({
+          userId: payload.userId,
+          name: payload.name,
+          stripeAccountId: payload.stripeAccountId,
+          profileImage: payload.profileImage,
+          coverImage: payload.coverImage,
+          bio: payload.bio,
+          website: payload.website,
+          phone: payload.phone,
+          email: payload.email,
+          slug: payload.slug,
+          isStripeOnboarded: payload.isStripeOnboarded,
+          totalPayoutBalanceAmount: payload.totalPayoutBalanceAmount,
+          totalPayoutPendingAmount: payload.totalPayoutPendingAmount,
+          totalPayoutPaidAmount: payload.totalPayoutPaidAmount,
+          totalRevenueAmount: payload.totalRevenueAmount,
+          totalSaleAmount: payload.totalSaleAmount,
+          totalRefundAmount: payload.totalRefundAmount,
+          updatedAt: new Date(),
+        })
+        .where(eq(organizersTable.id, organizerId))
+        .returning();
+
+      logger.audit("Organizer updated", {
+        module: "organizer",
+        action: "service:updateById",
+        organizerId: organizerId,
+        payload: payload,
+      });
+
+      return updatedOrganizer || null;
+    } catch (err) {
+      logger.error("Error updating organizer revenue", {
+        module: "organizer",
+        action: "service:updateRevenue",
+        error: err,
+      });
+
+      throw err;
     }
   }
 }

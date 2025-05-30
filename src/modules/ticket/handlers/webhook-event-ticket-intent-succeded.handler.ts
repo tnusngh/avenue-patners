@@ -12,6 +12,7 @@ import { EventTicketService } from "@/db/services/event-ticket.service";
 import { EventCounterService } from "../../../db/services/event-counter.service";
 import { EventTicketCartService } from "@/db/services/event-ticket-cart.service";
 import { EventService } from "@/db/services/event.service";
+import { OrganizerService } from "@/db/services/organizer.service";
 
 export async function handleEventTicketIntentSucceeded(c: WebhookContext) {
   try {
@@ -34,6 +35,18 @@ export async function handleEventTicketIntentSucceeded(c: WebhookContext) {
     const stripeFee = intentFromAPI.latest_charge.balance_transaction.fee ?? 0;
     const netAmount = intentFromAPI.latest_charge.balance_transaction.net ?? 0;
     const metaData = intentFromAPI.metadata;
+
+    // Check if an organizer exists in db
+    const organizer = await OrganizerService.getById(metaData.organizerId);
+
+    if (!organizer) {
+      // TODO: trigger a refund for this payment intent
+      throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
+        res: c.json({
+          message: "Organizer not found",
+        }),
+      });
+    }
 
     const intentFromDb = await EventTicketIntentService.getByStripIntentId(stripeIntentId);
 
@@ -91,6 +104,12 @@ export async function handleEventTicketIntentSucceeded(c: WebhookContext) {
           });
         }
       }
+
+      // update organizer revenue and sales
+      await OrganizerService.updateById(organizer.id, {
+        totalRevenueAmount: organizer.totalRevenueAmount + existingTransaction.platformFee,
+        totalSaleAmount: organizer.totalSaleAmount + existingTransaction.transactionAmount,
+      });
 
       // Check if sale reference is present in Stripe metadata
       if (!intentFromAPI.metadata.saleReference && existingTransaction.saleReference) {
@@ -196,7 +215,7 @@ export async function handleEventTicketIntentSucceeded(c: WebhookContext) {
       }),
     );
 
-    // Invalidate event cache once after all tickets are updated
+    // Invalidate the event cache once after all tickets are updated
     try {
       await EventTicketService.invalidateEventCache(metaData.eventSlug);
       await EventService.invalidateEventCaches({
@@ -211,6 +230,13 @@ export async function handleEventTicketIntentSucceeded(c: WebhookContext) {
         error: err,
       });
     }
+
+    // Update organizer revenue and sales
+    await OrganizerService.updateById(organizer.id, {
+      totalRevenueAmount: organizer.totalRevenueAmount + organizerShare,
+      totalSaleAmount: organizer.totalSaleAmount + totalAmount,
+      updatedAt: new Date(),
+    });
 
     // add sale ref in stripe
     await stripeService.updateConnectedAccountPaymentIntent(stripeIntentId, {
