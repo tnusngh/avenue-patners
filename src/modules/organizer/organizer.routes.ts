@@ -5,11 +5,13 @@ import { getOrganizerSalesHandler } from "@/modules/organizer/handlers/get-organ
 import { getOrganizerEventHandler } from "@/modules/organizer/handlers/events/get-organizer-event.handler";
 import { getOrganizerEventSalesHandler } from "@/modules/organizer/handlers/events/get-organizer-event-sales.handler";
 import { getOrganizerEventTicketsHandler } from "@/modules/organizer/handlers/events/get-organizer-event-tickets.handler";
+import { getOrganizerBasicAnalytics } from "@/modules/organizer/handlers/get-organizer-basic-analytics";
 
 const organizerRouter = new Hono();
 
 organizerRouter.post("/onboard", ...postOrganizerOnboardingHandler);
 organizerRouter.get("/:slug", ...getOrganizerBySlugHandler);
+organizerRouter.get("/:organizerId/basic-analytics", ...getOrganizerBasicAnalytics);
 organizerRouter.get("/:organizerId/events", ...getAllOrganizerEventsHandler);
 organizerRouter.get("/:organizerId/events/:eventId", ...getOrganizerEventHandler);
 organizerRouter.get("/:organizerId/events/:eventId/sales", ...getOrganizerEventSalesHandler);

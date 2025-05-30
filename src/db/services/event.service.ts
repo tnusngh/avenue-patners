@@ -1,7 +1,7 @@
 import logger from "@/lib/logger";
 import { db, redis, deleteRedisKeysByPattern } from "../connection";
 import { eventsTable, type NewEvent, type UpdateEvent } from "../schema/event/events.db";
-import { and, count, desc, eq, isNull, like, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, isNull, like, lte, sql } from "drizzle-orm";
 import StatusCodes from "@/config/status-codes";
 import {
   eventsLineUpTable,
@@ -887,6 +887,62 @@ export namespace EventService {
         error: error,
       });
       throw error;
+    }
+  }
+
+  /**
+   * Retrieves the total count of events associated with a specific organizer ID.
+   *
+   * @param {string} organizerId - The unique identifier of the organizer whose events are being counted.
+   */
+  export async function getEventCountByOrganizerId(organizerId: string) {
+    try {
+      const [{ count: totalEvents }] = await db
+        .select({ count: count() })
+        .from(eventsTable)
+        .where(eq(eventsTable.organizerId, organizerId));
+
+      return totalEvents;
+    } catch (err) {
+      logger.error("Error getting event count by organizer id:", {
+        module: "event",
+        action: "service:getEventCountByOrganizerId",
+        error: err,
+        organizerId,
+      });
+
+      throw err;
+    }
+  }
+
+  /**
+   * Fetches the current events managed by a specific organizer.
+   * Current events are those whose start and end times include the current date and time.
+   *
+   * @param {string} organizerId - The unique identifier of the organizer.
+   */
+  export async function getCurrentEventsByOrganizerId(organizerId: string) {
+    try {
+      // Get events whose start and end time is right now
+      const now = new Date();
+
+      return await db.query.eventsTable.findMany({
+        where: and(
+          eq(eventsTable.organizerId, organizerId),
+          lte(eventsTable.startDate, now),
+          gte(eventsTable.endDate, now),
+        ),
+        orderBy: [asc(eventsTable.startDate)],
+      });
+    } catch (err) {
+      logger.error("Error getting live events by organizer id:", {
+        module: "event",
+        action: "service:getLiveEventsByOrganizerId",
+        error: err,
+        organizerId,
+      });
+
+      throw err;
     }
   }
 }
