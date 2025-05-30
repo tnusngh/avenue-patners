@@ -1,10 +1,10 @@
 import { Hono } from "hono";
 import { postOrganizerOnboardingHandler, getOrganizerBySlugHandler } from "./handlers";
-import { getAllOrganizerEventsHandler } from "@/modules/organizer/handlers/get-all-organizer-events.handler";
+import { getAllOrganizerEventsHandler } from "@/modules/organizer/handlers/events/get-all-organizer-events.handler";
 import { getOrganizerSalesHandler } from "@/modules/organizer/handlers/get-organizer-sales.handler";
-import { getOrganizerEventHandler } from "@/modules/organizer/handlers/get-organizer-event.handler";
-import { getOrganizerEventSalesHandler } from "@/modules/organizer/handlers/get-organizer-event-sales.handler";
-import { getOrganizerEventTicketsHandler } from "@/modules/organizer/handlers/get-organizer-event-tickets.handler";
+import { getOrganizerEventHandler } from "@/modules/organizer/handlers/events/get-organizer-event.handler";
+import { getOrganizerEventSalesHandler } from "@/modules/organizer/handlers/events/get-organizer-event-sales.handler";
+import { getOrganizerEventTicketsHandler } from "@/modules/organizer/handlers/events/get-organizer-event-tickets.handler";
 
 const organizerRouter = new Hono();
 
