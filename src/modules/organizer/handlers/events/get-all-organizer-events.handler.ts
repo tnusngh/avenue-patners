@@ -33,18 +33,20 @@ export const getAllOrganizerEventsHandler = factory.createHandlers(
         .transform((val) => parseInt(val))
         .optional(),
       searchQuery: z.string().optional(),
+      filter: z.enum(["upcoming", "current", "all"]).optional(),
     }),
   ),
   async (c) => {
     try {
       const { organizerId } = c.req.valid("param");
-      const { page = 1, limit = 10, searchQuery } = c.req.valid("query");
+      const { page = 1, limit = 10, searchQuery, filter } = c.req.valid("query");
 
       const result = await EventService.getAllByOrganizerId(organizerId, {
         serialize: true,
         searchQuery,
         limit,
         page,
+        filter,
       });
 
       return c.json({

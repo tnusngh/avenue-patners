@@ -31,14 +31,17 @@ export const getOrganizerBasicAnalytics = factory.createHandlers(
       }
       const totalRevenue = organizer.totalRevenueAmount;
       const totalEvents = await EventService.getEventCountByOrganizerId(organizerId);
-      const currentEvents = await EventService.getCurrentEventsByOrganizerId(organizerId);
+      const currentEvents = await EventService.getAllByOrganizerId(organizerId, {
+        filter: "current",
+      });
 
       return c.json({
         message: "Organizer basic analytics card fetched successfully",
         payload: {
           totalRevenue,
           totalEvents,
-          currentEvents,
+          currentEvents: currentEvents.events.length,
+          totalVisits: 0,
         },
       });
     } catch (err) {
