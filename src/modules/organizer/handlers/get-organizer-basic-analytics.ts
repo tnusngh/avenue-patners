@@ -11,12 +11,14 @@ import { z } from "zod";
 import { OrganizerService } from "@/db/services/organizer.service";
 import StatusCodes from "@/config/status-codes";
 import { EventService } from "@/db/services/event.service";
+import { enforceSameOrganizer } from "@/middlewares/enforce-same-organizer.middleware";
 
 export const getOrganizerBasicAnalytics = factory.createHandlers(
   getUserMiddleware,
   enforceAuthMiddleware,
   enforceOrganizerMiddleware,
   customZValidator("param", z.object({ organizerId: z.string().uuid() })),
+  enforceSameOrganizer("params", "organizerId"),
   async (c) => {
     const { organizerId } = c.req.valid("param");
     try {
