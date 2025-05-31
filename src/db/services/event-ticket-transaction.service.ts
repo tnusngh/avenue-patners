@@ -332,6 +332,7 @@ export namespace EventTicketTransactionService {
         transactionAmount: transaction.transactionAmount,
         currency: transaction.currency,
         status: transaction.status,
+        createdAt: transaction.createdAt,
         tickets:
           transaction.cart?.items.map((item) => ({
             id: item.ticket.id,
