@@ -328,6 +328,48 @@ class StripeService {
       throw err;
     }
   }
+
+  /**
+   * @description
+   * Simulates a payout to a connected account
+   * Stripe docs: https://stripe.com/docs/api/payouts/create
+   *
+   * @param stripeConnectAccountId - The ID of the connected account to send the payout to
+   * @param amount - The amount to send in cents
+   */
+  public async simulatePayout(stripeConnectAccountId: string, amount: number) {
+    try {
+      const response = await this.stripe.payouts.create(
+        {
+          amount,
+          currency: "usd",
+        },
+        {
+          stripeAccount: stripeConnectAccountId,
+        },
+      );
+
+      logger.audit("Payout simulated successfully:", {
+        module: "stripe",
+        action: "stripe:simulatePayout",
+        response,
+        stripeConnectAccountId,
+        amount,
+      });
+
+      return response;
+    } catch (err) {
+      logger.error("Error simulating payout:", {
+        module: "stripe",
+        action: "stripe:simulatePayout",
+        error: err,
+        stripeConnectAccountId,
+        amount,
+      });
+
+      throw err;
+    }
+  }
 }
 
 export default StripeService;
