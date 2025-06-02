@@ -370,6 +370,37 @@ class StripeService {
       throw err;
     }
   }
+
+  /**
+   * Get bank account details for a payout
+   * @param bankAccountId - The ID of the bank account (starts with 'ba_')
+   * @param stripeConnectAccountId - The ID of the connected account
+   */
+  public async getConnectAccountBankDetails(bankAccountId: string, stripeConnectAccountId: string) {
+    try {
+      const bankAccount = await this.stripe.accounts.retrieveExternalAccount(
+        stripeConnectAccountId,
+        bankAccountId,
+      );
+
+      logger.audit("Bank account details retrieved:", {
+        module: "stripe",
+        action: "stripe:getConnectAccountBankDetails",
+        bankAccountId,
+      });
+
+      return bankAccount;
+    } catch (err) {
+      logger.error("Error retrieving bank account details:", {
+        module: "stripe",
+        action: "stripe:getConnectAccountBankDetails",
+        error: err,
+        bankAccountId,
+      });
+
+      throw err;
+    }
+  }
 }
 
 export default StripeService;

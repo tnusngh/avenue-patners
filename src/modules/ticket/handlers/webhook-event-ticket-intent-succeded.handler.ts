@@ -9,12 +9,12 @@ import { EventTicketIntentStatus } from "@/db/schema/payments/event_ticket_inten
 import { EventTicketTransactionService } from "@/db/services/event-ticket-transaction.service";
 import { TransactionStatus } from "@/db/schema/event/event_tickets_transactions.db";
 import { EventTicketService } from "@/db/services/event-ticket.service";
-import { EventCounterService } from "../../../db/services/event-counter.service";
+import { EventCounterService } from "@/db/services/event-counter.service";
 import { EventTicketCartService } from "@/db/services/event-ticket-cart.service";
 import { EventService } from "@/db/services/event.service";
 import { OrganizerService } from "@/db/services/organizer.service";
 
-export async function handleEventTicketIntentSucceeded(c: WebhookContext) {
+export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) {
   try {
     const event = c.get("stripeEvent");
     const eventObj = event.data.object as Stripe.PaymentIntent;

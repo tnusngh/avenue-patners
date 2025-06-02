@@ -5,8 +5,8 @@ import { HTTPException } from "hono/http-exception";
 import { customZValidator } from "@/middlewares";
 import { postSimulatePayoutSchema } from "@/modules/payments/payment.schema";
 import { OrganizerService } from "@/db/services/organizer.service";
-import Stripe from "@/lib/stripe";
 import StatusCodes from "@/config/status-codes";
+import Stripe from "@/lib/stripe";
 
 /**
  * Simulate a payout for an organizer
@@ -26,15 +26,26 @@ export const postSimulatePayout = factory.createHandlers(
       }
 
       const stripe = new Stripe();
-      const response = await stripe.simulatePayout(organizer.stripeAccountId, amount);
+      const response = await stripe.simulatePayout(organizer.stripeAccountId, amount * 100); // amount in cents;
 
       return c.json({
         message: "Payout simulated successfully",
         payload: response,
       });
-    } catch (err) {
+    } catch (err: any) {
       if (err instanceof HTTPException) {
         throw err;
+      }
+
+      if (err.code === "balance_insufficient") {
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          res: c.json({
+            message: "Insufficient balance",
+            errors: {
+              amount: "Insufficient balance",
+            },
+          }),
+        });
       }
 
       logger.error("Error simulating payout", {
@@ -43,7 +54,11 @@ export const postSimulatePayout = factory.createHandlers(
         error: err,
       });
 
-      throw err;
+      throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
+        res: c.json({
+          message: "Internal server error",
+        }),
+      });
     }
   },
 );

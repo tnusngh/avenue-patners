@@ -1,6 +1,6 @@
 import { type Organizer } from "../schema";
 import { db } from "../connection";
-import { organizersTable, UpdateOrganizer } from "../schema/user/organizers.db";
+import { organizersTable, type UpdateOrganizer } from "../schema/user/organizers.db";
 import logger from "@/lib/logger";
 import { generateSlug } from "@/lib";
 import { or, eq } from "drizzle-orm";
@@ -79,6 +79,26 @@ export namespace OrganizerService {
       where: eq(organizersTable.slug, slug),
     });
     return organizer;
+  }
+
+  /**
+   * Get an organizer by stripe account id
+   * @param stripeAccountId - The stripe account id of the organizer
+   */
+  export async function getByStripeAccountId(stripeAccountId: string) {
+    try {
+      return await db.query.organizersTable.findFirst({
+        where: eq(organizersTable.stripeAccountId, stripeAccountId),
+      });
+    } catch (err) {
+      logger.error("Error fetching organizer by stripe account id", {
+        module: "organizer",
+        action: "service:getByStripeAccountId",
+        error: err,
+      });
+
+      throw err;
+    }
   }
 
   /**

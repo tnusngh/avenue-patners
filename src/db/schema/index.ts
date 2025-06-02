@@ -1,29 +1,92 @@
-export { userTable } from "./user/users.db";
-export { eventAttachmentsTable, eventAttachmentsRelations } from "./event/event_attachments.db";
-export { eventsLineUpTable, eventsLineUpRelations } from "./event/event_lineup.db";
-export { eventsTable, eventsRelations } from "./event/events.db";
-export { eventCategoryTable } from "./event/event_category.db";
+export { userTable, UserRole, NewUser, User, userRoleEnum } from "./user/users.db";
+export {
+  eventAttachmentsTable,
+  eventAttachmentsRelations,
+  EventAttachment,
+  EventAttachmentType,
+  eventAttachmentType,
+  NewEventAttachment,
+  UpdateEventAttachment,
+} from "./event/event_attachments.db";
+export {
+  eventsLineUpTable,
+  eventsLineUpRelations,
+  EventLineUp,
+  NewEventLineUp,
+  UpdateEventLineUp,
+} from "./event/event_lineup.db";
+export {
+  eventsTable,
+  eventsRelations,
+  Event,
+  EventType,
+  eventTypes,
+  NewEvent,
+  UpdateEvent,
+} from "./event/events.db";
+export {
+  eventCategoryTable,
+  EventCategory,
+  UpdateEventCategory,
+  NewEventCategory,
+} from "./event/event_category.db";
 export { eventMembersTable } from "./event/event_members.db";
 export { eventRolesTable } from "./event/event_roles.db";
-export { organizersTable } from "./user/organizers.db";
+export { organizersTable, Organizer, UpdateOrganizer, NewOrganizer } from "./user/organizers.db";
 export { socialsTable } from "./socials/socials.db";
 export { permissionsTable } from "./permissions.db";
 export { eventRolePermissionsTable } from "./event/event_role_permissions.db";
-export { eventTicketsTable, eventTicketsRelations } from "./event/event_tickets.db";
-export { sessionTable } from "./user/sessions.db";
-export { eventTicketIntentTable } from "./payments/event_ticket_intent.db";
+export {
+  eventTicketsTable,
+  eventTicketsRelations,
+  EventTicket,
+  NewEventTicket,
+  UpdateEventTicket,
+} from "./event/event_tickets.db";
+export { sessionTable, NewSession, Session } from "./user/sessions.db";
+export {
+  eventTicketIntentTable,
+  EventTicketIntent,
+  EventTicketIntentStatus,
+  eventTicketIntentStatusEnum,
+  NewEventTicketIntent,
+  UpdateEventTicketIntent,
+} from "./payments/event_ticket_intent.db";
 export {
   eventTicketTransactionTable,
   eventTicketTransactionRelations,
+  EventTicketTransaction,
+  NewEventTicketTransaction,
+  TransactionStatus,
+  transactionStatusEnum,
+  UpdateEventTicketTransaction,
 } from "./event/event_tickets_transactions.db";
 export { countryTable } from "./common/country.db";
-export { userSavedEventsTable, userSavedEventsRelations } from "./user/users_saved_events.db";
+export {
+  userSavedEventsTable,
+  userSavedEventsRelations,
+  UserSavedEvents,
+  UserSavedEventsInsert,
+  UserSavedEventsUpdate,
+} from "./user/users_saved_events.db";
 export {
   eventTicketCartTable,
   eventTicketCartItemsTable,
   eventTicketCartItemsRelations,
   eventTicketCartRelations,
+  EventTicketCart,
+  EventTicketCartItem,
+  NewEventTicketCart,
+  NewEventTicketCartItem,
+  UpdateEventTicketCart,
+  UpdateEventTicketCartItem,
 } from "./event/event_ticket_cart.db";
-
-export type { User } from "./user/users.db";
-export type { Organizer } from "./user/organizers.db";
+export {
+  payoutStatusEnum,
+  payoutsTable,
+  payoutsRelations,
+  NewPayout,
+  PayoutStatus,
+  Payout,
+  UpdatePayout,
+} from "./payments/payouts.db";
