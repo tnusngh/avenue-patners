@@ -1,7 +1,7 @@
 import logger from "@/lib/logger";
 import { db, redis, deleteRedisKeysByPattern } from "../connection";
 import { eventsTable, type NewEvent, type UpdateEvent } from "../schema/event/events.db";
-import { and, count, desc, eq, gte, isNull, like, lte } from "drizzle-orm";
+import { and, count, desc, eq, gte, isNull, like, lte, sql } from "drizzle-orm";
 import StatusCodes from "@/config/status-codes";
 import {
   eventsLineUpTable,
@@ -491,6 +491,11 @@ export namespace EventService {
                       maxPurchasePower: true,
                     }
                   : undefined,
+                extras: {
+                  isPasswordProtected: sql<boolean>`${eventTicketsTable.password} IS NOT NULL`.as(
+                    "isPasswordProtected",
+                  ),
+                },
                 where: and(
                   isNull(eventTicketsTable.deletedAt),
                   options.serialize ? eq(eventTicketsTable.isActive, true) : undefined,
