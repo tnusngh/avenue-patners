@@ -10,6 +10,7 @@ import { HTTPException } from "hono/http-exception";
 import logger from "@/lib/logger";
 import StatusCodes from "@/config/status-codes";
 import { EventService } from "@/db/services/event.service";
+import { enforceSameOrganizer } from "@/middlewares/enforce-same-organizer.middleware";
 
 export const getOrganizerEventHandler = factory.createHandlers(
   getUserMiddleware,
@@ -22,6 +23,7 @@ export const getOrganizerEventHandler = factory.createHandlers(
       eventId: z.string().uuid(),
     }),
   ),
+  enforceSameOrganizer("params", "organizerId"),
   async (c) => {
     try {
       const { eventId } = c.req.valid("param");

@@ -10,6 +10,7 @@ import logger from "@/lib/logger";
 import { z } from "zod";
 import StatusCodes from "@/config/status-codes";
 import { EventTicketService } from "@/db/services/event-ticket.service";
+import { enforceSameOrganizer } from "@/middlewares/enforce-same-organizer.middleware";
 
 export const getOrganizerEventTicketsHandler = factory.createHandlers(
   getUserMiddleware,
@@ -22,6 +23,7 @@ export const getOrganizerEventTicketsHandler = factory.createHandlers(
       eventId: z.string().uuid(),
     }),
   ),
+  enforceSameOrganizer("params", "organizerId"),
   async (c) => {
     const { organizerId, eventId } = c.req.valid("param");
     try {

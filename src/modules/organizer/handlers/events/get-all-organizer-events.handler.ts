@@ -10,6 +10,7 @@ import { HTTPException } from "hono/http-exception";
 import logger from "@/lib/logger";
 import StatusCodes from "@/config/status-codes";
 import { EventService } from "@/db/services/event.service";
+import { enforceSameOrganizer } from "@/middlewares/enforce-same-organizer.middleware";
 
 export const getAllOrganizerEventsHandler = factory.createHandlers(
   getUserMiddleware,
@@ -21,6 +22,7 @@ export const getAllOrganizerEventsHandler = factory.createHandlers(
       organizerId: z.string().uuid(),
     }),
   ),
+  enforceSameOrganizer("params", "organizerId"),
   customZValidator(
     "query",
     z.object({

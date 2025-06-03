@@ -10,6 +10,7 @@ import StatusCodes from "@/config/status-codes";
 import logger from "@/lib/logger";
 import { z } from "zod";
 import { EventTicketTransactionService } from "@/db/services/event-ticket-transaction.service";
+import { enforceSameOrganizer } from "@/middlewares/enforce-same-organizer.middleware";
 
 export const getOrganizerEventSalesHandler = factory.createHandlers(
   getUserMiddleware,
@@ -22,6 +23,7 @@ export const getOrganizerEventSalesHandler = factory.createHandlers(
       eventId: z.string().uuid(),
     }),
   ),
+  enforceSameOrganizer("params", "organizerId"),
   customZValidator(
     "query",
     z.object({
