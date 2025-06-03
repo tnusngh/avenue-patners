@@ -675,22 +675,20 @@ export namespace EventService {
    */
   export async function getById(id: string) {
     try {
-      const [event] = await db
-        .select({
-          id: eventsTable.id,
-          name: eventsTable.name,
-          venue: eventsTable.venueName,
-          venueAddress: eventsTable.venueAddress,
-          slug: eventsTable.slug,
-          description: eventsTable.description,
-          openTime: eventsTable.openTime,
-          startDate: eventsTable.startDate,
-          isActive: eventsTable.isActive,
-        })
-        .from(eventsTable)
-        .where(and(eq(eventsTable.id, id), isNull(eventsTable.deletedAt)));
-
-      return event;
+      return await db.query.eventsTable.findFirst({
+        columns: {
+          id: true,
+          name: true,
+          venueName: true,
+          venueAddress: true,
+          slug: true,
+          description: true,
+          openTime: true,
+          startDate: true,
+          isActive: true,
+        },
+        where: and(eq(eventsTable.id, id), isNull(eventsTable.deletedAt)),
+      });
     } catch (err) {
       logger.error("Error getting event by id:", {
         module: "event",
