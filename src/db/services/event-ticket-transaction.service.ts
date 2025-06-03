@@ -1,8 +1,5 @@
 import logger from "@/lib/logger";
-import {
-  eventTicketTransactionTable,
-  type NewEventTicketTransaction,
-} from "../schema/event/event_tickets_transactions.db";
+import { eventTicketTransactionTable, type NewEventTicketTransaction } from "@/db/schema";
 import { db } from "../connection";
 import { count, eq } from "drizzle-orm";
 

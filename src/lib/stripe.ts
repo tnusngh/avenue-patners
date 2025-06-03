@@ -401,6 +401,25 @@ class StripeService {
       throw err;
     }
   }
+
+  /**
+   * Get balance for a connected account
+   * @param stripeConnectAccountId - The ID of the connected account
+   */
+  public async getConnectAccountBalance(stripeConnectAccountId: string) {
+    try {
+      return await this.stripe.balance.retrieve({ stripeAccount: stripeConnectAccountId });
+    } catch (err) {
+      logger.error("Error retrieving bank account details:", {
+        module: "stripe",
+        action: "stripe:getConnectAccountBalance",
+        error: err,
+        stripeConnectAccountId,
+      });
+
+      throw err;
+    }
+  }
 }
 
 export default StripeService;
