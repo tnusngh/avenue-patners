@@ -620,34 +620,53 @@ export namespace EventService {
         .from(eventsTable)
         .where(whereClause);
 
-      const events = await db
-        .select({
+      const events = await db.query.eventsTable.findMany({
+        columns: {
           ...(options?.serialize
             ? {
-                id: eventsTable.id,
-                name: eventsTable.name,
-                slug: eventsTable.slug,
-                type: eventsTable.type,
-                timezone: eventsTable.timezone,
-                startDate: eventsTable.startDate,
-                endDate: eventsTable.endDate,
-                venueName: eventsTable.venueName,
-                flyer: eventsTable.flyer,
-                createdAt: eventsTable.createdAt,
-                isLive: eventsTable.isLive,
-                isActive: eventsTable.isActive,
-                isPublic: eventsTable.isPublic,
+                id: true,
+                name: true,
+                slug: true,
+                type: true,
+                timezone: true,
+                startDate: true,
+                endDate: true,
+                venueName: true,
+                flyer: true,
+                createdAt: true,
+                isLive: true,
+                isActive: true,
+                isPublic: true,
               }
             : undefined),
-        })
-        .from(eventsTable)
-        .where(whereClause)
-        .orderBy(desc(eventsTable.createdAt))
-        .offset(offset)
-        .limit(limit);
+        },
+        with: {
+          tickets: {
+            columns: {
+              quantity: true,
+              currentQuantity: true,
+            },
+          },
+        },
+        where: whereClause,
+        orderBy: desc(eventsTable.createdAt),
+        offset: offset,
+        limit: limit,
+      });
+
+      const transformedEvents = events.map((event) => ({
+        ...event,
+        totalTickets: event.tickets?.reduce((sum, ticket) => sum + ticket.quantity, 0) || 0,
+        totalSoldTickets:
+          event.tickets?.reduce(
+            (sum, ticket) => sum + (ticket.quantity - ticket.currentQuantity),
+            0,
+          ) || 0,
+        tickets: undefined, // Remove the ticket array since we only needed it for calculation
+      }));
 
       return {
-        events: events || [],
+        events: transformedEvents || [],
         pagination: {
           page,
           limit,

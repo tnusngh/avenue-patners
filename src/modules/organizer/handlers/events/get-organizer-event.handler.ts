@@ -11,7 +11,6 @@ import logger from "@/lib/logger";
 import StatusCodes from "@/config/status-codes";
 import { EventService } from "@/db/services/event.service";
 import { enforceSameOrganizer } from "@/middlewares/enforce-same-organizer.middleware";
-import { EventTicketService } from "@/db/services/event-ticket.service";
 
 export const getOrganizerEventHandler = factory.createHandlers(
   getUserMiddleware,
@@ -37,26 +36,8 @@ export const getOrganizerEventHandler = factory.createHandlers(
         });
       }
 
-      const tickets = await EventTicketService.getByEventId(event.id, {
-        serialize: true,
-      });
-
-      // NOTE: if we need to send ticket details in this API, then remove this logic and use tickets directly from DB
-
-      const totalTickets = tickets.reduce((acc, ticket) => acc + ticket.quantity, 0);
-      const totalSoldTickets = tickets.reduce(
-        (acc, ticket) => acc + ticket.quantity - ticket.currentQuantity,
-        0,
-      );
-
-      const transformedEvent = {
-        ...event,
-        totalTickets,
-        totalSoldTickets,
-      };
-
       return c.json(
-        { message: "Organizer event fetched successfully", payload: transformedEvent },
+        { message: "Organizer event fetched successfully", payload: event },
         StatusCodes.HTTP_200_OK,
       );
     } catch (err) {
