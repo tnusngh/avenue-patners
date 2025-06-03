@@ -1,6 +1,7 @@
 import logger from "@/lib/logger";
 import { payoutsTable, type NewPayout } from "@/db/schema";
 import { db } from "@/db/connection";
+import { eq } from "drizzle-orm";
 
 export namespace PayoutsService {
   /**
@@ -37,6 +38,36 @@ export namespace PayoutsService {
       });
 
       throw err;
+    }
+  }
+
+  export async function getByOrganizerId(
+    organizerId: string,
+    options?: {
+      serialize?: boolean;
+    },
+  ) {
+    try {
+      return await db.query.payoutsTable.findMany({
+        columns: options?.serialize
+          ? {
+              id: true,
+              amount: true,
+              currency: true,
+              bankAccountLastFour: true,
+              arrivedAt: true,
+              createdAt: true,
+            }
+          : undefined,
+        where: eq(payoutsTable.organizerId, organizerId),
+      });
+    } catch (err) {
+      logger.error("Error getting payouts", {
+        module: "payments",
+        action: "service:payouts:getByOrganizerId",
+        error: err,
+        organizerId: organizerId,
+      });
     }
   }
 }
