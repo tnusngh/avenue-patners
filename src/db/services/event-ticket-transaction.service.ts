@@ -237,6 +237,7 @@ export namespace EventTicketTransactionService {
         receiptUrl: transaction.receiptUrl,
         cartId: transaction.cartId,
         event: transaction.event,
+        createdAt: transaction.createdAt,
         tickets:
           transaction.cart?.items.map((item) => ({
             id: item.ticket.id,
