@@ -1,6 +1,6 @@
 import eventSchema from ".";
 import { boolean, index, serial, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import { organizersTable } from "@/db/schema/user/organizers.db";
+import { organizersTable } from "@/db/schema/organizer/organizers.db";
 import { enumToPgEnum } from "@/lib";
 import { eventCategoryTable } from "./event_category.db";
 import { countryTable } from "../common/country.db";

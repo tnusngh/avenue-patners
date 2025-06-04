@@ -32,7 +32,12 @@ export {
 } from "./event/event_category.db";
 export { eventMembersTable } from "./event/event_members.db";
 export { eventRolesTable } from "./event/event_roles.db";
-export { organizersTable, Organizer, UpdateOrganizer, NewOrganizer } from "./user/organizers.db";
+export {
+  organizersTable,
+  Organizer,
+  UpdateOrganizer,
+  NewOrganizer,
+} from "./organizer/organizers.db";
 export { socialsTable } from "./socials/socials.db";
 export { permissionsTable } from "./permissions.db";
 export { eventRolePermissionsTable } from "./event/event_role_permissions.db";
