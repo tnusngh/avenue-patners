@@ -15,3 +15,9 @@ export const postOnboardingSchema = z.object({
 });
 
 export type PostOnboardingSchema = z.infer<typeof postOnboardingSchema>;
+
+export const postRestrictOrganizerCustomerSchema = z.object({
+  customerId: z
+    .string({ required_error: "Please enter the customer id" })
+    .uuid({ message: "Please enter a valid customer id" }),
+});

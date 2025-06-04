@@ -11,6 +11,7 @@ import StripeService from "../../../lib/stripe";
 import { UserService } from "../../../db/services/user.service";
 import { EventTicketCartService } from "@/db/services/event-ticket-cart.service";
 import { EventTicketIntentService } from "@/db/services/event-ticket-intent.service";
+import { OrganizerCustomersService } from "@/db/services/organizer-customers.service";
 
 export const postEventTicketIntentHandler = factory.createHandlers(
   getUserMiddleware,
@@ -57,6 +58,20 @@ export const postEventTicketIntentHandler = factory.createHandlers(
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           res: c.json({
             message: "You can't book ticket after it's over",
+          }),
+        });
+      }
+
+      // Check if the organizer has restricted the customer
+      const customer = await OrganizerCustomersService.getByCustomerAndOrganizerId(
+        user.id,
+        event.organizer.id,
+      );
+
+      if (customer && customer.isRestricted) {
+        throw new HTTPException(StatusCodes.HTTP_403_FORBIDDEN, {
+          res: c.json({
+            message: "You are not allowed to buy this ticket",
           }),
         });
       }

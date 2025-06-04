@@ -1,4 +1,8 @@
-import { type NewOrganizerCustomer, organizerCustomersTable } from "@/db/schema";
+import {
+  type NewOrganizerCustomer,
+  organizerCustomersTable,
+  type UpdateOrganizerCustomer,
+} from "@/db/schema";
 import logger from "@/lib/logger";
 import { db } from "@/db/connection";
 import { and, count, eq } from "drizzle-orm";
@@ -149,6 +153,76 @@ export namespace OrganizerCustomersService {
         action: "service:organizerCustomersService:getByOrganizerId",
         error: err,
         organizerId: organizerId,
+      });
+
+      throw err;
+    }
+  }
+
+  /**
+   * Get customer by customer and organizer id
+   * @param customerId id of the customer
+   * @param organizerId id of the organizer
+   */
+  export async function getByCustomerAndOrganizerId(customerId: string, organizerId: string) {
+    try {
+      return await db.query.organizerCustomersTable.findFirst({
+        where: and(
+          eq(organizerCustomersTable.customerId, customerId),
+          eq(organizerCustomersTable.organizerId, organizerId),
+        ),
+      });
+    } catch (err) {
+      logger.error("Error getting organizer customers", {
+        module: "organizer",
+        action: "service:organizerCustomersService:getByCustomerAndOrganizerId",
+        error: err,
+        customerId: customerId,
+        organizerId: organizerId,
+      });
+    }
+  }
+
+  /**
+   * Update an organizer customer
+   * @param customerId id of the customer
+   * @param organizerId id of the organizer
+   * @param payload update payload
+   */
+  export async function update(
+    customerId: string,
+    organizerId: string,
+    payload: UpdateOrganizerCustomer,
+  ) {
+    try {
+      const [updatedCustomer] = await db
+        .update(organizerCustomersTable)
+        .set({
+          isRestricted: payload.isRestricted,
+          lastBoughtAt: payload.lastBoughtAt,
+          ticketsBought: payload.ticketsBought,
+          updatedAt: new Date(),
+        })
+        .returning();
+
+      logger.audit("Organizer customer updated", {
+        module: "organizer",
+        action: "service:organizerCustomersService:update",
+        updatedCustomer,
+        customerId: customerId,
+        organizerId: organizerId,
+        payload: payload,
+      });
+
+      return updatedCustomer;
+    } catch (err) {
+      logger.error("Error updating organizer customer", {
+        module: "organizer",
+        action: "service:organizerCustomersService:update",
+        error: err,
+        customerId: customerId,
+        organizerId: organizerId,
+        payload: payload,
       });
 
       throw err;
