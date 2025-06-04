@@ -1,7 +1,7 @@
 import logger from "@/lib/logger";
 import { eventTicketTransactionTable, type NewEventTicketTransaction } from "@/db/schema";
 import { db } from "../connection";
-import { count, eq } from "drizzle-orm";
+import { and, count, eq } from "drizzle-orm";
 
 export namespace EventTicketTransactionService {
   /**
@@ -358,6 +358,99 @@ export namespace EventTicketTransactionService {
         action: "service:eventTicketTransaction:getByEventId",
         error: err,
         eventId,
+      });
+
+      throw err;
+    }
+  }
+
+  /**
+   * Get event ticket transactions by organizer ID and customer ID
+   * @param organizerId ID of the organizer
+   * @param customerId ID of the customer
+   * @returns List of event ticket transactions
+   */
+  export async function getByOrganizerAndCustomerId(organizerId: string, customerId: string) {
+    try {
+      const transactions = await db.query.eventTicketTransactionTable.findMany({
+        columns: {
+          id: true,
+          saleReference: true,
+          transactionAmount: true,
+          currency: true,
+          status: true,
+          receiptUrl: true,
+          cartId: true,
+          createdAt: true,
+        },
+        with: {
+          event: {
+            columns: {
+              name: true,
+              slug: true,
+              type: true,
+              timezone: true,
+              startDate: true,
+              endDate: true,
+              venueName: true,
+              flyer: true,
+            },
+          },
+          cart: {
+            with: {
+              items: {
+                with: {
+                  ticket: {
+                    columns: {
+                      id: true,
+                      name: true,
+                      description: true,
+                      price: true,
+                    },
+                  },
+                },
+                columns: {
+                  quantity: true,
+                },
+              },
+            },
+          },
+        },
+        where: and(
+          eq(eventTicketTransactionTable.organizerId, organizerId),
+          eq(eventTicketTransactionTable.customerId, customerId),
+        ),
+        orderBy: (transactions, { desc }) => [desc(transactions.createdAt)],
+      });
+
+      // Transform the data to match the expected output structure
+      const groupedTransactions = transactions.map((transaction) => ({
+        id: transaction.id,
+        saleReference: transaction.saleReference,
+        transactionAmount: transaction.transactionAmount,
+        currency: transaction.currency,
+        status: transaction.status,
+        receiptUrl: transaction.receiptUrl,
+        cartId: transaction.cartId,
+        event: transaction.event,
+        tickets:
+          transaction.cart?.items.map((item) => ({
+            id: item.ticket.id,
+            name: item.ticket.name,
+            description: item.ticket.description,
+            price: item.ticket.price,
+            quantity: item.quantity,
+          })) ?? [],
+      }));
+
+      return groupedTransactions;
+    } catch (err) {
+      logger.error("Error getting event ticket transactions", {
+        module: "ticket",
+        action: "service:eventTicketTransaction:getByOrganizerIdAndCustomerId",
+        error: err,
+        organizerId,
+        customerId,
       });
 
       throw err;

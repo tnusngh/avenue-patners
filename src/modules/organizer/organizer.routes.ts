@@ -10,6 +10,7 @@ import { getOrganizerPayoutsHandler } from "@/modules/organizer/handlers/wallet/
 import { getOrganizerWalletAnalytics } from "@/modules/organizer/handlers/wallet/get-organizer-wallet-analytics";
 import { getOrganizerCustomersHandler } from "@/modules/organizer/handlers/customers/get-organizer-customers.handler";
 import { postOrganizerRestrictCustomer } from "@/modules/organizer/handlers/customers/post-organizer-restrict-customer";
+import { getOrganizerCustomerPurchaseHistory } from "@/modules/organizer/handlers/customers/get-organizer-customer-purchase-history";
 
 const organizerRouter = new Hono();
 
@@ -25,5 +26,9 @@ organizerRouter.get("/:organizerId/wallet/payouts", ...getOrganizerPayoutsHandle
 organizerRouter.get("/:organizerId/wallet/basic-analytics", ...getOrganizerWalletAnalytics);
 organizerRouter.get("/:organizerId/customers", ...getOrganizerCustomersHandler);
 organizerRouter.post("/:organizerId/customers/restrict", ...postOrganizerRestrictCustomer);
+organizerRouter.get(
+  "/:organizerId/customers/:customerId/purchase-history",
+  ...getOrganizerCustomerPurchaseHistory,
+);
 
 export default organizerRouter;
