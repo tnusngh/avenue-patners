@@ -14,7 +14,8 @@ export const organizerCustomersTable = organizerSchema.table(
       .references(() => organizersTable.id)
       .notNull(),
     isRestricted: boolean("is_restricted").notNull().default(false),
-    ticketsBought: integer("tickets_bought").notNull().default(0),
+    ticketsBought: integer("tickets_bought").notNull(),
+    lastBoughtAt: timestamp("last_bought_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },

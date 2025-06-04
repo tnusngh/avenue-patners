@@ -8,6 +8,7 @@ import { getOrganizerEventTicketsHandler } from "@/modules/organizer/handlers/ev
 import { getOrganizerBasicAnalytics } from "@/modules/organizer/handlers/get-organizer-basic-analytics";
 import { getOrganizerPayoutsHandler } from "@/modules/organizer/handlers/wallet/get-organizer-payouts-handler";
 import { getOrganizerWalletAnalytics } from "@/modules/organizer/handlers/wallet/get-organizer-wallet-analytics";
+import { getOrganizerCustomersHandler } from "@/modules/organizer/handlers/customers/get-organizer-customers.handler";
 
 const organizerRouter = new Hono();
 
@@ -21,5 +22,6 @@ organizerRouter.get("/:organizerId/events/:eventId/tickets", ...getOrganizerEven
 organizerRouter.get("/:organizerId/sales", ...getOrganizerSalesHandler);
 organizerRouter.get("/:organizerId/wallet/payouts", ...getOrganizerPayoutsHandler);
 organizerRouter.get("/:organizerId/wallet/basic-analytics", ...getOrganizerWalletAnalytics);
+organizerRouter.get("/:organizerId/customers", ...getOrganizerCustomersHandler);
 
 export default organizerRouter;

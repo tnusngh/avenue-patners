@@ -137,6 +137,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
         organizerId: organizer.id,
         customerId: metaData.customerId,
         ticketsBought: totalTickets,
+        lastBoughtAt: new Date(),
       });
 
       return c.json(
@@ -256,6 +257,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
       organizerId: organizer.id,
       customerId: metaData.customerId,
       ticketsBought: totalTickets,
+      lastBoughtAt: new Date(),
     });
 
     // add sale ref in stripe

@@ -1,7 +1,8 @@
-import { organizerCustomersTable } from "@/db/schema";
+import { type NewOrganizerCustomer, organizerCustomersTable } from "@/db/schema";
 import logger from "@/lib/logger";
 import { db } from "@/db/connection";
-import { and, eq } from "drizzle-orm";
+import { and, count, eq } from "drizzle-orm";
+import { undefined } from "zod";
 
 export namespace OrganizerCustomersService {
   /**
@@ -12,11 +13,7 @@ export namespace OrganizerCustomersService {
    *
    * @param payload data to create organizer customer
    */
-  export async function create(payload: {
-    customerId: string;
-    organizerId: string;
-    ticketsBought: number;
-  }) {
+  export async function create(payload: NewOrganizerCustomer) {
     try {
       // Check if the customer is already registered, if so, return the existing customer
       const existingCustomer = await db.query.organizerCustomersTable.findFirst({
@@ -30,7 +27,10 @@ export namespace OrganizerCustomersService {
         // update the number of tickets bought by the customer
         const [updatedCustomer] = await db
           .update(organizerCustomersTable)
-          .set({ ticketsBought: existingCustomer.ticketsBought + payload.ticketsBought })
+          .set({
+            ticketsBought: existingCustomer.ticketsBought + payload.ticketsBought,
+            lastBoughtAt: payload.lastBoughtAt,
+          })
           .where(
             and(
               eq(organizerCustomersTable.customerId, payload.customerId),
@@ -48,6 +48,7 @@ export namespace OrganizerCustomersService {
           customerId: payload.customerId,
           organizerId: payload.organizerId,
           ticketsBought: payload.ticketsBought,
+          lastBoughtAt: payload.lastBoughtAt,
           isRestricted: false,
         })
         .returning();
@@ -66,6 +67,88 @@ export namespace OrganizerCustomersService {
         module: "organizer",
         action: "service:organizerCustomersService:create",
         error: err,
+      });
+
+      throw err;
+    }
+  }
+
+  /**
+   * Get organizer customers by organizer ID
+   * @param organizerId id of the organizer
+   * @param options options to filter the customers
+   */
+  export async function getByOrganizerId(
+    organizerId: string,
+    options: {
+      serialize: boolean;
+      page: number;
+      limit: number;
+      searchQuery?: string;
+    } = {
+      serialize: false,
+      page: 1,
+      limit: 10,
+      searchQuery: "",
+    },
+  ) {
+    try {
+      const offset = (options?.page - 1) * options?.limit;
+
+      const whereClause = and(eq(organizerCustomersTable.organizerId, organizerId));
+
+      const [{ count: totalCustomers }] = await db
+        .select({ count: count() })
+        .from(organizerCustomersTable)
+        .where(whereClause);
+
+      const customers = await db.query.organizerCustomersTable.findMany({
+        ...(options.serialize
+          ? {
+              columns: {
+                customerId: true,
+                ticketsBought: true,
+                isRestricted: true,
+                lastBoughtAt: true,
+              },
+            }
+          : undefined),
+        with: {
+          customer: {
+            ...(options.serialize
+              ? { columns: { firstName: true, lastName: true, phoneNumber: true, email: true } }
+              : undefined),
+          },
+        },
+        where: whereClause,
+        offset: offset,
+        limit: options.limit,
+      });
+
+      const transformedCustomers = customers.map((customer) => ({
+        ...customer,
+        ...(options?.serialize
+          ? {
+              ...customer.customer,
+              customer: undefined,
+            }
+          : undefined),
+      }));
+
+      return {
+        customers: transformedCustomers,
+        pagination: {
+          page: options.page,
+          limit: options.limit,
+          totalPages: Math.ceil(totalCustomers / options.limit),
+        },
+      };
+    } catch (err) {
+      logger.error("Error getting organizer customers", {
+        module: "organizer",
+        action: "service:organizerCustomersService:getByOrganizerId",
+        error: err,
+        organizerId: organizerId,
       });
 
       throw err;
