@@ -13,6 +13,7 @@ import { EventCounterService } from "@/db/services/event-counter.service";
 import { EventTicketCartService } from "@/db/services/event-ticket-cart.service";
 import { EventService } from "@/db/services/event.service";
 import { OrganizerService } from "@/db/services/organizer.service";
+import { OrganizerCustomersService } from "@/db/services/organizer-customers.service";
 
 export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) {
   try {
@@ -62,6 +63,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
     // check if transaction already exists for this payment intent
     const existingTransaction = await EventTicketTransactionService.getByIntentId(intentFromDb.id);
 
+    // TODO: we need to add a queue to handle this case
     if (existingTransaction) {
       logger.info("Event processing", {
         module: "ticket",
@@ -82,6 +84,8 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
           }),
         });
       }
+
+      const totalTickets = cart.tickets.reduce((acc, ticket) => acc + ticket.quantity, 0);
 
       // Verify and update ticket quantities
       for (const ticket of cart.tickets) {
@@ -128,6 +132,13 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
         });
       }
 
+      // add customer to organizer's list of customers
+      await OrganizerCustomersService.create({
+        organizerId: organizer.id,
+        customerId: metaData.customerId,
+        ticketsBought: totalTickets,
+      });
+
       return c.json(
         { message: "Transaction with same intent already exists", payload: event.data.object },
         StatusCodes.HTTP_200_OK,
@@ -144,6 +155,8 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
         }),
       });
     }
+
+    const totalTickets = cart.tickets.reduce((acc, ticket) => acc + ticket.quantity, 0);
 
     // Validate all tickets are available
     for (const ticket of cart.tickets) {
@@ -236,6 +249,13 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
       totalRevenueAmount: organizer.totalRevenueAmount + organizerShare,
       totalSaleAmount: organizer.totalSaleAmount + totalAmount,
       updatedAt: new Date(),
+    });
+
+    // add customer to organizer's list of customers
+    await OrganizerCustomersService.create({
+      organizerId: organizer.id,
+      customerId: metaData.customerId,
+      ticketsBought: totalTickets,
     });
 
     // add sale ref in stripe

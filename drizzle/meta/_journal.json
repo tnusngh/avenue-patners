@@ -64,6 +64,20 @@
       "when": 1749049677919,
       "tag": "0008_tearful_tattoo",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1749053524184,
+      "tag": "0009_burly_the_stranger",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1749054007862,
+      "tag": "0010_real_nextwave",
+      "breakpoints": true
     }
   ]
 }

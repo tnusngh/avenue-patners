@@ -95,3 +95,10 @@ export {
   Payout,
   UpdatePayout,
 } from "./payments/payouts.db";
+export {
+  NewOrganizerCustomer,
+  OrganizerCustomer,
+  organizerCustomersRelations,
+  organizerCustomersTable,
+  UpdateOrganizerCustomer,
+} from "./organizer/organizer_customers.db";
