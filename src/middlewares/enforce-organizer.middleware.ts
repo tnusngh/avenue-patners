@@ -1,6 +1,6 @@
 import type { Context, Next } from "hono";
 import logger from "../lib/logger";
-import { type Organizer } from "../db/schema/user/organizers.db";
+import { type Organizer } from "../db/schema/organizer/organizers.db";
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "../config/status-codes";
 import { createMiddleware } from "hono/factory";

@@ -4,7 +4,7 @@ import { eventsTable } from "./events.db";
 import { eventTicketIntentTable } from "../payments/event_ticket_intent.db";
 import { userTable } from "../user/users.db";
 import { enumToPgEnum } from "../../../lib";
-import { organizersTable } from "../user/organizers.db";
+import { organizersTable } from "../organizer/organizers.db";
 import { eventTicketCartTable } from "./event_ticket_cart.db";
 import { relations } from "drizzle-orm";
 

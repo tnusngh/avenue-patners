@@ -2,7 +2,7 @@ import { index, integer, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import paymentsSchema from ".";
 import { userTable } from "../user/users.db";
 import { eventsTable } from "../event/events.db";
-import { organizersTable } from "../user/organizers.db";
+import { organizersTable } from "../organizer/organizers.db";
 import { enumToPgEnum } from "../../../lib";
 import { eventTicketCartTable } from "../event/event_ticket_cart.db";
 

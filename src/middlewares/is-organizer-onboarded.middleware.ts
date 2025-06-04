@@ -1,6 +1,6 @@
 import type { Context, Next } from "hono";
 import logger from "../lib/logger";
-import { organizersTable } from "../db/schema/user/organizers.db";
+import { organizersTable } from "../db/schema/organizer/organizers.db";
 import { db } from "../db/connection";
 import { eq } from "drizzle-orm";
 import StripeService from "@/lib/stripe";

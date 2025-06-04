@@ -1,8 +1,8 @@
 import { boolean, index, integer, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import { userTable } from "./users.db";
-import userSchema from ".";
+import { userTable } from "@/db/schema";
+import organizerSchema from "@/db/schema/organizer/index";
 
-export const organizersTable = userSchema.table(
+export const organizersTable = organizerSchema.table(
   "organizers",
   {
     id: uuid("id").primaryKey().defaultRandom().notNull(),

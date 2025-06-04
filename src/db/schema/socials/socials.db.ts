@@ -1,5 +1,5 @@
 import { uuid, text, timestamp } from "drizzle-orm/pg-core";
-import { organizersTable } from "../user/organizers.db";
+import { organizersTable } from "../organizer/organizers.db";
 import socialsSchema from ".";
 
 export const socialsTable = socialsSchema.table("organizer_socials", {
