@@ -582,7 +582,7 @@ export namespace EventService {
       page?: number;
       limit?: number;
       searchQuery?: string;
-      filter?: "upcoming" | "current" | "all";
+      filter?: "upcoming" | "current" | "deactivated" | "all";
     } = {
       page: 1,
       limit: 10,
@@ -603,6 +603,9 @@ export namespace EventService {
           break;
         case "current":
           filterClause = and(lte(eventsTable.startDate, now), gte(eventsTable.endDate, now));
+          break;
+        case "deactivated":
+          filterClause = eq(eventsTable.isActive, false);
           break;
         default: // "all"
           filterClause = undefined;
@@ -634,6 +637,8 @@ export namespace EventService {
                 venueName: true,
                 flyer: true,
                 createdAt: true,
+                updatedAt: true,
+                totalOrganizerEarnings: true,
                 isLive: true,
                 isActive: true,
                 isPublic: true,
