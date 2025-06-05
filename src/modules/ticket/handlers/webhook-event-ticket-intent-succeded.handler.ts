@@ -49,6 +49,30 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
       });
     }
 
+    // check if the event still exists and is active
+    const eventFromDb = await EventService.getById(metaData.eventId, {
+      serialize: false,
+    });
+
+    if (!eventFromDb) {
+      // TODO: trigger a refund for this payment
+      throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
+        res: c.json({
+          message: "Event not found",
+        }),
+      });
+    }
+
+    if (!eventFromDb.isActive) {
+      // TODO: trigger a refund for this payment
+
+      throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+        res: c.json({
+          message: "Event is not active",
+        }),
+      });
+    }
+
     const intentFromDb = await EventTicketIntentService.getByStripIntentId(stripeIntentId);
 
     if (!intentFromDb) {
@@ -59,6 +83,22 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
         }),
       });
     }
+
+    // Get the cart for this intent
+    const cart = await EventTicketCartService.getById(intentFromDb.cartId);
+
+    if (!cart) {
+      throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
+        res: c.json({
+          message: "Cart not found",
+        }),
+      });
+    }
+
+    // Calculate amounts for the entire cart
+    const totalAmount = cart.totalAmount;
+    const platformFee = Math.floor(totalAmount * 0.09);
+    const organizerShare = totalAmount - platformFee;
 
     // check if transaction already exists for this payment intent
     const existingTransaction = await EventTicketTransactionService.getByIntentId(intentFromDb.id);
@@ -115,6 +155,12 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
         totalSaleAmount: organizer.totalSaleAmount + existingTransaction.transactionAmount,
       });
 
+      // update event total earnings
+      await EventService.update(metaData.eventSlug, {
+        totalOrganizerEarnings: eventFromDb.totalOrganizerEarnings + organizerShare,
+        totalPlatformEarnings: eventFromDb.totalPlatformEarnings + platformFee,
+      });
+
       // Check if sale reference is present in Stripe metadata
       if (!intentFromAPI.metadata.saleReference && existingTransaction.saleReference) {
         // Update sale reference in Stripe if it's missing
@@ -144,17 +190,6 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
         { message: "Transaction with same intent already exists", payload: event.data.object },
         StatusCodes.HTTP_200_OK,
       );
-    }
-
-    // Get the cart for this intent
-    const cart = await EventTicketCartService.getById(intentFromDb.cartId);
-
-    if (!cart) {
-      throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
-        res: c.json({
-          message: "Cart not found",
-        }),
-      });
     }
 
     const totalTickets = cart.tickets.reduce((acc, ticket) => acc + ticket.quantity, 0);
@@ -191,11 +226,6 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
     });
 
     const saleReference = await EventCounterService.generateSaleReference(metaData.eventId);
-
-    // Calculate amounts for the entire cart
-    const totalAmount = cart.totalAmount;
-    const platformFee = Math.floor(totalAmount * 0.09);
-    const organizerShare = totalAmount - platformFee;
 
     // Create a single transaction for the entire cart
     await EventTicketTransactionService.create({
@@ -250,6 +280,12 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
       totalRevenueAmount: organizer.totalRevenueAmount + organizerShare,
       totalSaleAmount: organizer.totalSaleAmount + totalAmount,
       updatedAt: new Date(),
+    });
+
+    // update event total earnings
+    await EventService.update(metaData.eventSlug, {
+      totalOrganizerEarnings: eventFromDb.totalOrganizerEarnings + organizerShare,
+      totalPlatformEarnings: eventFromDb.totalPlatformEarnings + platformFee,
     });
 
     // add customer to organizer's list of customers

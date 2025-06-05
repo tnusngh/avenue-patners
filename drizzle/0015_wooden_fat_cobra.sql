@@ -1,0 +1,1 @@
+ALTER TABLE "event"."events" RENAME COLUMN "total_earnings" TO "total_organizer_earnings";

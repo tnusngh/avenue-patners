@@ -691,21 +691,24 @@ export namespace EventService {
    * extra sensitive data in the future.
    *
    * @param id - The ID of the event
+   * @param options - Config query
    */
-  export async function getById(id: string) {
+  export async function getById(id: string, options?: { serialize?: boolean }) {
     try {
       return await db.query.eventsTable.findFirst({
-        columns: {
-          id: true,
-          name: true,
-          venueName: true,
-          venueAddress: true,
-          slug: true,
-          description: true,
-          openTime: true,
-          startDate: true,
-          isActive: true,
-        },
+        columns: options?.serialize
+          ? {
+              id: true,
+              name: true,
+              venueName: true,
+              venueAddress: true,
+              slug: true,
+              description: true,
+              openTime: true,
+              startDate: true,
+              isActive: true,
+            }
+          : undefined,
         where: and(eq(eventsTable.id, id), isNull(eventsTable.deletedAt)),
       });
     } catch (err) {

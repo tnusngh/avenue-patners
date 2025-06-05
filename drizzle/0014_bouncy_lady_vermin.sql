@@ -1,0 +1,1 @@
+ALTER TABLE "event"."events" ADD COLUMN "total_platform_earnings" integer DEFAULT 0 NOT NULL;

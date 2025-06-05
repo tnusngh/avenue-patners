@@ -1,5 +1,14 @@
 import eventSchema from ".";
-import { boolean, index, serial, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import {
+  boolean,
+  index,
+  integer,
+  serial,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 import { organizersTable } from "@/db/schema/organizer/organizers.db";
 import { enumToPgEnum } from "@/lib";
 import { eventCategoryTable } from "./event_category.db";
@@ -48,6 +57,8 @@ export const eventsTable = eventSchema.table(
     isShowAttendee: boolean("is_show_attendee").default(true).notNull(),
     isPublic: boolean("is_public").default(true).notNull(),
     isActive: boolean("is_active").default(true).notNull(),
+    totalOrganizerEarnings: integer("total_organizer_earnings").default(0).notNull(),
+    totalPlatformEarnings: integer("total_platform_earnings").default(0).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
