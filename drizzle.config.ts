@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { defineConfig } from "drizzle-kit";
+import { env } from "@/config/env";
 
 const DATABASE_URL = new URL(process.env.DATABASE_URL!);
 
@@ -13,7 +14,7 @@ export default defineConfig({
     user: DATABASE_URL.username,
     password: decodeURIComponent(DATABASE_URL.password),
     database: DATABASE_URL.pathname.slice(1),
-    ssl: { rejectUnauthorized: false },
+    ssl: env.NODE_ENV === "development" ? false : { rejectUnauthorized: false },
   },
   casing: "snake_case",
 });

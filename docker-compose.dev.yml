@@ -8,5 +8,20 @@ services:
     volumes:
       - avenue-redis-data:/data
 
+  avenue-postgres-service:
+    image: postgres
+    container_name: avenue-postgres
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=avenue
+      - POSTGRES_HOST_AUTH_METHOD=trust
+    ports:
+      - "5432:5432"
+    volumes:
+      - avenue-postgres-data:/data
+
+
 volumes:
   avenue-redis-data:
+  avenue-postgres-data:

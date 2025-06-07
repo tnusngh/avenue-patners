@@ -7,7 +7,7 @@ import { createClient } from "redis";
 
 const pool = new Pool({
   connectionString: env.DATABASE_URL,
-  ssl: { rejectUnauthorized: false },
+  ssl: env.NODE_ENV === "development" ? false : { rejectUnauthorized: false },
 });
 
 export const db = drizzle(pool, {
