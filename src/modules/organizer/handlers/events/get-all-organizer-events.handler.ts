@@ -55,7 +55,7 @@ export const getAllOrganizerEventsHandler = factory.createHandlers(
         message: "Organizer events fetched successfully",
         payload: {
           events: result.events,
-          meta: { pagination: result.pagination },
+          meta: { pagination: result.pagination, counts: result.counts },
         },
       });
     } catch (err) {

@@ -595,17 +595,24 @@ export namespace EventService {
       const offset = page * limit;
       const now = new Date();
 
+      const upcomingFilterClause = gte(eventsTable.startDate, now);
+      const currentFilterClause = and(
+        lte(eventsTable.startDate, now),
+        gte(eventsTable.endDate, now),
+      );
+      const deactivatedFilterClause = eq(eventsTable.isActive, false);
+
       // Build the where clause based on filter
       let filterClause;
       switch (options.filter) {
         case "upcoming":
-          filterClause = gte(eventsTable.startDate, now);
+          filterClause = upcomingFilterClause;
           break;
         case "current":
-          filterClause = and(lte(eventsTable.startDate, now), gte(eventsTable.endDate, now));
+          filterClause = currentFilterClause;
           break;
         case "deactivated":
-          filterClause = eq(eventsTable.isActive, false);
+          filterClause = deactivatedFilterClause;
           break;
         default: // "all"
           filterClause = undefined;
@@ -618,10 +625,47 @@ export namespace EventService {
         filterClause,
       );
 
+      // total events count
       const [{ count: totalItems }] = await db
         .select({ count: count() })
         .from(eventsTable)
         .where(whereClause);
+
+      // upcoming events count
+      const [{ count: upcomingEventsCount }] = await db
+        .select({ count: count() })
+        .from(eventsTable)
+        .where(
+          and(
+            upcomingFilterClause,
+            eq(eventsTable.organizerId, organizerId),
+            isNull(eventsTable.deletedAt),
+          ),
+        );
+
+      // current events count
+      const [{ count: currentEventsCount }] = await db
+        .select({ count: count() })
+        .from(eventsTable)
+        .where(
+          and(
+            currentFilterClause,
+            eq(eventsTable.organizerId, organizerId),
+            isNull(eventsTable.deletedAt),
+          ),
+        );
+
+      // deactivated events count
+      const [{ count: deactivatedEventsCount }] = await db
+        .select({ count: count() })
+        .from(eventsTable)
+        .where(
+          and(
+            deactivatedFilterClause,
+            eq(eventsTable.organizerId, organizerId),
+            isNull(eventsTable.deletedAt),
+          ),
+        );
 
       const events = await db.query.eventsTable.findMany({
         columns: {
@@ -672,6 +716,12 @@ export namespace EventService {
 
       return {
         events: transformedEvents || [],
+        counts: {
+          upcomingEventsCount,
+          currentEventsCount,
+          deactivatedEventsCount,
+          totalEventsCount: totalItems,
+        },
         pagination: {
           page,
           limit,
