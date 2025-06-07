@@ -160,7 +160,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
       // Calculate total price
       let totalBasePrice = 0;
       ticketDetails.forEach(({ ticket, quantity }) => {
-        totalBasePrice += ticket.price * quantity * 100; // Convert to cents
+        totalBasePrice += ticket.price * quantity;
       });
 
       const platformFee = totalBasePrice * 0.09; // 9% platform fee
@@ -202,7 +202,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
         tickets: ticketDetails.map(({ ticket, quantity }) => ({
           ticketId: ticket.id,
           quantity: quantity,
-          price: ticket.price * 100, // Store in cents
+          price: ticket.price,
         })),
       });
 

@@ -142,7 +142,7 @@ export const postEventTicketIntentPaymentBreakdown = factory.createHandlers(
       const transactionFee = 89;
 
       ticketDetails.forEach(({ ticket, quantity }) => {
-        totalBasePrice += ticket.price * quantity * 100; // Convert to cents
+        totalBasePrice += ticket.price * quantity;
       });
 
       const totalPrice = Math.floor(totalBasePrice + platformFee + transactionFee);
