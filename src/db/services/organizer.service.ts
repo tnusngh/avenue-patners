@@ -46,14 +46,31 @@ export namespace OrganizerService {
   /**
    * Get an organizer by id
    * @param id - The id of the organizer
+   * @param options - Extra options for this service
    * @returns The organizer object
    */
-  export async function getById(id: string) {
-    const organizer = await db.query.organizersTable.findFirst({
+  export async function getById(
+    id: string,
+    options?: {
+      serialize?: boolean;
+    },
+  ) {
+    return await db.query.organizersTable.findFirst({
+      columns: options?.serialize
+        ? {
+            id: true,
+            name: true,
+            bio: true,
+            website: true,
+            email: true,
+            phone: true,
+            slug: true,
+            coverImage: true,
+            profileImage: true,
+          }
+        : undefined,
       where: eq(organizersTable.id, id),
     });
-
-    return organizer;
   }
 
   /**

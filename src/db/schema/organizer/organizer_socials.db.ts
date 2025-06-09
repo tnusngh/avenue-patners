@@ -1,8 +1,8 @@
 import { uuid, text, timestamp } from "drizzle-orm/pg-core";
-import { organizersTable } from "../organizer/organizers.db";
-import socialsSchema from ".";
+import { organizersTable } from "@/db/schema";
+import organizerSchema from "@/db/schema/organizer/index";
 
-export const socialsTable = socialsSchema.table("organizer_socials", {
+export const organizerSocialsTable = organizerSchema.table("organizer_socials", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizerId: uuid("organizer_id")
     .notNull()
