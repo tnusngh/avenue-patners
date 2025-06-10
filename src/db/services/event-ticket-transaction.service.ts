@@ -342,8 +342,7 @@ export namespace EventTicketTransactionService {
           })) ?? [],
         customer: transaction.customer
           ? {
-              firstName: transaction.customer.firstName,
-              lastName: transaction.customer.lastName,
+              name: `${transaction.customer.firstName} ${transaction.customer.lastName}`,
               email: transaction.customer.email,
             }
           : undefined,
