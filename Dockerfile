@@ -11,6 +11,7 @@ WORKDIR /app
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/node_modules ./node_modules
 COPY .env.prod .env
+RUN npm run db:migrate
 
 EXPOSE 8000
 CMD ["node", "dist/src/index.js"]
