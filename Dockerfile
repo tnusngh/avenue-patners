@@ -3,6 +3,8 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
+COPY .env.prod .env
+RUN npm run db:migrate
 RUN npm run build
 
 

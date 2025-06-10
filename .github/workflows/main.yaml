@@ -22,7 +22,6 @@ jobs:
             docker system prune -a -f
             sudo systemctl restart docker
             git pull origin main
-            npm run db:migrate
             docker compose up -d --build
             sudo nginx -t && sudo systemctl reload nginx
             redis6-cli -h ${{ secrets.REDIS_HOST }} -p 6379 --tls FLUSHALL
