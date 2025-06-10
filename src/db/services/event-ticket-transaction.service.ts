@@ -296,6 +296,7 @@ export namespace EventTicketTransactionService {
             columns: {
               firstName: true,
               lastName: true,
+              email: true,
             },
           },
           cart: {
@@ -340,7 +341,11 @@ export namespace EventTicketTransactionService {
             quantity: item.quantity,
           })) ?? [],
         customer: transaction.customer
-          ? `${transaction.customer.firstName} ${transaction.customer.lastName}`
+          ? {
+              firstName: transaction.customer.firstName,
+              lastName: transaction.customer.lastName,
+              email: transaction.customer.email,
+            }
           : undefined,
       }));
 

@@ -9,9 +9,9 @@ export const ticketItemSchema = z.object({
 export const postEventTicketIntentSchema = z.object({
   eventSlug: z.string(),
   tickets: z.array(ticketItemSchema).min(1),
-  email: z.string().email().optional(),
-  name: z.string().optional(),
-  phoneNumber: z.string().optional(),
+  email: z.string({ required_error: "Please enter email" }).email(),
+  firstName: z.string({ required_error: "Please enter first name" }),
+  lastName: z.string().optional(),
 });
 
 export const postEventTicketIntentPaymentBreakdownSchema = z.object({

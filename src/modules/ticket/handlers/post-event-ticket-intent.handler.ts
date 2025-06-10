@@ -19,7 +19,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
   customZValidator("json", postEventTicketIntentSchema),
   async (c) => {
     try {
-      const { tickets, eventSlug, email, name, phoneNumber } = c.req.valid("json");
+      const { tickets, eventSlug, email, firstName, lastName } = c.req.valid("json");
       const user = c.var.user;
 
       const event = await EventService.getBySlug(eventSlug, {
@@ -167,12 +167,12 @@ export const postEventTicketIntentHandler = factory.createHandlers(
       const transactionFee = 89;
       const totalPrice = Math.floor(totalBasePrice + platformFee + transactionFee);
 
-      // If customer account id is not provided, create a new one
+      // If a customer account id is not provided, create a new one
       if (!user.stripeCustomerId) {
         const newStripeCustomer = await stripeService.createCustomerId(user.id, {
-          email: email ?? user.email ?? "",
-          name: name ?? `${user.firstName ?? ""} ${user.lastName ?? ""}`,
-          phoneNumber: phoneNumber ?? user.phoneNumber ?? "",
+          email: user.email || email,
+          name: `${user.firstName || firstName} ${user.lastName || lastName}`,
+          phoneNumber: user.phoneNumber,
         });
 
         if (!newStripeCustomer) {
@@ -189,6 +189,9 @@ export const postEventTicketIntentHandler = factory.createHandlers(
         // update user with new stripe customer id in db
         await UserService.update(user.id, {
           stripeCustomerId: newStripeCustomer,
+          firstName: user.firstName || firstName,
+          lastName: user.lastName || lastName,
+          email: user.email || email,
         });
       }
 
@@ -216,9 +219,9 @@ export const postEventTicketIntentHandler = factory.createHandlers(
         email: email ?? user.email ?? "",
         description: `Event tickets for ${event.name}`,
         meta: {
-          customerName: name ?? `${user.firstName ?? ""} ${user.lastName ?? ""}`,
+          customerName: `${user.firstName ?? firstName} ${user.lastName ?? lastName ?? ""}`,
           customerEmail: email ?? user.email ?? "",
-          customerPhoneNumber: phoneNumber ?? user.phoneNumber ?? "",
+          customerPhoneNumber: user.phoneNumber ?? "",
           eventName: event.name,
           customerId: user.id,
           eventId: event.id,
