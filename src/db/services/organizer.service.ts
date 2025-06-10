@@ -53,6 +53,7 @@ export namespace OrganizerService {
     id: string,
     options?: {
       serialize?: boolean;
+      withSocials?: boolean;
     },
   ) {
     return await db.query.organizersTable.findFirst({
@@ -67,6 +68,19 @@ export namespace OrganizerService {
             slug: true,
             coverImage: true,
             profileImage: true,
+          }
+        : undefined,
+      with: options?.withSocials
+        ? {
+            socials: {
+              columns: options?.serialize
+                ? {
+                    id: true,
+                    title: true,
+                    link: true,
+                  }
+                : undefined,
+            },
           }
         : undefined,
       where: eq(organizersTable.id, id),

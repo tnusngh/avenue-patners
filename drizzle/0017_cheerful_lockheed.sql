@@ -1,0 +1,1 @@
+CREATE INDEX "organizer_socials_organizer_id_idx" ON "organizer"."organizer_socials" USING btree ("organizer_id");

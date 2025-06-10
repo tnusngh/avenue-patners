@@ -1,6 +1,7 @@
 import { boolean, index, integer, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import { userTable } from "@/db/schema";
+import { organizerSocialsTable, userTable } from "@/db/schema";
 import organizerSchema from "@/db/schema/organizer/index";
+import { relations } from "drizzle-orm";
 
 export const organizersTable = organizerSchema.table(
   "organizers",
@@ -34,6 +35,10 @@ export const organizersTable = organizerSchema.table(
     uniqueIndex("organizers_slug_idx").on(table.slug),
   ],
 );
+
+export const organizerRelations = relations(organizersTable, ({ many }) => ({
+  socials: many(organizerSocialsTable),
+}));
 
 export type Organizer = typeof organizersTable.$inferSelect;
 export type NewOrganizer = typeof organizersTable.$inferInsert;

@@ -23,6 +23,7 @@ export const getOrganizerProfileHandler = factory.createHandlers(
     try {
       const organizer = await OrganizerService.getById(organizerId, {
         serialize: true,
+        withSocials: true,
       });
 
       if (!organizer) {

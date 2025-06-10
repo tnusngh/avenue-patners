@@ -37,8 +37,9 @@ export {
   Organizer,
   UpdateOrganizer,
   NewOrganizer,
+  organizerRelations,
 } from "./organizer/organizers.db";
-export { organizerSocialsTable } from "./organizer/organizer_socials.db";
+export { organizerSocialsTable, organizerSocialsRelations } from "./organizer/organizer_socials.db";
 export { permissionsTable } from "./permissions.db";
 export { eventRolePermissionsTable } from "./event/event_role_permissions.db";
 export {

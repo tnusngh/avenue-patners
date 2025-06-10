@@ -21,3 +21,22 @@ export const postRestrictOrganizerCustomerSchema = z.object({
     .string({ required_error: "Please enter the customer id" })
     .uuid({ message: "Please enter a valid customer id" }),
 });
+
+export const patchUpdateOrganizerProfileSchema = z.object({
+  name: z.string().optional(),
+  email: z.string().optional(),
+  phone: z.string().optional(),
+  slug: z.string().optional(),
+  profileImage: z.string().optional(),
+  bio: z.string().optional(),
+  socials: z
+    .object({
+      id: z.string().uuid().optional(),
+      title: z.string({ required_error: "Please enter the title of the social" }),
+      link: z
+        .string({ required_error: "Please enter the url of the social" })
+        .url("Please enter a valid url"),
+    })
+    .array()
+    .optional(),
+});

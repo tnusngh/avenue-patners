@@ -12,6 +12,7 @@ import { getOrganizerCustomersHandler } from "@/modules/organizer/handlers/custo
 import { postOrganizerRestrictCustomer } from "@/modules/organizer/handlers/customers/post-organizer-restrict-customer";
 import { getOrganizerCustomerPurchaseHistory } from "@/modules/organizer/handlers/customers/get-organizer-customer-purchase-history";
 import { getOrganizerProfileHandler } from "@/modules/organizer/handlers/profile/get-organizer-profile.handler";
+import { updateOrganizerProfileHandler } from "@/modules/organizer/handlers/profile/update-organizer-profile.handler";
 
 const organizerRouter = new Hono();
 
@@ -32,5 +33,6 @@ organizerRouter.get(
   ...getOrganizerCustomerPurchaseHistory,
 );
 organizerRouter.get("/:organizerId/profile", ...getOrganizerProfileHandler);
+organizerRouter.patch("/:organizerId/profile", ...updateOrganizerProfileHandler);
 
 export default organizerRouter;
