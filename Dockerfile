@@ -4,7 +4,6 @@ COPY package*.json ./
 RUN npm ci
 COPY . .
 RUN npm run build
-RUN npm run db:migrate
 
 
 FROM node:22-alpine
