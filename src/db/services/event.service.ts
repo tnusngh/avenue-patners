@@ -601,6 +601,7 @@ export namespace EventService {
         gte(eventsTable.endDate, now),
       );
       const deactivatedFilterClause = eq(eventsTable.isActive, false);
+      const pastFilterClause = lte(eventsTable.startDate, now);
 
       // Build the where clause based on filter
       let filterClause;
@@ -667,6 +668,18 @@ export namespace EventService {
           ),
         );
 
+      // past events count
+      const [{ count: pastEventsCount }] = await db
+        .select({ count: count() })
+        .from(eventsTable)
+        .where(
+          and(
+            pastFilterClause,
+            eq(eventsTable.organizerId, organizerId),
+            isNull(eventsTable.deletedAt),
+          ),
+        );
+
       const events = await db.query.eventsTable.findMany({
         columns: {
           ...(options?.serialize
@@ -720,6 +733,7 @@ export namespace EventService {
           upcomingEventsCount,
           currentEventsCount,
           deactivatedEventsCount,
+          pastEventsCount,
           totalEventsCount: totalItems,
         },
         pagination: {
