@@ -13,10 +13,12 @@ import { postOrganizerRestrictCustomer } from "@/modules/organizer/handlers/cust
 import { getOrganizerCustomerPurchaseHistory } from "@/modules/organizer/handlers/customers/get-organizer-customer-purchase-history";
 import { getOrganizerProfileHandler } from "@/modules/organizer/handlers/profile/get-organizer-profile.handler";
 import { updateOrganizerProfileHandler } from "@/modules/organizer/handlers/profile/update-organizer-profile.handler";
+import { getOrganizerSlugAvailability } from "@/modules/organizer/handlers/get-organizer-slug-availability";
 
 const organizerRouter = new Hono();
 
 organizerRouter.post("/onboard", ...postOrganizerOnboardingHandler);
+organizerRouter.get("/slug-availability", ...getOrganizerSlugAvailability);
 organizerRouter.get("/:slug", ...getOrganizerBySlugHandler);
 organizerRouter.get("/:organizerId/basic-analytics", ...getOrganizerBasicAnalytics);
 organizerRouter.get("/:organizerId/events", ...getAllOrganizerEventsHandler);
