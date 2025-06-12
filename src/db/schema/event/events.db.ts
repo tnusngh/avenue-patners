@@ -53,7 +53,7 @@ export const eventsTable = eventSchema.table(
     country: uuid("country")
       .notNull()
       .references(() => countryTable.id),
-    isLive: boolean("is_live").default(false).notNull(),
+    isDiscoverable: boolean("is_discoverable").default(false).notNull(),
     isShowAttendee: boolean("is_show_attendee").default(true).notNull(),
     isPublic: boolean("is_public").default(true).notNull(),
     isActive: boolean("is_active").default(true).notNull(),

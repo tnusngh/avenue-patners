@@ -308,7 +308,7 @@ export namespace EventService {
       }
 
       const whereClause = and(
-        options.liveOnly ? eq(eventsTable.isLive, true) : undefined,
+        options.liveOnly ? eq(eventsTable.isDiscoverable, true) : undefined,
         options.publicOnly ? eq(eventsTable.isPublic, true) : undefined,
         options.activeOnly ? eq(eventsTable.isActive, true) : undefined,
         options.searchQuery ? like(eventsTable.name, `%${options.searchQuery}%`) : undefined,
@@ -430,7 +430,7 @@ export namespace EventService {
               description: true,
               flyer: true,
               refundPolicy: true,
-              isLive: true,
+              isDiscoverable: true,
             }
           : undefined,
         with: {
@@ -570,7 +570,7 @@ export namespace EventService {
   }
 
   /**
-   * This is used in organizer side to get all events by organizer id.
+   * This is used in the organizer side to get all events by organizer id.
    * We'll send extra sensitive data in this
    * @param organizerId - The id of the organizer
    * @param options - The options for the query
@@ -699,7 +699,7 @@ export namespace EventService {
                 createdAt: true,
                 updatedAt: true,
                 totalOrganizerEarnings: true,
-                isLive: true,
+                isDiscoverable: true,
                 isActive: true,
                 isPublic: true,
               }

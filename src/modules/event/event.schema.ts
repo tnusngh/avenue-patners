@@ -49,7 +49,7 @@ export const postEventSchema = z
     country: z
       .string({ required_error: "Country is required" })
       .uuid("Please enter a valid country"),
-    isLive: z.boolean().default(false),
+    isDiscoverable: z.boolean().default(false),
     isShowAttendee: z.boolean().default(true),
     isPublic: z.boolean().default(true),
     isActive: z.boolean().default(true),
@@ -203,7 +203,7 @@ export const updateEventSchema = z
       .length(3, { message: "Country must be a 3-letter code" })
       .toUpperCase()
       .optional(),
-    isLive: z.boolean().optional(),
+    isDiscoverable: z.boolean().optional(),
     isShowAttendee: z.boolean().optional(),
     isPublic: z.boolean().optional(),
     isActive: z.boolean().optional(),
