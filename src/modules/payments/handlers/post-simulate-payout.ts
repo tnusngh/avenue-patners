@@ -26,7 +26,7 @@ export const postSimulatePayout = factory.createHandlers(
       }
 
       const stripe = new Stripe();
-      const response = await stripe.simulatePayout(organizer.stripeAccountId, amount * 100); // amount in cents;
+      const response = await stripe.simulatePayout(organizer.stripeAccountId, amount);
 
       return c.json({
         message: "Payout simulated successfully",

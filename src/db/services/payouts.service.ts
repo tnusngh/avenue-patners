@@ -68,6 +68,29 @@ export namespace PayoutsService {
         error: err,
         organizerId: organizerId,
       });
+
+      throw err;
+    }
+  }
+
+  /**
+   * Get a payout from stripe's id
+   * @param stripePayoutId stripe payout id
+   */
+  export async function getByStripePayoutId(stripePayoutId: string) {
+    try {
+      return await db.query.payoutsTable.findFirst({
+        where: eq(payoutsTable.stripePayoutId, stripePayoutId),
+      });
+    } catch (err) {
+      logger.error("Error getting payouts", {
+        module: "payments",
+        action: "service:payouts:getByStripePayoutId",
+        error: err,
+        stripePayoutId,
+      });
+
+      throw err;
     }
   }
 }

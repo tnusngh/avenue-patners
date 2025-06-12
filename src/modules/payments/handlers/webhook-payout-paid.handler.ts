@@ -13,6 +13,22 @@ export async function webhookPayoutPaidHandler(c: WebhookContext) {
     const event = c.get("stripeEvent");
     const eventObj = event.data.object as unknown as Stripe.Payout;
 
+    // if payout already exists then ignore the event
+    const existingPayout = await PayoutsService.getByStripePayoutId(eventObj.id);
+
+    if (existingPayout) {
+      logger.info("Duplicate webhook event received, ignoring it.", {
+        module: "payments",
+        action: "webhook:payouts:webhookPayoutPaidHandler",
+        stripePayoutId: eventObj.id,
+      });
+
+      return c.json(
+        { message: "Payout with same id already exists", payload: event.data.object },
+        StatusCodes.HTTP_200_OK,
+      );
+    }
+
     if (!eventObj.destination || !event.account) {
       throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
         res: c.json({

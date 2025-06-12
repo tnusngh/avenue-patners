@@ -89,11 +89,9 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
 
     // TODO: we need to add a queue to handle this case
     if (existingTransaction) {
-      logger.info("Event processing", {
+      logger.info("Duplicate webhook event received, ignoring it.", {
         module: "ticket",
         action: "webhook:handleEventTicketIntentSucceeded",
-        message:
-          "Transaction exists for this payment intent, checking metadata and ticket quantities",
         transactionId: existingTransaction.id,
         intentId: intentFromDb.id,
         stripeIntentId,
