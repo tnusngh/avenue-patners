@@ -737,6 +737,7 @@ export namespace EventService {
           currentEventsCount,
           deactivatedEventsCount,
           pastEventsCount,
+          draftEventsCount: 0,
           totalEventsCount: totalItems,
         },
         pagination: {
