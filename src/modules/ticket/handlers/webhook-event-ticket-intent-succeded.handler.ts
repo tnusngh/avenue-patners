@@ -84,22 +84,6 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
       });
     }
 
-    // Get the cart for this intent
-    const cart = await EventTicketCartService.getById(intentFromDb.cartId);
-
-    if (!cart) {
-      throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
-        res: c.json({
-          message: "Cart not found",
-        }),
-      });
-    }
-
-    // Calculate amounts for the entire cart
-    const totalAmount = cart.totalAmount;
-    const platformFee = Math.floor(totalAmount * 0.09);
-    const organizerShare = totalAmount - platformFee;
-
     // check if transaction already exists for this payment intent
     const existingTransaction = await EventTicketTransactionService.getByIntentId(intentFromDb.id);
 
@@ -115,82 +99,27 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
         stripeIntentId,
       });
 
-      // Get the cart for this intent
-      const cart = await EventTicketCartService.getById(intentFromDb.cartId);
-      if (!cart) {
-        throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
-          res: c.json({
-            message: "Cart not found",
-          }),
-        });
-      }
-
-      const totalTickets = cart.tickets.reduce((acc, ticket) => acc + ticket.quantity, 0);
-
-      // Verify and update ticket quantities
-      for (const ticket of cart.tickets) {
-        const ticketDetails = await EventTicketService.getById(ticket.ticketId);
-        if (!ticketDetails) continue;
-
-        // If the ticket quantity hasn't been reduced yet, update it
-        if (ticketDetails.currentQuantity >= ticket.quantity) {
-          await EventTicketService.updateById(ticket.ticketId, {
-            currentQuantity: ticketDetails.currentQuantity - ticket.quantity,
-            updatedAt: new Date(),
-          });
-
-          logger.info("Updated ticket quantity", {
-            module: "ticket",
-            action: "webhook:handleEventTicketIntentSucceeded",
-            ticketId: ticket.ticketId,
-            oldQuantity: ticketDetails.currentQuantity,
-            newQuantity: ticketDetails.currentQuantity - ticket.quantity,
-          });
-        }
-      }
-
-      // update organizer revenue and sales
-      await OrganizerService.updateById(organizer.id, {
-        totalRevenueAmount: organizer.totalRevenueAmount + existingTransaction.platformFee,
-        totalSaleAmount: organizer.totalSaleAmount + existingTransaction.transactionAmount,
-      });
-
-      // update event total earnings
-      await EventService.update(metaData.eventSlug, {
-        totalOrganizerEarnings: eventFromDb.totalOrganizerEarnings + organizerShare,
-        totalPlatformEarnings: eventFromDb.totalPlatformEarnings + platformFee,
-      });
-
-      // Check if sale reference is present in Stripe metadata
-      if (!intentFromAPI.metadata.saleReference && existingTransaction.saleReference) {
-        // Update sale reference in Stripe if it's missing
-        await stripeService.updateConnectedAccountPaymentIntent(stripeIntentId, {
-          metadata: {
-            saleReference: existingTransaction.saleReference,
-          },
-        });
-
-        logger.info("Updated sale reference in Stripe metadata", {
-          module: "ticket",
-          action: "webhook:handleEventTicketIntentSucceeded",
-          transactionId: existingTransaction.id,
-          saleReference: existingTransaction.saleReference,
-        });
-      }
-
-      // add customer to organizer's list of customers
-      await OrganizerCustomersService.create({
-        organizerId: organizer.id,
-        customerId: metaData.customerId,
-        ticketsBought: totalTickets,
-        lastBoughtAt: new Date(),
-      });
-
       return c.json(
         { message: "Transaction with same intent already exists", payload: event.data.object },
         StatusCodes.HTTP_200_OK,
       );
     }
+
+    // Get the cart for this intent
+    const cart = await EventTicketCartService.getById(intentFromDb.cartId);
+
+    if (!cart) {
+      throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
+        res: c.json({
+          message: "Cart not found",
+        }),
+      });
+    }
+
+    // Calculate amounts for the entire cart
+    const totalAmount = cart.totalAmount;
+    const platformFee = Math.floor(totalAmount * 0.09);
+    const organizerShare = totalAmount - platformFee;
 
     const totalTickets = cart.tickets.reduce((acc, ticket) => acc + ticket.quantity, 0);
 
@@ -277,9 +206,10 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
 
     // Update organizer revenue and sales
     await OrganizerService.updateById(organizer.id, {
-      totalRevenueAmount: organizer.totalRevenueAmount + organizerShare,
-      totalSaleAmount: organizer.totalSaleAmount + totalAmount,
-      updatedAt: new Date(),
+      analytics: {
+        totalRevenueAmount: (organizer?.analytics?.totalRevenueAmount ?? 0) + organizerShare,
+        totalSaleAmount: (organizer?.analytics?.totalSaleAmount ?? 0) + totalAmount,
+      },
     });
 
     // update event total earnings

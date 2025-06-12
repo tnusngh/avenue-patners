@@ -141,6 +141,13 @@
       "when": 1749737308594,
       "tag": "0019_next_vargas",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1749742770136,
+      "tag": "0020_hard_makkari",
+      "breakpoints": true
     }
   ]
 }

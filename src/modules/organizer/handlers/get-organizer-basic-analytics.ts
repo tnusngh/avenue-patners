@@ -29,7 +29,7 @@ export const getOrganizerBasicAnalytics = factory.createHandlers(
           res: c.json({ message: "Organizer not found" }),
         });
       }
-      const totalRevenue = organizer.totalRevenueAmount;
+      const totalRevenue = organizer?.analytics?.totalRevenueAmount;
       const totalEvents = await EventService.getEventCountByOrganizerId(organizerId);
       const currentEvents = await EventService.getAllByOrganizerId(organizerId, {
         filter: "current",

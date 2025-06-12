@@ -1,7 +1,16 @@
-import { boolean, index, integer, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, jsonb, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { organizerSocialsTable, userTable } from "@/db/schema";
 import organizerSchema from "@/db/schema/organizer/index";
 import { relations } from "drizzle-orm";
+
+export interface OrganizerAnalytics {
+  totalPayoutBalanceAmount?: number;
+  totalPayoutPendingAmount?: number;
+  totalPayoutPaidAmount?: number;
+  totalRevenueAmount?: number;
+  totalSaleAmount?: number;
+  totalRefundAmount?: number;
+}
 
 export const organizersTable = organizerSchema.table(
   "organizers",
@@ -20,12 +29,18 @@ export const organizersTable = organizerSchema.table(
     slug: text("slug").unique().notNull(),
     website: text("website"),
     isStripeOnboarded: boolean("is_stripe_onboarded").notNull().default(false),
-    totalPayoutBalanceAmount: integer("total_payout_balance_amount").default(0).notNull(),
-    totalPayoutPendingAmount: integer("total_payout_pending_amount").default(0).notNull(),
-    totalPayoutPaidAmount: integer("total_payout_paid_amount").default(0).notNull(),
-    totalRevenueAmount: integer("total_revenue_amount").default(0).notNull(),
-    totalSaleAmount: integer("total_transaction_amount").default(0).notNull(),
-    totalRefundAmount: integer("total_refund_amount").default(0).notNull(),
+    analytics: jsonb("analytics")
+      .notNull()
+      .default({
+        totalPayoutBalanceAmount: 0,
+        totalPayoutPendingAmount: 0,
+        totalPayoutPaidAmount: 0,
+        totalRevenueAmount: 0,
+        totalSaleAmount: 0,
+        totalRefundAmount: 0,
+      })
+      .$type<OrganizerAnalytics>()
+      .notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },

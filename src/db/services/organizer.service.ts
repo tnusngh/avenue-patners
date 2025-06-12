@@ -3,7 +3,7 @@ import { db } from "../connection";
 import { organizersTable, type UpdateOrganizer } from "../schema/organizer/organizers.db";
 import logger from "@/lib/logger";
 import { generateSlug } from "@/lib";
-import { or, eq } from "drizzle-orm";
+import { or, eq, sql } from "drizzle-orm";
 
 export namespace OrganizerService {
   /**
@@ -240,6 +240,8 @@ export namespace OrganizerService {
 
   export async function updateById(organizerId: string, payload: UpdateOrganizer) {
     try {
+      // analytics to update
+
       const [updatedOrganizer] = await db
         .update(organizersTable)
         .set({
@@ -254,12 +256,7 @@ export namespace OrganizerService {
           email: payload.email,
           slug: payload.slug,
           isStripeOnboarded: payload.isStripeOnboarded,
-          totalPayoutBalanceAmount: payload.totalPayoutBalanceAmount,
-          totalPayoutPendingAmount: payload.totalPayoutPendingAmount,
-          totalPayoutPaidAmount: payload.totalPayoutPaidAmount,
-          totalRevenueAmount: payload.totalRevenueAmount,
-          totalSaleAmount: payload.totalSaleAmount,
-          totalRefundAmount: payload.totalRefundAmount,
+          analytics: sql`${organizersTable.analytics}::jsonb || ${JSON.stringify(payload.analytics)}::jsonb`,
           updatedAt: new Date(),
         })
         .where(eq(organizersTable.id, organizerId))
