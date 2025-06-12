@@ -582,7 +582,7 @@ export namespace EventService {
       page?: number;
       limit?: number;
       searchQuery?: string;
-      filter?: "upcoming" | "current" | "deactivated" | "all";
+      filter?: "upcoming" | "current" | "deactivated" | "past" | "all";
     } = {
       page: 1,
       limit: 10,
@@ -603,7 +603,7 @@ export namespace EventService {
       const deactivatedFilterClause = eq(eventsTable.isActive, false);
       const pastFilterClause = lte(eventsTable.startDate, now);
 
-      // Build the where clause based on filter
+      // Build the where clause based on a filter
       let filterClause;
       switch (options.filter) {
         case "upcoming":
@@ -614,6 +614,9 @@ export namespace EventService {
           break;
         case "deactivated":
           filterClause = deactivatedFilterClause;
+          break;
+        case "past":
+          filterClause = pastFilterClause;
           break;
         default: // "all"
           filterClause = undefined;
