@@ -5,9 +5,9 @@ import { getOrganizerSalesHandler } from "@/modules/organizer/handlers/get-organ
 import { getOrganizerEventHandler } from "@/modules/organizer/handlers/events/get-organizer-event.handler";
 import { getOrganizerEventSalesHandler } from "@/modules/organizer/handlers/events/get-organizer-event-sales.handler";
 import { getOrganizerEventTicketsHandler } from "@/modules/organizer/handlers/events/get-organizer-event-tickets.handler";
-import { getOrganizerBasicAnalytics } from "@/modules/organizer/handlers/get-organizer-basic-analytics";
+import { getOrganizerBasicStats } from "@/modules/organizer/handlers/get-organizer-basic-stats";
 import { getOrganizerPayoutsHandler } from "@/modules/organizer/handlers/wallet/get-organizer-payouts-handler";
-import { getOrganizerWalletAnalytics } from "@/modules/organizer/handlers/wallet/get-organizer-wallet-analytics";
+import { getOrganizerWalletStats } from "@/modules/organizer/handlers/wallet/get-organizer-wallet-stats";
 import { getOrganizerCustomersHandler } from "@/modules/organizer/handlers/customers/get-organizer-customers.handler";
 import { postOrganizerRestrictCustomer } from "@/modules/organizer/handlers/customers/post-organizer-restrict-customer";
 import { getOrganizerCustomerPurchaseHistory } from "@/modules/organizer/handlers/customers/get-organizer-customer-purchase-history";
@@ -20,14 +20,14 @@ const organizerRouter = new Hono();
 organizerRouter.post("/onboard", ...postOrganizerOnboardingHandler);
 organizerRouter.get("/slug-availability", ...getOrganizerSlugAvailability);
 organizerRouter.get("/:slug", ...getOrganizerBySlugHandler);
-organizerRouter.get("/:organizerId/basic-analytics", ...getOrganizerBasicAnalytics);
+organizerRouter.get("/:organizerId/basic-stats", ...getOrganizerBasicStats);
 organizerRouter.get("/:organizerId/events", ...getAllOrganizerEventsHandler);
 organizerRouter.get("/:organizerId/events/:eventId", ...getOrganizerEventHandler);
 organizerRouter.get("/:organizerId/events/:eventId/sales", ...getOrganizerEventSalesHandler);
 organizerRouter.get("/:organizerId/events/:eventId/tickets", ...getOrganizerEventTicketsHandler);
 organizerRouter.get("/:organizerId/sales", ...getOrganizerSalesHandler);
 organizerRouter.get("/:organizerId/wallet/payouts", ...getOrganizerPayoutsHandler);
-organizerRouter.get("/:organizerId/wallet/basic-analytics", ...getOrganizerWalletAnalytics);
+organizerRouter.get("/:organizerId/wallet/basic-stats", ...getOrganizerWalletStats);
 organizerRouter.get("/:organizerId/customers", ...getOrganizerCustomersHandler);
 organizerRouter.post("/:organizerId/customers/restrict", ...postOrganizerRestrictCustomer);
 organizerRouter.get(

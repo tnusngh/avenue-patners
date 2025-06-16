@@ -13,7 +13,7 @@ import { OrganizerService } from "@/db/services/organizer.service";
 import StatusCodes from "@/config/status-codes";
 import Stripe from "@/lib/stripe";
 
-export const getOrganizerWalletAnalytics = factory.createHandlers(
+export const getOrganizerWalletStats = factory.createHandlers(
   getUserMiddleware,
   enforceAuthMiddleware,
   enforceOrganizerMiddleware,
@@ -54,7 +54,7 @@ export const getOrganizerWalletAnalytics = factory.createHandlers(
 
       logger.error("Error getting organizer wallet basic details", {
         module: "organizer",
-        action: "handler:getOrganizerWalletAnalytics",
+        action: "handler:getOrganizerWalletStats",
         error: err,
         organizerId: organizerId,
       });

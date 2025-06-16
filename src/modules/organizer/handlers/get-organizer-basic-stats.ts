@@ -13,7 +13,7 @@ import StatusCodes from "@/config/status-codes";
 import { EventService } from "@/db/services/event.service";
 import { enforceSameOrganizer } from "@/middlewares/enforce-same-organizer.middleware";
 
-export const getOrganizerBasicAnalytics = factory.createHandlers(
+export const getOrganizerBasicStats = factory.createHandlers(
   getUserMiddleware,
   enforceAuthMiddleware,
   enforceOrganizerMiddleware,
@@ -51,7 +51,7 @@ export const getOrganizerBasicAnalytics = factory.createHandlers(
 
       logger.error("Error fetching organizer basic analytics card:", {
         module: "organizer",
-        action: "handler:getOrganizerBasicAnalyticsCard",
+        action: "handler:getOrganizerBasicStats",
         error: err,
         organizerId: organizerId,
       });
