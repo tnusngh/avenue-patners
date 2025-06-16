@@ -162,6 +162,13 @@
       "when": 1750058517636,
       "tag": "0022_sloppy_grandmaster",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1750060508561,
+      "tag": "0023_damp_maginty",
+      "breakpoints": true
     }
   ]
 }

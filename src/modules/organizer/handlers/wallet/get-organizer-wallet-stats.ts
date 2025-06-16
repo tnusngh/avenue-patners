@@ -42,8 +42,8 @@ export const getOrganizerWalletStats = factory.createHandlers(
       return c.json({
         message: "Organizer wallet basic details fetched successfully",
         payload: {
-          totalRevenue: organizer?.analytics?.totalRevenueAmount,
-          totalRefundAmount: organizer?.analytics?.totalRefundAmount,
+          totalRevenue: organizer?.stats?.totalRevenueAmount,
+          totalRefundAmount: organizer?.stats?.totalRefundAmount,
           balance,
         },
       });

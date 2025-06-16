@@ -3,7 +3,7 @@ import { organizerSocialsTable, userTable } from "@/db/schema";
 import organizerSchema from "@/db/schema/organizer/index";
 import { relations } from "drizzle-orm";
 
-export interface OrganizerAnalytics {
+export interface OrganizerStats {
   totalPayoutBalanceAmount?: number;
   totalPayoutPendingAmount?: number;
   totalPayoutPaidAmount?: number;
@@ -29,7 +29,7 @@ export const organizersTable = organizerSchema.table(
     slug: text("slug").unique().notNull(),
     website: text("website"),
     isStripeOnboarded: boolean("is_stripe_onboarded").notNull().default(false),
-    analytics: jsonb("analytics")
+    stats: jsonb("stats")
       .notNull()
       .default({
         totalPayoutBalanceAmount: 0,
@@ -39,7 +39,7 @@ export const organizersTable = organizerSchema.table(
         totalSaleAmount: 0,
         totalRefundAmount: 0,
       })
-      .$type<OrganizerAnalytics>()
+      .$type<OrganizerStats>()
       .notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),

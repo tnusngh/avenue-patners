@@ -75,10 +75,10 @@ export async function webhookPayoutPaidHandler(c: WebhookContext) {
       status: PayoutStatus.SUCCEEDED,
     });
 
-    // update payout in organizer analytics
+    // update payout in organizer stats
     await OrganizerService.updateById(organizer.id, {
-      analytics: {
-        totalPayoutPaidAmount: (organizer?.analytics?.totalPayoutPaidAmount ?? 0) + eventObj.amount,
+      stats: {
+        totalPayoutPaidAmount: (organizer?.stats?.totalPayoutPaidAmount ?? 0) + eventObj.amount,
       },
     });
 

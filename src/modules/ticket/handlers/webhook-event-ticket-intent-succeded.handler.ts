@@ -204,17 +204,17 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
 
     // Update organizer revenue and sales
     await OrganizerService.updateById(organizer.id, {
-      analytics: {
-        totalRevenueAmount: (organizer?.analytics?.totalRevenueAmount ?? 0) + organizerShare,
-        totalSaleAmount: (organizer?.analytics?.totalSaleAmount ?? 0) + totalAmount,
+      stats: {
+        totalRevenueAmount: (organizer?.stats?.totalRevenueAmount ?? 0) + organizerShare,
+        totalSaleAmount: (organizer?.stats?.totalSaleAmount ?? 0) + totalAmount,
       },
     });
 
     // update event total earnings
     await EventService.update(metaData.eventSlug, {
-      analytics: {
-        totalOrganizerEarnings: eventFromDb?.analytics?.totalOrganizerEarnings + organizerShare,
-        totalPlatformEarnings: eventFromDb?.analytics?.totalPlatformEarnings + platformFee,
+      stats: {
+        totalOrganizerEarnings: eventFromDb?.stats?.totalOrganizerEarnings + organizerShare,
+        totalPlatformEarnings: eventFromDb?.stats?.totalPlatformEarnings + platformFee,
       },
     });
 

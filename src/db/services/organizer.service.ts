@@ -285,8 +285,8 @@ export namespace OrganizerService {
           email: payload.email,
           slug: payload.slug,
           isStripeOnboarded: payload.isStripeOnboarded,
-          analytics: payload.analytics
-            ? sql`${organizersTable.analytics}::jsonb || ${JSON.stringify(payload.analytics)}::jsonb`
+          stats: payload.stats
+            ? sql`${organizersTable.stats}::jsonb || ${JSON.stringify(payload.stats)}::jsonb`
             : undefined,
           updatedAt: new Date(),
         })
