@@ -51,6 +51,19 @@ export const updateEventHandler = factory.createHandlers(
         attachments,
       } = c.req.valid("json");
 
+      const checkForSlug = await EventService.getBySlug(slug);
+
+      if (checkForSlug && checkForSlug.slug !== eventSlug) {
+        throw new HTTPException(StatusCodes.HTTP_409_CONFLICT, {
+          res: c.json({
+            message: "Event slug already taken, please choose a different one",
+            errors: {
+              slug: "Event slug already taken",
+            },
+          }),
+        });
+      }
+
       const transformedTickets = await Promise.all(
         (tickets ?? []).map(async (ticket) => ({
           ...ticket,
