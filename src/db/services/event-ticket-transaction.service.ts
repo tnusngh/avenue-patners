@@ -32,6 +32,9 @@ export namespace EventTicketTransactionService {
           transactionAmount: payload.transactionAmount,
           stripeFee: payload.stripeFee,
           netTransactionAmount: payload.netTransactionAmount,
+          customerFirstName: payload.customerFirstName,
+          customerLastName: payload.customerLastName,
+          customerEmail: payload.customerEmail,
         })
         .returning();
 
@@ -87,6 +90,9 @@ export namespace EventTicketTransactionService {
           receiptUrl: true,
           cartId: true,
           createdAt: true,
+          customerFirstName: true,
+          customerLastName: true,
+          customerEmail: true,
         },
         with: {
           event: {
@@ -136,6 +142,11 @@ export namespace EventTicketTransactionService {
         receiptUrl: transaction.receiptUrl,
         cartId: transaction.cartId,
         event: transaction.event,
+        customer: {
+          firstName: transaction.customerFirstName,
+          lastName: transaction.customerLastName,
+          email: transaction.customerEmail,
+        },
         tickets:
           transaction.cart?.items.map((item) => ({
             id: item.ticket.id,
@@ -184,14 +195,11 @@ export namespace EventTicketTransactionService {
           receiptUrl: true,
           cartId: true,
           createdAt: true,
+          customerFirstName: true,
+          customerLastName: true,
+          customerEmail: true,
         },
         with: {
-          customer: {
-            columns: {
-              firstName: true,
-              lastName: true,
-            },
-          },
           event: {
             columns: {
               name: true,
@@ -245,9 +253,11 @@ export namespace EventTicketTransactionService {
             price: item.ticket.price,
             quantity: item.quantity,
           })) ?? [],
-        customer: transaction.customer
-          ? `${transaction.customer.firstName} ${transaction.customer.lastName}`
-          : undefined,
+        customer: {
+          firstName: transaction.customerFirstName,
+          lastName: transaction.customerLastName,
+          email: transaction.customerEmail,
+        },
       }));
 
       return {
@@ -294,15 +304,11 @@ export namespace EventTicketTransactionService {
           currency: true,
           status: true,
           createdAt: true,
+          customerFirstName: true,
+          customerLastName: true,
+          customerEmail: true,
         },
         with: {
-          customer: {
-            columns: {
-              firstName: true,
-              lastName: true,
-              email: true,
-            },
-          },
           cart: {
             with: {
               items: {
@@ -345,12 +351,11 @@ export namespace EventTicketTransactionService {
             price: item.ticket.price,
             quantity: item.quantity,
           })) ?? [],
-        customer: transaction.customer
-          ? {
-              name: `${transaction.customer.firstName} ${transaction.customer.lastName}`,
-              email: transaction.customer.email,
-            }
-          : undefined,
+        customer: {
+          firstName: transaction.customerFirstName,
+          lastName: transaction.customerLastName,
+          email: transaction.customerEmail,
+        },
       }));
 
       return {

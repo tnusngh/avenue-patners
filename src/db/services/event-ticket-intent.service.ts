@@ -26,6 +26,9 @@ export namespace EventTicketIntentService {
           currency: payload.currency,
           stripeCustomerId: payload.stripeCustomerId,
           cartId: payload.cartId,
+          customerFirstName: payload.customerFirstName,
+          customerLastName: payload.customerLastName,
+          customerEmail: payload.customerEmail,
         })
         .returning();
 

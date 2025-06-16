@@ -231,7 +231,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
         },
       });
 
-      // Create intent in database
+      // Create intent in a database
       await EventTicketIntentService.create({
         customerId: user.id,
         eventId: event.id,
@@ -241,6 +241,9 @@ export const postEventTicketIntentHandler = factory.createHandlers(
         currency: "usd", // TODO: Make this dynamic based on organizer currency
         stripeCustomerId: user.stripeCustomerId,
         cartId: cart.id,
+        customerFirstName: firstName,
+        customerLastName: lastName,
+        customerEmail: email,
       });
 
       logger.info("Payment intent created successfully", {

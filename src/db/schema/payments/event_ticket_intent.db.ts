@@ -17,7 +17,6 @@ export const eventTicketIntentStatusEnum = paymentsSchema.enum(
   "event_ticket_intent_status",
   enumToPgEnum(EventTicketIntentStatus),
 );
-
 export const eventTicketIntentTable = paymentsSchema.table(
   "event_ticket_intent",
   {
@@ -38,6 +37,9 @@ export const eventTicketIntentTable = paymentsSchema.table(
     stripeCustomerId: text("stripe_customer_id").notNull(),
     totalAmount: integer("amount").notNull(),
     currency: text("currency").notNull(),
+    customerFirstName: text("customer_first_name").notNull(),
+    customerLastName: text("customer_last_name"),
+    customerEmail: text("customer_email").notNull(),
     status: eventTicketIntentStatusEnum("status")
       .notNull()
       .default(EventTicketIntentStatus.PENDING),

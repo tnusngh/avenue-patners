@@ -171,6 +171,9 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
       stripeFee: stripeFee,
       receiptUrl: intentFromAPI.latest_charge.receipt_url,
       netTransactionAmount: netAmount,
+      customerFirstName: intentFromDb.customerFirstName,
+      customerLastName: intentFromDb.customerLastName,
+      customerEmail: intentFromDb.customerEmail,
     });
 
     // Update ticket quantities
@@ -240,6 +243,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
       StatusCodes.HTTP_200_OK,
     );
   } catch (err) {
+    console.log(err);
     if (err instanceof HTTPException) {
       throw err;
     }
