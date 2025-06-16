@@ -25,14 +25,17 @@ export const getLoggedInUserHandler = factory.createHandlers(
         });
       }
 
-      const organizers = await OrganizerService.getByUserId(user.id);
+      const organizers = await OrganizerService.getByUserId(user.id, {
+        serialize: true,
+        withSocials: true,
+      });
 
       return c.json(
         {
           message: "User details",
           payload: {
             user: UserService.serialize(user),
-            organizers: organizers ? organizers.map(OrganizerService.loginSerialize) : null,
+            organizers: organizers,
           },
         },
         StatusCodes.HTTP_200_OK,

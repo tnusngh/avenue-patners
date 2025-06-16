@@ -7,43 +7,6 @@ import { or, eq, sql } from "drizzle-orm";
 
 export namespace OrganizerService {
   /**
-   * This function will omit all organizer fields that are not needed for the client (frontend)
-   * @param organizer - The organizer object to serialize
-   * @returns The serialized organizer object
-   */
-  export function loginSerialize(_organizer: Organizer) {
-    return {
-      id: _organizer.id,
-      name: _organizer.name,
-      bio: _organizer.bio,
-      website: _organizer.website,
-      email: _organizer.email,
-      phone: _organizer.phone,
-      slug: _organizer.slug,
-      profileImage: _organizer.profileImage,
-      coverImage: _organizer.coverImage,
-      isStripeOnboarded: _organizer.isStripeOnboarded,
-      stripeAccountId: _organizer.stripeAccountId,
-      joinedAt: _organizer.createdAt,
-    };
-  }
-
-  export function infoSerialize(_organizer: Organizer) {
-    return {
-      name: _organizer.name,
-      bio: _organizer.bio,
-      website: _organizer.website,
-      email: _organizer.email,
-      phone: _organizer.phone,
-      slug: _organizer.slug,
-      profileImage: _organizer.profileImage,
-      coverImage: _organizer.coverImage,
-      isStripeOnboarded: _organizer.isStripeOnboarded,
-      joinedAt: _organizer.createdAt,
-    };
-  }
-
-  /**
    * Get an organizer by id
    * @param id - The id of the organizer
    * @param options - Extra options for this service
@@ -68,6 +31,8 @@ export namespace OrganizerService {
             slug: true,
             coverImage: true,
             profileImage: true,
+            isStripeOnboarded: true,
+            createdAt: true,
           }
         : undefined,
       with: options?.withSocials
@@ -90,26 +55,91 @@ export namespace OrganizerService {
   /**
    * Get an organizer by user id
    * @param userId - The id of the user
+   * @param options - Extra options to configure query
    * @returns The organizer object
    */
-  export async function getByUserId(userId: string) {
-    const organizers = await db.query.organizersTable.findMany({
+  export async function getByUserId(
+    userId: string,
+    options?: {
+      serialize?: boolean;
+      withSocials?: boolean;
+    },
+  ) {
+    return await db.query.organizersTable.findMany({
       where: eq(organizersTable.userId, userId),
+      columns: options?.serialize
+        ? {
+            id: true,
+            name: true,
+            bio: true,
+            website: true,
+            email: true,
+            phone: true,
+            slug: true,
+            profileImage: true,
+            coverImage: true,
+            isStripeOnboarded: true,
+            createdAt: true,
+          }
+        : undefined,
+      with: {
+        socials: options?.withSocials
+          ? {
+              columns: options?.serialize
+                ? {
+                    id: true,
+                    title: true,
+                    link: true,
+                  }
+                : undefined,
+            }
+          : undefined,
+      },
     });
-
-    return organizers;
   }
 
   /**
    * Get an organizer by slug
    * @param slug - The slug of the organizer
+   * @param options - Configure query
    * @returns The organizer object
    */
-  export async function getBySlug(slug: string) {
-    const organizer = await db.query.organizersTable.findFirst({
+  export async function getBySlug(
+    slug: string,
+    options?: {
+      serialize?: boolean;
+      withSocials?: boolean;
+    },
+  ) {
+    return await db.query.organizersTable.findFirst({
       where: eq(organizersTable.slug, slug),
+      columns: options?.serialize
+        ? {
+            name: true,
+            bio: true,
+            website: true,
+            email: true,
+            phone: true,
+            slug: true,
+            profileImage: true,
+            coverImage: true,
+            isStripeOnboarded: true,
+            createdAt: true,
+          }
+        : undefined,
+      with: {
+        socials: options?.withSocials
+          ? {
+              columns: options?.serialize
+                ? {
+                    title: true,
+                    link: true,
+                  }
+                : undefined,
+            }
+          : undefined,
+      },
     });
-    return organizer;
   }
 
   /**
@@ -256,7 +286,9 @@ export namespace OrganizerService {
           email: payload.email,
           slug: payload.slug,
           isStripeOnboarded: payload.isStripeOnboarded,
-          analytics: sql`${organizersTable.analytics}::jsonb || ${JSON.stringify(payload.analytics)}::jsonb`,
+          analytics: payload.analytics
+            ? sql`${organizersTable.analytics}::jsonb || ${JSON.stringify(payload.analytics)}::jsonb`
+            : undefined,
           updatedAt: new Date(),
         })
         .where(eq(organizersTable.id, organizerId))

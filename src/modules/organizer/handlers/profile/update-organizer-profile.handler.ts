@@ -41,7 +41,7 @@ export const updateOrganizerProfileHandler = factory.createHandlers(
         }
       }
 
-      await OrganizerService.updateById(organizerId, {
+      const updatedOrganizer = await OrganizerService.updateById(organizerId, {
         slug,
         name,
         profileImage,
@@ -49,6 +49,14 @@ export const updateOrganizerProfileHandler = factory.createHandlers(
         phone,
         bio,
       });
+
+      if (!updatedOrganizer) {
+        throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
+          res: c.json({
+            message: "Organizer not found",
+          }),
+        });
+      }
 
       // update socials
       const tasks: Promise<any>[] = [];
@@ -73,10 +81,10 @@ export const updateOrganizerProfileHandler = factory.createHandlers(
         }
       });
 
-      await Promise.allSettled(tasks);
+      await Promise.all(tasks);
 
       return c.json({
-        message: "Organizer socials updated successfully",
+        message: "Organizer profile updated successfully",
       });
     } catch (err) {
       if (err instanceof HTTPException) {

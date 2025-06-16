@@ -48,7 +48,10 @@ export const getOrganizerBySlugHandler = factory.createHandlers(
         return c.json(JSON.parse(cachedOrganizer), StatusCodes.HTTP_200_OK);
       }
 
-      const organizer = await OrganizerService.getBySlug(slug);
+      const organizer = await OrganizerService.getBySlug(slug, {
+        serialize: true,
+        withSocials: true,
+      });
 
       if (!organizer) {
         throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
@@ -59,7 +62,7 @@ export const getOrganizerBySlugHandler = factory.createHandlers(
       const response = {
         message: "Organizer fetched successfully",
         payload: {
-          ...OrganizerService.infoSerialize(organizer),
+          ...organizer,
           events: await EventService.getAll({
             activeOnly: true,
             publicOnly: true,

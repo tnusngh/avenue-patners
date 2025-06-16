@@ -41,7 +41,10 @@ export const postRefreshTokenHandler = factory.createHandlers(
         });
       }
 
-      const organizers = await OrganizerService.getByUserId(user.id);
+      const organizers = await OrganizerService.getByUserId(user.id, {
+        serialize: true,
+        withSocials: true,
+      });
 
       const accessToken = JWT.signAccessToken({
         userId: session.userId,
@@ -59,7 +62,7 @@ export const postRefreshTokenHandler = factory.createHandlers(
           message: "Refresh token refreshed successfully",
           payload: {
             user: UserService.serialize(user),
-            organizers: organizers ? organizers.map(OrganizerService.loginSerialize) : null,
+            organizers: organizers,
             accessToken,
             refreshToken: session.refreshToken,
           },
