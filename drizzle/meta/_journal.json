@@ -148,6 +148,20 @@
       "when": 1749742770136,
       "tag": "0020_hard_makkari",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1750058454983,
+      "tag": "0021_special_changeling",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1750058517636,
+      "tag": "0022_sloppy_grandmaster",
+      "breakpoints": true
     }
   ]
 }

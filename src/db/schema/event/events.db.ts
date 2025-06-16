@@ -2,7 +2,7 @@ import eventSchema from ".";
 import {
   boolean,
   index,
-  integer,
+  jsonb,
   serial,
   text,
   timestamp,
@@ -21,6 +21,11 @@ import { eventTicketsTable } from "@/db/schema";
 export enum EventType {
   TICKETED = "ticketed",
   RSVP = "rsvp",
+}
+
+export interface EventAnalytics {
+  totalOrganizerEarnings: number;
+  totalPlatformEarnings: number;
 }
 
 export const eventTypes = eventSchema.enum("event_type", enumToPgEnum(EventType));
@@ -57,8 +62,13 @@ export const eventsTable = eventSchema.table(
     isShowAttendee: boolean("is_show_attendee").default(true).notNull(),
     isPublic: boolean("is_public").default(true).notNull(),
     isActive: boolean("is_active").default(true).notNull(),
-    totalOrganizerEarnings: integer("total_organizer_earnings").default(0).notNull(),
-    totalPlatformEarnings: integer("total_platform_earnings").default(0).notNull(),
+    analytics: jsonb("analytics")
+      .default({
+        totalOrganizerEarnings: 0,
+        totalPlatformEarnings: 0,
+      })
+      .notNull()
+      .$type<EventAnalytics>(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),

@@ -933,6 +933,7 @@ export namespace EventService {
                 .returning();
             }
           });
+
           await Promise.all(tasks);
         }
         return updatedEvent;

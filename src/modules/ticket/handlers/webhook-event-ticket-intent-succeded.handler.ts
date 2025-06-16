@@ -212,8 +212,10 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
 
     // update event total earnings
     await EventService.update(metaData.eventSlug, {
-      totalOrganizerEarnings: eventFromDb.totalOrganizerEarnings + organizerShare,
-      totalPlatformEarnings: eventFromDb.totalPlatformEarnings + platformFee,
+      analytics: {
+        totalOrganizerEarnings: eventFromDb?.analytics?.totalOrganizerEarnings + organizerShare,
+        totalPlatformEarnings: eventFromDb?.analytics?.totalPlatformEarnings + platformFee,
+      },
     });
 
     // add customer to organizer's list of customers

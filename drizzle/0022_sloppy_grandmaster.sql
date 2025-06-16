@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "event_ticket_transaction_number_idx" ON "event"."event_ticket_transactions" USING btree ("transaction_number");

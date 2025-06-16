@@ -1,4 +1,4 @@
-import { index, integer, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { index, integer, serial, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import eventSchema from ".";
 import { eventsTable } from "./events.db";
 import { eventTicketIntentTable } from "../payments/event_ticket_intent.db";
@@ -39,7 +39,8 @@ export const eventTicketTransactionTable = eventSchema.table(
       .notNull()
       .references(() => eventTicketIntentTable.id),
     stripeChargeId: text("stripe_charge_id").notNull(),
-    saleReference: text("sale_reference").notNull(),
+    saleReference: text("sale_reference").notNull(), // eg: BO_1, BO_2...
+    transactionNumber: serial("transaction_number").notNull(), // eg: 1,2,3,4...
     receiptUrl: text("receipt_url"),
     transactionAmount: integer("transaction_amount").notNull(),
     platformFee: integer("platform_fee").notNull(),
@@ -61,6 +62,7 @@ export const eventTicketTransactionTable = eventSchema.table(
     index("event_ticket_transaction_customer_id_idx").on(table.customerId),
     index("event_ticket_transaction_organizer_id_idx").on(table.organizerId),
     index("event_ticket_transaction_status_idx").on(table.status),
+    uniqueIndex("event_ticket_transaction_number_idx").on(table.transactionNumber),
     uniqueIndex("event_ticket_transaction_intent_id_idx").on(table.intentId),
   ],
 );
