@@ -345,6 +345,7 @@ export namespace EventService {
           page: options.page,
           limit: options.limit,
           totalPages: Math.ceil(totalItems / options.limit),
+          totalItems,
         },
       };
 
@@ -744,6 +745,7 @@ export namespace EventService {
           page,
           limit,
           totalPages: Math.ceil(totalItems / limit),
+          totalItems,
         },
       };
     } catch (err) {

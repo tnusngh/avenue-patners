@@ -254,6 +254,7 @@ export namespace EventTicketTransactionService {
           page: options.page,
           limit: options.limit,
           totalPages: Math.ceil(totalItems / options.limit),
+          totalItems,
         },
       };
     } catch (err) {
@@ -354,6 +355,7 @@ export namespace EventTicketTransactionService {
           page: options.page,
           limit: options.limit,
           totalPages: Math.ceil(totalItems / options.limit),
+          totalItems,
         },
       };
     } catch (err) {

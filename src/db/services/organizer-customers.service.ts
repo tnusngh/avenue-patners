@@ -145,6 +145,7 @@ export namespace OrganizerCustomersService {
           page: options.page,
           limit: options.limit,
           totalPages: Math.ceil(totalCustomers / options.limit),
+          totalItems: totalCustomers,
         },
       };
     } catch (err) {

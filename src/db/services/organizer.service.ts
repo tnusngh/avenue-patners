@@ -1,4 +1,3 @@
-import { type Organizer } from "../schema";
 import { db } from "../connection";
 import { organizersTable, type UpdateOrganizer } from "../schema/organizer/organizers.db";
 import logger from "@/lib/logger";
