@@ -269,8 +269,6 @@ export namespace OrganizerService {
 
   export async function updateById(organizerId: string, payload: UpdateOrganizer) {
     try {
-      // analytics to update
-
       const [updatedOrganizer] = await db
         .update(organizersTable)
         .set({

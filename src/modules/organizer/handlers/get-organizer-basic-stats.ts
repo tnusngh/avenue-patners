@@ -36,7 +36,7 @@ export const getOrganizerBasicStats = factory.createHandlers(
       });
 
       return c.json({
-        message: "Organizer basic analytics card fetched successfully",
+        message: "Organizer basic stats card fetched successfully",
         payload: {
           totalRevenue,
           totalEvents,
@@ -49,7 +49,7 @@ export const getOrganizerBasicStats = factory.createHandlers(
         throw err;
       }
 
-      logger.error("Error fetching organizer basic analytics card:", {
+      logger.error("Error fetching organizer basic stats", {
         module: "organizer",
         action: "handler:getOrganizerBasicStats",
         error: err,

@@ -213,8 +213,8 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
     // update event total earnings
     await EventService.update(metaData.eventSlug, {
       stats: {
-        totalOrganizerEarnings: eventFromDb?.stats?.totalOrganizerEarnings + organizerShare,
-        totalPlatformEarnings: eventFromDb?.stats?.totalPlatformEarnings + platformFee,
+        totalOrganizerEarnings: (eventFromDb?.stats?.totalOrganizerEarnings || 0) + organizerShare,
+        totalPlatformEarnings: (eventFromDb?.stats?.totalPlatformEarnings || 0) + platformFee,
       },
     });
 
