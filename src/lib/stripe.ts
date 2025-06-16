@@ -420,6 +420,50 @@ class StripeService {
       throw err;
     }
   }
+
+  /**
+   * @description
+   * Updates a customer's details in Stripe
+   * Stripe docs: https://stripe.com/docs/api/customers/update
+   * @param customerId - The ID of the customer to update
+   * @param payload - The customer details to update
+   * @returns The updated customer object
+   * @throws An error if the customer update fails
+   */
+  public async updateCustomerDetails(
+    customerId: string,
+    payload: {
+      email?: string;
+      name?: string;
+      phone?: string;
+    },
+  ) {
+    try {
+      const customer = await this.stripe.customers.update(customerId, {
+        email: payload.email,
+        name: payload.name,
+        phone: payload.phone,
+      });
+
+      logger.audit("Customer details updated:", {
+        module: "stripe",
+        action: "stripe:updateCustomerDetails",
+        customerId,
+        customer,
+      });
+
+      return customer;
+    } catch (err) {
+      logger.error("Error updating customer details:", {
+        module: "stripe",
+        action: "stripe:updateCustomerDetails",
+        error: err,
+        customerId,
+      });
+
+      throw err;
+    }
+  }
 }
 
 export default StripeService;

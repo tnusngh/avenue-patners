@@ -6,6 +6,7 @@ import StatusCodes from "@/config/status-codes";
 import { UserService } from "@/db/services/user.service";
 import logger from "@/lib/logger";
 import { enforceAuthMiddleware, getUserMiddleware } from "../../../middlewares";
+import StripeService from "@/lib/stripe";
 
 /**
  * @description This handler is used to update the user's profile
@@ -48,6 +49,16 @@ export const updateUserHandler = factory.createHandlers(
         avatarUrl,
         updatedAt: new Date(),
       });
+
+      // If user has a Stripe customer ID, update their details in Stripe
+      if (updatedUser.stripeCustomerId) {
+        const stripeService = new StripeService();
+        await stripeService.updateCustomerDetails(updatedUser.stripeCustomerId, {
+          email: email ?? updatedUser.email ?? undefined,
+          name: `${firstName ?? updatedUser.firstName} ${lastName ?? updatedUser.lastName}`,
+          phone: updatedUser.phoneNumber,
+        });
+      }
 
       logger.info("User updated successfully", {
         module: "user",

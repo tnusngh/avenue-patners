@@ -243,7 +243,6 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
       StatusCodes.HTTP_200_OK,
     );
   } catch (err) {
-    console.log(err);
     if (err instanceof HTTPException) {
       throw err;
     }
