@@ -111,18 +111,12 @@ export namespace EventTicketTransactionService {
           cart: {
             with: {
               items: {
-                with: {
-                  ticket: {
-                    columns: {
-                      id: true,
-                      name: true,
-                      description: true,
-                      price: true,
-                    },
-                  },
-                },
                 columns: {
                   quantity: true,
+                  price: true,
+                  name: true,
+                  description: true,
+                  ticketId: true,
                 },
               },
             },
@@ -149,10 +143,10 @@ export namespace EventTicketTransactionService {
         },
         tickets:
           transaction.cart?.items.map((item) => ({
-            id: item.ticket.id,
-            name: item.ticket.name,
-            description: item.ticket.description,
-            price: item.ticket.price,
+            id: item.ticketId,
+            name: item.name,
+            description: item.description,
+            price: item.price,
             quantity: item.quantity,
           })) ?? [],
       }));
@@ -211,18 +205,12 @@ export namespace EventTicketTransactionService {
           cart: {
             with: {
               items: {
-                with: {
-                  ticket: {
-                    columns: {
-                      id: true,
-                      name: true,
-                      description: true,
-                      price: true,
-                    },
-                  },
-                },
                 columns: {
+                  price: true,
+                  name: true,
                   quantity: true,
+                  description: true,
+                  ticketId: true,
                 },
               },
             },
@@ -247,10 +235,10 @@ export namespace EventTicketTransactionService {
         createdAt: transaction.createdAt,
         tickets:
           transaction.cart?.items.map((item) => ({
-            id: item.ticket.id,
-            name: item.ticket.name,
-            description: item.ticket.description,
-            price: item.ticket.price,
+            id: item.ticketId,
+            name: item.name,
+            description: item.description,
+            price: item.price,
             quantity: item.quantity,
           })) ?? [],
         customer: {
@@ -312,18 +300,12 @@ export namespace EventTicketTransactionService {
           cart: {
             with: {
               items: {
-                with: {
-                  ticket: {
-                    columns: {
-                      id: true,
-                      name: true,
-                      description: true,
-                      price: true,
-                    },
-                  },
-                },
                 columns: {
                   quantity: true,
+                  name: true,
+                  price: true,
+                  ticketId: true,
+                  description: true,
                 },
               },
             },
@@ -345,10 +327,10 @@ export namespace EventTicketTransactionService {
         createdAt: transaction.createdAt,
         tickets:
           transaction.cart?.items.map((item) => ({
-            id: item.ticket.id,
-            name: item.ticket.name,
-            description: item.ticket.description,
-            price: item.ticket.price,
+            id: item.ticketId,
+            name: item.name,
+            description: item.description,
+            price: item.price,
             quantity: item.quantity,
           })) ?? [],
         customer: {
@@ -415,18 +397,12 @@ export namespace EventTicketTransactionService {
           cart: {
             with: {
               items: {
-                with: {
-                  ticket: {
-                    columns: {
-                      id: true,
-                      name: true,
-                      description: true,
-                      price: true,
-                    },
-                  },
-                },
                 columns: {
                   quantity: true,
+                  name: true,
+                  price: true,
+                  description: true,
+                  ticketId: true,
                 },
               },
             },
@@ -452,10 +428,10 @@ export namespace EventTicketTransactionService {
         event: transaction.event,
         tickets:
           transaction.cart?.items.map((item) => ({
-            id: item.ticket.id,
-            name: item.ticket.name,
-            description: item.ticket.description,
-            price: item.ticket.price,
+            id: item.ticketId,
+            name: item.name,
+            description: item.description,
+            price: item.price,
             quantity: item.quantity,
           })) ?? [],
       }));
