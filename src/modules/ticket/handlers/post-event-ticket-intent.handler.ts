@@ -210,6 +210,12 @@ export const postEventTicketIntentHandler = factory.createHandlers(
       });
 
       // Create a payment intent on stripe
+      // Build description like: Premium X 5, Early-bird X 10 for event EventName
+      const ticketDescription = ticketDetails
+        .map(({ ticket, quantity }) => `${ticket.name} X ${quantity}`)
+        .join(", ");
+      const description = `${ticketDescription} for event ${event.name}`;
+
       const paymentIntent = await stripeService.createConnectedAccountPaymentIntent({
         amount: totalPrice,
         currency: "usd", // TODO: Make this dynamic based on organizer currency
@@ -217,7 +223,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
         connectedAccountId: event.organizer.stripeAccountId,
         customerAccountId: user?.stripeCustomerId ?? undefined,
         email: email ?? user.email ?? "",
-        description: `Event tickets for ${event.name}`,
+        description,
         meta: {
           customerName: `${user.firstName ?? firstName} ${user.lastName ?? lastName ?? ""}`,
           customerEmail: email ?? user.email ?? "",
