@@ -15,6 +15,7 @@ export const organizerCustomersTable = organizerSchema.table(
       .notNull(),
     isRestricted: boolean("is_restricted").notNull().default(false),
     ticketsBought: integer("tickets_bought").notNull(),
+    totalTicketAmountSpent: integer("total_ticket_amount_spent").notNull().default(0),
     lastBoughtAt: timestamp("last_bought_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),

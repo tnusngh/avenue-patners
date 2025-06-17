@@ -120,6 +120,10 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
     const organizerShare = totalAmount - platformFee;
 
     const totalTickets = cart.tickets.reduce((acc, ticket) => acc + ticket.quantity, 0);
+    const totalTicketAmountSpent = cart.tickets.reduce(
+      (acc, ticket) => acc + ticket.quantity * ticket.price,
+      0,
+    );
 
     // Validate all tickets are available
     for (const ticket of cart.tickets) {
@@ -226,6 +230,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
       organizerId: organizer.id,
       customerId: metaData.customerId,
       ticketsBought: totalTickets,
+      totalTicketAmountSpent: totalTicketAmountSpent,
       lastBoughtAt: new Date(),
     });
 

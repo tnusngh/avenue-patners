@@ -28,11 +28,13 @@ export namespace OrganizerCustomersService {
       });
 
       if (existingCustomer) {
-        // update the number of tickets bought by the customer
+        // update the number of tickets bought by the customer and total amount spent
         const [updatedCustomer] = await db
           .update(organizerCustomersTable)
           .set({
             ticketsBought: existingCustomer.ticketsBought + payload.ticketsBought,
+            totalTicketAmountSpent:
+              existingCustomer.totalTicketAmountSpent + (payload.totalTicketAmountSpent || 0),
             lastBoughtAt: payload.lastBoughtAt,
           })
           .where(
@@ -54,6 +56,7 @@ export namespace OrganizerCustomersService {
           ticketsBought: payload.ticketsBought,
           lastBoughtAt: payload.lastBoughtAt,
           isRestricted: false,
+          totalTicketAmountSpent: payload.totalTicketAmountSpent || 0,
         })
         .returning();
 

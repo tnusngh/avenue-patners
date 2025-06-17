@@ -183,6 +183,13 @@
       "when": 1750072588210,
       "tag": "0025_busy_genesis",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1750180852619,
+      "tag": "0026_pretty_sunset_bain",
+      "breakpoints": true
     }
   ]
 }

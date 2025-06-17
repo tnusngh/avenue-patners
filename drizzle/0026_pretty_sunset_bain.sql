@@ -1,0 +1,1 @@
+ALTER TABLE "organizer"."organizer_customers" ADD COLUMN "total_ticket_amount_spent" integer DEFAULT 0 NOT NULL;
