@@ -40,8 +40,8 @@ export const uploadFileHandler = factory.createHandlers(
         type === S3Buckets.UserAvatars
           ? {
               resize: {
-                height: 250,
-                width: 250,
+                height: 500,
+                width: 500,
                 fit: "cover",
               },
             }
@@ -66,8 +66,6 @@ export const uploadFileHandler = factory.createHandlers(
         action: "handler:uploadFileHandler",
         error: err,
       });
-
-      console.log(err);
 
       if (err instanceof HTTPException) {
         throw err;
