@@ -4,26 +4,31 @@ import logger from "./logger";
 import sharp from "sharp";
 import { v4 as uuid } from "uuid";
 
+export enum S3Buckets {
+  UserAvatars = "user-avatars",
+  EventFlyers = "event-flyers",
+  OrganizerCovers = "organizer-covers",
+}
+
 class S3 {
   private readonly client: S3Client;
   private readonly bucket: string;
   private readonly bucketRegion: string;
-  private readonly type: "user-avatars" | "event-flyers";
+  private readonly type: S3Buckets;
 
   /**
    * @param bucketName — the S3 bucket you want to use for uploads
    * @throws Error if bucketName is falsy or an empty string
    */
-  constructor(bucketName: "avenue-user-avatars" | "avenue-event-flyers") {
+  constructor(bucketName: S3Buckets) {
     if (!bucketName || bucketName.trim() === "") {
       throw new Error("The S3 bucket name must be provided when initializing S3");
     }
     this.bucketRegion = "eu-north-1";
 
-    if (env.NODE_ENV === "production") this.bucket = bucketName + "-production";
-    else this.bucket = bucketName + "-development";
-
-    this.type = bucketName === "avenue-user-avatars" ? "user-avatars" : "event-flyers";
+    if (env.NODE_ENV === "production") this.bucket = "avenue-" + bucketName + "-production";
+    else this.bucket = "avenue-" + bucketName + "-development";
+    this.type = bucketName;
 
     this.client = new S3Client({
       region: this.bucketRegion,

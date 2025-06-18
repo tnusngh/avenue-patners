@@ -1,6 +1,6 @@
 import factory from "@/lib/factory";
 import { enforceAuthMiddleware, getUserMiddleware } from "@/middlewares";
-import S3 from "@/lib/s3";
+import S3, { S3Buckets } from "@/lib/s3";
 import logger from "@/lib/logger";
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
@@ -15,7 +15,7 @@ import { z } from "zod";
 export const uploadFileHandler = factory.createHandlers(
   getUserMiddleware,
   enforceAuthMiddleware,
-  zValidator("param", z.object({ type: z.enum(["user-avatar", "event-flyer"]) })),
+  zValidator("param", z.object({ type: z.nativeEnum(S3Buckets) })),
   async (c) => {
     try {
       const { file } = await c.req.parseBody();
@@ -33,14 +33,11 @@ export const uploadFileHandler = factory.createHandlers(
         });
       }
 
-      const bucketName: "avenue-event-flyers" | "avenue-user-avatars" =
-        type === "user-avatar" ? "avenue-user-avatars" : "avenue-event-flyers";
-
-      const s3 = new S3(bucketName);
+      const s3 = new S3(type);
 
       const { bucketFileURL, cdnFileURL } = await s3.uploadFile(
         file,
-        type === "user-avatar"
+        type === S3Buckets.UserAvatars
           ? {
               resize: {
                 height: 250,
@@ -69,6 +66,8 @@ export const uploadFileHandler = factory.createHandlers(
         action: "handler:uploadFileHandler",
         error: err,
       });
+
+      console.log(err);
 
       if (err instanceof HTTPException) {
         throw err;
