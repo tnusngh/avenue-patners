@@ -49,11 +49,17 @@ export const updateEventHandler = factory.createHandlers(
         lineUps,
         tickets,
         attachments,
+        longitude,
+        latitude,
       } = c.req.valid("json");
 
-      const checkForSlug = await EventService.getBySlug(slug);
+      const checkForSlug = await EventService.getBySlug(slug, { withOrganizer: true });
 
-      if (checkForSlug && checkForSlug.slug !== eventSlug) {
+      if (
+        checkForSlug &&
+        checkForSlug.slug !== eventSlug &&
+        checkForSlug.organizer.userId !== c.var.user.id
+      ) {
         throw new HTTPException(StatusCodes.HTTP_409_CONFLICT, {
           res: c.json({
             message: "Event slug already taken, please choose a different one",
@@ -93,6 +99,8 @@ export const updateEventHandler = factory.createHandlers(
         flyer: eventFlyer,
         lineUps,
         tickets: transformedTickets,
+        longitude,
+        latitude,
         attachments: attachments?.map((attachment) => ({
           url: attachment.attachmentUrl,
           type: attachment.attachmentType,

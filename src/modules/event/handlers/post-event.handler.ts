@@ -47,6 +47,8 @@ export const postEventHandler = factory.createHandlers(
         tickets,
         attachments,
         organizerId,
+        latitude,
+        longitude,
       } = c.req.valid("json");
       const userId = c.var.user.id;
 
@@ -87,6 +89,8 @@ export const postEventHandler = factory.createHandlers(
         isShowAttendee,
         isPublic,
         createdAt: new Date(),
+        latitude,
+        longitude,
         lineUps: lineUps?.map((lineUp) => ({
           ...lineUp,
           artistFlyer: lineUp.artistFlyer || "",

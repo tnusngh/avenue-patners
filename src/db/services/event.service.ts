@@ -159,6 +159,42 @@ export namespace EventService {
   }
 
   /**
+   * Code Snippet to convert latitude and longitude to text 
+   * function dmsToDecimal(dms) {
+   * // Example input: "30°42'31.1\"N"
+   * const regex = /(\d+)°(\d+)'([\d.]+)"([NSEW])/;
+   * const match = dms.match(regex);
+   * if (!match) return null;
+
+   * let [, degrees, minutes, seconds, direction] = match;
+   * let decimal = Number(degrees) + Number(minutes) / 60 + Number(seconds) / 3600;
+   * if (direction === 'S' || direction === 'W') decimal *= -1;
+   * return decimal;
+   * }
+
+   * // Usage:
+   * const latitude = dmsToDecimal(`30°42'31.1"N`); // 30.708639
+   * const longitude = dmsToDecimal(`76°45'12.3"E`); // 76.753417
+   * 
+   * Convert it back
+   * function decimalToDms(decimal, type = 'lat') {
+   * const abs = Math.abs(decimal);
+   * const degrees = Math.floor(abs);
+   * const minutesFloat = (abs - degrees) * 60;
+   * const minutes = Math.floor(minutesFloat);
+   * const seconds = ((minutesFloat - minutes) * 60).toFixed(1);
+   * let direction;
+   * if (type === 'lat') direction = decimal >= 0 ? 'N' : 'S';
+   * else direction = decimal >= 0 ? 'E' : 'W';
+   * return `${degrees}°${minutes}'${seconds}"${direction}`;
+   * }
+
+   * // Usage:
+   * const dmsLat = decimalToDms(30.708639, 'lat'); // "30°42'31.1"N"
+   * const dmsLng = decimalToDms(76.753417, 'lng'); // "76°45'12.3"E"
+   */
+
+  /**
    * @description Creates a new event
    *
    * @param event - The event to create

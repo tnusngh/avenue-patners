@@ -76,6 +76,8 @@ export const eventsTable = eventSchema.table(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    latitude: text("latitude"),
+    longitude: text("longitude"),
   },
   (table) => [
     uniqueIndex("event_slug_idx").on(table.slug),
