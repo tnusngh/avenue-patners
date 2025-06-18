@@ -23,7 +23,8 @@ export const updateOrganizerProfileHandler = factory.createHandlers(
   customZValidator("json", patchUpdateOrganizerProfileSchema),
   async (c) => {
     const { organizerId } = c.req.valid("param");
-    const { slug, email, name, phone, bio, profileImage, socials } = c.req.valid("json");
+    const { slug, email, name, phone, bio, profileImage, socials, coverImage } =
+      c.req.valid("json");
 
     try {
       if (slug) {
@@ -48,6 +49,7 @@ export const updateOrganizerProfileHandler = factory.createHandlers(
         email,
         phone,
         bio,
+        coverImage,
       });
 
       if (!updatedOrganizer) {
