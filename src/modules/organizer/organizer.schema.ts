@@ -29,6 +29,7 @@ export const patchUpdateOrganizerProfileSchema = z.object({
   slug: z.string().optional(),
   profileImage: z.string().optional(),
   coverImage: z.string().optional(),
+  website: z.string().optional(),
   bio: z.string().optional(),
   socials: z
     .object({
