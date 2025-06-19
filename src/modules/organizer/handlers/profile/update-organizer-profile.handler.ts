@@ -82,7 +82,6 @@ export const updateOrganizerProfileHandler = factory.createHandlers(
           }
         }
       }
-      const tasks: Promise<any>[] = [];
 
       // Count existing socials in DB for this organizer
       const existingSocials = await OrganizerSocialsService.getByOrganizerId(organizerId);
@@ -104,27 +103,10 @@ export const updateOrganizerProfileHandler = factory.createHandlers(
         );
       }
 
-      socials?.forEach((social) => {
-        // if id is provided in social, then update else create new
-        if (social.id) {
-          tasks.push(
-            OrganizerSocialsService.updateById(social.id, {
-              title: social.title,
-              link: social.link,
-            }),
-          );
-        } else {
-          tasks.push(
-            OrganizerSocialsService.create({
-              organizerId,
-              title: social.title,
-              link: social.link,
-            }),
-          );
-        }
-      });
-
-      await Promise.all(tasks);
+      // Replace the loop and Promise.all with upsertMany for atomic update
+      if (socials) {
+        await OrganizerSocialsService.upsertMany(organizerId, socials);
+      }
 
       // Check if organizer exists before updating socials
       const updatedOrganizer = await OrganizerService.updateById(organizerId, {
