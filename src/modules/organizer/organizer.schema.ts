@@ -40,5 +40,6 @@ export const patchUpdateOrganizerProfileSchema = z.object({
         .url("Please enter a valid url"),
     })
     .array()
-    .optional(),
+    .max(10, "You can only have a maximum of 10 socials")
+    .optional()
 });

@@ -42,27 +42,67 @@ export const updateOrganizerProfileHandler = factory.createHandlers(
         }
       }
 
-      const updatedOrganizer = await OrganizerService.updateById(organizerId, {
-        slug,
-        name,
-        profileImage,
-        email,
-        phone,
-        bio,
-        coverImage,
-        website,
-      });
-
-      if (!updatedOrganizer) {
-        throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
-          res: c.json({
-            message: "Organizer not found",
-          }),
-        });
+      // update socials
+      if (socials && socials.length > 10) {
+        return c.json(
+          {
+            message: "Organizer cannot have more than 10 socials.",
+            error: {
+              code: "ORGANIZER_SOCIALS_LIMIT_EXCEEDED",
+              details: {
+                currentCount: socials.length,
+                maxAllowed: 10,
+              },
+            },
+          },
+          StatusCodes.HTTP_400_BAD_REQUEST,
+        );
       }
 
-      // update socials
+      // Check for duplicate socials in the payload
+      if (socials) {
+        const seenIds = new Set<string | undefined>();
+        for (const social of socials) {
+          if (social.id && seenIds.has(social.id)) {
+            return c.json(
+              {
+                message: "Duplicate social id in request.",
+                error: {
+                  code: "ORGANIZER_SOCIALS_DUPLICATE_ID_IN_PAYLOAD",
+                  details: {
+                    id: social.id,
+                  },
+                },
+              },
+              StatusCodes.HTTP_400_BAD_REQUEST,
+            );
+          }
+          if (social.id) {
+            seenIds.add(social.id);
+          }
+        }
+      }
       const tasks: Promise<any>[] = [];
+
+      // Count existing socials in DB for this organizer
+      const existingSocials = await OrganizerSocialsService.getByOrganizerId(organizerId);
+      const existingCount = existingSocials.length;
+      const newSocialsCount = socials?.filter((s) => !s.id).length || 0;
+      if (existingCount + newSocialsCount > 10) {
+        return c.json(
+          {
+            message: `Organizer cannot have more than 10 socials, you can only add ${10 - existingCount} more.`,
+            error: {
+              code: "ORGANIZER_SOCIALS_LIMIT_EXCEEDED",
+              details: {
+                currentCount: existingCount + newSocialsCount,
+                maxAllowed: 10,
+              },
+            },
+          },
+          StatusCodes.HTTP_400_BAD_REQUEST,
+        );
+      }
 
       socials?.forEach((social) => {
         // if id is provided in social, then update else create new
@@ -85,6 +125,26 @@ export const updateOrganizerProfileHandler = factory.createHandlers(
       });
 
       await Promise.all(tasks);
+
+      // Check if organizer exists before updating socials
+      const updatedOrganizer = await OrganizerService.updateById(organizerId, {
+        slug,
+        name,
+        profileImage,
+        email,
+        phone,
+        bio,
+        coverImage,
+        website,
+      });
+
+      if (!updatedOrganizer) {
+        throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
+          res: c.json({
+            message: "Organizer not found",
+          }),
+        });
+      }
 
       return c.json({
         message: "Organizer profile updated successfully",

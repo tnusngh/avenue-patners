@@ -66,4 +66,83 @@ export namespace OrganizerSocialsService {
       throw err;
     }
   }
+
+  /**
+   * get organizer details by id
+   * @param organizerId - id of the organizer
+   */
+  export async function getByOrganizerId(organizerId: string) {
+    return db
+      .select()
+      .from(organizerSocialsTable)
+      .where(eq(organizerSocialsTable.organizerId, organizerId));
+  }
+
+  /**
+   * Update multiple socials in a transaction (atomic)
+   * @param organizerId - id of the organizer
+   * @param socials - array of socials to update/create
+   */
+  export async function upsertMany(
+    organizerId: string,
+    socials: Array<{ id?: string; title: string; link: string }>,
+  ) {
+    // Check for duplicate titles or links in the payload
+    const seenTitles = new Set();
+    const seenLinks = new Set();
+    for (const social of socials) {
+      if (seenTitles.has(social.title) || seenLinks.has(social.link)) {
+        throw {
+          status: 400,
+          message: "Duplicate social title or link in request.",
+          error: {
+            code: "ORGANIZER_SOCIALS_DUPLICATE_IN_PAYLOAD",
+            details: { title: social.title, link: social.link },
+          },
+        };
+      }
+      seenTitles.add(social.title);
+      seenLinks.add(social.link);
+    }
+    // Enforce at least one social if desired
+    if (socials.length === 0) {
+      throw {
+        status: 400,
+        message: "At least one social is required.",
+        error: { code: "ORGANIZER_SOCIALS_EMPTY", details: {} },
+      };
+    }
+    // Count existing socials in DB
+    const existingSocials = await db
+      .select()
+      .from(organizerSocialsTable)
+      .where(eq(organizerSocialsTable.organizerId, organizerId));
+    const existingCount = existingSocials.length;
+    const newSocialsCount = socials.filter((s) => !s.id).length;
+    if (existingCount + newSocialsCount > 10) {
+      throw {
+        status: 400,
+        message: `Organizer cannot have more than 10 socials, you can only add ${10 - existingCount} more.`,
+        error: {
+          code: "ORGANIZER_SOCIALS_LIMIT_EXCEEDED",
+          details: { currentCount: existingCount + newSocialsCount, maxAllowed: 10 },
+        },
+      };
+    }
+    // Atomic upsert (update or create) using transaction
+    return await db.transaction(async (tx) => {
+      for (const social of socials) {
+        if (social.id) {
+          await tx
+            .update(organizerSocialsTable)
+            .set({ title: social.title, link: social.link })
+            .where(eq(organizerSocialsTable.id, social.id));
+        } else {
+          await tx
+            .insert(organizerSocialsTable)
+            .values({ organizerId, title: social.title, link: social.link });
+        }
+      }
+    });
+  }
 }
