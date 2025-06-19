@@ -12,11 +12,22 @@ export namespace EventTicketIntentService {
   /**
    * Create new event ticket intent in db
    * @param payload data to create event ticket intent
+   * @param options extra options to configure for query
    * @returns created event ticket intent
    */
-  export async function create(payload: NewEventTicketIntent) {
+  export async function create(
+    payload: NewEventTicketIntent,
+    options?: {
+      /**
+       * Transaction instance
+       */
+      tx?: Transaction;
+    },
+  ) {
+    const queryBuilder = options?.tx ?? db;
+
     try {
-      const [eventTicketIntent] = await db
+      const [eventTicketIntent] = await queryBuilder
         .insert(eventTicketIntentTable)
         .values({
           customerId: payload.customerId,

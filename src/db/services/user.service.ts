@@ -1,7 +1,7 @@
 // This is to handle db logic for user
 
 import { eq } from "drizzle-orm";
-import { type User } from "../schema";
+import { type Transaction, type User } from "../schema";
 import { db, redis } from "../connection";
 import { userTable } from "@/db/schema";
 import logger from "@/lib/logger";
@@ -124,11 +124,22 @@ export namespace UserService {
    * Update a user by their id
    * @param userId - The id of the user
    * @param data - The data to update the user with
-   * @returns The user object
+   * @param options - options to configure query
    */
-  export async function update(userId: string, data: Partial<User>) {
+  export async function update(
+    userId: string,
+    data: Partial<User>,
+    options?: {
+      /**
+       * Transaction instance
+       */
+      tx?: Transaction;
+    },
+  ) {
     try {
-      const [user] = await db
+      const queryBuilder = options?.tx ?? db;
+
+      const [user] = await queryBuilder
         .update(userTable)
         .set(data)
         .where(eq(userTable.id, userId))

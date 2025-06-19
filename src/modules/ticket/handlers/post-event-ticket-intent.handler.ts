@@ -8,11 +8,18 @@ import { EventTicketService } from "@/db/services/event-ticket.service";
 import { postEventTicketIntentSchema } from "@/modules/ticket/ticket.schema";
 import { compare } from "bcrypt";
 import StripeService from "../../../lib/stripe";
-import { UserService } from "../../../db/services/user.service";
+import { UserService } from "@/db/services/user.service";
 import { EventTicketCartService } from "@/db/services/event-ticket-cart.service";
 import { EventTicketIntentService } from "@/db/services/event-ticket-intent.service";
 import { OrganizerCustomersService } from "@/db/services/organizer-customers.service";
+import { db } from "@/db/connection";
 
+/**
+ * Create payment intent
+ *
+ * If intent is created for a paid ticket, it will create an intent in stripe but if it's a free ticket
+ * then we won't create payment intent on stripe but in our db only.
+ */
 export const postEventTicketIntentHandler = factory.createHandlers(
   getUserMiddleware,
   enforceAuthMiddleware,
@@ -104,7 +111,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
             });
           }
 
-          // Check if quantity is less than max purchase power and greater than min purchase power
+          // Check if the quantity is less than max purchase power and greater than min purchase power
           if (
             ticketItem.quantity < ticket.minPurchasePower ||
             ticketItem.quantity > ticket.maxPurchasePower
@@ -121,7 +128,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
 
           // Check if password is required then verify it
           if (ticket.password) {
-            // Check if password is provided
+            // Check if a password is provided
             if (!ticketItem.password) {
               throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
                 res: c.json({
@@ -133,7 +140,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
               });
             }
 
-            // Check if password is correct
+            // Check if the password is correct
             const isPasswordValid = await compare(ticketItem.password, ticket.password);
 
             if (!isPasswordValid) {
@@ -164,103 +171,123 @@ export const postEventTicketIntentHandler = factory.createHandlers(
       });
 
       const platformFee = totalBasePrice * 0.09; // 9% platform fee
-      const transactionFee = 89;
+      const transactionFee = totalBasePrice > 0 ? 89 : 0;
       const totalPrice = Math.floor(totalBasePrice + platformFee + transactionFee);
 
-      // If a customer account id is not provided, create a new one
-      if (!user.stripeCustomerId) {
-        const newStripeCustomer = await stripeService.createCustomerId(user.id, {
-          email: user.email || email,
-          name: `${user.firstName || firstName} ${user.lastName || lastName}`,
-          phoneNumber: user.phoneNumber,
-        });
-
-        if (!newStripeCustomer) {
-          throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
-            res: c.json({
-              message: "Error creating stripe customer",
-            }),
+      const paymentIntent = await db.transaction(async (tx) => {
+        // If a customer account id is not provided, create a new one
+        if (!user.stripeCustomerId) {
+          const newStripeCustomer = await stripeService.createCustomerId(user.id, {
+            email: user.email || email,
+            name: `${user.firstName || firstName} ${user.lastName || lastName}`,
+            phoneNumber: user.phoneNumber,
           });
+
+          if (!newStripeCustomer) {
+            throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
+              res: c.json({
+                message: "Error creating stripe customer",
+              }),
+            });
+          }
+
+          // update user with new stripe customer id in memory
+          user.stripeCustomerId = newStripeCustomer;
+
+          // update user with new stripe customer id in db
+          await UserService.update(
+            user.id,
+            {
+              stripeCustomerId: newStripeCustomer,
+              firstName: user.firstName || firstName,
+              lastName: user.lastName || lastName,
+              email: user.email || email,
+            },
+            {
+              tx,
+            },
+          );
         }
 
-        // update user with new stripe customer id in memory
-        user.stripeCustomerId = newStripeCustomer;
+        // Create a cart
+        const cart = await EventTicketCartService.create(
+          {
+            customerId: user.id,
+            eventId: event.id,
+            organizerId: event.organizerId,
+            totalAmount: totalPrice,
+            currency: "usd", // TODO: Make this dynamic based on organizer currency
+            tickets: ticketDetails.map(({ ticket, quantity }) => ({
+              ticketId: ticket.id,
+              quantity: quantity,
+              price: ticket.price,
+              name: ticket.name,
+            })),
+          },
+          {
+            tx,
+          },
+        );
 
-        // update user with new stripe customer id in db
-        await UserService.update(user.id, {
-          stripeCustomerId: newStripeCustomer,
-          firstName: user.firstName || firstName,
-          lastName: user.lastName || lastName,
-          email: user.email || email,
+        // Create a payment intent on stripe
+        // Build description like: Premium X 5, Early-bird X 10 for event EventName
+        const ticketDescription = ticketDetails
+          .map(({ ticket, quantity }) => `${ticket.name} X ${quantity}`)
+          .join(", ");
+        const description = `${ticketDescription} for event ${event.name}`;
+
+        const paymentIntent = await stripeService.createConnectedAccountPaymentIntent({
+          amount: totalPrice,
+          currency: "usd", // TODO: Make this dynamic based on organizer currency
+          applicationFeesAmount: Math.floor(platformFee + transactionFee),
+          connectedAccountId: event.organizer.stripeAccountId,
+          customerAccountId: user?.stripeCustomerId ?? undefined,
+          email: email ?? user.email ?? "",
+          description,
+          meta: {
+            customerName: `${user.firstName ?? firstName} ${user.lastName ?? lastName ?? ""}`,
+            customerEmail: email ?? user.email ?? "",
+            customerPhoneNumber: user.phoneNumber ?? "",
+            eventName: event.name,
+            customerId: user.id,
+            eventId: event.id,
+            eventSlug: event.slug,
+            organizerId: event.organizerId,
+            cartId: cart.id,
+          },
         });
-      }
 
-      // Create a cart
-      const cart = await EventTicketCartService.create({
-        customerId: user.id,
-        eventId: event.id,
-        organizerId: event.organizerId,
-        totalAmount: totalPrice,
-        currency: "usd", // TODO: Make this dynamic based on organizer currency
-        tickets: ticketDetails.map(({ ticket, quantity }) => ({
-          ticketId: ticket.id,
-          quantity: quantity,
-          price: ticket.price,
-          name: ticket.name,
-        })),
-      });
+        // Create intent in a database
+        await EventTicketIntentService.create(
+          {
+            customerId: user.id,
+            eventId: event.id,
+            organizerId: event.organizerId,
+            stripeIntentId: paymentIntent.id,
+            totalAmount: totalPrice,
+            currency: "usd", // TODO: Make this dynamic based on organizer currency
+            stripeCustomerId: user.stripeCustomerId,
+            cartId: cart.id,
+            customerFirstName: firstName,
+            customerLastName: lastName,
+            customerEmail: email,
+          },
+          {
+            tx,
+          },
+        );
 
-      // Create a payment intent on stripe
-      // Build description like: Premium X 5, Early-bird X 10 for event EventName
-      const ticketDescription = ticketDetails
-        .map(({ ticket, quantity }) => `${ticket.name} X ${quantity}`)
-        .join(", ");
-      const description = `${ticketDescription} for event ${event.name}`;
-
-      const paymentIntent = await stripeService.createConnectedAccountPaymentIntent({
-        amount: totalPrice,
-        currency: "usd", // TODO: Make this dynamic based on organizer currency
-        applicationFeesAmount: Math.floor(platformFee + transactionFee),
-        connectedAccountId: event.organizer.stripeAccountId,
-        customerAccountId: user?.stripeCustomerId ?? undefined,
-        email: email ?? user.email ?? "",
-        description,
-        meta: {
-          customerName: `${user.firstName ?? firstName} ${user.lastName ?? lastName ?? ""}`,
-          customerEmail: email ?? user.email ?? "",
-          customerPhoneNumber: user.phoneNumber ?? "",
-          eventName: event.name,
-          customerId: user.id,
+        logger.info("Payment intent created successfully", {
+          module: "ticket",
+          action: "handler:postEventTicketIntentHandler",
+          userId: user.id,
           eventId: event.id,
-          eventSlug: event.slug,
+          paymentIntentId: paymentIntent.id,
           organizerId: event.organizerId,
           cartId: cart.id,
-        },
-      });
+        });
 
-      // Create intent in a database
-      await EventTicketIntentService.create({
-        customerId: user.id,
-        eventId: event.id,
-        organizerId: event.organizerId,
-        stripeIntentId: paymentIntent.id,
-        totalAmount: totalPrice,
-        currency: "usd", // TODO: Make this dynamic based on organizer currency
-        stripeCustomerId: user.stripeCustomerId,
-        cartId: cart.id,
-        customerFirstName: firstName,
-        customerLastName: lastName,
-        customerEmail: email,
-      });
-
-      logger.info("Payment intent created successfully", {
-        module: "ticket",
-        action: "handler:postEventTicketIntentHandler",
-        userId: user.id,
-        eventId: event.id,
-        paymentIntentId: paymentIntent.id,
-        organizerId: event.organizerId,
-        cartId: cart.id,
+        return paymentIntent;
       });
 
       return c.json(

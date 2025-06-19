@@ -4,9 +4,10 @@ import {
   eventTicketCartTable,
   eventTicketCartItemsTable,
   type NewEventTicketCartItem,
-} from "../schema/event/event_ticket_cart.db";
+} from "@/db/schema";
 import { and, eq, isNull } from "drizzle-orm";
 import logger from "@/lib/logger";
+import { type Transaction } from "@/db/schema";
 
 type CreateCartPayload = NewEventTicketCart & {
   tickets: Omit<NewEventTicketCartItem, "cartId">[];
@@ -15,12 +16,15 @@ type CreateCartPayload = NewEventTicketCart & {
 export namespace EventTicketCartService {
   /**
    * @description Creates a new cart
-   * @param cart The cart to create
+   * @param payload The cart to create
+   * @param options Extra options to configure query
    * @returns The created cart
    */
-  export async function create(payload: CreateCartPayload) {
+  export async function create(payload: CreateCartPayload, options?: { tx?: Transaction }) {
     try {
-      const createdCart = await db.transaction(async (tx) => {
+      const queryBuilder = options?.tx ?? db;
+
+      const createdCart = await queryBuilder.transaction(async (tx) => {
         const [cart] = await tx
           .insert(eventTicketCartTable)
           .values({
