@@ -4,6 +4,7 @@ import StatusCodes from "@/config/status-codes";
 import type { Stripe } from "stripe";
 import { OrganizerService } from "@/db/services/organizer.service";
 import type { WebhookContext } from "@/modules/webhook/types";
+import StripeService from "@/lib/stripe";
 
 export async function handleOrganizerVerification(c: WebhookContext) {
   try {
@@ -23,6 +24,14 @@ export async function handleOrganizerVerification(c: WebhookContext) {
       );
       // MARK ORGANIZER AS ONBOARDED
       await OrganizerService.markAsOnboarded(capability.account as string);
+
+      const organizer = await OrganizerService.getByStripeAccountId(capability.account as string);
+      if (organizer) {
+        const stripeService = new StripeService();
+        await stripeService.updateConnectedAccount(capability.account as string, {
+          organizerId: organizer.id,
+        });
+      }
       return c.json({ message: "Organizer verified successfully" }, StatusCodes.HTTP_200_OK);
     }
 

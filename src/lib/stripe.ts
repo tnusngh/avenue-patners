@@ -464,6 +464,29 @@ class StripeService {
       throw err;
     }
   }
+
+  public async updateConnectedAccount(accountId: string, metadata: { [key: string]: string }) {
+    try {
+      const account = await this.stripe.accounts.update(accountId, { metadata });
+      logger.audit("Connected account metadata updated:", {
+        module: "stripe",
+        action: "stripe:updateConnectedAccountById",
+        accountId,
+        metadata,
+        account,
+      });
+      return account;
+    } catch (err) {
+      logger.error("Error updating connected account metadata:", {
+        module: "stripe",
+        action: "stripe:updateConnectedAccountById",
+        error: err,
+        accountId,
+        metadata,
+      });
+      throw err;
+    }
+  }
 }
 
 export default StripeService;
