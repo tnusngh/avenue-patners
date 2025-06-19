@@ -111,9 +111,9 @@ export {
 export type Transaction = PgTransaction<
   NodePgQueryResultHKT,
   // eslint-disable-next-line @typescript-eslint/consistent-type-imports
-  typeof import("/Users/ayushchugh/Developer/avenue/avenue-server/src/db/schema/index"),
+  typeof import("@/db/schema"),
   ExtractTablesWithRelations<
     // eslint-disable-next-line @typescript-eslint/consistent-type-imports
-    typeof import("/Users/ayushchugh/Developer/avenue/avenue-server/src/db/schema/index")
+    typeof import("@/db/schema")
   >
 >;
