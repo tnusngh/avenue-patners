@@ -115,6 +115,7 @@ export namespace OrganizerService {
       where: eq(organizersTable.slug, slug),
       columns: options?.serialize
         ? {
+            id: true,
             name: true,
             bio: true,
             website: true,

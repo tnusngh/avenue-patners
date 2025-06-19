@@ -352,6 +352,7 @@ export namespace EventService {
 
       const events = await db.query.eventsTable.findMany({
         columns: {
+          id: true,
           name: true,
           slug: true,
           type: true,
@@ -447,6 +448,7 @@ export namespace EventService {
       const event = await db.query.eventsTable.findFirst({
         columns: options.serialize
           ? {
+              id: true,
               serialNumber: true,
               name: true,
               slug: true,
