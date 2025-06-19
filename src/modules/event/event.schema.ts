@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { EventType } from "@/db/schema/event/events.db";
 import { Timezones } from "@/constants/timezones-enum";
-import { EventAttachmentType } from "../../db/schema/event/event_attachments.db";
+import { EventAttachmentType } from "@/db/schema";
 import { REGEX_PATTERNS } from "@/constants/regex-patterns";
 
 export const postEventSchema = z
@@ -92,10 +92,7 @@ export const postEventSchema = z
           .int()
           .min(1, "Ticket quantity must be greater than 0")
           .max(1000000, "Ticket quantity must be less than 1,000,000"),
-        price: z
-          .number({ required_error: "Ticket price is required" })
-          .min(0.01, "Ticket price must be greater than 0")
-          .max(1000000, "Ticket price must be less than 1,000,000"),
+        price: z.number({ required_error: "Ticket price is required" }),
         startDate: z
           .string({ required_error: "Ticket start date is required" })
           .datetime({ message: "Date must be in ISO format" })
@@ -248,11 +245,7 @@ export const updateEventSchema = z
           .max(1000000, "Ticket quantity must be less than 1,000,000")
           .optional(),
         currentQuantity: z.number().int().optional(),
-        price: z
-          .number()
-          .min(0.01, "Ticket price must be greater than 0")
-          .max(1000000, "Ticket price must be less than 1,000,000")
-          .optional(),
+        price: z.number().optional(),
         startDate: z
           .string()
           .datetime({ message: "Date must be in ISO format" })

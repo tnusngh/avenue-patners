@@ -14,6 +14,7 @@ export namespace UserService {
    */
   export function serialize(user: User) {
     return {
+      id: user.id,
       email: user.email,
       phoneNumber: user.phoneNumber,
       firstName: user.firstName,

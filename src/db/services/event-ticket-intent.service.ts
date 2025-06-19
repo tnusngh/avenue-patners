@@ -41,6 +41,7 @@ export namespace EventTicketIntentService {
           customerFirstName: payload.customerFirstName,
           customerLastName: payload.customerLastName,
           customerEmail: payload.customerEmail,
+          succeededAt: payload.succeededAt,
         })
         .returning();
 

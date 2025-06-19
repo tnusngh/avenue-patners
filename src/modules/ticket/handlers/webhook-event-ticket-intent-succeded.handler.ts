@@ -16,6 +16,8 @@ import { OrganizerService } from "@/db/services/organizer.service";
 import { OrganizerCustomersService } from "@/db/services/organizer-customers.service";
 import { db } from "@/db/connection";
 
+// WARNING: 🚨 If you are editing the logic, make sure it's in sync with free ticket logic in post-event-ticket-intent.handler.ts
+
 export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) {
   try {
     const event = c.get("stripeEvent");
@@ -41,7 +43,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
     // Check if an organizer exists in db
     const organizer = await OrganizerService.getById(metaData.organizerId);
 
-    if (!organizer) {
+    if (!organizer || organizer.deletedAt) {
       // TODO: trigger a refund for this payment intent
       throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
         res: c.json({
@@ -55,21 +57,11 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
       serialize: false,
     });
 
-    if (!eventFromDb) {
+    if (!eventFromDb || eventFromDb.deletedAt || !eventFromDb.isActive) {
       // TODO: trigger a refund for this payment
       throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
         res: c.json({
           message: "Event not found",
-        }),
-      });
-    }
-
-    if (!eventFromDb.isActive) {
-      // TODO: trigger a refund for this payment
-
-      throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-        res: c.json({
-          message: "Event is not active",
         }),
       });
     }
@@ -117,14 +109,12 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
 
     // Calculate amounts for the entire cart
     const totalAmount = cart.totalAmount;
-    const platformFee = Math.floor(totalAmount * 0.09);
-    const organizerShare = totalAmount - platformFee;
+    const basePrice = cart.tickets.reduce((acc, ticket) => acc + ticket.price * ticket.quantity, 0);
+    const transactionFee = basePrice > 0 ? 89 : 0;
+    const platformShare = Math.floor(basePrice * 0.09) + transactionFee - stripeFee; // 9% of base price
+    const organizerShare = basePrice;
 
     const totalTickets = cart.tickets.reduce((acc, ticket) => acc + ticket.quantity, 0);
-    const totalTicketAmountSpent = cart.tickets.reduce(
-      (acc, ticket) => acc + ticket.quantity * ticket.price,
-      0,
-    );
 
     // Validate all tickets are available
     for (const ticket of cart.tickets) {
@@ -175,7 +165,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
           eventId: metaData.eventId,
           intentId: intentFromDb.id,
           organizerId: metaData.organizerId,
-          platformFee: platformFee,
+          platformFee: platformShare,
           organizerShare: organizerShare,
           status: TransactionStatus.COMPLETED,
           stripeChargeId: intentFromAPI.latest_charge.id,
@@ -249,7 +239,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
           stats: {
             totalOrganizerEarnings:
               (eventFromDb?.stats?.totalOrganizerEarnings || 0) + organizerShare,
-            totalPlatformEarnings: (eventFromDb?.stats?.totalPlatformEarnings || 0) + platformFee,
+            totalPlatformEarnings: (eventFromDb?.stats?.totalPlatformEarnings || 0) + platformShare,
           },
         },
         {
@@ -257,19 +247,38 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
         },
       );
 
-      // add customer to organizer's list of customers
-      await OrganizerCustomersService.create(
-        {
-          organizerId: organizer.id,
-          customerId: metaData.customerId,
-          ticketsBought: totalTickets,
-          totalTicketAmountSpent: totalTicketAmountSpent,
-          lastBoughtAt: new Date(),
-        },
-        {
-          tx,
-        },
+      // update organizer customer
+      const existingCustomer = await OrganizerCustomersService.getByCustomerAndOrganizerId(
+        metaData.customerId,
+        organizer.id,
       );
+
+      if (existingCustomer) {
+        await OrganizerCustomersService.update(
+          metaData.customerId,
+          organizer.id,
+          {
+            ticketsBought: existingCustomer.ticketsBought + totalTickets,
+            // TODO: verify this formula with yash
+            totalTicketAmountSpent:
+              existingCustomer.totalTicketAmountSpent + (cart.totalAmount - platformShare),
+            lastBoughtAt: new Date(),
+          },
+          {
+            tx,
+          },
+        );
+      } else {
+        // Create a new customer if it doesn't exist
+        await OrganizerCustomersService.create({
+          customerId: metaData.customerId,
+          organizerId: organizer.id,
+          ticketsBought: totalTickets,
+          // TODO: verify this formula with yash
+          totalTicketAmountSpent: cart.totalAmount - platformShare,
+          lastBoughtAt: new Date(),
+        });
+      }
 
       // add sale ref in stripe
       await stripeService.updateConnectedAccountPaymentIntent(stripeIntentId, {

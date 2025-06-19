@@ -1,0 +1,2 @@
+ALTER TABLE "payments"."event_ticket_intent" ALTER COLUMN "stripe_intent_id" DROP NOT NULL;--> statement-breakpoint
+ALTER TABLE "payments"."event_ticket_intent" ALTER COLUMN "stripe_customer_id" DROP NOT NULL;

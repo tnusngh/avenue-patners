@@ -33,8 +33,8 @@ export const eventTicketIntentTable = paymentsSchema.table(
     organizerId: uuid("organizer_id")
       .notNull()
       .references(() => organizersTable.id),
-    stripeIntentId: text("stripe_intent_id").notNull(),
-    stripeCustomerId: text("stripe_customer_id").notNull(),
+    stripeIntentId: text("stripe_intent_id"),
+    stripeCustomerId: text("stripe_customer_id"),
     totalAmount: integer("amount").notNull(),
     currency: text("currency").notNull(),
     customerFirstName: text("customer_first_name").notNull(),

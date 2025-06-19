@@ -138,12 +138,12 @@ export const postEventTicketIntentPaymentBreakdown = factory.createHandlers(
 
       let totalBasePrice = 0;
 
-      const platformFee = totalBasePrice * 0.09; // 9% platform fee
-      const transactionFee = 89;
-
       ticketDetails.forEach(({ ticket, quantity }) => {
         totalBasePrice += ticket.price * quantity;
       });
+
+      const platformFee = totalBasePrice * 0.09; // 9% platform fee
+      const transactionFee = totalBasePrice > 0 ? 89 : 0; // only charge transaction fee if ticket is paid
 
       const totalPrice = Math.floor(totalBasePrice + platformFee + transactionFee);
 

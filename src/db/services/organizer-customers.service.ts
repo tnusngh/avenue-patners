@@ -31,35 +31,6 @@ export namespace OrganizerCustomersService {
     try {
       const queryBuilder = options?.tx ?? db;
 
-      // Check if the customer is already registered, if so, return the existing customer
-      const existingCustomer = await db.query.organizerCustomersTable.findFirst({
-        where: and(
-          eq(organizerCustomersTable.customerId, payload.customerId),
-          eq(organizerCustomersTable.organizerId, payload.organizerId),
-        ),
-      });
-
-      if (existingCustomer) {
-        // update the number of tickets bought by the customer and total amount spent
-        const [updatedCustomer] = await queryBuilder
-          .update(organizerCustomersTable)
-          .set({
-            ticketsBought: existingCustomer.ticketsBought + payload.ticketsBought,
-            totalTicketAmountSpent:
-              existingCustomer.totalTicketAmountSpent + (payload.totalTicketAmountSpent || 0),
-            lastBoughtAt: payload.lastBoughtAt,
-          })
-          .where(
-            and(
-              eq(organizerCustomersTable.customerId, payload.customerId),
-              eq(organizerCustomersTable.organizerId, payload.organizerId),
-            ),
-          )
-          .returning();
-
-        return updatedCustomer;
-      }
-
       const [newCustomer] = await queryBuilder
         .insert(organizerCustomersTable)
         .values({
@@ -204,14 +175,19 @@ export namespace OrganizerCustomersService {
    * @param customerId id of the customer
    * @param organizerId id of the organizer
    * @param payload update payload
+   * @param options extra options for transaction
    */
   export async function update(
     customerId: string,
     organizerId: string,
     payload: UpdateOrganizerCustomer,
+    options?: {
+      tx: Transaction;
+    },
   ) {
+    const queryBuilder = options?.tx ?? db;
     try {
-      const [updatedCustomer] = await db
+      const [updatedCustomer] = await queryBuilder
         .update(organizerCustomersTable)
         .set({
           isRestricted: payload.isRestricted,

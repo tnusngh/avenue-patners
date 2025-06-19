@@ -12,7 +12,11 @@ import { UserService } from "@/db/services/user.service";
 import { EventTicketCartService } from "@/db/services/event-ticket-cart.service";
 import { EventTicketIntentService } from "@/db/services/event-ticket-intent.service";
 import { OrganizerCustomersService } from "@/db/services/organizer-customers.service";
+import { OrganizerService } from "@/db/services/organizer.service";
 import { db } from "@/db/connection";
+import { EventCounterService } from "@/db/services/event-counter.service";
+import { EventTicketTransactionService } from "@/db/services/event-ticket-transaction.service";
+import { TransactionStatus } from "@/db/schema";
 
 /**
  * Create payment intent
@@ -34,7 +38,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
       });
 
       // Check if the event is available
-      if (!event) {
+      if (!event || event.deletedAt || !event.isActive) {
         throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
           res: c.json({
             message: "Event not found",
@@ -42,20 +46,22 @@ export const postEventTicketIntentHandler = factory.createHandlers(
         });
       }
 
-      // Check if organizer has stripe account
-      if (!event?.organizer?.stripeAccountId || !event?.organizer?.isStripeOnboarded) {
-        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+      // Check if the organizer still exists in DB
+      const organizer = await OrganizerService.getById(event.organizerId);
+
+      if (!organizer || organizer.deletedAt) {
+        throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
           res: c.json({
-            message: "Organizer is not onboarded on stripe",
+            message: "Organizer not found",
           }),
         });
       }
 
-      // Check if event is active
-      if (!event.isActive) {
+      // Check if the organizer has a stripe account
+      if (!event?.organizer?.stripeAccountId || !event?.organizer?.isStripeOnboarded) {
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           res: c.json({
-            message: "Event is no longer active",
+            message: "Organizer is not onboarded on stripe",
           }),
         });
       }
@@ -70,12 +76,12 @@ export const postEventTicketIntentHandler = factory.createHandlers(
       }
 
       // Check if the organizer has restricted the customer
-      const customer = await OrganizerCustomersService.getByCustomerAndOrganizerId(
+      const existingCustomer = await OrganizerCustomersService.getByCustomerAndOrganizerId(
         user.id,
         event.organizer.id,
       );
 
-      if (customer && customer.isRestricted) {
+      if (existingCustomer && existingCustomer.isRestricted) {
         throw new HTTPException(StatusCodes.HTTP_403_FORBIDDEN, {
           res: c.json({
             message: "You are not allowed to buy this ticket",
@@ -162,7 +168,16 @@ export const postEventTicketIntentHandler = factory.createHandlers(
         }),
       );
 
-      const stripeService = new StripeService();
+      // If there is no customer, then create a customer. This code is placed after all validations
+      // so that we don't do db operations if request is not valid
+      if (!existingCustomer) {
+        await OrganizerCustomersService.create({
+          organizerId: organizer.id,
+          customerId: user.id,
+          ticketsBought: 0,
+          totalTicketAmountSpent: 0,
+        });
+      }
 
       // Calculate total price
       let totalBasePrice = 0;
@@ -174,7 +189,24 @@ export const postEventTicketIntentHandler = factory.createHandlers(
       const transactionFee = totalBasePrice > 0 ? 89 : 0;
       const totalPrice = Math.floor(totalBasePrice + platformFee + transactionFee);
 
-      const paymentIntent = await db.transaction(async (tx) => {
+      // Create a cart
+      const cart = await EventTicketCartService.create({
+        customerId: user.id,
+        eventId: event.id,
+        organizerId: event.organizerId,
+        totalAmount: totalPrice,
+        currency: "usd", // TODO: Make this dynamic based on organizer currency
+        tickets: ticketDetails.map(({ ticket, quantity }) => ({
+          ticketId: ticket.id,
+          quantity: quantity,
+          price: ticket.price,
+          name: ticket.name,
+        })),
+      });
+
+      if (totalPrice > 0) {
+        const stripeService = new StripeService();
+
         // If a customer account id is not provided, create a new one
         if (!user.stripeCustomerId) {
           const newStripeCustomer = await stripeService.createCustomerId(user.id, {
@@ -195,39 +227,13 @@ export const postEventTicketIntentHandler = factory.createHandlers(
           user.stripeCustomerId = newStripeCustomer;
 
           // update user with new stripe customer id in db
-          await UserService.update(
-            user.id,
-            {
-              stripeCustomerId: newStripeCustomer,
-              firstName: user.firstName || firstName,
-              lastName: user.lastName || lastName,
-              email: user.email || email,
-            },
-            {
-              tx,
-            },
-          );
+          await UserService.update(user.id, {
+            stripeCustomerId: newStripeCustomer,
+            firstName: user.firstName || firstName,
+            lastName: user.lastName || lastName,
+            email: user.email || email,
+          });
         }
-
-        // Create a cart
-        const cart = await EventTicketCartService.create(
-          {
-            customerId: user.id,
-            eventId: event.id,
-            organizerId: event.organizerId,
-            totalAmount: totalPrice,
-            currency: "usd", // TODO: Make this dynamic based on organizer currency
-            tickets: ticketDetails.map(({ ticket, quantity }) => ({
-              ticketId: ticket.id,
-              quantity: quantity,
-              price: ticket.price,
-              name: ticket.name,
-            })),
-          },
-          {
-            tx,
-          },
-        );
 
         // Create a payment intent on stripe
         // Build description like: Premium X 5, Early-bird X 10 for event EventName
@@ -258,24 +264,19 @@ export const postEventTicketIntentHandler = factory.createHandlers(
         });
 
         // Create intent in a database
-        await EventTicketIntentService.create(
-          {
-            customerId: user.id,
-            eventId: event.id,
-            organizerId: event.organizerId,
-            stripeIntentId: paymentIntent.id,
-            totalAmount: totalPrice,
-            currency: "usd", // TODO: Make this dynamic based on organizer currency
-            stripeCustomerId: user.stripeCustomerId,
-            cartId: cart.id,
-            customerFirstName: firstName,
-            customerLastName: lastName,
-            customerEmail: email,
-          },
-          {
-            tx,
-          },
-        );
+        await EventTicketIntentService.create({
+          customerId: user.id,
+          eventId: event.id,
+          organizerId: event.organizerId,
+          stripeIntentId: paymentIntent.id,
+          totalAmount: totalPrice,
+          currency: "usd", // TODO: Make this dynamic based on organizer currency
+          stripeCustomerId: user.stripeCustomerId,
+          cartId: cart.id,
+          customerFirstName: firstName,
+          customerLastName: lastName,
+          customerEmail: email,
+        });
 
         logger.info("Payment intent created successfully", {
           module: "ticket",
@@ -287,20 +288,129 @@ export const postEventTicketIntentHandler = factory.createHandlers(
           cartId: cart.id,
         });
 
-        return paymentIntent;
-      });
-
-      return c.json(
-        {
-          message: "Payment intent created successfully",
-          payload: {
-            clientSecret: paymentIntent.client_secret,
-            paymentIntentId: paymentIntent.id,
-            totalPrice: totalPrice / 100, // Convert back to dollars
+        return c.json(
+          {
+            message: "Payment intent created successfully",
+            payload: {
+              clientSecret: paymentIntent.client_secret,
+              paymentIntentId: paymentIntent.id,
+              totalPrice: totalPrice / 100, // Convert back to dollars
+            },
           },
-        },
-        StatusCodes.HTTP_200_OK,
-      );
+          StatusCodes.HTTP_201_CREATED,
+        );
+      } else {
+        // If these are free tickets, then directly create transaction in DB
+        // WARNING: 🚨 If you are working on this logic, make sure it's in sync with webhook-event-ticket-intent-succeeded.handler.ts
+        const totalTickets = tickets.reduce((acc, ticket) => acc + ticket.quantity, 0);
+
+        await db.transaction(async (tx) => {
+          // Create event ticket intent
+          const paymentIntent = await EventTicketIntentService.create(
+            {
+              customerId: user.id,
+              eventId: event.id,
+              organizerId: event.organizerId,
+              totalAmount: totalPrice,
+              currency: "usd", // TODO: Make this dynamic based on organizer currency
+              stripeCustomerId: user.stripeCustomerId ?? null,
+              cartId: cart.id,
+              customerFirstName: firstName,
+              customerLastName: lastName,
+              customerEmail: email,
+              succeededAt: new Date(),
+            },
+            {
+              tx,
+            },
+          );
+
+          const saleReference = await EventCounterService.generateSaleReference(
+            paymentIntent.eventId,
+          );
+
+          await EventTicketTransactionService.create(
+            {
+              saleReference: saleReference,
+              currency: paymentIntent.currency,
+              customerId: paymentIntent.customerId,
+              eventId: paymentIntent.eventId,
+              intentId: paymentIntent.id,
+              organizerId: paymentIntent.organizerId,
+              platformFee: 0,
+              organizerShare: 0,
+              status: TransactionStatus.COMPLETED,
+              cartId: cart.id,
+              transactionAmount: 0,
+              stripeFee: 0,
+              receiptUrl: null, // TODO: add a receipt URL here
+              netTransactionAmount: 0,
+              customerFirstName: paymentIntent.customerFirstName,
+              customerLastName: paymentIntent.customerLastName,
+              customerEmail: paymentIntent.customerEmail,
+            },
+            {
+              tx,
+            },
+          );
+
+          // Update ticket quantities
+          await Promise.all(
+            tickets.map(async (ticket) => {
+              const ticketDetails = await EventTicketService.getById(ticket.ticketId);
+              if (!ticketDetails) return;
+
+              await EventTicketService.updateById(
+                ticket.ticketId,
+                {
+                  currentQuantity: ticketDetails.currentQuantity - ticket.quantity,
+                  updatedAt: new Date(),
+                },
+                {
+                  tx,
+                },
+              );
+            }),
+          );
+
+          // Invalidate the event cache once after all tickets are updated
+          try {
+            await EventTicketService.invalidateEventCache(event.eventSlug);
+            await EventService.invalidateEventCaches({
+              eventSlug: event.eventSlug,
+              organizerId: paymentIntent.organizerId,
+            });
+          } catch (err) {
+            logger.warn("Failed to invalidate caches, but tickets were updated successfully", {
+              module: "ticket",
+              action: "webhook:handleEventTicketIntentSucceeded",
+              eventSlug: event.eventSlug,
+              error: err,
+            });
+          }
+
+          if (existingCustomer) {
+            await OrganizerCustomersService.update(
+              existingCustomer.customerId,
+              organizer.id,
+              {
+                ticketsBought: existingCustomer.ticketsBought + totalTickets,
+                lastBoughtAt: new Date(),
+              },
+              {
+                tx,
+              },
+            );
+          }
+        });
+
+        return c.json(
+          {
+            message: "Tickets bought successfully",
+          },
+          StatusCodes.HTTP_201_CREATED,
+        );
+      }
     } catch (err) {
       if (err instanceof HTTPException) {
         throw err;
