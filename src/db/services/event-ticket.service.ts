@@ -1,8 +1,8 @@
 import logger from "@/lib/logger";
 import { db, deleteRedisKeysByPattern } from "@/db/connection";
-import { eventTicketsTable } from "@/db/schema";
+import { eventTicketsTable, type Transaction } from "@/db/schema";
 import { and, eq, sql } from "drizzle-orm";
-import { type UpdateEventTicket } from "../schema/event/event_tickets.db";
+import { type UpdateEventTicket } from "@/db/schema";
 
 export namespace EventTicketService {
   /**
@@ -96,9 +96,20 @@ export namespace EventTicketService {
    * @param options additional options for query
    * @returns updated event ticket
    */
-  export async function updateById(id: string, payload: UpdateEventTicket) {
+  export async function updateById(
+    id: string,
+    payload: UpdateEventTicket,
+    options?: {
+      /**
+       * Transaction instance
+       */
+      tx?: Transaction;
+    },
+  ) {
     try {
-      const [ticket] = await db
+      const queryBuilder = options?.tx ?? db;
+
+      const [ticket] = await queryBuilder
         .update(eventTicketsTable)
         .set(payload)
         .where(eq(eventTicketsTable.id, id))

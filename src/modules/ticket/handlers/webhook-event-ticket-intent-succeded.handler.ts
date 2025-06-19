@@ -14,6 +14,7 @@ import { EventTicketCartService } from "@/db/services/event-ticket-cart.service"
 import { EventService } from "@/db/services/event.service";
 import { OrganizerService } from "@/db/services/organizer.service";
 import { OrganizerCustomersService } from "@/db/services/organizer-customers.service";
+import { db } from "@/db/connection";
 
 export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) {
   try {
@@ -147,98 +148,135 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
       }
     }
 
-    // set payment intent to succeeded in db
-    await EventTicketIntentService.update(intentFromDb.id, {
-      status: EventTicketIntentStatus.SUCCEEDED,
-      succeededAt: intentFromAPI?.latest_charge?.created
-        ? new Date(intentFromAPI.latest_charge?.created * 1000)
-        : new Date(),
-      updatedAt: new Date(),
-    });
-
-    const saleReference = await EventCounterService.generateSaleReference(metaData.eventId);
-
-    // Create a single transaction for the entire cart
-    await EventTicketTransactionService.create({
-      saleReference: saleReference,
-      currency: intentFromAPI.currency,
-      customerId: metaData.customerId,
-      eventId: metaData.eventId,
-      intentId: intentFromDb.id,
-      organizerId: metaData.organizerId,
-      platformFee: platformFee,
-      organizerShare: organizerShare,
-      status: TransactionStatus.COMPLETED,
-      stripeChargeId: intentFromAPI.latest_charge.id,
-      cartId: cart.id,
-      transactionAmount: totalAmount,
-      stripeFee: stripeFee,
-      receiptUrl: intentFromAPI.latest_charge.receipt_url,
-      netTransactionAmount: netAmount,
-      customerFirstName: intentFromDb.customerFirstName,
-      customerLastName: intentFromDb.customerLastName,
-      customerEmail: intentFromDb.customerEmail,
-    });
-
-    // Update ticket quantities
-    await Promise.allSettled(
-      cart.tickets.map(async (ticket) => {
-        const ticketDetails = await EventTicketService.getById(ticket.ticketId);
-        if (!ticketDetails) return;
-
-        await EventTicketService.updateById(ticket.ticketId, {
-          currentQuantity: ticketDetails.currentQuantity - ticket.quantity,
+    await db.transaction(async (tx) => {
+      // set payment intent to succeed in db
+      await EventTicketIntentService.update(
+        intentFromDb.id,
+        {
+          status: EventTicketIntentStatus.SUCCEEDED,
+          succeededAt: intentFromAPI?.latest_charge?.created
+            ? new Date(intentFromAPI.latest_charge?.created * 1000)
+            : new Date(),
           updatedAt: new Date(),
+        },
+        {
+          tx,
+        },
+      );
+
+      const saleReference = await EventCounterService.generateSaleReference(metaData.eventId);
+
+      // Create a single transaction for the entire cart
+      await EventTicketTransactionService.create(
+        {
+          saleReference: saleReference,
+          currency: intentFromAPI.currency,
+          customerId: metaData.customerId,
+          eventId: metaData.eventId,
+          intentId: intentFromDb.id,
+          organizerId: metaData.organizerId,
+          platformFee: platformFee,
+          organizerShare: organizerShare,
+          status: TransactionStatus.COMPLETED,
+          stripeChargeId: intentFromAPI.latest_charge.id,
+          cartId: cart.id,
+          transactionAmount: totalAmount,
+          stripeFee: stripeFee,
+          receiptUrl: intentFromAPI.latest_charge.receipt_url,
+          netTransactionAmount: netAmount,
+          customerFirstName: intentFromDb.customerFirstName,
+          customerLastName: intentFromDb.customerLastName,
+          customerEmail: intentFromDb.customerEmail,
+        },
+        {
+          tx,
+        },
+      );
+
+      // Update ticket quantities
+      await Promise.all(
+        cart.tickets.map(async (ticket) => {
+          const ticketDetails = await EventTicketService.getById(ticket.ticketId);
+          if (!ticketDetails) return;
+
+          await EventTicketService.updateById(
+            ticket.ticketId,
+            {
+              currentQuantity: ticketDetails.currentQuantity - ticket.quantity,
+              updatedAt: new Date(),
+            },
+            {
+              tx,
+            },
+          );
+        }),
+      );
+
+      // Invalidate the event cache once after all tickets are updated
+      try {
+        await EventTicketService.invalidateEventCache(metaData.eventSlug);
+        await EventService.invalidateEventCaches({
+          eventSlug: metaData.eventSlug,
+          organizerId: metaData.organizerId,
         });
-      }),
-    );
+      } catch (err) {
+        logger.warn("Failed to invalidate caches, but tickets were updated successfully", {
+          module: "ticket",
+          action: "webhook:handleEventTicketIntentSucceeded",
+          eventSlug: metaData.eventSlug,
+          error: err,
+        });
+      }
 
-    // Invalidate the event cache once after all tickets are updated
-    try {
-      await EventTicketService.invalidateEventCache(metaData.eventSlug);
-      await EventService.invalidateEventCaches({
-        eventSlug: metaData.eventSlug,
-        organizerId: metaData.organizerId,
+      // Update organizer revenue and sales
+      await OrganizerService.updateById(
+        organizer.id,
+        {
+          stats: {
+            totalRevenueAmount: (organizer?.stats?.totalRevenueAmount ?? 0) + organizerShare,
+            totalSaleAmount: (organizer?.stats?.totalSaleAmount ?? 0) + totalAmount,
+          },
+        },
+        {
+          tx,
+        },
+      );
+
+      // update event total earnings
+      await EventService.update(
+        metaData.eventSlug,
+        {
+          stats: {
+            totalOrganizerEarnings:
+              (eventFromDb?.stats?.totalOrganizerEarnings || 0) + organizerShare,
+            totalPlatformEarnings: (eventFromDb?.stats?.totalPlatformEarnings || 0) + platformFee,
+          },
+        },
+        {
+          tx,
+        },
+      );
+
+      // add customer to organizer's list of customers
+      await OrganizerCustomersService.create(
+        {
+          organizerId: organizer.id,
+          customerId: metaData.customerId,
+          ticketsBought: totalTickets,
+          totalTicketAmountSpent: totalTicketAmountSpent,
+          lastBoughtAt: new Date(),
+        },
+        {
+          tx,
+        },
+      );
+
+      // add sale ref in stripe
+      await stripeService.updateConnectedAccountPaymentIntent(stripeIntentId, {
+        metadata: {
+          saleReference: saleReference,
+        },
       });
-    } catch (err) {
-      logger.warn("Failed to invalidate caches, but tickets were updated successfully", {
-        module: "ticket",
-        action: "webhook:handleEventTicketIntentSucceeded",
-        eventSlug: metaData.eventSlug,
-        error: err,
-      });
-    }
-
-    // Update organizer revenue and sales
-    await OrganizerService.updateById(organizer.id, {
-      stats: {
-        totalRevenueAmount: (organizer?.stats?.totalRevenueAmount ?? 0) + organizerShare,
-        totalSaleAmount: (organizer?.stats?.totalSaleAmount ?? 0) + totalAmount,
-      },
-    });
-
-    // update event total earnings
-    await EventService.update(metaData.eventSlug, {
-      stats: {
-        totalOrganizerEarnings: (eventFromDb?.stats?.totalOrganizerEarnings || 0) + organizerShare,
-        totalPlatformEarnings: (eventFromDb?.stats?.totalPlatformEarnings || 0) + platformFee,
-      },
-    });
-
-    // add customer to organizer's list of customers
-    await OrganizerCustomersService.create({
-      organizerId: organizer.id,
-      customerId: metaData.customerId,
-      ticketsBought: totalTickets,
-      totalTicketAmountSpent: totalTicketAmountSpent,
-      lastBoughtAt: new Date(),
-    });
-
-    // add sale ref in stripe
-    await stripeService.updateConnectedAccountPaymentIntent(stripeIntentId, {
-      metadata: {
-        saleReference: saleReference,
-      },
     });
 
     // TODO: send email to user with ticket details and receipt

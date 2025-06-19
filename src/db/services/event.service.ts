@@ -3,22 +3,15 @@ import { db, redis, deleteRedisKeysByPattern } from "../connection";
 import { eventsTable, type NewEvent, type UpdateEvent } from "../schema/event/events.db";
 import { and, count, desc, eq, gte, isNull, like, lte, sql } from "drizzle-orm";
 import StatusCodes from "@/config/status-codes";
-import {
-  eventsLineUpTable,
-  type NewEventLineUp,
-  type UpdateEventLineUp,
-} from "../schema/event/event_lineup.db";
-import {
-  eventTicketsTable,
-  type NewEventTicket,
-  type UpdateEventTicket,
-} from "../schema/event/event_tickets.db";
+import { eventsLineUpTable, type NewEventLineUp, type UpdateEventLineUp } from "@/db/schema";
+import { eventTicketsTable, type NewEventTicket, type UpdateEventTicket } from "@/db/schema";
 import {
   eventAttachmentsTable,
   EventAttachmentType,
   type NewEventAttachment,
   type UpdateEventAttachment,
-} from "../schema/event/event_attachments.db";
+} from "@/db/schema";
+import { type Transaction } from "@/db/schema";
 
 type CreateEventServicePayload = NewEvent & { lineUps?: Omit<NewEventLineUp, "eventId">[] } & {
   tickets?: Omit<NewEventTicket, "eventId" | "currentQuantity">[];
@@ -159,7 +152,7 @@ export namespace EventService {
   }
 
   /**
-   * Code Snippet to convert latitude and longitude to text 
+   * Code Snippet to convert latitude and longitude to text
    * function dmsToDecimal(dms) {
    * // Example input: "30°42'31.1\"N"
    * const regex = /(\d+)°(\d+)'([\d.]+)"([NSEW])/;
@@ -175,7 +168,7 @@ export namespace EventService {
    * // Usage:
    * const latitude = dmsToDecimal(`30°42'31.1"N`); // 30.708639
    * const longitude = dmsToDecimal(`76°45'12.3"E`); // 76.753417
-   * 
+   *
    * Convert it back
    * function decimalToDms(decimal, type = 'lat') {
    * const abs = Math.abs(decimal);
@@ -839,18 +832,30 @@ export namespace EventService {
    *
    * @param slug - The slug of the event
    * @param event - The event to update
+   * @param options - Options for query
    * @returns The updated event
    */
-  export async function update(slug: string, event: UpdateEventServicePayload) {
+  export async function update(
+    slug: string,
+    event: UpdateEventServicePayload,
+    options?: {
+      /**
+       * Transaction instance
+       */
+      tx: Transaction;
+    },
+  ) {
     try {
-      const updatedEvent = await db.transaction(async (tx) => {
+      const queryBuilder = options?.tx ?? db;
+
+      const updatedEvent = await queryBuilder.transaction(async (tx) => {
         const [updatedEvent] = await tx
           .update(eventsTable)
           .set(event)
           .where(eq(eventsTable.slug, slug))
           .returning();
 
-        // if we have end date then check if it's greater than start date
+        // if we have end date then check if it's greater than the start date
         if (updatedEvent.endDate < updatedEvent.startDate) {
           await Promise.reject({
             message: "End date should be in future",

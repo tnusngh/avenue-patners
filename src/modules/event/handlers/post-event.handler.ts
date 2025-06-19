@@ -111,17 +111,23 @@ export const postEventHandler = factory.createHandlers(
       });
 
       return c.json({ message: "Event created successfully" }, StatusCodes.HTTP_201_CREATED);
-    } catch (err) {
+    } catch (err: any) {
       if (err instanceof HTTPException) {
         throw err;
       }
 
-      if (err instanceof DatabaseError) {
-        if (err.code === StatusCodes.DB_UNIQUE_VIOLATION) {
-          throw new HTTPException(StatusCodes.HTTP_409_CONFLICT, {
-            res: c.json({ message: "Event slug already exists" }),
-          });
-        }
+      if (
+        err.cause.code === StatusCodes.DB_UNIQUE_VIOLATION ||
+        err.code === StatusCodes.DB_UNIQUE_VIOLATION
+      ) {
+        throw new HTTPException(StatusCodes.HTTP_409_CONFLICT, {
+          res: c.json({
+            message: "Event slug already exists",
+            errors: {
+              slug: "Event slug already exists",
+            },
+          }),
+        });
       }
 
       logger.error("Error creating event in postEventHandler", {

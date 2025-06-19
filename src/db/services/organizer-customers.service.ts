@@ -1,6 +1,7 @@
 import {
   type NewOrganizerCustomer,
   organizerCustomersTable,
+  type Transaction,
   type UpdateOrganizerCustomer,
 } from "@/db/schema";
 import logger from "@/lib/logger";
@@ -16,9 +17,20 @@ export namespace OrganizerCustomersService {
    * and return the existing customer.
    *
    * @param payload data to create organizer customer
+   * @param options extra options to configure a query
    */
-  export async function create(payload: NewOrganizerCustomer) {
+  export async function create(
+    payload: NewOrganizerCustomer,
+    options?: {
+      /**
+       * Transaction instance
+       */
+      tx?: Transaction;
+    },
+  ) {
     try {
+      const queryBuilder = options?.tx ?? db;
+
       // Check if the customer is already registered, if so, return the existing customer
       const existingCustomer = await db.query.organizerCustomersTable.findFirst({
         where: and(
@@ -29,7 +41,7 @@ export namespace OrganizerCustomersService {
 
       if (existingCustomer) {
         // update the number of tickets bought by the customer and total amount spent
-        const [updatedCustomer] = await db
+        const [updatedCustomer] = await queryBuilder
           .update(organizerCustomersTable)
           .set({
             ticketsBought: existingCustomer.ticketsBought + payload.ticketsBought,
@@ -48,7 +60,7 @@ export namespace OrganizerCustomersService {
         return updatedCustomer;
       }
 
-      const [newCustomer] = await db
+      const [newCustomer] = await queryBuilder
         .insert(organizerCustomersTable)
         .values({
           customerId: payload.customerId,

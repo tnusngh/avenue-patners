@@ -4,12 +4,13 @@ import {
   eventTicketIntentTable,
   type UpdateEventTicketIntent,
   type NewEventTicketIntent,
-} from "../schema/payments/event_ticket_intent.db";
+} from "@/db/schema";
 import { and, eq } from "drizzle-orm";
+import { type Transaction } from "@/db/schema";
 
 export namespace EventTicketIntentService {
   /**
-   * Create a new event ticket intent in db
+   * Create new event ticket intent in db
    * @param payload data to create event ticket intent
    * @returns created event ticket intent
    */
@@ -51,13 +52,25 @@ export namespace EventTicketIntentService {
   }
 
   /**
-   * Update an event ticket intent in db
+   * Update event ticket intent in db
    * @param id id of event ticket intent to get
    * @param payload New event ticket intent data
+   * @param options extra options to configure the query
    */
-  export async function update(id: string, payload: UpdateEventTicketIntent) {
+  export async function update(
+    id: string,
+    payload: UpdateEventTicketIntent,
+    options?: {
+      /**
+       * Transaction instance
+       */
+      tx: Transaction;
+    },
+  ) {
     try {
-      const [eventTicketIntent] = await db
+      const queryBuilder = options?.tx ?? db;
+
+      const [eventTicketIntent] = await queryBuilder
         .update(eventTicketIntentTable)
         .set(payload)
         .where(eq(eventTicketIntentTable.id, id))

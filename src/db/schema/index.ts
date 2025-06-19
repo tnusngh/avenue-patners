@@ -1,3 +1,7 @@
+import type { PgTransaction } from "drizzle-orm/pg-core";
+import type { NodePgQueryResultHKT } from "drizzle-orm/node-postgres";
+import type { ExtractTablesWithRelations } from "drizzle-orm";
+
 export { userTable, UserRole, NewUser, User, userRoleEnum } from "./user/users.db";
 export {
   eventAttachmentsTable,
@@ -103,3 +107,13 @@ export {
   organizerCustomersTable,
   UpdateOrganizerCustomer,
 } from "./organizer/organizer_customers.db";
+
+export type Transaction = PgTransaction<
+  NodePgQueryResultHKT,
+  // eslint-disable-next-line @typescript-eslint/consistent-type-imports
+  typeof import("/Users/ayushchugh/Developer/avenue/avenue-server/src/db/schema/index"),
+  ExtractTablesWithRelations<
+    // eslint-disable-next-line @typescript-eslint/consistent-type-imports
+    typeof import("/Users/ayushchugh/Developer/avenue/avenue-server/src/db/schema/index")
+  >
+>;

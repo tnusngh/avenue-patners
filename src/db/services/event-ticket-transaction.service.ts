@@ -2,16 +2,28 @@ import logger from "@/lib/logger";
 import { eventTicketTransactionTable, type NewEventTicketTransaction } from "@/db/schema";
 import { db } from "../connection";
 import { and, count, eq } from "drizzle-orm";
+import { type Transaction } from "@/db/schema";
 
 export namespace EventTicketTransactionService {
   /**
    * Creates a new event ticket transaction in db
    * @param payload data to create event ticket transaction
+   * @param options extra config for the query
    * @returns created event ticket transaction
    */
-  export async function create(payload: NewEventTicketTransaction) {
+  export async function create(
+    payload: NewEventTicketTransaction,
+    options?: {
+      /**
+       * Transaction instance
+       */
+      tx?: Transaction;
+    },
+  ) {
     try {
-      const [eventTicketTransaction] = await db
+      const queryBuilder = options?.tx ?? db;
+
+      const [eventTicketTransaction] = await queryBuilder
         .insert(eventTicketTransactionTable)
         .values({
           saleReference: payload.saleReference,

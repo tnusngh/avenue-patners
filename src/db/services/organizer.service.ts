@@ -3,6 +3,7 @@ import { organizersTable, type UpdateOrganizer } from "../schema/organizer/organ
 import logger from "@/lib/logger";
 import { generateSlug } from "@/lib";
 import { or, eq, sql } from "drizzle-orm";
+import { type Transaction } from "@/db/schema";
 
 export namespace OrganizerService {
   /**
@@ -267,9 +268,28 @@ export namespace OrganizerService {
     }
   }
 
-  export async function updateById(organizerId: string, payload: UpdateOrganizer) {
+  /**
+   * Updates organizer information by its ID.
+   *
+   * @param {string} organizerId - The unique identifier of the organizer to be updated.
+   * @param {UpdateOrganizer} payload - The payload containing organizer details to update.
+   * @param {Object} [options] - Optional settings for the update operation.
+   * @param {Transaction} [options.tx] - A transaction instance to use for the database operation.
+   */
+  export async function updateById(
+    organizerId: string,
+    payload: UpdateOrganizer,
+    options?: {
+      /**
+       * Transaction instance
+       */
+      tx: Transaction;
+    },
+  ) {
     try {
-      const [updatedOrganizer] = await db
+      const queryBuilder = options?.tx ?? db;
+      const [updatedOrganizer] = await queryBuilder
+
         .update(organizersTable)
         .set({
           userId: payload.userId,
