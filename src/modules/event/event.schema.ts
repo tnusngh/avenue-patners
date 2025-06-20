@@ -244,7 +244,6 @@ export const updateEventSchema = z
           .min(1, "Ticket quantity must be greater than 0")
           .max(1000000, "Ticket quantity must be less than 1,000,000")
           .optional(),
-        currentQuantity: z.number().int().optional(),
         price: z.number().optional(),
         startDate: z
           .string()

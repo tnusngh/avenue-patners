@@ -128,7 +128,9 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
         });
       }
 
-      if (ticketDetails.currentQuantity < ticket.quantity) {
+      const currentQuantity = ticketDetails.quantity - ticketDetails.soldQuantity;
+
+      if (currentQuantity < ticket.quantity) {
         // TODO: if ticket is not available, issue a refund
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           res: c.json({
@@ -192,7 +194,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
           await EventTicketService.updateById(
             ticket.ticketId,
             {
-              currentQuantity: ticketDetails.currentQuantity - ticket.quantity,
+              soldQuantity: ticketDetails.soldQuantity + ticket.quantity,
               updatedAt: new Date(),
             },
             {

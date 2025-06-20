@@ -105,8 +105,10 @@ export const postEventTicketIntentHandler = factory.createHandlers(
             });
           }
 
+          const currentQuantity = ticket.quantity - ticket.soldQuantity;
+
           // Check if the requested amount of ticket is available
-          if (ticket.currentQuantity < ticketItem.quantity) {
+          if (currentQuantity < ticketItem.quantity) {
             throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
               res: c.json({
                 message: `Requested amount of tickets are not available for ${ticket.name}`,
@@ -363,7 +365,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
               await EventTicketService.updateById(
                 ticket.ticketId,
                 {
-                  currentQuantity: ticketDetails.currentQuantity - ticket.quantity,
+                  soldQuantity: ticketDetails.soldQuantity + ticket.quantity,
                   updatedAt: new Date(),
                 },
                 {

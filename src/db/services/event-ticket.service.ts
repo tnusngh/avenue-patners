@@ -62,7 +62,7 @@ export namespace EventTicketService {
               name: true,
               price: true,
               quantity: true,
-              currentQuantity: true,
+              soldQuantity: true,
               startDate: true,
               endDate: true,
               isActive: true,

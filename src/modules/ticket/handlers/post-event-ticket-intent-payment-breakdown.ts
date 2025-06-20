@@ -73,8 +73,10 @@ export const postEventTicketIntentPaymentBreakdown = factory.createHandlers(
             });
           }
 
+          const currentQuantity = ticketItem.quantity - ticket.soldQuantity;
+
           // Check if the requested amount of ticket is available
-          if (ticket.currentQuantity < ticketItem.quantity) {
+          if (currentQuantity < ticketItem.quantity) {
             throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
               res: c.json({
                 message: `Requested amount of tickets are not available for ${ticket.name}`,

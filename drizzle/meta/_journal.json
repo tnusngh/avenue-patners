@@ -239,6 +239,13 @@
       "when": 1750434973887,
       "tag": "0033_big_gorilla_man",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1750435549074,
+      "tag": "0034_married_blizzard",
+      "breakpoints": true
     }
   ]
 }

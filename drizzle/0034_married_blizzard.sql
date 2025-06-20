@@ -1,0 +1,1 @@
+ALTER TABLE "event"."event_tickets" RENAME COLUMN "current_quantity" TO "sold_quantity";

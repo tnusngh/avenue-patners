@@ -14,7 +14,7 @@ import {
 import { type Transaction } from "@/db/schema";
 
 type CreateEventServicePayload = NewEvent & { lineUps?: Omit<NewEventLineUp, "eventId">[] } & {
-  tickets?: Omit<NewEventTicket, "eventId" | "currentQuantity">[];
+  tickets?: Omit<NewEventTicket, "eventId" | "sold_quantity">[];
 } & {
   attachments?: Omit<NewEventAttachment, "eventId">[];
 };
@@ -222,7 +222,6 @@ export namespace EventService {
               event.tickets.map((ticket) => ({
                 ...ticket,
                 eventId: newEvent.id,
-                currentQuantity: ticket.quantity,
                 createdAt: new Date(),
               })),
             ),
@@ -516,7 +515,7 @@ export namespace EventService {
                       description: true,
                       price: true,
                       quantity: true,
-                      currentQuantity: true,
+                      soldQuantity: true,
                       startDate: true,
                       endDate: true,
                       minPurchasePower: true,
@@ -562,12 +561,7 @@ export namespace EventService {
       const transformedEvent = {
         ...event,
         category: event.category?.title ?? "",
-        tickets: options?.withTickets
-          ? event.tickets.map((ticket) => ({
-              ...ticket,
-              soldTickets: ticket.quantity - ticket.currentQuantity,
-            }))
-          : undefined,
+        tickets: options?.withTickets ? event.tickets : undefined,
         organizer: {
           ...event.organizer,
           totalEvents: organizerTotalEvents ?? 0,
@@ -741,7 +735,7 @@ export namespace EventService {
           tickets: {
             columns: {
               quantity: true,
-              currentQuantity: true,
+              soldQuantity: true,
             },
           },
         },
@@ -754,11 +748,6 @@ export namespace EventService {
       const transformedEvents = events.map((event) => ({
         ...event,
         totalTickets: event.tickets?.reduce((sum, ticket) => sum + ticket.quantity, 0) || 0,
-        totalSoldTickets:
-          event.tickets?.reduce(
-            (sum, ticket) => sum + (ticket.quantity - ticket.currentQuantity),
-            0,
-          ) || 0,
         tickets: undefined, // Remove the ticket array since we only needed it for calculation
       }));
 
@@ -908,7 +897,6 @@ export namespace EventService {
                   name: ticket.name,
                   price: ticket.price,
                   quantity: ticket.quantity,
-                  currentQuantity: ticket.currentQuantity,
                   startDate: ticket.startDate,
                   endDate: ticket.endDate,
                   minPurchasePower: ticket.minPurchasePower,
@@ -938,7 +926,6 @@ export namespace EventService {
                 name: ticket.name,
                 price: ticket.price,
                 quantity: ticket.quantity,
-                currentQuantity: ticket.quantity,
                 startDate: ticket.startDate,
                 endDate: ticket.endDate,
                 minPurchasePower: ticket.minPurchasePower,

@@ -12,7 +12,7 @@ export const eventTicketsTable = eventSchema.table(
       .references(() => eventsTable.id),
     name: text("name").notNull(),
     quantity: integer("quantity").notNull(),
-    currentQuantity: integer("current_quantity").notNull(),
+    soldQuantity: integer("sold_quantity").default(0).notNull(),
     price: integer("price").notNull(),
     startDate: timestamp("start_date", { withTimezone: true }).notNull(),
     endDate: timestamp("end_date", { withTimezone: true }).notNull(),
