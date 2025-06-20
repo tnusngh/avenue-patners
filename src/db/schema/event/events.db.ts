@@ -28,6 +28,7 @@ export interface EventStats {
   totalPlatformEarnings?: number;
   totalRefundAmount?: number;
   successRate?: number;
+  totalTicketsSold?: number;
 }
 
 export const eventTypes = eventSchema.enum("event_type", enumToPgEnum(EventType));
@@ -70,6 +71,7 @@ export const eventsTable = eventSchema.table(
         totalPlatformEarnings: 0,
         totalRefundAmount: 0,
         successRate: 0,
+        totalTicketsSold: 0,
       })
       .notNull()
       .$type<EventStats>(),

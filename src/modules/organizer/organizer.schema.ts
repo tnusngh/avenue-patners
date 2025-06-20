@@ -14,8 +14,6 @@ export const postOnboardingSchema = z.object({
     .toLowerCase(),
 });
 
-export type PostOnboardingSchema = z.infer<typeof postOnboardingSchema>;
-
 export const postRestrictOrganizerCustomerSchema = z.object({
   customerId: z
     .string({ required_error: "Please enter the customer id" })
@@ -41,5 +39,5 @@ export const patchUpdateOrganizerProfileSchema = z.object({
     })
     .array()
     .max(10, "You can only have a maximum of 10 socials")
-    .optional()
+    .optional(),
 });
