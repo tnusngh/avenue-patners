@@ -240,6 +240,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
             totalOrganizerEarnings:
               (eventFromDb?.stats?.totalOrganizerEarnings || 0) + organizerShare,
             totalPlatformEarnings: (eventFromDb?.stats?.totalPlatformEarnings || 0) + platformShare,
+            totalTicketsSold: (eventFromDb?.stats?.totalTicketsSold || 0) + totalTickets,
           },
         },
         {

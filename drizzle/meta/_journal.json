@@ -232,6 +232,13 @@
       "when": 1750339250224,
       "tag": "0032_right_the_hood",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1750434973887,
+      "tag": "0033_big_gorilla_man",
+      "breakpoints": true
     }
   ]
 }
