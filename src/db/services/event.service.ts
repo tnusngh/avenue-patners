@@ -710,27 +710,25 @@ export namespace EventService {
         );
 
       const events = await db.query.eventsTable.findMany({
-        columns: {
-          ...(options?.serialize
-            ? {
-                id: true,
-                name: true,
-                slug: true,
-                type: true,
-                timezone: true,
-                startDate: true,
-                endDate: true,
-                venueName: true,
-                flyer: true,
-                createdAt: true,
-                updatedAt: true,
-                totalOrganizerEarnings: true,
-                isDiscoverable: true,
-                isActive: true,
-                isPublic: true,
-              }
-            : undefined),
-        },
+        columns: options?.serialize
+          ? {
+              id: true,
+              name: true,
+              slug: true,
+              type: true,
+              timezone: true,
+              startDate: true,
+              endDate: true,
+              venueName: true,
+              flyer: true,
+              createdAt: true,
+              updatedAt: true,
+              isDiscoverable: true,
+              isActive: true,
+              stats: true,
+              isPublic: true,
+            }
+          : undefined,
         with: {
           tickets: {
             columns: {
@@ -747,6 +745,8 @@ export namespace EventService {
 
       const transformedEvents = events.map((event) => ({
         ...event,
+        totalOrganizerEarnings: event?.stats?.totalOrganizerEarnings || 0,
+        totalSoldTickets: event?.stats?.totalTicketsSold || 0,
         totalTickets: event.tickets?.reduce((sum, ticket) => sum + ticket.quantity, 0) || 0,
         tickets: undefined, // Remove the ticket array since we only needed it for calculation
       }));
