@@ -1,8 +1,9 @@
 import logger from "@/lib/logger";
 import { db, deleteRedisKeysByPattern } from "@/db/connection";
-import { eventTicketsTable, type Transaction } from "@/db/schema";
+import { eventTicketsTable, type Transaction, eventsTable } from "@/db/schema";
 import { and, eq, sql } from "drizzle-orm";
 import { type UpdateEventTicket } from "@/db/schema";
+import { EventService } from "./event.service";
 
 export namespace EventTicketService {
   /**
@@ -109,19 +110,38 @@ export namespace EventTicketService {
     try {
       const queryBuilder = options?.tx ?? db;
 
-      const [ticket] = await queryBuilder
-        .update(eventTicketsTable)
-        .set(payload)
-        .where(eq(eventTicketsTable.id, id))
-        .returning();
+      const updatedTicket = await queryBuilder.transaction(async (tx) => {
+        const [ticket] = await tx
+          .update(eventTicketsTable)
+          .set(payload)
+          .where(eq(eventTicketsTable.id, id))
+          .returning();
+
+        if (payload.price || payload.quantity) {
+          await EventService.updateEventStats(ticket.eventId, { tx });
+        }
+
+        const event = await tx.query.eventsTable.findFirst({
+          where: eq(eventsTable.id, ticket.eventId),
+          columns: {
+            slug: true,
+          },
+        });
+
+        if (event?.slug) {
+          await invalidateEventCache(event.slug);
+        }
+
+        return ticket;
+      });
 
       logger.audit("Event ticket updated", {
         module: "event",
         action: "service:eventTicketService:updateById",
-        ticket,
+        ticket: updatedTicket,
       });
 
-      return ticket;
+      return updatedTicket;
     } catch (err) {
       logger.error("Error updating event ticket", {
         module: "event",
@@ -162,39 +182,55 @@ export namespace EventTicketService {
     amount: number,
   ) {
     try {
-      // Fetch the current ticket
-      const ticket = await EventTicketService.getById(ticketId);
-      if (!ticket) {
-        throw new Error("Ticket not found");
-      }
-
-      // Calculate new quantity
-      let newQuantity = ticket.quantity;
-      if (operationType === "add") {
-        newQuantity += amount;
-      } else {
-        newQuantity -= amount;
-      }
-
-      if (newQuantity < ticket.soldQuantity) {
-        logger.error("New quantity can't be less than already sold quantity", {
-          module: "event",
-          action: "service:eventTicketService:updateTicketQuantity",
-          error: "New quantity can't be less than already sold quantity",
+      return await db.transaction(async (tx) => {
+        // Fetch the current ticket
+        const ticket = await tx.query.eventTicketsTable.findFirst({
+          where: eq(eventTicketsTable.id, ticketId),
+          with: {
+            event: {
+              columns: {
+                slug: true,
+              },
+            },
+          },
         });
-        throw new Error("New quantity can't be less than already sold quantity");
-      }
 
-      // Update using Drizzle ORM query builder
-      const [updatedTicket] = await db
-        .update(eventTicketsTable)
-        .set({ quantity: newQuantity })
-        .where(eq(eventTicketsTable.id, ticketId))
-        .returning();
+        if (!ticket) {
+          throw new Error("Ticket not found");
+        }
 
-      await EventTicketService.invalidateEventCache(ticket.eventId);
+        // Calculate new quantity
+        let newQuantity = ticket.quantity;
+        if (operationType === "add") {
+          newQuantity += amount;
+        } else {
+          newQuantity -= amount;
+        }
 
-      return updatedTicket;
+        if (newQuantity < ticket.soldQuantity) {
+          logger.error("New quantity can't be less than already sold quantity", {
+            module: "event",
+            action: "service:eventTicketService:updateTicketQuantity",
+            error: "New quantity can't be less than already sold quantity",
+          });
+          throw new Error("New quantity can't be less than already sold quantity");
+        }
+
+        // Update using Drizzle ORM query builder
+        const [updatedTicket] = await tx
+          .update(eventTicketsTable)
+          .set({ quantity: newQuantity })
+          .where(eq(eventTicketsTable.id, ticketId))
+          .returning();
+
+        await EventService.updateEventStats(ticket.eventId, { tx });
+
+        if (ticket.event?.slug) {
+          await EventTicketService.invalidateEventCache(ticket.event.slug);
+        }
+
+        return updatedTicket;
+      });
     } catch (err) {
       logger.error("Error updating ticket quantity", {
         module: "event",

@@ -53,6 +53,7 @@ export const postOrganizerEventAnalytics = factory.createHandlers(
             flyer: event?.flyer ?? null,
             ticketsSold: event?.stats.totalTicketsSold ?? null,
             totalRevenue: event?.stats.totalOrganizerEarnings ?? null,
+            totalTicketsAmount: event?.stats.totalTicketsAmount ?? null,
           };
         }),
       );

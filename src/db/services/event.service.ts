@@ -241,7 +241,13 @@ export namespace EventService {
           );
         }
 
+        // 1. Execute all insertion tasks (lineups, tickets, attachments)
         await Promise.all(tasks);
+
+        // 2. Now that tickets are in the DB, calculate stats
+        if (event.tickets && event.tickets.length > 0) {
+          await EventService.updateEventStats(newEvent.id, { tx });
+        }
         return newEvent;
       });
 
@@ -747,7 +753,7 @@ export namespace EventService {
         ...event,
         totalOrganizerEarnings: event?.stats?.totalOrganizerEarnings || 0,
         totalSoldTickets: event?.stats?.totalTicketsSold || 0,
-        totalTickets: event.tickets?.reduce((sum, ticket) => sum + ticket.quantity, 0) || 0,
+        totalTicketsAmount: event?.stats?.totalTicketsSold || 0,
         stats: undefined, // Remove stats
         tickets: undefined, // Remove the ticket array since we only needed it for calculation
       }));
@@ -1072,5 +1078,39 @@ export namespace EventService {
 
       throw err;
     }
+  }
+
+  export async function updateEventStats(
+    eventId: string,
+    options?: {
+      tx?: Transaction;
+    },
+  ) {
+    const queryBuilder = options?.tx ?? db;
+    const allTicketsForEvent = await queryBuilder.query.eventTicketsTable.findMany({
+      where: eq(eventTicketsTable.eventId, eventId),
+    });
+
+    const totalTicketsAmount = allTicketsForEvent.reduce((sum, currentTicket) => {
+      return sum + currentTicket.price * currentTicket.quantity;
+    }, 0);
+
+    const totalTicketsSold = allTicketsForEvent.reduce((sum, currentTicket) => {
+      return sum + currentTicket.soldQuantity;
+    }, 0);
+
+    await queryBuilder
+      .update(eventsTable)
+      .set({
+        stats: sql`jsonb_set(stats, '{totalTicketsAmount}', '${totalTicketsAmount}')`,
+      })
+      .where(eq(eventsTable.id, eventId));
+
+    await queryBuilder
+      .update(eventsTable)
+      .set({
+        stats: sql`jsonb_set(stats, '{totalTicketsSold}', '${totalTicketsSold}')`,
+      })
+      .where(eq(eventsTable.id, eventId));
   }
 }
