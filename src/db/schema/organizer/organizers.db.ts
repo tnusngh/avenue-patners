@@ -29,6 +29,8 @@ export const organizersTable = organizerSchema.table(
     slug: text("slug").unique().notNull(),
     website: text("website"),
     isStripeOnboarded: boolean("is_stripe_onboarded").notNull().default(false),
+    country: text('country').notNull(),
+    currency: text('currency').notNull().default('USD'),
     stats: jsonb("stats")
       .notNull()
       .default({

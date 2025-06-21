@@ -12,6 +12,8 @@ export const postOnboardingSchema = z.object({
     .max(100, "Email must be less than 100 characters")
     .trim()
     .toLowerCase(),
+  organizerCountry: z.string({ required_error: "please provide organizers country" }),
+  organizerCurrency: z.string({ required_error: "please provide organizer opted currency" }),
 });
 
 export const postRestrictOrganizerCustomerSchema = z.object({
@@ -29,6 +31,7 @@ export const patchUpdateOrganizerProfileSchema = z.object({
   coverImage: z.string().optional(),
   website: z.string().optional(),
   bio: z.string().optional(),
+  country: z.string().optional(),
   socials: z
     .object({
       id: z.string().uuid().optional(),

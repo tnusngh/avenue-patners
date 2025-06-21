@@ -14,7 +14,7 @@ export const postOrganizerOnboardingHandler = factory.createHandlers(
   customZValidator("json", postOnboardingSchema),
   async (c) => {
     try {
-      const { organizerName, organizerEmail } = c.req.valid("json");
+      const { organizerName, organizerEmail, organizerCountry, organizerCurrency } = c.req.valid("json");
       const user = c.get("user");
 
       /**
@@ -51,11 +51,14 @@ export const postOrganizerOnboardingHandler = factory.createHandlers(
         name: organizerName,
         userId: user.id,
       });
+      
       const organizer = await OrganizerService.create(
         organizerName,
         organizerEmail,
         account.id,
         user.id,
+        organizerCountry,
+        organizerCurrency,
       );
       const accountLink = await stripeService.createAccountLink(account.id);
 

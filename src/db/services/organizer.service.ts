@@ -33,6 +33,7 @@ export namespace OrganizerService {
             profileImage: true,
             isStripeOnboarded: true,
             createdAt: true,
+            country: true,
           }
         : undefined,
       with: options?.withSocials
@@ -80,6 +81,7 @@ export namespace OrganizerService {
             coverImage: true,
             isStripeOnboarded: true,
             createdAt: true,
+            country: true,
           }
         : undefined,
       with: {
@@ -126,6 +128,7 @@ export namespace OrganizerService {
             coverImage: true,
             isStripeOnboarded: true,
             createdAt: true,
+            country: true,
           }
         : undefined,
       with: {
@@ -240,6 +243,8 @@ export namespace OrganizerService {
     organizerEmail: string,
     stripeAccountId: string,
     userId: string,
+    organizerCountry: string,
+    organizerCurrency: string,
   ) {
     try {
       const organizer = await db
@@ -250,6 +255,8 @@ export namespace OrganizerService {
           stripeAccountId: stripeAccountId,
           userId: userId,
           slug: generateSlug(organizerName),
+          country: organizerCountry,
+          currency: organizerCurrency,
         })
         .returning();
       logger.audit(`new organizer created: ${organizer[0].id}`, {
@@ -303,6 +310,8 @@ export namespace OrganizerService {
           phone: payload.phone,
           email: payload.email,
           slug: payload.slug,
+          country: payload.country,
+          currency: payload.currency,
           isStripeOnboarded: payload.isStripeOnboarded,
           stats: payload.stats
             ? sql`${organizersTable.stats}::jsonb || ${JSON.stringify(payload.stats)}::jsonb`
