@@ -246,6 +246,13 @@
       "when": 1750435549074,
       "tag": "0034_married_blizzard",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1750442160630,
+      "tag": "0035_thin_lady_bullseye",
+      "breakpoints": true
     }
   ]
 }

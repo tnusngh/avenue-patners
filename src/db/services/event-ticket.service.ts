@@ -155,4 +155,54 @@ export namespace EventTicketService {
       // Don't throw the error, just log it to prevent transaction failure
     }
   }
+
+  export async function updateTicketQuantity(
+    ticketId: string,
+    operationType: "add" | "remove",
+    amount: number,
+  ) {
+    try {
+      // Fetch the current ticket
+      const ticket = await EventTicketService.getById(ticketId);
+      if (!ticket) {
+        throw new Error("Ticket not found");
+      }
+
+      // Calculate new quantity
+      let newQuantity = ticket.quantity;
+      if (operationType === "add") {
+        newQuantity += amount;
+      } else {
+        newQuantity -= amount;
+      }
+
+      if (newQuantity < ticket.soldQuantity) {
+        logger.error("New quantity can't be less than already sold quantity", {
+          module: "event",
+          action: "service:eventTicketService:updateTicketQuantity",
+          error: "New quantity can't be less than already sold quantity",
+        });
+        throw new Error("New quantity can't be less than already sold quantity");
+      }
+
+      // Update using Drizzle ORM query builder
+      const [updatedTicket] = await db
+        .update(eventTicketsTable)
+        .set({ quantity: newQuantity })
+        .where(eq(eventTicketsTable.id, ticketId))
+        .returning();
+
+      await EventTicketService.invalidateEventCache(ticket.eventId);
+
+      return updatedTicket;
+    } catch (err) {
+      logger.error("Error updating ticket quantity", {
+        module: "event",
+        action: "service:eventTicketService:updateTicketQuantity",
+        error: err,
+      });
+
+      throw err;
+    }
+  }
 }

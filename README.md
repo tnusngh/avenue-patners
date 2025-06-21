@@ -71,6 +71,15 @@ npm run dev
 npm run db:migrate
 ```
 
+- Steps to run:
+
+```bash
+docker compose -f docker-compose.dev.yml up -d
+npm run db:migrate
+npm run stripe:listen
+npm run dev
+```
+
 ## 📁 Project Structure
 
 ```

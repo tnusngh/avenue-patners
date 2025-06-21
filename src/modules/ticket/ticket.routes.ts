@@ -8,5 +8,6 @@ const ticketRoutes = new Hono();
 ticketRoutes.post("/intent", ...postEventTicketIntentHandler);
 ticketRoutes.post("/intent/payment-breakdown", ...postEventTicketIntentPaymentBreakdown);
 ticketRoutes.post("/verify-password", ...postEventTicketVerifyPasswordHandler);
+ticketRoutes.post("/update-event-tickets", )
 
 export default ticketRoutes;

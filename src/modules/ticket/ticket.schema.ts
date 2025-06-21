@@ -27,3 +27,4 @@ export const postEventTicketVerifyPasswordSchema = z.object({
     required_error: "Please provide a password",
   }),
 });
+

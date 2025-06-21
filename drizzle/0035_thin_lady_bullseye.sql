@@ -1,0 +1,1 @@
+ALTER TABLE "event"."event_tickets" ALTER COLUMN "sold_quantity" SET DEFAULT 0;
