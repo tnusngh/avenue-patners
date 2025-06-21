@@ -5,6 +5,7 @@ import { eventsTable } from "./events.db";
 import { organizersTable } from "../organizer/organizers.db";
 import { eventTicketsTable } from "./event_tickets.db";
 import { relations } from "drizzle-orm";
+import { eventCheckinsItemsTable } from "@/db/schema/event/event_checkins_items.db";
 
 export const eventTicketCartTable = eventSchema.table(
   "event_ticket_cart",
@@ -68,19 +69,24 @@ export const eventTicketCartItemsTable = eventSchema.table(
   (table) => [
     index("event_ticket_cart_items_cart_id_idx").on(table.cartId),
     index("event_ticket_cart_items_ticket_id_idx").on(table.ticketId),
+    index("event_ticket_cart_items_cart_id_ticket_id_idx").on(table.ticketId, table.cartId), // This index is used by checkin items
   ],
 );
 
-export const eventTicketCartItemsRelations = relations(eventTicketCartItemsTable, ({ one }) => ({
-  cart: one(eventTicketCartTable, {
-    fields: [eventTicketCartItemsTable.cartId],
-    references: [eventTicketCartTable.id],
+export const eventTicketCartItemsRelations = relations(
+  eventTicketCartItemsTable,
+  ({ one, many }) => ({
+    cart: one(eventTicketCartTable, {
+      fields: [eventTicketCartItemsTable.cartId],
+      references: [eventTicketCartTable.id],
+    }),
+    ticket: one(eventTicketsTable, {
+      fields: [eventTicketCartItemsTable.ticketId],
+      references: [eventTicketsTable.id],
+    }),
+    items: many(eventCheckinsItemsTable),
   }),
-  ticket: one(eventTicketsTable, {
-    fields: [eventTicketCartItemsTable.ticketId],
-    references: [eventTicketsTable.id],
-  }),
-}));
+);
 
 export type EventTicketCart = typeof eventTicketCartTable.$inferSelect;
 export type NewEventTicketCart = typeof eventTicketCartTable.$inferInsert;

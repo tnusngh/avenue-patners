@@ -7,6 +7,7 @@ import { enumToPgEnum } from "../../../lib";
 import { organizersTable } from "../organizer/organizers.db";
 import { eventTicketCartTable } from "./event_ticket_cart.db";
 import { relations } from "drizzle-orm";
+import { eventCheckinsTable } from "@/db/schema/event/event_checkins.db";
 
 export enum TransactionStatus {
   COMPLETED = "completed",
@@ -17,6 +18,17 @@ export enum TransactionStatus {
 export const transactionStatusEnum = eventSchema.enum(
   "transaction_status",
   enumToPgEnum(TransactionStatus),
+);
+
+export enum TicketTransactionCheckinStatus {
+  PENDING = "pending",
+  PARTIAL = "partial",
+  COMPLETE = "complete",
+}
+
+export const ticketTransactionStatusEnum = eventSchema.enum(
+  "event_ticket_checkin_status",
+  enumToPgEnum(TicketTransactionCheckinStatus),
 );
 
 export const eventTicketTransactionTable = eventSchema.table(
@@ -54,6 +66,10 @@ export const eventTicketTransactionTable = eventSchema.table(
     status: transactionStatusEnum("status").notNull().default(TransactionStatus.COMPLETED),
     refundAmount: integer("refund_amount"),
     refundReason: text("refund_reason"),
+    checkinStatus: ticketTransactionStatusEnum("checkin_status")
+      .notNull()
+      .default(TicketTransactionCheckinStatus.PENDING),
+    checkinQuantity: integer("checkin_quantity").default(0).notNull(), // How many people have checked in
     refundedAt: timestamp("refunded_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
@@ -72,7 +88,7 @@ export const eventTicketTransactionTable = eventSchema.table(
 
 export const eventTicketTransactionRelations = relations(
   eventTicketTransactionTable,
-  ({ one }) => ({
+  ({ one, many }) => ({
     event: one(eventsTable, {
       fields: [eventTicketTransactionTable.eventId],
       references: [eventsTable.id],
@@ -93,6 +109,7 @@ export const eventTicketTransactionRelations = relations(
       fields: [eventTicketTransactionTable.intentId],
       references: [eventTicketIntentTable.id],
     }),
+    checkins: many(eventCheckinsTable),
   }),
 );
 
