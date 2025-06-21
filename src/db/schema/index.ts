@@ -70,6 +70,8 @@ export {
   TransactionStatus,
   transactionStatusEnum,
   UpdateEventTicketTransaction,
+  ticketTransactionStatusEnum,
+  TicketTransactionCheckinStatus,
 } from "./event/event_tickets_transactions.db";
 export { countryTable } from "./common/country.db";
 export {
@@ -107,6 +109,14 @@ export {
   organizerCustomersTable,
   UpdateOrganizerCustomer,
 } from "./organizer/organizer_customers.db";
+export {
+  eventCheckinsTable,
+  eventTicketTransactionsCheckinsRelations,
+} from "./event/event_checkins.db";
+export {
+  eventCheckinsItemsTable,
+  eventCheckinsItemsRelations,
+} from "./event/event_checkins_items.db";
 
 export type Transaction = PgTransaction<
   NodePgQueryResultHKT,
