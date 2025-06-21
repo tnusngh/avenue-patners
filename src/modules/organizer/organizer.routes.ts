@@ -16,6 +16,7 @@ import { updateOrganizerProfileHandler } from "@/modules/organizer/handlers/prof
 import { getOrganizerSlugAvailability } from "@/modules/organizer/handlers/get-organizer-slug-availability";
 import { getOrganizerEventSalesStatsHandler } from "@/modules/organizer/handlers/events/get-organizer-event-sales-stats.handler";
 import { postOrganizerEventAnalytics } from "@/modules/organizer/handlers/analytics/post-organizer-event-analytics";
+import { updateEventTicketQuantityHandler } from "@/modules/organizer/handlers/events/update-event-ticket-quantity.handler";
 
 const organizerRouter = new Hono();
 
@@ -31,6 +32,10 @@ organizerRouter.get(
   ...getOrganizerEventSalesStatsHandler,
 );
 organizerRouter.get("/:organizerId/events/:eventId/tickets", ...getOrganizerEventTicketsHandler);
+organizerRouter.patch(
+  "/:organizerId/events/:eventId/tickets/update-quantity",
+  ...updateEventTicketQuantityHandler,
+);
 organizerRouter.get("/:organizerId/sales", ...getOrganizerSalesHandler);
 organizerRouter.get("/:organizerId/wallet/payouts", ...getOrganizerPayoutsHandler);
 organizerRouter.get("/:organizerId/wallet/basic-stats", ...getOrganizerWalletStats);

@@ -77,7 +77,7 @@ export const updateEventHandler = factory.createHandlers(
         })),
       );
 
-      const event = await EventService.update(slug, {
+      const event = await EventService.updateBySlug(slug, {
         name: eventName,
         type: eventType,
         timezone,

@@ -117,10 +117,6 @@ export namespace EventTicketService {
           .where(eq(eventTicketsTable.id, id))
           .returning();
 
-        if (payload.price || payload.quantity) {
-          await EventService.updateEventStats(ticket.eventId, { tx });
-        }
-
         const event = await tx.query.eventsTable.findFirst({
           where: eq(eventsTable.id, ticket.eventId),
           columns: {
@@ -173,72 +169,6 @@ export namespace EventTicketService {
         error: err,
       });
       // Don't throw the error, just log it to prevent transaction failure
-    }
-  }
-
-  export async function updateTicketQuantity(
-    ticketId: string,
-    operationType: "add" | "remove",
-    amount: number,
-  ) {
-    try {
-      return await db.transaction(async (tx) => {
-        // Fetch the current ticket
-        const ticket = await tx.query.eventTicketsTable.findFirst({
-          where: eq(eventTicketsTable.id, ticketId),
-          with: {
-            event: {
-              columns: {
-                slug: true,
-              },
-            },
-          },
-        });
-
-        if (!ticket) {
-          throw new Error("Ticket not found");
-        }
-
-        // Calculate new quantity
-        let newQuantity = ticket.quantity;
-        if (operationType === "add") {
-          newQuantity += amount;
-        } else {
-          newQuantity -= amount;
-        }
-
-        if (newQuantity < ticket.soldQuantity) {
-          logger.error("New quantity can't be less than already sold quantity", {
-            module: "event",
-            action: "service:eventTicketService:updateTicketQuantity",
-            error: "New quantity can't be less than already sold quantity",
-          });
-          throw new Error("New quantity can't be less than already sold quantity");
-        }
-
-        // Update using Drizzle ORM query builder
-        const [updatedTicket] = await tx
-          .update(eventTicketsTable)
-          .set({ quantity: newQuantity })
-          .where(eq(eventTicketsTable.id, ticketId))
-          .returning();
-
-        await EventService.updateEventStats(ticket.eventId, { tx });
-
-        if (ticket.event?.slug) {
-          await EventTicketService.invalidateEventCache(ticket.event.slug);
-        }
-
-        return updatedTicket;
-      });
-    } catch (err) {
-      logger.error("Error updating ticket quantity", {
-        module: "event",
-        action: "service:eventTicketService:updateTicketQuantity",
-        error: err,
-      });
-
-      throw err;
     }
   }
 }

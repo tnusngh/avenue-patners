@@ -10,7 +10,6 @@ import {
   enforceOrganizerMiddleware,
   getUserMiddleware,
 } from "@/middlewares";
-import { DatabaseError } from "pg";
 import { hash } from "bcrypt";
 
 /**
@@ -67,6 +66,8 @@ export const postEventHandler = factory.createHandlers(
         })),
       );
 
+      const totalTickets = tickets.reduce((acc, ticket) => acc + ticket.quantity, 0);
+
       const event = await EventService.create({
         name: eventName,
         type: eventType,
@@ -91,6 +92,9 @@ export const postEventHandler = factory.createHandlers(
         createdAt: new Date(),
         latitude,
         longitude,
+        stats: {
+          totalTicketsAmount: totalTickets,
+        },
         lineUps: lineUps?.map((lineUp) => ({
           ...lineUp,
           artistFlyer: lineUp.artistFlyer || "",

@@ -10,8 +10,11 @@ import { z } from "zod";
 import { customZValidator } from "@/middlewares/validate-request.middleware";
 import { enforceSameOrganizer } from "@/middlewares/enforce-same-organizer.middleware";
 import { EventTicketService } from "@/db/services/event-ticket.service";
+import { EventService } from "@/db/services/event.service";
+import { db } from "@/db/connection";
+import logger from "@/lib/logger";
 
-export const updateEventTicketsHandler = factory.createHandlers(
+export const updateEventTicketQuantityHandler = factory.createHandlers(
   getUserMiddleware,
   enforceAuthMiddleware,
   enforceOrganizerMiddleware,
@@ -34,8 +37,9 @@ export const updateEventTicketsHandler = factory.createHandlers(
     }),
   ),
   async (c) => {
+    const { ticketId, operationType, amount } = c.req.valid("json");
+
     try {
-      const { ticketId, operationType, amount } = c.req.valid("json");
       const ticket = await EventTicketService.getById(ticketId);
 
       if (!ticket) {
@@ -44,17 +48,77 @@ export const updateEventTicketsHandler = factory.createHandlers(
         });
       }
 
-      const res = await EventTicketService.updateTicketQuantity(ticketId, operationType, amount);
+      const event = await EventService.getById(ticket.eventId);
+
+      if (!event) {
+        throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
+          res: c.json({ message: "Event not found" }),
+        });
+      }
+
+      let newTicketAmount: number = ticket.quantity;
+      let newTotalEventTicketsAmount: number = event?.stats?.totalTicketsAmount || 0; // total amount of tickets available in event
+      if (operationType === "add") {
+        newTicketAmount = ticket.quantity + amount;
+        newTotalEventTicketsAmount = (event?.stats?.totalTicketsAmount || 0) + amount;
+      } else if (operationType === "remove") {
+        newTicketAmount = ticket.quantity - amount;
+        newTotalEventTicketsAmount = (event?.stats?.totalTicketsAmount || 0) - amount;
+      }
+
+      if (!newTicketAmount || newTicketAmount < ticket.soldQuantity) {
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          res: c.json({
+            message: "New amount can't be less than sold tickets",
+            errors: {
+              amount: "New amount can't be less than sold tickets",
+            },
+          }),
+        });
+      }
+
+      await db.transaction(async (tx) => {
+        await EventTicketService.updateById(
+          ticketId,
+          {
+            quantity: newTicketAmount,
+          },
+          {
+            tx,
+          },
+        );
+
+        await EventService.updateBySlug(
+          event.slug,
+          {
+            stats: {
+              totalTicketsAmount: newTotalEventTicketsAmount,
+            },
+          },
+          {
+            tx,
+          },
+        );
+      });
 
       return c.json(
         {
           message: "Tickets updated successfully",
-          payload: { res: res },
         },
         StatusCodes.HTTP_200_OK,
       );
     } catch (err) {
       if (err instanceof HTTPException) throw err;
+
+      logger.error("Error updating event ticket quantity", {
+        module: "organizer",
+        action: "handler:updateEventTicketQuantityHandler",
+        ticketId,
+        operationType,
+        amount,
+        error: err,
+      });
+
       throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
         res: c.json({ message: "Internal server error" }),
       });

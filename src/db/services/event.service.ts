@@ -244,10 +244,6 @@ export namespace EventService {
         // 1. Execute all insertion tasks (lineups, tickets, attachments)
         await Promise.all(tasks);
 
-        // 2. Now that tickets are in the DB, calculate stats
-        if (event.tickets && event.tickets.length > 0) {
-          await EventService.updateEventStats(newEvent.id, { tx });
-        }
         return newEvent;
       });
 
@@ -833,7 +829,7 @@ export namespace EventService {
    * @param options - Options for query
    * @returns The updated event
    */
-  export async function update(
+  export async function updateBySlug(
     slug: string,
     event: UpdateEventServicePayload,
     options?: {
@@ -854,7 +850,7 @@ export namespace EventService {
           .returning();
 
         // if we have end date then check if it's greater than the start date
-        if (updatedEvent.endDate < updatedEvent.startDate) {
+        if (updatedEvent?.endDate < updatedEvent?.startDate) {
           await Promise.reject({
             message: "End date should be in future",
             code: StatusCodes.PAST_END_DATE,
@@ -1078,39 +1074,5 @@ export namespace EventService {
 
       throw err;
     }
-  }
-
-  export async function updateEventStats(
-    eventId: string,
-    options?: {
-      tx?: Transaction;
-    },
-  ) {
-    const queryBuilder = options?.tx ?? db;
-    const allTicketsForEvent = await queryBuilder.query.eventTicketsTable.findMany({
-      where: eq(eventTicketsTable.eventId, eventId),
-    });
-
-    const totalTicketsAmount = allTicketsForEvent.reduce((sum, currentTicket) => {
-      return sum + currentTicket.price * currentTicket.quantity;
-    }, 0);
-
-    const totalTicketsSold = allTicketsForEvent.reduce((sum, currentTicket) => {
-      return sum + currentTicket.soldQuantity;
-    }, 0);
-
-    await queryBuilder
-      .update(eventsTable)
-      .set({
-        stats: sql`jsonb_set(stats, '{totalTicketsAmount}', '${totalTicketsAmount}')`,
-      })
-      .where(eq(eventsTable.id, eventId));
-
-    await queryBuilder
-      .update(eventsTable)
-      .set({
-        stats: sql`jsonb_set(stats, '{totalTicketsSold}', '${totalTicketsSold}')`,
-      })
-      .where(eq(eventsTable.id, eventId));
   }
 }

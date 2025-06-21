@@ -235,7 +235,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
       );
 
       // update event total earnings
-      await EventService.update(
+      await EventService.updateBySlug(
         metaData.eventSlug,
         {
           stats: {
