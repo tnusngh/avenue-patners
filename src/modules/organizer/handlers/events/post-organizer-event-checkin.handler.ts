@@ -14,7 +14,7 @@ import { EventTicketTransactionService } from "@/db/services/event-ticket-transa
 import { EventCheckinItemService } from "@/db/services/event-checkin-item.service";
 import { db } from "@/db/connection";
 import { EventCheckinService } from "@/db/services/event-checkin.service";
-import { type NewEventCheckinsItem } from "@/db/schema";
+import { type NewEventCheckinsItem, TicketTransactionCheckinStatus } from "@/db/schema";
 
 export const postOrganizerEventCheckinHandler = factory.createHandlers(
   getUserMiddleware,
@@ -139,13 +139,40 @@ export const postOrganizerEventCheckinHandler = factory.createHandlers(
         }));
 
         await EventCheckinItemService.create(transformedCheckinItems, { tx });
+
+        // Calculate total purchased quantity across all cart items
+        const totalPurchasedQuantity = transaction.cart.items.reduce(
+          (acc, item) => acc + item.quantity,
+          0,
+        );
+
+        // Calculate total checked-in quantity (existing + current checkin)
+        const newTotalCheckinQuantity = transaction.checkinQuantity + checkinQuantity;
+
+        // Determine checkin status
+        let checkinStatus: TicketTransactionCheckinStatus;
+        if (newTotalCheckinQuantity >= totalPurchasedQuantity) {
+          checkinStatus = TicketTransactionCheckinStatus.COMPLETE;
+        } else {
+          checkinStatus = TicketTransactionCheckinStatus.PARTIAL;
+        }
+
+        await EventTicketTransactionService.update(
+          transaction.id,
+          {
+            checkinStatus: checkinStatus,
+            checkinQuantity: newTotalCheckinQuantity,
+          },
+          {
+            tx,
+          },
+        );
       });
 
       return c.json({
         message: "Successfully checked in users",
       });
     } catch (err) {
-      console.log(err);
       if (err instanceof HTTPException) {
         throw err;
       }

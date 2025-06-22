@@ -1,5 +1,9 @@
 import logger from "@/lib/logger";
-import { eventTicketTransactionTable, type NewEventTicketTransaction } from "@/db/schema";
+import {
+  eventTicketTransactionTable,
+  type NewEventTicketTransaction,
+  UpdateEventTicketTransaction,
+} from "@/db/schema";
 import { db } from "../connection";
 import { and, count, eq } from "drizzle-orm";
 import { type DBTransaction } from "@/db/schema";
@@ -485,6 +489,50 @@ export namespace EventTicketTransactionService {
       logger.error("Error getting event ticket transaction", {
         module: "ticket",
         action: "service:eventTicketTransaction:getById",
+        error: err,
+      });
+
+      throw err;
+    }
+  }
+
+  /**
+   * Updates the event ticket transaction with the given transaction ID using the provided payload.
+   *
+   * @param transactionId The unique identifier of the transaction to be updated.
+   * @param payload things to update
+   * @param options extra options to configure the query
+   */
+  export async function update(
+    transactionId: string,
+    payload: UpdateEventTicketTransaction,
+    options?: {
+      /**
+       * Transaction instance
+       */
+      tx?: DBTransaction;
+    },
+  ) {
+    try {
+      const queryBuilder = options?.tx ?? db;
+
+      const [updatedTransaction] = await queryBuilder
+        .update(eventTicketTransactionTable)
+        .set(payload)
+        .where(eq(eventTicketTransactionTable.id, transactionId))
+        .returning();
+
+      logger.audit("Event ticket transaction updated", {
+        module: "ticket",
+        action: "service:eventTicketTransaction:update",
+        updatedTransaction,
+      });
+
+      return updatedTransaction;
+    } catch (err) {
+      logger.error("Error updating event ticket transaction", {
+        module: "ticket",
+        action: "service:eventTicketTransaction:update",
         error: err,
       });
 
