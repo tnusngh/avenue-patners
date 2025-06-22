@@ -1,6 +1,7 @@
 import logger from "@/lib/logger";
 import { and, eq } from "drizzle-orm";
 import { eventTicketCartItemsTable } from "@/db/schema";
+import { db } from "@/db/connection";
 
 export namespace EventTicketCartItemService {
   /**
@@ -12,12 +13,8 @@ export namespace EventTicketCartItemService {
     try {
       return await db.query.eventTicketCartItemsTable.findFirst({
         where: and(
-          eq(
-            eventTicketCartItemsTable.cartId,
-            cartId,
-            eventTicketCartItemsTable.ticketId,
-            ticketId,
-          ),
+          eq(eventTicketCartItemsTable.cartId, cartId),
+          eq(eventTicketCartItemsTable.ticketId, ticketId),
         ),
       });
     } catch (err) {
