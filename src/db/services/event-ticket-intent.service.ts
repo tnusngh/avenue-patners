@@ -6,7 +6,7 @@ import {
   type NewEventTicketIntent,
 } from "@/db/schema";
 import { and, eq } from "drizzle-orm";
-import { type Transaction } from "@/db/schema";
+import { type DBTransaction } from "@/db/schema";
 
 export namespace EventTicketIntentService {
   /**
@@ -21,7 +21,7 @@ export namespace EventTicketIntentService {
       /**
        * Transaction instance
        */
-      tx?: Transaction;
+      tx?: DBTransaction;
     },
   ) {
     const queryBuilder = options?.tx ?? db;
@@ -76,7 +76,7 @@ export namespace EventTicketIntentService {
       /**
        * Transaction instance
        */
-      tx: Transaction;
+      tx: DBTransaction;
     },
   ) {
     try {

@@ -2,7 +2,7 @@ import logger from "@/lib/logger";
 import { eventTicketTransactionTable, type NewEventTicketTransaction } from "@/db/schema";
 import { db } from "../connection";
 import { and, count, eq } from "drizzle-orm";
-import { type Transaction } from "@/db/schema";
+import { type DBTransaction } from "@/db/schema";
 
 export namespace EventTicketTransactionService {
   /**
@@ -17,7 +17,7 @@ export namespace EventTicketTransactionService {
       /**
        * Transaction instance
        */
-      tx?: Transaction;
+      tx?: DBTransaction;
     },
   ) {
     try {
@@ -456,6 +456,36 @@ export namespace EventTicketTransactionService {
         error: err,
         organizerId,
         customerId,
+      });
+
+      throw err;
+    }
+  }
+
+  /**
+   * Get transaction by id
+   * @param id of the transaction
+   * @param options extra options to configure the query
+   */
+  export async function getById(id: string) {
+    try {
+      const transaction = await db.query.eventTicketTransactionTable.findFirst({
+        where: eq(eventTicketTransactionTable.id, id),
+        with: {
+          cart: {
+            with: {
+              items: true,
+            },
+          },
+        },
+      });
+
+      return transaction ?? null;
+    } catch (err) {
+      logger.error("Error getting event ticket transaction", {
+        module: "ticket",
+        action: "service:eventTicketTransaction:getById",
+        error: err,
       });
 
       throw err;

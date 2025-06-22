@@ -1,6 +1,11 @@
 import eventSchema from "@/db/schema/event/index";
 import { index, integer, timestamp, uuid } from "drizzle-orm/pg-core";
-import { eventsTable, eventTicketTransactionTable, userTable } from "@/db/schema";
+import {
+  eventCheckinsItemsTable,
+  eventsTable,
+  eventTicketTransactionTable,
+  userTable,
+} from "@/db/schema";
 import { relations } from "drizzle-orm";
 
 export const eventCheckinsTable = eventSchema.table(
@@ -16,7 +21,7 @@ export const eventCheckinsTable = eventSchema.table(
     customerId: uuid("customer_id")
       .references(() => userTable.id)
       .notNull(),
-    checkedInBy: uuid("customer_id")
+    checkedInBy: uuid("checked_in_by")
       .references(() => userTable.id)
       .notNull(),
     checkinQuantity: integer("checkin_quantity").notNull(),
@@ -31,9 +36,13 @@ export const eventCheckinsTable = eventSchema.table(
   ],
 );
 
+export type EventCheckin = typeof eventCheckinsTable.$inferSelect;
+export type NewEventCheckin = typeof eventCheckinsTable.$inferInsert;
+export type UpdateEventCheckin = Partial<NewEventCheckin>;
+
 export const eventTicketTransactionsCheckinsRelations = relations(
   eventCheckinsTable,
-  ({ one }) => ({
+  ({ one, many }) => ({
     event: one(eventsTable, {
       fields: [eventCheckinsTable.eventId],
       references: [eventsTable.id],
@@ -50,5 +59,6 @@ export const eventTicketTransactionsCheckinsRelations = relations(
       fields: [eventCheckinsTable.checkedInBy],
       references: [userTable.id],
     }),
+    items: many(eventCheckinsItemsTable),
   }),
 );

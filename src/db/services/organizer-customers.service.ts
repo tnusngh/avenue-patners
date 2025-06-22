@@ -1,7 +1,7 @@
 import {
   type NewOrganizerCustomer,
   organizerCustomersTable,
-  type Transaction,
+  type DBTransaction,
   type UpdateOrganizerCustomer,
 } from "@/db/schema";
 import logger from "@/lib/logger";
@@ -25,7 +25,7 @@ export namespace OrganizerCustomersService {
       /**
        * Transaction instance
        */
-      tx?: Transaction;
+      tx?: DBTransaction;
     },
   ) {
     try {
@@ -182,7 +182,7 @@ export namespace OrganizerCustomersService {
     organizerId: string,
     payload: UpdateOrganizerCustomer,
     options?: {
-      tx: Transaction;
+      tx: DBTransaction;
     },
   ) {
     const queryBuilder = options?.tx ?? db;

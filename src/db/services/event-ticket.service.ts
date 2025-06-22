@@ -1,6 +1,6 @@
 import logger from "@/lib/logger";
 import { db, deleteRedisKeysByPattern } from "@/db/connection";
-import { eventTicketsTable, type Transaction, eventsTable } from "@/db/schema";
+import { eventTicketsTable, type DBTransaction, eventsTable } from "@/db/schema";
 import { and, eq, sql } from "drizzle-orm";
 import { type UpdateEventTicket } from "@/db/schema";
 import { EventService } from "./event.service";
@@ -104,7 +104,7 @@ export namespace EventTicketService {
       /**
        * Transaction instance
        */
-      tx?: Transaction;
+      tx?: DBTransaction;
     },
   ) {
     try {

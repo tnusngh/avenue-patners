@@ -1,7 +1,7 @@
 // This is to handle db logic for user
 
 import { eq } from "drizzle-orm";
-import { type Transaction, type User } from "../schema";
+import { type DBTransaction, type User } from "../schema";
 import { db, redis } from "../connection";
 import { userTable } from "@/db/schema";
 import logger from "@/lib/logger";
@@ -134,7 +134,7 @@ export namespace UserService {
       /**
        * Transaction instance
        */
-      tx?: Transaction;
+      tx?: DBTransaction;
     },
   ) {
     try {

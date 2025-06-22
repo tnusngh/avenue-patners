@@ -10,8 +10,13 @@ import { enforceSameOrganizer } from "@/middlewares/enforce-same-organizer.middl
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
 import logger from "@/lib/logger";
+import { EventTicketTransactionService } from "@/db/services/event-ticket-transaction.service";
+import { EventCheckinItemService } from "@/db/services/event-checkin-item.service";
+import { db } from "@/db/connection";
+import { EventCheckinService } from "@/db/services/event-checkin.service";
+import { type NewEventCheckinsItem } from "@/db/schema";
 
-const postOrganizerEventCheckinHandler = factory.createHandlers(
+export const postOrganizerEventCheckinHandler = factory.createHandlers(
   getUserMiddleware,
   enforceAuthMiddleware,
   enforceOrganizerMiddleware,
@@ -32,8 +37,11 @@ const postOrganizerEventCheckinHandler = factory.createHandlers(
         .object({
           id: z
             .string({ message: "Please enter a ticket id" })
-            .uuid("Please entera a valid ticket id"),
-          quantity: z.number({ message: "Please enter number of people checked in" }),
+            .uuid("Please enter a valid ticket id"),
+          quantity: z
+            .number({ message: "Please enter number of people checked in" })
+            .int("Quantity must be a whole number")
+            .min(1, "Quantity must be at least 1"),
         })
         .array()
         .min(1, "Please select at least one ticket"),
@@ -42,13 +50,102 @@ const postOrganizerEventCheckinHandler = factory.createHandlers(
   async (c) => {
     const { transactionId, tickets } = c.req.valid("json");
     const { organizerId } = c.req.valid("param");
+
     try {
       /**
        * 1. Check if the entered quantity is available for checkin
+       *  - Get tickets from the transaction cart
+       *  - Match the quantity with checked in items
        * 2. Create a record in checkins table
        * 3. Update checkin status in transaction
        */
+      const transaction = await EventTicketTransactionService.getById(transactionId);
+
+      if (!transaction) {
+        throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
+          res: c.json({
+            message: "Transaction not found",
+          }),
+        });
+      }
+
+      const checkinItems: Omit<NewEventCheckinsItem, "checkinId">[] = [];
+
+      await Promise.all(
+        tickets.map(async (ticket) => {
+          const cartTicketItem = transaction.cart.items.find((item) => ticket.id === item.ticketId);
+          if (!cartTicketItem) {
+            throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+              res: c.json({
+                message: `Ticket with ID ${ticket.id} was not purchased in this transaction`,
+              }),
+            });
+          }
+
+          const alreadyCheckinTickets = await EventCheckinItemService.getByCartItemId(
+            cartTicketItem.id,
+          );
+
+          const alreadyCheckinTicketsQuantity = alreadyCheckinTickets.reduce(
+            (acc, item) => item.checkinQuantity + acc,
+            0,
+          );
+
+          const availableQuantity = cartTicketItem.quantity - alreadyCheckinTicketsQuantity;
+
+          if (ticket.quantity > availableQuantity) {
+            throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+              res: c.json({
+                message: `Cannot check in ${ticket.quantity} tickets. Only ${availableQuantity} tickets are available for checkin.`,
+              }),
+            });
+          }
+
+          if (availableQuantity <= 0) {
+            throw new HTTPException(StatusCodes.HTTP_409_CONFLICT, {
+              res: c.json({
+                message: `All tickets for ticket ID ${ticket.id} are already checked in`,
+              }),
+            });
+          }
+
+          checkinItems.push({
+            cartItemId: cartTicketItem.id,
+            checkinQuantity: ticket.quantity,
+            ticketId: ticket.id,
+          });
+        }),
+      );
+
+      const checkinQuantity = tickets.reduce((acc, ticket) => acc + ticket.quantity, 0);
+
+      await db.transaction(async (tx) => {
+        const checkin = await EventCheckinService.create(
+          {
+            eventId: transaction.eventId,
+            transactionId: transaction.id,
+            customerId: transaction.customerId,
+            checkedInBy: c.var.user.id,
+            checkinQuantity: checkinQuantity,
+          },
+          {
+            tx,
+          },
+        );
+
+        const transformedCheckinItems = checkinItems.map((item) => ({
+          ...item,
+          checkinId: checkin.id,
+        }));
+
+        await EventCheckinItemService.create(transformedCheckinItems, { tx });
+      });
+
+      return c.json({
+        message: "Successfully checked in users",
+      });
     } catch (err) {
+      console.log(err);
       if (err instanceof HTTPException) {
         throw err;
       }

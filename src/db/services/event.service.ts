@@ -11,7 +11,7 @@ import {
   type NewEventAttachment,
   type UpdateEventAttachment,
 } from "@/db/schema";
-import { type Transaction } from "@/db/schema";
+import { type DBTransaction } from "@/db/schema";
 
 type CreateEventServicePayload = NewEvent & { lineUps?: Omit<NewEventLineUp, "eventId">[] } & {
   tickets?: Omit<NewEventTicket, "eventId" | "sold_quantity">[];
@@ -836,7 +836,7 @@ export namespace EventService {
       /**
        * Transaction instance
        */
-      tx: Transaction;
+      tx: DBTransaction;
     },
   ) {
     try {

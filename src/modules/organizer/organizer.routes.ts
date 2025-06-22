@@ -17,6 +17,7 @@ import { getOrganizerSlugAvailability } from "@/modules/organizer/handlers/get-o
 import { getOrganizerEventSalesStatsHandler } from "@/modules/organizer/handlers/events/get-organizer-event-sales-stats.handler";
 import { postOrganizerEventAnalytics } from "@/modules/organizer/handlers/analytics/post-organizer-event-analytics";
 import { updateEventTicketQuantityHandler } from "@/modules/organizer/handlers/events/update-event-ticket-quantity.handler";
+import { postOrganizerEventCheckinHandler } from "@/modules/organizer/handlers/events/post-organizer-event-checkin.handler";
 
 const organizerRouter = new Hono();
 
@@ -25,6 +26,7 @@ organizerRouter.get("/slug-availability", ...getOrganizerSlugAvailability);
 organizerRouter.get("/:slug", ...getOrganizerBySlugHandler);
 organizerRouter.get("/:organizerId/basic-stats", ...getOrganizerBasicStats);
 organizerRouter.get("/:organizerId/events", ...getAllOrganizerEventsHandler);
+organizerRouter.post("/:organizerId/events/checkin", ...postOrganizerEventCheckinHandler);
 organizerRouter.get("/:organizerId/events/:eventId", ...getOrganizerEventHandler);
 organizerRouter.get("/:organizerId/events/:eventId/sales", ...getOrganizerEventSalesHandler);
 organizerRouter.get(

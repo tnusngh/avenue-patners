@@ -112,13 +112,19 @@ export {
 export {
   eventCheckinsTable,
   eventTicketTransactionsCheckinsRelations,
+  NewEventCheckin,
+  EventCheckin,
+  UpdateEventCheckin,
 } from "./event/event_checkins.db";
 export {
   eventCheckinsItemsTable,
   eventCheckinsItemsRelations,
+  EventCheckinsItem,
+  NewEventCheckinsItem,
+  UpdateEventCheckinsItem,
 } from "./event/event_checkins_items.db";
 
-export type Transaction = PgTransaction<
+export type DBTransaction = PgTransaction<
   NodePgQueryResultHKT,
   // eslint-disable-next-line @typescript-eslint/consistent-type-imports
   typeof import("@/db/schema"),

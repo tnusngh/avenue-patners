@@ -5,7 +5,6 @@ import { eventsTable } from "./events.db";
 import { organizersTable } from "../organizer/organizers.db";
 import { eventTicketsTable } from "./event_tickets.db";
 import { relations } from "drizzle-orm";
-import { eventCheckinsItemsTable } from "@/db/schema/event/event_checkins_items.db";
 
 export const eventTicketCartTable = eventSchema.table(
   "event_ticket_cart",
@@ -84,7 +83,7 @@ export const eventTicketCartItemsRelations = relations(
       fields: [eventTicketCartItemsTable.ticketId],
       references: [eventTicketsTable.id],
     }),
-    items: many(eventCheckinsItemsTable),
+    items: many(eventTicketCartItemsTable),
   }),
 );
 
