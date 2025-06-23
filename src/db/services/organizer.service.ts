@@ -1,5 +1,9 @@
 import { db } from "../connection";
-import { organizersTable, type UpdateOrganizer } from "../schema/organizer/organizers.db";
+import {
+  type NewOrganizer,
+  organizersTable,
+  type UpdateOrganizer,
+} from "../schema/organizer/organizers.db";
 import logger from "@/lib/logger";
 import { generateSlug } from "@/lib";
 import { or, eq, sql } from "drizzle-orm";
@@ -196,74 +200,33 @@ export namespace OrganizerService {
   }
 
   /**
-   * Check if an organizer with the same name or email already exists
-   * @param organizerName - The name of the organizer
-   * @param organizerEmail - The email of the organizer
-   * @returns The organizer object if found, otherwise null
-   */
-  export async function doesExist(organizerName: string, organizerEmail: string) {
-    try {
-      const organizer = await db
-        .select()
-        .from(organizersTable)
-        .where(
-          or(eq(organizersTable.name, organizerName), eq(organizersTable.email, organizerEmail)),
-        )
-        .limit(1); // Ensure only one record is fetched
-
-      if (organizer.length > 0) {
-        const existing = organizer[0];
-        if (existing.name === organizerName) {
-          return { exists: true, violation: "organizerName" };
-        }
-        if (existing.email === organizerEmail) {
-          return { exists: true, violation: "organizerEmail" };
-        }
-      }
-
-      return { exists: false, violation: null };
-    } catch (error) {
-      logger.error("Error checking if organizer exists:", {
-        module: "organizer",
-        action: "service:doesExist",
-        error: error instanceof Error ? error.message : "Unknown error",
-      });
-      throw error;
-    }
-  }
-
-  /**
    * Create a new organizer
-   * @param organizerName - The name of the organizer
-   * @param stripeAccountId - The stripe account id of the organizer
-   * @param userId - The id of the user
+   * @param payload organizer data
    * @returns The organizer object
    */
-  export async function create(
-    organizerName: string,
-    organizerEmail: string,
-    stripeAccountId: string,
-    userId: string,
-    organizerCountry: string,
-    organizerCurrency: string,
-  ) {
+  export async function create(payload: NewOrganizer) {
     try {
       const organizer = await db
         .insert(organizersTable)
         .values({
-          name: organizerName,
-          email: organizerEmail,
-          stripeAccountId: stripeAccountId,
-          userId: userId,
-          slug: generateSlug(organizerName),
-          country: organizerCountry,
-          currency: organizerCurrency,
+          name: payload.name,
+          email: payload.email,
+          stripeAccountId: payload.stripeAccountId,
+          userId: payload.userId,
+          slug: payload.slug ?? generateSlug(payload.name),
+          country: payload.country,
+          currency: payload.currency,
+          phone: payload.phone,
+          bio: payload.bio,
+          website: payload.website,
+          coverImage: payload.coverImage,
+          profileImage: payload.profileImage,
         })
         .returning();
       logger.audit(`new organizer created: ${organizer[0].id}`, {
         module: "organizer",
         action: "service:create",
-        userId: userId,
+        userId: payload.userId,
       });
 
       return organizer[0];

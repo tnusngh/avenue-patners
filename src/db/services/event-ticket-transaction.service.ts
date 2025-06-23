@@ -2,7 +2,7 @@ import logger from "@/lib/logger";
 import {
   eventTicketTransactionTable,
   type NewEventTicketTransaction,
-  UpdateEventTicketTransaction,
+  type UpdateEventTicketTransaction,
 } from "@/db/schema";
 import { db } from "../connection";
 import { and, count, eq } from "drizzle-orm";

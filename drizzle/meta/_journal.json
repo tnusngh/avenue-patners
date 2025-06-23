@@ -288,6 +288,13 @@
       "when": 1750691413318,
       "tag": "0040_closed_ego",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1750697702850,
+      "tag": "0041_gorgeous_sersi",
+      "breakpoints": true
     }
   ]
 }

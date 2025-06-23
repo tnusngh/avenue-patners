@@ -14,52 +14,55 @@ export const postOrganizerOnboardingHandler = factory.createHandlers(
   customZValidator("json", postOnboardingSchema),
   async (c) => {
     try {
-      const { organizerName, organizerEmail, organizerCountry, organizerCurrency } = c.req.valid("json");
+      const {
+        name,
+        email,
+        phone,
+        bio,
+        website,
+        currency,
+        slug,
+        coverImage,
+        profileImage,
+        country,
+      } = c.req.valid("json");
       const user = c.get("user");
 
-      /**
-       * Assuming that the organizer name and email are unique, we can check if the organizer exists with the same name or email
-       */
-      const existingOrganizer = await OrganizerService.doesExist(organizerName, organizerEmail);
-      if (existingOrganizer.exists) {
-        if (existingOrganizer.violation === "organizerName") {
-          throw new HTTPException(StatusCodes.HTTP_409_CONFLICT, {
-            res: c.json({
-              message: "Organizer already exists with same name",
-              errors: {
-                organizerName: "Organizer already exists with same name",
-              },
-            }),
-          });
-        }
+      const organizerBySlug = await OrganizerService.getBySlug(slug);
 
-        if (existingOrganizer.violation === "organizerEmail") {
-          throw new HTTPException(StatusCodes.HTTP_409_CONFLICT, {
-            res: c.json({
-              message: "Organizer already exists with same email",
-              errors: {
-                organizerEmail: "Organizer already exists with same email",
-              },
-            }),
-          });
-        }
+      if (organizerBySlug) {
+        throw new HTTPException(StatusCodes.HTTP_409_CONFLICT, {
+          res: c.json({
+            message: "Slug already taken",
+            errors: {
+              slug: "Slug already taken",
+            },
+          }),
+        });
       }
 
       const stripeService = new StripeService();
       const account = await stripeService.createConnectedAccount("express", {
-        email: organizerEmail,
-        name: organizerName,
+        email,
+        name,
         userId: user.id,
+        website,
       });
-      
-      const organizer = await OrganizerService.create(
-        organizerName,
-        organizerEmail,
-        account.id,
-        user.id,
-        organizerCountry,
-        organizerCurrency,
-      );
+
+      const organizer = await OrganizerService.create({
+        name,
+        email,
+        bio,
+        website,
+        currency,
+        slug,
+        coverImage,
+        profileImage,
+        country,
+        phone: phone ?? user.phoneNumber,
+        userId: user.id,
+        stripeAccountId: account.id,
+      });
       const accountLink = await stripeService.createAccountLink(account.id);
 
       logger.info("Organizer onboarding completed successfully", {
@@ -79,9 +82,25 @@ export const postOrganizerOnboardingHandler = factory.createHandlers(
         },
         StatusCodes.HTTP_200_OK,
       );
-    } catch (err) {
+    } catch (err: any) {
       if (err instanceof HTTPException) {
         throw err;
+      }
+
+      if (
+        err?.cause?.code === StatusCodes.DB_UNIQUE_VIOLATION ||
+        err?.code === StatusCodes.DB_UNIQUE_VIOLATION
+      ) {
+        if (err.cause.constraint === "organizers_email_unique") {
+          throw new HTTPException(StatusCodes.HTTP_409_CONFLICT, {
+            res: c.json({
+              message: "Organizer with same email already exists",
+              errors: {
+                email: "Organizer with same email already exists",
+              },
+            }),
+          });
+        }
       }
 
       logger.error("Error creating connected account: ", {

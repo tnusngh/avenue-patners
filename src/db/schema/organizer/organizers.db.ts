@@ -24,8 +24,8 @@ export const organizersTable = organizerSchema.table(
     profileImage: text("profile_image"),
     coverImage: text("cover_image"),
     bio: text("bio"),
-    email: text("email").notNull(),
-    phone: text("phone"), // TODO: make this not null
+    email: text("email").unique().notNull(),
+    phone: text("phone").notNull(),
     slug: text("slug").unique().notNull(),
     website: text("website"),
     isStripeOnboarded: boolean("is_stripe_onboarded").notNull().default(false),

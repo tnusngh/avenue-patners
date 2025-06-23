@@ -36,24 +36,18 @@ class StripeService {
     }
   }
 
-  /**
-   * @description
-   * Creates a connected account for a user
-   * Stripe docs: https://docs.stripe.com/api/accounts/create
-   * @param type - The type of account to create (express or standard)
-   * @returns The connected account object
-   * @throws An error if the account creation fails
-   */
   async createConnectedAccount(
     type: "standard" | "express" = "express",
     {
       email,
       name,
       userId,
+      website,
     }: {
       email: string;
       name: string;
       userId: string;
+      website?: string;
     },
   ) {
     try {
@@ -70,6 +64,7 @@ class StripeService {
         email: email,
         business_profile: {
           name: name,
+          url: website,
         },
         metadata: {
           userId: userId,
