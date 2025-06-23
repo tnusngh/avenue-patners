@@ -1,0 +1,1 @@
+ALTER TABLE "organizer"."organizers" ALTER COLUMN "country" SET NOT NULL;

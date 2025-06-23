@@ -29,7 +29,7 @@ export const organizersTable = organizerSchema.table(
     slug: text("slug").unique().notNull(),
     website: text("website"),
     isStripeOnboarded: boolean("is_stripe_onboarded").notNull().default(false),
-    country: text("country"),
+    country: text("country").notNull(),
     currency: text("currency").default("USD").notNull(),
     stats: jsonb("stats")
       .notNull()

@@ -281,6 +281,13 @@
       "when": 1750597349176,
       "tag": "0039_careful_timeslip",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1750691413318,
+      "tag": "0040_closed_ego",
+      "breakpoints": true
     }
   ]
 }

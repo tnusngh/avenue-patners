@@ -42,13 +42,6 @@ export const postEventSchema = z
       .string()
       .max(1000, { message: "Refund policy must be less than 1000 characters" })
       .trim(),
-    currency: z
-      .string({ required_error: "Currency is required" })
-      .length(3, { message: "Currency must be a 3-letter code" })
-      .toUpperCase(),
-    country: z
-      .string({ required_error: "Country is required" })
-      .uuid("Please enter a valid country"),
     isDiscoverable: z.boolean().default(false),
     isShowAttendee: z.boolean().default(true),
     isPublic: z.boolean().default(true),
@@ -191,16 +184,6 @@ export const updateEventSchema = z
       .string()
       .max(1000, { message: "Refund policy must be less than 1000 characters" })
       .trim()
-      .optional(),
-    currency: z
-      .string()
-      .length(3, { message: "Currency must be a 3-letter code" })
-      .toUpperCase()
-      .optional(),
-    country: z
-      .string()
-      .length(3, { message: "Country must be a 3-letter code" })
-      .toUpperCase()
       .optional(),
     isDiscoverable: z.boolean().optional(),
     isShowAttendee: z.boolean().optional(),
