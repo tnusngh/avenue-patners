@@ -52,10 +52,18 @@ export const postEventHandler = factory.createHandlers(
       const userId = c.var.user.id;
 
       // check if organizerId is that id which is linked to the user
-      const isOrganizerValid = c.var.organizers.some((org) => org.userId === userId);
-      if (!isOrganizerValid) {
+      const organizer = c.var.organizers.find((org) => org.userId === userId);
+      if (!organizer) {
         throw new HTTPException(StatusCodes.HTTP_403_FORBIDDEN, {
           res: c.json({ message: "You are not authorized to create this event" }),
+        });
+      }
+
+      if (organizer && !organizer.isStripeOnboarded) {
+        throw new HTTPException(StatusCodes.HTTP_403_FORBIDDEN, {
+          res: c.json({
+            message: "You can't create event if you are not onboarded on stripe",
+          }),
         });
       }
 
