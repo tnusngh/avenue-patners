@@ -49,6 +49,8 @@ export const eventTicketIntentTable = paymentsSchema.table(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    promoId: uuid("promo_id"),
+    promoCode: text("promo_code"),
   },
   (table) => [
     index("event_ticket_intent_customer_id_idx").on(table.customerId),

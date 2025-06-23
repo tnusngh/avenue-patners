@@ -24,6 +24,7 @@ export namespace EventTicketTransactionService {
       tx?: DBTransaction;
     },
   ) {
+    logger.info("Creating event ticket transaction", { module: "ticket", payload });
     try {
       const queryBuilder = options?.tx ?? db;
 
@@ -51,6 +52,8 @@ export namespace EventTicketTransactionService {
           customerFirstName: payload.customerFirstName,
           customerLastName: payload.customerLastName,
           customerEmail: payload.customerEmail,
+          promoId: payload.promoId ?? null,
+          promoCode: payload.promoCode ?? null,
         })
         .returning();
 
@@ -59,14 +62,18 @@ export namespace EventTicketTransactionService {
         action: "service:eventTicketTransaction:create",
         eventTicketTransaction,
       });
-
+      logger.info("Event ticket transaction created successfully", {
+        module: "ticket",
+        id: eventTicketTransaction.id,
+      });
       return eventTicketTransaction;
     } catch (err) {
       logger.error("Error creating event ticket transaction", {
         module: "ticket",
         action: "service:eventTicketTransaction:create",
+        error: err,
+        payload,
       });
-
       throw err;
     }
   }
@@ -77,24 +84,34 @@ export namespace EventTicketTransactionService {
    * @returns event ticket transaction
    */
   export async function getByIntentId(intentId: string) {
+    logger.info("Getting event ticket transaction by intentId", { module: "ticket", intentId });
     try {
       const [eventTicketTransaction] = await db
         .select()
         .from(eventTicketTransactionTable)
         .where(eq(eventTicketTransactionTable.intentId, intentId));
-
+      logger.info("Fetched event ticket transaction by intentId", {
+        module: "ticket",
+        intentId,
+        found: !!eventTicketTransaction,
+      });
       return eventTicketTransaction ?? null;
     } catch (err) {
       logger.error("Error getting event ticket transaction", {
         module: "ticket",
         action: "service:eventTicketTransaction:getByIntentId",
+        error: err,
+        intentId,
       });
-
       throw err;
     }
   }
 
   export async function getByCustomerId(customerId: string) {
+    logger.info("Getting event ticket transactions by customerId", {
+      module: "ticket",
+      customerId,
+    });
     try {
       const transactions = await db.query.eventTicketTransactionTable.findMany({
         columns: {
@@ -167,14 +184,19 @@ export namespace EventTicketTransactionService {
           })) ?? [],
       }));
 
+      logger.info("Fetched event ticket transactions by customerId", {
+        module: "ticket",
+        customerId,
+        count: groupedTransactions.length,
+      });
       return groupedTransactions;
     } catch (err) {
       logger.error("Error getting event ticket transaction", {
         module: "ticket",
         action: "service:eventTicketTransaction:getByCustomerId",
         error: err,
+        customerId,
       });
-
       throw err;
     }
   }
@@ -186,6 +208,12 @@ export namespace EventTicketTransactionService {
       limit: number;
     },
   ) {
+    logger.info("Getting event ticket transactions by organizerId", {
+      module: "ticket",
+      organizerId,
+      page: options.page,
+      limit: options.limit,
+    });
     try {
       const offset = (options.page - 1) * options.limit;
 
@@ -268,6 +296,11 @@ export namespace EventTicketTransactionService {
         },
       }));
 
+      logger.info("Fetched event ticket transactions by organizerId", {
+        module: "ticket",
+        organizerId,
+        count: transactions.length,
+      });
       return {
         transactions: groupedTransactions,
         pagination: {
@@ -282,8 +315,10 @@ export namespace EventTicketTransactionService {
         module: "ticket",
         action: "service:eventTicketTransaction:getByOrganizerId",
         error: err,
+        organizerId,
+        page: options.page,
+        limit: options.limit,
       });
-
       throw err;
     }
   }
@@ -295,6 +330,12 @@ export namespace EventTicketTransactionService {
       limit: number;
     },
   ) {
+    logger.info("Getting event ticket transactions by eventId", {
+      module: "ticket",
+      eventId,
+      page: options.page,
+      limit: options.limit,
+    });
     try {
       const offset = (options.page - 1) * options.limit;
 
@@ -364,6 +405,11 @@ export namespace EventTicketTransactionService {
         },
       }));
 
+      logger.info("Fetched event ticket transactions by eventId", {
+        module: "ticket",
+        eventId,
+        count: transactions.length,
+      });
       return {
         transactions: groupedTransactions,
         pagination: {
@@ -379,8 +425,9 @@ export namespace EventTicketTransactionService {
         action: "service:eventTicketTransaction:getByEventId",
         error: err,
         eventId,
+        page: options.page,
+        limit: options.limit,
       });
-
       throw err;
     }
   }
@@ -392,6 +439,11 @@ export namespace EventTicketTransactionService {
    * @returns List of event ticket transactions
    */
   export async function getByOrganizerAndCustomerId(organizerId: string, customerId: string) {
+    logger.info("Getting event ticket transactions by organizerId and customerId", {
+      module: "ticket",
+      organizerId,
+      customerId,
+    });
     try {
       const transactions = await db.query.eventTicketTransactionTable.findMany({
         columns: {
@@ -460,6 +512,12 @@ export namespace EventTicketTransactionService {
           })) ?? [],
       }));
 
+      logger.info("Fetched event ticket transactions by organizerId and customerId", {
+        module: "ticket",
+        organizerId,
+        customerId,
+        count: groupedTransactions.length,
+      });
       return groupedTransactions;
     } catch (err) {
       logger.error("Error getting event ticket transactions", {
@@ -469,7 +527,6 @@ export namespace EventTicketTransactionService {
         organizerId,
         customerId,
       });
-
       throw err;
     }
   }
@@ -480,6 +537,7 @@ export namespace EventTicketTransactionService {
    * @param options extra options to configure the query
    */
   export async function getById(id: string) {
+    logger.info("Getting event ticket transaction by id", { module: "ticket", id });
     try {
       const transaction = await db.query.eventTicketTransactionTable.findFirst({
         where: eq(eventTicketTransactionTable.id, id),
@@ -491,15 +549,19 @@ export namespace EventTicketTransactionService {
           },
         },
       });
-
+      logger.info("Fetched event ticket transaction by id", {
+        module: "ticket",
+        id,
+        found: !!transaction,
+      });
       return transaction ?? null;
     } catch (err) {
       logger.error("Error getting event ticket transaction", {
         module: "ticket",
         action: "service:eventTicketTransaction:getById",
         error: err,
+        id,
       });
-
       throw err;
     }
   }
@@ -521,6 +583,7 @@ export namespace EventTicketTransactionService {
       tx?: DBTransaction;
     },
   ) {
+    logger.info("Updating event ticket transaction", { module: "ticket", transactionId, payload });
     try {
       const queryBuilder = options?.tx ?? db;
 
@@ -535,15 +598,19 @@ export namespace EventTicketTransactionService {
         action: "service:eventTicketTransaction:update",
         updatedTransaction,
       });
-
+      logger.info("Event ticket transaction updated successfully", {
+        module: "ticket",
+        transactionId,
+      });
       return updatedTransaction;
     } catch (err) {
       logger.error("Error updating event ticket transaction", {
         module: "ticket",
         action: "service:eventTicketTransaction:update",
         error: err,
+        transactionId,
+        payload,
       });
-
       throw err;
     }
   }
