@@ -82,6 +82,7 @@ export namespace OrganizerService {
             isStripeOnboarded: true,
             createdAt: true,
             country: true,
+            currency: true,
           }
         : undefined,
       with: {
