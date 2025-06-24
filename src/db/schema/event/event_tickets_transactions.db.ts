@@ -8,6 +8,7 @@ import { organizersTable } from "../organizer/organizers.db";
 import { eventTicketCartTable } from "./event_ticket_cart.db";
 import { relations } from "drizzle-orm";
 import { eventCheckinsTable } from "@/db/schema/event/event_checkins.db";
+import { eventPromosTable } from "@/db/schema/event/event_promos.db";
 
 export enum TransactionStatus {
   COMPLETED = "completed",
@@ -31,6 +32,16 @@ export const ticketTransactionStatusEnum = eventSchema.enum(
   enumToPgEnum(TicketTransactionCheckinStatus),
 );
 
+export enum TicketTransactionType {
+  PAID = "paid",
+  COMP = "comp",
+}
+
+export const ticketTransactionTypeEnum = eventSchema.enum(
+  "event_ticket_transaction_type",
+  enumToPgEnum(TicketTransactionType),
+);
+
 export const eventTicketTransactionTable = eventSchema.table(
   "event_ticket_transactions",
   {
@@ -47,13 +58,15 @@ export const eventTicketTransactionTable = eventSchema.table(
     organizerId: uuid("organizer_id")
       .notNull()
       .references(() => organizersTable.id),
-    intentId: uuid("intent_id")
+    intentId: uuid("intent_id").references(() => eventTicketIntentTable.id),
+    transactionType: ticketTransactionTypeEnum("transaction_type")
       .notNull()
-      .references(() => eventTicketIntentTable.id),
+      .default(TicketTransactionType.PAID),
+    compGivenBy: uuid("comp_given_by").references(() => userTable.id),
     customerFirstName: text("customer_first_name").notNull(),
     customerLastName: text("customer_last_name"),
     customerEmail: text("customer_email").notNull(),
-    promoId: uuid("promo_id"),
+    promoId: uuid("promo_id").references(() => eventPromosTable.id),
     promoCode: text("promo_code"),
     stripeChargeId: text("stripe_charge_id"),
     saleReference: text("sale_reference").notNull(), // eg: BO_1, BO_2...

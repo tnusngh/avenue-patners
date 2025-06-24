@@ -72,6 +72,8 @@ export {
   UpdateEventTicketTransaction,
   ticketTransactionStatusEnum,
   TicketTransactionCheckinStatus,
+  TicketTransactionType,
+  ticketTransactionTypeEnum,
 } from "./event/event_tickets_transactions.db";
 export { countryTable } from "./common/country.db";
 export {

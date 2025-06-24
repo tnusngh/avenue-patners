@@ -316,6 +316,41 @@
       "when": 1750701532396,
       "tag": "0044_cold_microbe",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1750783644599,
+      "tag": "0045_cheerful_sunfire",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1750784035213,
+      "tag": "0046_luxuriant_shriek",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1750787101118,
+      "tag": "0047_slimy_spitfire",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1750787733432,
+      "tag": "0048_chemical_darkhawk",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1750788121800,
+      "tag": "0049_chubby_hulk",
+      "breakpoints": true
     }
   ]
 }

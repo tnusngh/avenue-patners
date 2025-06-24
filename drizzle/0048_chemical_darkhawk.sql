@@ -1,0 +1,1 @@
+ALTER TABLE "payments"."event_ticket_intent" ADD CONSTRAINT "event_ticket_intent_promo_id_event_promos_id_fk" FOREIGN KEY ("promo_id") REFERENCES "event"."event_promos"("id") ON DELETE no action ON UPDATE no action;

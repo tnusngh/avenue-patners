@@ -423,16 +423,16 @@ export const postEventTicketIntentHandler = factory.createHandlers(
 
           // Invalidate the event cache once after all tickets are updated
           try {
-            await EventTicketService.invalidateEventCache(event.eventSlug);
+            await EventTicketService.invalidateEventCache(event.slug);
             await EventService.invalidateEventCaches({
-              eventSlug: event.eventSlug,
+              eventSlug: event.slug,
               organizerId: paymentIntent.organizerId,
             });
           } catch (err) {
             logger.warn("Failed to invalidate caches, but tickets were updated successfully", {
               module: "ticket",
               action: "webhook:handleEventTicketIntentSucceeded",
-              eventSlug: event.eventSlug,
+              eventSlug: event.slug,
               error: err,
             });
           }
