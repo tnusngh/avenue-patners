@@ -15,6 +15,7 @@ import { EventService } from "@/db/services/event.service";
 import { OrganizerService } from "@/db/services/organizer.service";
 import { OrganizerCustomersService } from "@/db/services/organizer-customers.service";
 import { db } from "@/db/connection";
+import { EventPromoService } from "@/db/services/event-promo.service";
 
 // WARNING: 🚨 If you are editing the logic, make sure it's in sync with free ticket logic in post-event-ticket-intent.handler.ts
 
@@ -179,11 +180,42 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
           customerFirstName: intentFromDb.customerFirstName,
           customerLastName: intentFromDb.customerLastName,
           customerEmail: intentFromDb.customerEmail,
+          promoId: intentFromDb.promoId ?? null,
+          promoCode: intentFromDb.promoCode ?? null,
         },
         {
           tx,
         },
       );
+
+      // Update promo stats if a promo was used
+      if (intentFromDb.promoId) {
+        // Calculate discountAmount (recompute as in intent handler)
+        let discountAmount = 0;
+        if (intentFromDb.promoId && intentFromDb.promoCode) {
+          const promo = await EventPromoService.getPromoByCode(
+            metaData.eventId,
+            intentFromDb.promoCode,
+          );
+          if (promo) {
+            // Recompute base price
+            const basePrice = cart.tickets.reduce(
+              (acc, ticket) => acc + ticket.price * ticket.quantity,
+              0,
+            );
+            if (promo.discountType === "percent") {
+              discountAmount = basePrice * (Number(promo.discountValue) / 100);
+            } else {
+              discountAmount = Number(promo.discountValue);
+            }
+            if (discountAmount > basePrice) discountAmount = basePrice;
+            await EventPromoService.incrementPromoStats(promo.id, {
+              discountAmount,
+              revenue: totalAmount - discountAmount,
+            });
+          }
+        }
+      }
 
       // Update ticket quantities
       await Promise.all(

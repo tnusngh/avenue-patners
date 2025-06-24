@@ -17,6 +17,7 @@ import { db } from "@/db/connection";
 import { EventCounterService } from "@/db/services/event-counter.service";
 import { EventTicketTransactionService } from "@/db/services/event-ticket-transaction.service";
 import { TransactionStatus } from "@/db/schema";
+import { EventPromoService } from "@/db/services/event-promo.service";
 
 /**
  * Create payment intent
@@ -30,7 +31,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
   customZValidator("json", postEventTicketIntentSchema),
   async (c) => {
     try {
-      const { tickets, eventSlug, email, firstName, lastName } = c.req.valid("json");
+      const { tickets, eventSlug, email, firstName, lastName, promoCode } = c.req.valid("json");
       const user = c.var.user;
 
       const event = await EventService.getBySlug(eventSlug, {
@@ -187,9 +188,50 @@ export const postEventTicketIntentHandler = factory.createHandlers(
         totalBasePrice += ticket.price * quantity;
       });
 
-      const platformFee = totalBasePrice * 0.09; // 9% platform fee
-      const transactionFee = totalBasePrice > 0 ? 89 : 0;
-      const totalPrice = Math.floor(totalBasePrice + platformFee + transactionFee);
+      // Promo code logic
+      let promo = null;
+      let discountAmount = 0;
+      let promoId = null;
+      if (promoCode) {
+        promo = await EventPromoService.getPromoByCode(event.id, promoCode);
+        if (!promo) {
+          return c.json({ message: "Invalid promo code" }, StatusCodes.HTTP_400_BAD_REQUEST);
+        }
+        // Check active, date, maxRedeem, etc.
+        const now = new Date();
+        if (!promo.isActive)
+          return c.json({ message: "Promo is not active" }, StatusCodes.HTTP_400_BAD_REQUEST);
+        if (now < promo.startTime || now > promo.endTime)
+          return c.json(
+            { message: "Promo not in valid time window" },
+            StatusCodes.HTTP_400_BAD_REQUEST,
+          );
+        if (Number(promo.totalRedeemed) >= Number(promo.maxRedeemAmount))
+          return c.json({ message: "Promo max redeem reached" }, StatusCodes.HTTP_400_BAD_REQUEST);
+        // Check if promo applies to all ticketIds
+        const promoTickets = await EventPromoService.getPromoTicketIds(promo.id);
+        const promoTicketIds = promoTickets.map((pt: { ticketId: string }) => pt.ticketId);
+        const allTicketsValid = tickets.every((t: any) => promoTicketIds.includes(t.ticketId));
+        if (!allTicketsValid)
+          return c.json(
+            { message: "Promo not valid for selected tickets" },
+            StatusCodes.HTTP_400_BAD_REQUEST,
+          );
+        // Calculate discount
+        if (promo.discountType === "percent") {
+          discountAmount = totalBasePrice * (Number(promo.discountValue) / 100);
+        } else {
+          discountAmount = Number(promo.discountValue);
+        }
+        if (discountAmount > totalBasePrice) discountAmount = totalBasePrice;
+        promoId = promo.id;
+      }
+
+      // Subtract discount from totalBasePrice
+      const discountedBasePrice = totalBasePrice - discountAmount;
+      const platformFee = discountedBasePrice * 0.09; // 9% platform fee
+      const transactionFee = discountedBasePrice > 0 ? 89 : 0;
+      const totalPrice = Math.floor(discountedBasePrice + platformFee + transactionFee);
 
       // Create a cart
       const cart = await EventTicketCartService.create({
@@ -262,6 +304,8 @@ export const postEventTicketIntentHandler = factory.createHandlers(
             eventSlug: event.slug,
             organizerId: event.organizerId,
             cartId: cart.id,
+            promoId: promoId ?? "",
+            promoCode: promoCode ?? "",
           },
         });
 
@@ -278,6 +322,8 @@ export const postEventTicketIntentHandler = factory.createHandlers(
           customerFirstName: firstName,
           customerLastName: lastName,
           customerEmail: email,
+          promoId: promoId ?? null,
+          promoCode: promoCode ?? null,
         });
 
         logger.info("Payment intent created successfully", {

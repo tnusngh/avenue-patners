@@ -12,6 +12,7 @@ export const postEventTicketIntentSchema = z.object({
   email: z.string({ required_error: "Please enter email" }).email(),
   firstName: z.string({ required_error: "Please enter first name" }),
   lastName: z.string().optional(),
+  promoCode: z.string().optional(),
 });
 
 export const postEventTicketIntentPaymentBreakdownSchema = z.object({
@@ -27,4 +28,3 @@ export const postEventTicketVerifyPasswordSchema = z.object({
     required_error: "Please provide a password",
   }),
 });
-

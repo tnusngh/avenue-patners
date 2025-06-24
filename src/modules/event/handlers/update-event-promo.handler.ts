@@ -32,7 +32,17 @@ export const patchEventPromoHandler = factory.createHandlers(
     if (updates.discountValue !== undefined) updates.discountValue = String(updates.discountValue);
     if (updates.maxRedeemAmount !== undefined)
       updates.maxRedeemAmount = String(updates.maxRedeemAmount);
-    const updated = await EventPromoService.updatePromo(promoId, updates);
-    return c.json({ message: "Promo updated", updated }, StatusCodes.HTTP_200_OK);
+    try {
+      const updated = await EventPromoService.updatePromo(promoId, updates);
+      return c.json({ message: "Promo updated", updated }, StatusCodes.HTTP_200_OK);
+    } catch (err: any) {
+      if (
+        err instanceof Error &&
+        err.message.includes("An active promo with this code already exists")
+      ) {
+        return c.json({ message: err.message }, StatusCodes.HTTP_409_CONFLICT);
+      }
+      throw err;
+    }
   },
 );
