@@ -100,6 +100,11 @@ export const postEventHandler = factory.createHandlers(
         longitude,
         stats: {
           totalTicketsAmount: totalTickets,
+          totalOrganizerEarnings: 0,
+          totalPlatformEarnings: 0,
+          totalRefundAmount: 0,
+          successRate: 0,
+          totalTicketsSold: 0,
         },
         lineUps: lineUps?.map((lineUp) => ({
           ...lineUp,
