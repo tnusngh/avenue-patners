@@ -10,7 +10,7 @@
 
 - Node.js 20 or later
 - PostgreSQL 15 or later
-- npm or yarn
+- npm
 
 ### Installation
 
