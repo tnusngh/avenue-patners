@@ -1,0 +1,2 @@
+CREATE TYPE "event"."event_ticket_transaction_type" AS ENUM('paid', 'comp');--> statement-breakpoint
+ALTER TABLE "event"."event_ticket_transactions" ADD COLUMN "transaction_type" "event"."event_ticket_transaction_type" DEFAULT 'paid' NOT NULL;

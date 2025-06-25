@@ -35,6 +35,8 @@ export namespace EventTicketTransactionService {
           currency: payload.currency,
           customerId: payload.customerId,
           eventId: payload.eventId,
+          transactionType: payload.transactionType,
+          compGivenBy: payload.compGivenBy,
           intentId: payload.intentId,
           organizerId: payload.organizerId,
           platformFee: payload.platformFee,
@@ -238,6 +240,7 @@ export namespace EventTicketTransactionService {
           customerEmail: true,
           checkinStatus: true,
           checkinQuantity: true,
+          transactionType: true,
         },
         with: {
           event: {
@@ -281,6 +284,7 @@ export namespace EventTicketTransactionService {
         checkinStatus: transaction.checkinStatus,
         checkinQuantity: transaction.checkinQuantity,
         createdAt: transaction.createdAt,
+        transactionType: transaction.transactionType,
         tickets:
           transaction.cart?.items.map((item) => ({
             id: item.ticketId,
@@ -358,6 +362,7 @@ export namespace EventTicketTransactionService {
           customerEmail: true,
           checkinStatus: true,
           checkinQuantity: true,
+          transactionType: true,
         },
         with: {
           cart: {
@@ -390,6 +395,7 @@ export namespace EventTicketTransactionService {
         checkinStatus: transaction.checkinStatus,
         checkinQuantity: transaction.checkinQuantity,
         createdAt: transaction.createdAt,
+        transactionType: transaction.transactionType,
         tickets:
           transaction.cart?.items.map((item) => ({
             id: item.ticketId,
@@ -456,6 +462,7 @@ export namespace EventTicketTransactionService {
           receiptUrl: true,
           cartId: true,
           createdAt: true,
+          transactionType: true,
         },
         with: {
           event: {
@@ -502,6 +509,7 @@ export namespace EventTicketTransactionService {
         receiptUrl: transaction.receiptUrl,
         cartId: transaction.cartId,
         event: transaction.event,
+        transactionType: transaction.transactionType,
         tickets:
           transaction.cart?.items.map((item) => ({
             id: item.ticketId,
