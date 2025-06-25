@@ -351,6 +351,13 @@
       "when": 1750788121800,
       "tag": "0049_chubby_hulk",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1750879800339,
+      "tag": "0050_dear_lord_tyger",
+      "breakpoints": true
     }
   ]
 }

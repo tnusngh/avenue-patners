@@ -17,6 +17,9 @@ import { OrganizerCustomersService } from "@/db/services/organizer-customers.ser
 import { db } from "@/db/connection";
 import { EventPromoService } from "@/db/services/event-promo.service";
 import { Mailer } from "@/lib/mailer";
+import { generateTicketPurchaseSuccessTemplate } from "@/constants/mail-templates";
+import { format } from "date-fns";
+import { getCurrencySignFromCode } from "@/lib/helpers";
 
 // WARNING: 🚨 If you are editing the logic, make sure it's in sync with free ticket logic in post-event-ticket-intent.handler.ts
 
@@ -161,7 +164,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
       const saleReference = await EventCounterService.generateSaleReference(metaData.eventId);
 
       // Create a single transaction for the entire cart
-      await EventTicketTransactionService.create(
+      const newTransaction = await EventTicketTransactionService.create(
         {
           saleReference: saleReference,
           currency: intentFromAPI.currency,
@@ -322,14 +325,40 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
           saleReference: saleReference,
         },
       });
-    });
 
-    // TODO: send email to user with ticket details and receipt
-    const mailer = new Mailer();
-    mailer.sendMail({
-      to: intentFromDb.customerEmail,
-      subject: `Your purchase of ${eventFromDb.name} ticket is successful`,
-      html: "<strong>Here is the ticket summary</strong>",
+      const mailer = new Mailer();
+      mailer.sendMail({
+        to: intentFromDb.customerEmail,
+        subject: `Your purchase of ${eventFromDb.name} ticket is successful`,
+        html: generateTicketPurchaseSuccessTemplate({
+          orderId: newTransaction.transactionNumber.toString(),
+          date: format(newTransaction.createdAt, "dd/MM/yyyy"),
+          customerFirstName: newTransaction.customerFirstName,
+          customerLastName: newTransaction.customerLastName ?? "",
+          event: {
+            name: eventFromDb.name,
+            flyer: eventFromDb.flyer,
+            startDate: format(eventFromDb.startDate, "dd/MM/yyyy"),
+            endDate: format(eventFromDb.endDate, "dd/MM/yyyy"),
+            startTime: format(eventFromDb.startDate, "hh:mm a"),
+            endTime: format(eventFromDb.endDate, "hh:mm a"),
+            venue: eventFromDb.venueName,
+          },
+          tickets: cart.tickets.map((ticket) => ({
+            name: ticket.name,
+            quantity: ticket.quantity,
+            price: ticket.price / 100,
+          })),
+          totalQty: totalTickets,
+          basePrice: `${getCurrencySignFromCode(newTransaction.currency)}${basePrice / 100}`,
+          platformFee: `${getCurrencySignFromCode(newTransaction.currency)}${(Math.floor(basePrice * 0.09) + transactionFee) / 100}`,
+          totalPrice: `${getCurrencySignFromCode(newTransaction.currency)}${totalAmount / 100}`,
+          organizer: {
+            phone: organizer.phone,
+            email: organizer.email,
+          },
+        }),
+      });
     });
 
     return c.json(

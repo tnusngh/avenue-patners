@@ -22,6 +22,11 @@ import { EventTicketIntentService } from "@/db/services/event-ticket-intent.serv
 import { EventTicketTransactionService } from "@/db/services/event-ticket-transaction.service";
 import { TicketTransactionType, TransactionStatus } from "@/db/schema";
 import { OrganizerCustomersService } from "@/db/services/organizer-customers.service";
+import { Mailer } from "@/lib/mailer";
+import { generateTicketPurchaseSuccessTemplate } from "@/constants/mail-templates";
+import { format } from "date-fns";
+import { getCurrencySignFromCode } from "@/lib/helpers";
+import { OrganizerService } from "@/db/services/organizer.service";
 
 export const postOrganizerEventCompTicketHandler = factory.createHandlers(
   getUserMiddleware,
@@ -98,6 +103,16 @@ export const postOrganizerEventCompTicketHandler = factory.createHandlers(
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           res: c.json({
             message: "You can't book ticket after it's over",
+          }),
+        });
+      }
+
+      const organizer = await OrganizerService.getById(event.organizerId);
+
+      if (!organizer) {
+        throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
+          res: c.json({
+            message: "Organizer not found",
           }),
         });
       }
@@ -250,7 +265,7 @@ export const postOrganizerEventCompTicketHandler = factory.createHandlers(
           paymentIntent.eventId,
         );
 
-        await EventTicketTransactionService.create(
+        const newTransaction = await EventTicketTransactionService.create(
           {
             saleReference: saleReference,
             currency: paymentIntent.currency,
@@ -327,6 +342,40 @@ export const postOrganizerEventCompTicketHandler = factory.createHandlers(
             },
           );
         }
+
+        const mailer = new Mailer();
+        mailer.sendMail({
+          to: paymentIntent.customerEmail,
+          subject: `Your purchase of ${event.name} ticket is successful`,
+          html: generateTicketPurchaseSuccessTemplate({
+            orderId: newTransaction.transactionNumber.toString(),
+            date: format(newTransaction.createdAt, "dd/MM/yyyy"),
+            customerFirstName: newTransaction.customerFirstName,
+            customerLastName: newTransaction.customerLastName ?? "",
+            event: {
+              name: event.name,
+              flyer: event.flyer,
+              startDate: format(event.startDate, "dd/MM/yyyy"),
+              endDate: format(event.endDate, "dd/MM/yyyy"),
+              startTime: format(event.startDate, "hh:mm a"),
+              endTime: format(event.endDate, "hh:mm a"),
+              venue: event.venueName,
+            },
+            tickets: cart.tickets.map((ticket) => ({
+              name: ticket.name,
+              quantity: ticket.quantity,
+              price: ticket.price / 100,
+            })),
+            totalQty: totalTickets,
+            basePrice: `${getCurrencySignFromCode(newTransaction.currency)}0`,
+            platformFee: `${getCurrencySignFromCode(newTransaction.currency)}0`,
+            totalPrice: `${getCurrencySignFromCode(newTransaction.currency)}0`,
+            organizer: {
+              phone: organizer.phone,
+              email: organizer.email,
+            },
+          }),
+        });
       });
 
       return c.json(

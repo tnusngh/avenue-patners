@@ -18,6 +18,10 @@ import { EventCounterService } from "@/db/services/event-counter.service";
 import { EventTicketTransactionService } from "@/db/services/event-ticket-transaction.service";
 import { TransactionStatus } from "@/db/schema";
 import { EventPromoService } from "@/db/services/event-promo.service";
+import { Mailer } from "@/lib/mailer";
+import { generateTicketPurchaseSuccessTemplate } from "@/constants/mail-templates";
+import { format } from "date-fns";
+import { getCurrencySignFromCode } from "@/lib/helpers";
 
 /**
  * Create payment intent
@@ -377,7 +381,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
             paymentIntent.eventId,
           );
 
-          await EventTicketTransactionService.create(
+          const newTransaction = await EventTicketTransactionService.create(
             {
               saleReference: saleReference,
               currency: paymentIntent.currency,
@@ -450,6 +454,40 @@ export const postEventTicketIntentHandler = factory.createHandlers(
               },
             );
           }
+
+          const mailer = new Mailer();
+          mailer.sendMail({
+            to: paymentIntent.customerEmail,
+            subject: `Your purchase of ${event.name} ticket is successful`,
+            html: generateTicketPurchaseSuccessTemplate({
+              orderId: newTransaction.transactionNumber.toString(),
+              date: format(newTransaction.createdAt, "dd/MM/yyyy"),
+              customerFirstName: newTransaction.customerFirstName,
+              customerLastName: newTransaction.customerLastName ?? "",
+              event: {
+                name: event.name,
+                flyer: event.flyer,
+                startDate: format(event.startDate, "dd/MM/yyyy"),
+                endDate: format(event.endDate, "dd/MM/yyyy"),
+                startTime: format(event.startDate, "hh:mm a"),
+                endTime: format(event.endDate, "hh:mm a"),
+                venue: event.venueName,
+              },
+              tickets: cart.tickets.map((ticket) => ({
+                name: ticket.name,
+                quantity: ticket.quantity,
+                price: ticket.price / 100,
+              })),
+              totalQty: totalTickets,
+              basePrice: `${getCurrencySignFromCode(newTransaction.currency)}${totalBasePrice / 100}`,
+              platformFee: `${getCurrencySignFromCode(newTransaction.currency)}${platformFee / 100}`,
+              totalPrice: `${getCurrencySignFromCode(newTransaction.currency)}${totalPrice / 100}`,
+              organizer: {
+                phone: organizer.phone,
+                email: organizer.email,
+              },
+            }),
+          });
         });
 
         return c.json(
