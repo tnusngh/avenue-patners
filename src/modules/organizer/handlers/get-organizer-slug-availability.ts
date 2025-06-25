@@ -1,5 +1,5 @@
 import factory from "@/lib/factory";
-import { customZValidator, enforceAuthMiddleware, getUserMiddleware } from "@/middlewares";
+import { customZValidator, getUserMiddleware } from "@/middlewares";
 import { z } from "zod";
 import { HTTPException } from "hono/http-exception";
 import logger from "@/lib/logger";
@@ -8,7 +8,6 @@ import { OrganizerService } from "@/db/services/organizer.service";
 
 export const getOrganizerSlugAvailability = factory.createHandlers(
   getUserMiddleware,
-  enforceAuthMiddleware,
   customZValidator(
     "query",
     z.object({
