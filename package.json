@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.787.0",
+    "@aws-sdk/client-sesv2": "^3.835.0",
     "@hono/node-server": "^1.14.1",
     "@hono/zod-validator": "^0.5.0",
     "@t3-oss/env-core": "^0.12.0",
@@ -31,6 +32,7 @@
     "jsonwebtoken": "^9.0.2",
     "keyv": "^5.3.3",
     "morgan": "^1.10.0",
+    "nodemailer": "^7.0.3",
     "pg": "^8.15.0",
     "redis": "^4.7.0",
     "sharp": "^0.34.1",
@@ -43,6 +45,7 @@
   },
   "devDependencies": {
     "@types/node": "^20.11.24",
+    "@types/nodemailer": "^6.4.17",
     "@types/pg": "^8.11.13",
     "@typescript-eslint/eslint-plugin": "^6.21.0",
     "@typescript-eslint/parser": "^6.21.0",
