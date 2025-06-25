@@ -3,7 +3,6 @@ import { db, deleteRedisKeysByPattern } from "@/db/connection";
 import { eventTicketsTable, type DBTransaction, eventsTable } from "@/db/schema";
 import { and, eq, sql } from "drizzle-orm";
 import { type UpdateEventTicket } from "@/db/schema";
-import { EventService } from "./event.service";
 
 export namespace EventTicketService {
   /**

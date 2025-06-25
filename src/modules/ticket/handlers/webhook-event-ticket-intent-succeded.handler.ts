@@ -16,6 +16,7 @@ import { OrganizerService } from "@/db/services/organizer.service";
 import { OrganizerCustomersService } from "@/db/services/organizer-customers.service";
 import { db } from "@/db/connection";
 import { EventPromoService } from "@/db/services/event-promo.service";
+import { Mailer } from "@/lib/mailer";
 
 // WARNING: 🚨 If you are editing the logic, make sure it's in sync with free ticket logic in post-event-ticket-intent.handler.ts
 
@@ -345,6 +346,12 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
     });
 
     // TODO: send email to user with ticket details and receipt
+    const mailer = new Mailer();
+    mailer.sendMail({
+      to: intentFromDb.customerEmail,
+      subject: `Your purchase of ${eventFromDb.name} ticket is successful`,
+      html: "<strong>Here is the ticket summary</strong>",
+    });
 
     return c.json(
       { message: "Event processed successfully", payload: event.data.object },

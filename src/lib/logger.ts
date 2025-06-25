@@ -25,7 +25,8 @@ type LogModule =
   | "payments"
   | "ticket"
   | "cart"
-  | "admin";
+  | "admin"
+  | "mailer";
 
 interface LogMeta {
   module: LogModule;
