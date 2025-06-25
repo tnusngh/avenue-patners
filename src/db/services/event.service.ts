@@ -749,7 +749,6 @@ export namespace EventService {
         ...event,
         totalOrganizerEarnings: event?.stats?.totalOrganizerEarnings || 0,
         totalSoldTickets: event?.stats?.totalTicketsSold || 0,
-        totalTicketsAmount: event?.stats?.totalTicketsSold || 0,
         totalTickets: event?.stats?.totalTicketsAmount || 0,
         stats: undefined, // Remove stats
         tickets: undefined, // Remove the ticket array since we only needed it for calculation
@@ -846,7 +845,11 @@ export namespace EventService {
       const updatedEvent = await queryBuilder.transaction(async (tx) => {
         const [updatedEvent] = await tx
           .update(eventsTable)
-          .set(event)
+          .set({
+            ...event,
+            // only update provided stats
+            stats: sql`COALESCE(${eventsTable.stats}, '{}'::jsonb) || ${JSON.stringify(event.stats)}::jsonb`,
+          })
           .where(eq(eventsTable.slug, slug))
           .returning();
 
