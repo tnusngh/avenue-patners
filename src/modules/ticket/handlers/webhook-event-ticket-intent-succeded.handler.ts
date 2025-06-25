@@ -116,6 +116,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
     const totalAmount = cart.totalAmount;
     const basePrice = cart.tickets.reduce((acc, ticket) => acc + ticket.price * ticket.quantity, 0);
     const transactionFee = basePrice > 0 ? 89 : 0;
+    const platformFee = Math.floor(basePrice * 0.09) + transactionFee;
     const platformShare = Math.floor(basePrice * 0.09) + transactionFee - stripeFee; // 9% of base price
     const organizerShare = basePrice;
 
@@ -172,7 +173,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
           eventId: metaData.eventId,
           intentId: intentFromDb.id,
           organizerId: metaData.organizerId,
-          platformFee: platformShare,
+          platformFee: platformFee,
           organizerShare: organizerShare,
           status: TransactionStatus.COMPLETED,
           stripeChargeId: intentFromAPI.latest_charge.id,
@@ -319,9 +320,8 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
           organizer.id,
           {
             ticketsBought: existingCustomer.ticketsBought + totalTickets,
-            // TODO: verify this formula with yash
             totalTicketAmountSpent:
-              existingCustomer.totalTicketAmountSpent + (cart.totalAmount - platformShare),
+              existingCustomer.totalTicketAmountSpent + (cart.totalAmount - platformFee),
             lastBoughtAt: new Date(),
           },
           {
@@ -335,7 +335,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
           organizerId: organizer.id,
           ticketsBought: totalTickets,
           // TODO: verify this formula with yash
-          totalTicketAmountSpent: cart.totalAmount - platformShare,
+          totalTicketAmountSpent: cart.totalAmount - platformFee,
           lastBoughtAt: new Date(),
         });
       }
@@ -372,7 +372,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
           })),
           totalQty: totalTickets,
           basePrice: `${getCurrencySignFromCode(newTransaction.currency)}${basePrice / 100}`,
-          platformFee: `${getCurrencySignFromCode(newTransaction.currency)}${(Math.floor(basePrice * 0.09) + transactionFee) / 100}`,
+          platformFee: `${getCurrencySignFromCode(newTransaction.currency)}${platformFee / 100}`,
           totalPrice: `${getCurrencySignFromCode(newTransaction.currency)}${totalAmount / 100}`,
           organizer: {
             phone: organizer.phone,
