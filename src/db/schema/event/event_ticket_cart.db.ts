@@ -62,6 +62,7 @@ export const eventTicketCartItemsTable = eventSchema.table(
     price: integer("price").notNull(), // this is the price at the time of purchase
     name: text("name").notNull(), // this is the name at the time of purchase
     description: text("description"), // this is the description at time of purchase
+    promoCode: text("promo_code"), // nullable, per-ticket promo code
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
