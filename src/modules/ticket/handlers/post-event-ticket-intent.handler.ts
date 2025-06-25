@@ -188,6 +188,37 @@ export const postEventTicketIntentHandler = factory.createHandlers(
         totalBasePrice += ticket.price * quantity;
       });
 
+      // --- Per-ticket promo code validation ---
+      // Map to track promoCode usage per ticket
+      const promoCodeUsage: Record<string, string[]> = {};
+      for (const ticketItem of tickets) {
+        if (ticketItem.promoCode) {
+          if (!promoCodeUsage[ticketItem.promoCode]) promoCodeUsage[ticketItem.promoCode] = [];
+          promoCodeUsage[ticketItem.promoCode].push(ticketItem.ticketId);
+        }
+      }
+      // For each promoCode used, check if it is valid for all associated ticketIds
+      for (const [promoCode, ticketIds] of Object.entries(promoCodeUsage)) {
+        const promo = await EventPromoService.getPromoByCode(event.id, promoCode);
+        if (!promo) {
+          throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+            res: c.json({ message: `Promo code '${promoCode}' is invalid.` }),
+          });
+        }
+        const promoTickets = await EventPromoService.getPromoTicketIds(promo.id);
+        const promoTicketIds = promoTickets.map((pt) => pt.ticketId);
+        // If promo is not valid for all ticketIds, throw error
+        const invalidTicketIds = ticketIds.filter((id) => !promoTicketIds.includes(id));
+        if (invalidTicketIds.length > 0) {
+          throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+            res: c.json({
+              message: `Promo code '${promoCode}' is not valid for ticket(s): ${invalidTicketIds.join(", ")}. Please check your promo code and try again.`,
+            }),
+          });
+        }
+      }
+      // --- End per-ticket promo code validation ---
+
       // Promo code logic
       let promo = null;
       let discountAmount = 0;

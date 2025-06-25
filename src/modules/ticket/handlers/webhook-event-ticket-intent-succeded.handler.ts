@@ -180,42 +180,63 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
           customerFirstName: intentFromDb.customerFirstName,
           customerLastName: intentFromDb.customerLastName,
           customerEmail: intentFromDb.customerEmail,
-          promoId: intentFromDb.promoId ?? null,
-          promoCode: intentFromDb.promoCode ?? null,
         },
         {
           tx,
         },
       );
 
-      // Update promo stats if a promo was used
-      if (intentFromDb.promoId) {
-        // Calculate discountAmount (recompute as in intent handler)
-        let discountAmount = 0;
-        if (intentFromDb.promoId && intentFromDb.promoCode) {
-          const promo = await EventPromoService.getPromoByCode(
-            metaData.eventId,
-            intentFromDb.promoCode,
-          );
+      // --- Per-ticket promo stats update ---
+      // Map to track promoCode usage per ticket
+      const promoCodeUsage: Record<string, string[]> = {};
+      for (const ticket of cart.tickets) {
+        if (ticket.promoCode) {
+          if (!promoCodeUsage[ticket.promoCode]) promoCodeUsage[ticket.promoCode] = [];
+          promoCodeUsage[ticket.promoCode].push(ticket.ticketId);
+        }
+      }
+      // For each promoCode used, check if it is valid for all associated ticketIds
+      for (const [promoCode, ticketIds] of Object.entries(promoCodeUsage)) {
+        const promo = await EventPromoService.getPromoByCode(metaData.eventId, promoCode);
+        if (!promo) {
+          throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+            res: c.json({ message: `Promo code '${promoCode}' is invalid.` }),
+          });
+        }
+        const promoTickets = await EventPromoService.getPromoTicketIds(promo.id);
+        const promoTicketIds = promoTickets.map((pt) => pt.ticketId);
+        // If promo is not valid for all ticketIds, throw error
+        const invalidTicketIds = ticketIds.filter((id) => !promoTicketIds.includes(id));
+        if (invalidTicketIds.length > 0) {
+          throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+            res: c.json({
+              message: `Promo code '${promoCode}' is not valid for ticket(s): ${invalidTicketIds.join(", ")}. Please check your promo code and try again.`,
+            }),
+          });
+        }
+      }
+      // For each ticket, update promo stats if promoCode is present
+      for (const ticket of cart.tickets) {
+        if (ticket.promoCode) {
+          const promo = await EventPromoService.getPromoByCode(metaData.eventId, ticket.promoCode);
           if (promo) {
-            // Recompute base price
-            const basePrice = cart.tickets.reduce(
-              (acc, ticket) => acc + ticket.price * ticket.quantity,
-              0,
-            );
+            const basePrice = ticket.price * ticket.quantity;
+            let discountAmount = 0;
             if (promo.discountType === "percent") {
               discountAmount = basePrice * (Number(promo.discountValue) / 100);
             } else {
-              discountAmount = Number(promo.discountValue);
+              discountAmount = Number(promo.discountValue) * ticket.quantity;
             }
             if (discountAmount > basePrice) discountAmount = basePrice;
+            const revenue = basePrice - discountAmount;
             await EventPromoService.incrementPromoStats(promo.id, {
               discountAmount,
-              revenue: totalAmount - discountAmount,
+              revenue,
             });
           }
         }
       }
+      // --- End per-ticket promo stats update ---
 
       // Update ticket quantities
       await Promise.all(

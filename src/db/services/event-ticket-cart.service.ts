@@ -43,6 +43,7 @@ export namespace EventTicketCartService {
             quantity: ticket.quantity,
             price: ticket.price,
             name: ticket.name,
+            promoCode: ticket.promoCode ?? null,
           })),
         );
 
