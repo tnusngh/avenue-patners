@@ -5,6 +5,7 @@ import StatusCodes from "@/config/status-codes";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
 import { EventService } from "@/db/services/event.service";
+import { type EventTicket } from "@/db/schema";
 
 /**
  * @description Get an event by slug
@@ -35,8 +36,24 @@ export const getEventBySlugHandler = factory.createHandlers(
         });
       }
 
+      // Calculate ticket prices
+      const calculatedTickets = event?.tickets.map((ticket: EventTicket) => {
+        const platformFee = ticket.price * 0.09; // TODO: This will be variable based on organizer settings
+        const totalPrice = ticket.price + platformFee;
+        return {
+          ...ticket,
+          price: totalPrice,
+        };
+      });
+
       return c.json(
-        { message: "Event fetched successfully", payload: event },
+        {
+          message: "Event fetched successfully",
+          payload: {
+            ...event,
+            tickets: calculatedTickets,
+          },
+        },
         StatusCodes.HTTP_200_OK,
       );
     } catch (err) {
