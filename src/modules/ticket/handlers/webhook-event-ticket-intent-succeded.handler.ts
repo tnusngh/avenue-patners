@@ -320,8 +320,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
           organizer.id,
           {
             ticketsBought: existingCustomer.ticketsBought + totalTickets,
-            totalTicketAmountSpent:
-              existingCustomer.totalTicketAmountSpent + (cart.totalAmount - platformFee),
+            totalTicketAmountSpent: existingCustomer.totalTicketAmountSpent + organizerShare,
             lastBoughtAt: new Date(),
           },
           {

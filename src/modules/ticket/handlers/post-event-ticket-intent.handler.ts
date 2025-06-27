@@ -377,7 +377,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
             payload: {
               clientSecret: paymentIntent.client_secret,
               paymentIntentId: paymentIntent.id,
-              totalPrice: totalPrice / 100, // Convert back to dollars
+              totalPrice: totalPrice,
             },
           },
           StatusCodes.HTTP_201_CREATED,

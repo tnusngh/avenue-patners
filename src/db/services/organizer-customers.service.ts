@@ -193,6 +193,7 @@ export namespace OrganizerCustomersService {
           isRestricted: payload.isRestricted,
           lastBoughtAt: payload.lastBoughtAt,
           ticketsBought: payload.ticketsBought,
+          totalTicketAmountSpent: payload.totalTicketAmountSpent,
           updatedAt: new Date(),
         })
         .returning();

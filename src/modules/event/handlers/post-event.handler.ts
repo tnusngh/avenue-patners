@@ -12,7 +12,7 @@ import {
 } from "@/middlewares";
 import { hash } from "bcrypt";
 import { OrganizerService } from "@/db/services/organizer.service";
-import { enforceSameOrganizer } from "../../../middlewares/enforce-same-organizer.middleware";
+import { enforceSameOrganizer } from "@/middlewares/enforce-same-organizer.middleware";
 
 /**
  * Create a new event
