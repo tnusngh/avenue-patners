@@ -472,6 +472,19 @@ export const postEventTicketIntentHandler = factory.createHandlers(
             });
           }
 
+          // update event total earnings
+          await EventService.updateBySlug(
+            event.slug,
+            {
+              stats: {
+                totalTicketsSold: (event?.stats?.totalTicketsSold || 0) + totalTickets,
+              },
+            },
+            {
+              tx,
+            },
+          );
+
           if (existingCustomer) {
             await OrganizerCustomersService.update(
               existingCustomer.customerId,

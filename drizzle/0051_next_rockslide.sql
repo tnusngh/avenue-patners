@@ -1,0 +1,1 @@
+ALTER TABLE "event"."event_ticket_cart_items" ADD COLUMN "promo_code" text;

@@ -7,7 +7,6 @@ import StatusCodes from "@/config/status-codes";
 import { enforceAuthMiddleware, getUserMiddleware } from "@/middlewares";
 import { postOnboardingSchema } from "../organizer.schema";
 import { customZValidator } from "@/middlewares/validate-request.middleware";
-import { UserService } from "@/db/services/user.service";
 
 export const postOrganizerOnboardingHandler = factory.createHandlers(
   getUserMiddleware,
@@ -84,7 +83,6 @@ export const postOrganizerOnboardingHandler = factory.createHandlers(
           message: "organizer created successfully",
           payload: {
             accountLink: accountLink.url,
-            user: UserService.serialize(user),
             organizers,
           },
         },
