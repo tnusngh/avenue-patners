@@ -11,6 +11,7 @@ import logger from "@/lib/logger";
 import { z } from "zod";
 import { EventTicketTransactionService } from "@/db/services/event-ticket-transaction.service";
 import { enforceSameOrganizer } from "@/middlewares/enforce-same-organizer.middleware";
+import { REGEX_PATTERNS } from "@/constants/regex-patterns";
 
 export const getOrganizerEventSalesHandler = factory.createHandlers(
   getUserMiddleware,
@@ -35,16 +36,34 @@ export const getOrganizerEventSalesHandler = factory.createHandlers(
         .string()
         .transform((val) => parseInt(val))
         .optional(),
+      fromDate: z
+        .string()
+        .regex(REGEX_PATTERNS.MM_DD_YYYY_DATE, "fromDate must be in MM-DD-YYYY format")
+        .transform((val) => {
+          const [month, day, year] = val.split("-");
+          return new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
+        })
+        .optional(),
+      toDate: z
+        .string()
+        .regex(REGEX_PATTERNS.MM_DD_YYYY_DATE, "toDate must be in MM-DD-YYYY format")
+        .transform((val) => {
+          const [month, day, year] = val.split("-");
+          return new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
+        })
+        .optional(),
     }),
   ),
   async (c) => {
     const { organizerId, eventId } = c.req.valid("param");
-    const { page = 1, limit = 10 } = c.req.valid("query");
+    const { page = 1, limit = 10, fromDate, toDate } = c.req.valid("query");
 
     try {
       const sales = await EventTicketTransactionService.getByEventId(eventId, {
         page,
         limit,
+        fromDate,
+        toDate,
       });
 
       return c.json({

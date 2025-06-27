@@ -11,6 +11,7 @@ import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
 import { EventTicketTransactionService } from "@/db/services/event-ticket-transaction.service";
 import { enforceSameOrganizer } from "@/middlewares/enforce-same-organizer.middleware";
+import { REGEX_PATTERNS } from "@/constants/regex-patterns";
 
 export const getOrganizerSalesHandler = factory.createHandlers(
   getUserMiddleware,
@@ -34,16 +35,34 @@ export const getOrganizerSalesHandler = factory.createHandlers(
         .string()
         .transform((val) => parseInt(val))
         .optional(),
+      fromDate: z
+        .string()
+        .regex(REGEX_PATTERNS.MM_DD_YYYY_DATE, "fromDate must be in MM-DD-YYYY format")
+        .transform((val) => {
+          const [month, day, year] = val.split("-");
+          return new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
+        })
+        .optional(),
+      toDate: z
+        .string()
+        .regex(REGEX_PATTERNS.MM_DD_YYYY_DATE, "toDate must be in MM-DD-YYYY format")
+        .transform((val) => {
+          const [month, day, year] = val.split("-");
+          return new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
+        })
+        .optional(),
     }),
   ),
   async (c) => {
     const { organizerId } = c.req.valid("param");
     try {
-      const { page = 1, limit = 10 } = c.req.valid("query");
+      const { page = 1, limit = 10, fromDate, toDate } = c.req.valid("query");
 
       const sales = await EventTicketTransactionService.getByOrganizerId(organizerId, {
         limit,
         page,
+        fromDate,
+        toDate,
       });
 
       return c.json({

@@ -25,4 +25,6 @@ export const REGEX_PATTERNS = {
    * Validate if the phone number is in correct format eg: +12345678901
    */
   PHONE: /^\+[1-9]\d{1,14}$/,
+
+  MM_DD_YYYY_DATE: /^\d{2}-\d{2}-\d{4}$/,
 } as const;

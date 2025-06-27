@@ -5,7 +5,7 @@ import {
   type UpdateEventTicketTransaction,
 } from "@/db/schema";
 import { db } from "../connection";
-import { and, count, eq } from "drizzle-orm";
+import { and, count, eq, gte, lte } from "drizzle-orm";
 import { type DBTransaction } from "@/db/schema";
 
 export namespace EventTicketTransactionService {
@@ -208,6 +208,8 @@ export namespace EventTicketTransactionService {
     options: {
       page: number;
       limit: number;
+      fromDate?: Date;
+      toDate?: Date;
     },
   ) {
     logger.info("Getting event ticket transactions by organizerId", {
@@ -215,14 +217,32 @@ export namespace EventTicketTransactionService {
       organizerId,
       page: options.page,
       limit: options.limit,
+      fromDate: options.fromDate,
+      toDate: options.toDate,
     });
     try {
       const offset = (options.page - 1) * options.limit;
 
+      // Build where condition with date filters
+      const whereConditions = [eq(eventTicketTransactionTable.organizerId, organizerId)];
+
+      if (options.fromDate) {
+        whereConditions.push(gte(eventTicketTransactionTable.createdAt, options.fromDate));
+      }
+
+      if (options.toDate) {
+        // Add one day to toDate to include the entire day
+        const endOfDay = new Date(options.toDate);
+        endOfDay.setDate(endOfDay.getDate() + 1);
+        whereConditions.push(lte(eventTicketTransactionTable.createdAt, endOfDay));
+      }
+
+      const whereClause = whereConditions.length > 1 ? and(...whereConditions) : whereConditions[0];
+
       const [{ count: totalItems }] = await db
         .select({ count: count() })
         .from(eventTicketTransactionTable)
-        .where(eq(eventTicketTransactionTable.organizerId, organizerId));
+        .where(whereClause);
 
       const transactions = await db.query.eventTicketTransactionTable.findMany({
         columns: {
@@ -265,7 +285,7 @@ export namespace EventTicketTransactionService {
             },
           },
         },
-        where: eq(eventTicketTransactionTable.organizerId, organizerId),
+        where: whereClause,
         offset,
         limit: options.limit,
         orderBy: (transactions, { desc }) => [desc(transactions.createdAt)],
@@ -322,6 +342,8 @@ export namespace EventTicketTransactionService {
         organizerId,
         page: options.page,
         limit: options.limit,
+        fromDate: options.fromDate,
+        toDate: options.toDate,
       });
       throw err;
     }
@@ -332,6 +354,8 @@ export namespace EventTicketTransactionService {
     options: {
       page: number;
       limit: number;
+      fromDate?: Date;
+      toDate?: Date;
     },
   ) {
     logger.info("Getting event ticket transactions by eventId", {
@@ -339,14 +363,32 @@ export namespace EventTicketTransactionService {
       eventId,
       page: options.page,
       limit: options.limit,
+      fromDate: options.fromDate,
+      toDate: options.toDate,
     });
     try {
       const offset = (options.page - 1) * options.limit;
 
+      // Build where condition with date filters
+      const whereConditions = [eq(eventTicketTransactionTable.eventId, eventId)];
+
+      if (options.fromDate) {
+        whereConditions.push(gte(eventTicketTransactionTable.createdAt, options.fromDate));
+      }
+
+      if (options.toDate) {
+        // Add one day to toDate to include the entire day
+        const endOfDay = new Date(options.toDate);
+        endOfDay.setDate(endOfDay.getDate() + 1);
+        whereConditions.push(lte(eventTicketTransactionTable.createdAt, endOfDay));
+      }
+
+      const whereClause = whereConditions.length > 1 ? and(...whereConditions) : whereConditions[0];
+
       const [{ count: totalItems }] = await db
         .select({ count: count() })
         .from(eventTicketTransactionTable)
-        .where(eq(eventTicketTransactionTable.eventId, eventId));
+        .where(whereClause);
 
       const transactions = await db.query.eventTicketTransactionTable.findMany({
         columns: {
@@ -379,7 +421,7 @@ export namespace EventTicketTransactionService {
             },
           },
         },
-        where: eq(eventTicketTransactionTable.eventId, eventId),
+        where: whereClause,
         offset,
         limit: options.limit,
         orderBy: (transactions, { desc }) => [desc(transactions.createdAt)],
@@ -433,6 +475,8 @@ export namespace EventTicketTransactionService {
         eventId,
         page: options.page,
         limit: options.limit,
+        fromDate: options.fromDate,
+        toDate: options.toDate,
       });
       throw err;
     }
