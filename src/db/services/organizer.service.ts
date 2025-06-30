@@ -6,7 +6,7 @@ import {
 } from "../schema/organizer/organizers.db";
 import logger from "@/lib/logger";
 import { generateSlug } from "@/lib";
-import { or, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { type DBTransaction } from "@/db/schema";
 
 export namespace OrganizerService {
