@@ -1,9 +1,13 @@
 import { db } from "../connection";
 import { eventPromosTable, eventPromosEventTicketsTable, type NewEventPromo } from "@/db/schema";
-import { eq, and, inArray, not, isNull } from "drizzle-orm";
+import { eq, and, inArray, not, isNull, sql } from "drizzle-orm";
 
 type CreatePromo = NewEventPromo & {
   ticketIds: string[];
+};
+
+type UpdatePromo = Partial<NewEventPromo> & {
+  ticketIds?: string[];
 };
 
 export namespace EventPromoService {
@@ -85,26 +89,55 @@ export namespace EventPromoService {
     }));
   }
 
-  // Edit a promo (simplified - validation should be done in handler)
-  export async function updatePromo(
-    promoId: string,
-    updates: Partial<NewEventPromo>,
-    options?: { tx?: any },
-  ) {
+  /**
+   * Update a promo
+   * @param promoId The ID of the promo to update
+   * @param updates The updates to apply
+   * @param options Optional transaction options
+   */
+  export async function updatePromo(promoId: string, updates: UpdatePromo, options?: { tx?: any }) {
     const queryBuilder = options?.tx || db;
 
-    // Convert numeric fields to string if present
-    const updatesToApply = { ...updates };
-    if (updates.discountValue !== undefined)
-      updatesToApply.discountValue = String(updates.discountValue) as any;
-    if (updates.maxRedeemAmount !== undefined)
-      updatesToApply.maxRedeemAmount = String(updates.maxRedeemAmount) as any;
+    // Separate ticketIds from other updates
+    const { ticketIds, ...promoUpdates } = updates;
 
-    return await queryBuilder
+    // Prepare the update object
+    const updateData: any = {
+      ...promoUpdates,
+      updatedAt: new Date(),
+    };
+
+    // Handle stats update separately to merge with existing stats
+    if (promoUpdates.stats) {
+      updateData.stats = sql`COALESCE(${eventPromosTable.stats}, '{}'::jsonb) || ${JSON.stringify(promoUpdates.stats)}::jsonb`;
+    }
+
+    // Update the promo
+    const [updatedPromo] = await queryBuilder
       .update(eventPromosTable)
-      .set(updatesToApply)
+      .set(updateData)
       .where(eq(eventPromosTable.id, promoId))
       .returning();
+
+    // Handle ticket IDs if provided
+    if (ticketIds !== undefined) {
+      // Delete existing ticket associations
+      await queryBuilder
+        .delete(eventPromosEventTicketsTable)
+        .where(eq(eventPromosEventTicketsTable.promoId, promoId));
+
+      // Insert new ticket associations
+      if (ticketIds.length > 0) {
+        await queryBuilder.insert(eventPromosEventTicketsTable).values(
+          ticketIds.map((ticketId) => ({
+            promoId,
+            ticketId,
+          })),
+        );
+      }
+    }
+
+    return updatedPromo;
   }
 
   // Get promo by code (for verification)

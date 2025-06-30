@@ -14,14 +14,33 @@ import logger from "@/lib/logger";
 import { EventPromoDiscountType } from "@/db/schema";
 
 const bodySchema = z.object({
-  code: z.string().min(2),
-  discountType: z.nativeEnum(EventPromoDiscountType),
-  discountValue: z.number().positive(),
-  startTime: z.string().datetime(),
-  endTime: z.string().datetime(),
-  isActive: z.boolean().optional().default(true),
-  maxRedeemAmount: z.number().positive(),
-  ticketIds: z.array(z.string().uuid()).min(1),
+  code: z
+    .string({ required_error: "Please provide a promo code" })
+    .min(2, "Promo code must be at least 2 characters long"),
+  discountType: z.nativeEnum(EventPromoDiscountType, {
+    message: "Please provide a valid discount type",
+  }),
+  discountValue: z
+    .number({ required_error: "Please provide a discount value" })
+    .positive("Discount value must be positive"),
+  startTime: z
+    .string({ required_error: "Please provide a start time" })
+    .datetime({ message: "Please provide a valid start time" }),
+  endTime: z
+    .string({ required_error: "Please provide an end time" })
+    .datetime({ message: "Please provide a valid end time" }),
+  isActive: z
+    .boolean({ required_error: "Please provide a valid isActive value" })
+    .optional()
+    .default(true),
+  maxRedeemAmount: z
+    .number({ required_error: "Please provide a max redeem amount" })
+    .positive("Max redeem amount must be positive"),
+  ticketIds: z
+    .array(
+      z.string({ required_error: "Please provide a valid ticket ID" }).uuid("Invalid ticket ID"),
+    )
+    .min(1),
 });
 
 const paramsSchema = z.object({
