@@ -29,6 +29,7 @@ import { createRoleHandler } from "./handlers/team/create-role.handler";
 import { updateRoleHandler } from "./handlers/team/update-role.handler";
 import { deleteRoleHandler } from "./handlers/team/delete-role.handler";
 import { getRoleDetailsHandler } from "./handlers/team/get-role-details.handler";
+import { getTeamMembersHandler } from "./handlers/team/get-team-members.handler";
 
 const organizerRouter = new Hono();
 
@@ -75,5 +76,6 @@ organizerRouter.post("/team/roles", ...createRoleHandler);
 organizerRouter.put("/team/roles/:roleId", ...updateRoleHandler);
 organizerRouter.delete("/team/roles/:roleId", ...deleteRoleHandler);
 organizerRouter.get("/team/roles/:roleId", ...getRoleDetailsHandler);
+organizerRouter.get("/team/members", ...getTeamMembersHandler);
 
 export default organizerRouter;
