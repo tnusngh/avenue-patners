@@ -125,6 +125,16 @@ export {
   NewEventCheckinsItem,
   UpdateEventCheckinsItem,
 } from "./event/event_checkins_items.db";
+export {
+  EventPromo,
+  EventPromoEventTicket,
+  NewEventPromo,
+  NewEventPromoEventTicket,
+  eventPromosEventTicketsTable,
+  eventPromosTable,
+  eventPromosEventTicketsTableRelations,
+  eventPromosTableRelations,
+} from "./event/event_promos.db";
 
 export type DBTransaction = PgTransaction<
   NodePgQueryResultHKT,

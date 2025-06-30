@@ -1,10 +1,6 @@
 import { db } from "../connection";
-import {
-  eventPromosTable,
-  eventPromosEventTicketsTable,
-  type NewEventPromo,
-} from "../schema/event/event_promos.db";
-import { eq, and, inArray, not, sql } from "drizzle-orm";
+import { eventPromosTable, eventPromosEventTicketsTable, type NewEventPromo } from "@/db/schema";
+import { eq, and, inArray, not, sql, isNull } from "drizzle-orm";
 
 type CreatePromo = NewEventPromo & {
   ticketIds: string[];
@@ -47,19 +43,35 @@ export namespace EventPromoService {
     return createdPromo;
   }
 
-  // List all promos for an organizer (optionally filter by event)
-  export async function listPromos(organizerId: string, eventId?: string) {
-    return await db
-      .select()
-      .from(eventPromosTable)
-      .where(
-        eventId
-          ? and(
-              eq(eventPromosTable.organizerId, organizerId),
-              eq(eventPromosTable.eventId, eventId),
-            )
-          : eq(eventPromosTable.organizerId, organizerId),
-      );
+  /**
+   * Get all promos for an event
+   * @param eventId The ID of the event to get promos for
+   */
+  export async function getPromosByEventId(
+    eventId: string,
+    options?: {
+      serialize?: boolean;
+    },
+  ) {
+    return await db.query.eventPromosTable.findMany({
+      columns: options?.serialize
+        ? {
+            id: true,
+            code: true,
+            discountValue: true,
+            discountType: true,
+            isActive: true,
+            startTime: true,
+            endTime: true,
+            maxRedeemAmount: true,
+            totalRedeemed: true,
+            totalSales: true,
+            totalRevenue: true,
+            createdAt: true,
+          }
+        : undefined,
+      where: and(eq(eventPromosTable.eventId, eventId), isNull(eventPromosTable.deletedAt)),
+    });
   }
 
   // Edit a promo (simplified - validation should be done in handler)
@@ -68,7 +80,7 @@ export namespace EventPromoService {
     updates: Partial<NewEventPromo>,
     options?: { tx?: any },
   ) {
-    const dbToUse = options?.tx || db;
+    const queryBuilder = options?.tx || db;
 
     // Convert numeric fields to string if present
     const updatesToApply = { ...updates };
@@ -77,7 +89,7 @@ export namespace EventPromoService {
     if (updates.maxRedeemAmount !== undefined)
       updatesToApply.maxRedeemAmount = String(updates.maxRedeemAmount) as any;
 
-    return await dbToUse
+    return await queryBuilder
       .update(eventPromosTable)
       .set(updatesToApply)
       .where(eq(eventPromosTable.id, promoId))
@@ -144,9 +156,9 @@ export namespace EventPromoService {
 
   // Helper function to get ticket IDs for multiple promos
   export async function getTicketIdsForPromos(promoIds: string[], options?: { tx?: any }) {
-    const dbToUse = options?.tx || db;
+    const queryBuilder = options?.tx || db;
 
-    return await dbToUse
+    return await queryBuilder
       .select()
       .from(eventPromosEventTicketsTable)
       .where(inArray(eventPromosEventTicketsTable.promoId, promoIds));
@@ -154,9 +166,9 @@ export namespace EventPromoService {
 
   // Helper function to check if promo exists
   export async function getPromoById(promoId: string, options?: { tx?: any }) {
-    const dbToUse = options?.tx || db;
+    const queryBuilder = options?.tx || db;
 
-    const [promo] = await dbToUse
+    const [promo] = await queryBuilder
       .select()
       .from(eventPromosTable)
       .where(eq(eventPromosTable.id, promoId));
