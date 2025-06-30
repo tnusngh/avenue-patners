@@ -2,7 +2,7 @@ import { z } from "zod";
 import { db } from "@/db/connection";
 import { eventRolesTable, eventRolePermissionsTable } from "@/db/schema/event/event_roles.db";
 import { permissionsTable } from "@/db/schema/common/permissions.db";
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, and } from "drizzle-orm";
 import logger from "@/lib/logger";
 import { enforceAuthMiddleware } from "@/middlewares/enforce-auth-middleware";
 import factory from "@/lib/factory";
@@ -26,10 +26,13 @@ export const updateRoleHandler = factory.createHandlers(
       const body = await c.req.json();
       const { name, description, permissionKeys } = updateRoleSchema.parse(body);
 
-      // Validate role exists
-      const [role] = await db.select().from(eventRolesTable).where(eq(eventRolesTable.id, roleId));
+      // Validate role exists and is active
+      const [role] = await db
+        .select()
+        .from(eventRolesTable)
+        .where(and(eq(eventRolesTable.id, roleId), eq(eventRolesTable.state, "active")));
       if (!role) {
-        return c.json({ error: "Role not found" }, 404);
+        return c.json({ error: "Role not found or deleted" }, 404);
       }
 
       // Validate all permissionKeys exist
@@ -54,10 +57,16 @@ export const updateRoleHandler = factory.createHandlers(
         })
         .where(eq(eventRolesTable.id, roleId));
 
-      // Delete old permissions
+      // Soft-delete old permissions
       await db
-        .delete(eventRolePermissionsTable)
-        .where(eq(eventRolePermissionsTable.roleId, roleId));
+        .update(eventRolePermissionsTable)
+        .set({ state: "deleted", createdAt: new Date() })
+        .where(
+          and(
+            eq(eventRolePermissionsTable.roleId, roleId),
+            eq(eventRolePermissionsTable.state, "active"),
+          ),
+        );
 
       // Insert new permissions
       const insertedPermissions = await db

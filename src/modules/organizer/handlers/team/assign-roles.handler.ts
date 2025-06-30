@@ -30,20 +30,27 @@ export const assignRolesHandler = factory.createHandlers(
         return c.json({ error: "User not found" }, 404);
       }
 
-      // Validate roles exist and belong to organizer
+      // Validate roles exist and belong to organizer and are active
       const roles = await db
         .select()
         .from(eventRolesTable)
         .where(
-          and(inArray(eventRolesTable.id, roleIds), eq(eventRolesTable.organizerId, organizerId)),
+          and(
+            inArray(eventRolesTable.id, roleIds),
+            eq(eventRolesTable.organizerId, organizerId),
+            eq(eventRolesTable.state, "active"),
+          ),
         );
       if (roles.length !== roleIds.length) {
-        logger.warn("One or more roles not found for this organizer", {
+        logger.warn("One or more roles not found or not active for this organizer", {
           module: "organizer",
           organizerId,
           roleIds,
         });
-        return c.json({ error: "One or more roles not found for this organizer" }, 400);
+        return c.json(
+          { error: "One or more roles not found or not active for this organizer" },
+          400,
+        );
       }
 
       // Prevent duplicate assignments

@@ -1,0 +1,2 @@
+ALTER TABLE "event"."event_role_permissions" ADD COLUMN "state" text DEFAULT 'active' NOT NULL;--> statement-breakpoint
+ALTER TABLE "event"."event_roles" ADD COLUMN "state" text DEFAULT 'active' NOT NULL;

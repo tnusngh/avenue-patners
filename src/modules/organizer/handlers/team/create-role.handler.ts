@@ -2,7 +2,7 @@ import { z } from "zod";
 import { db } from "@/db/connection";
 import { eventRolesTable, eventRolePermissionsTable } from "@/db/schema/event/event_roles.db";
 import { permissionsTable } from "@/db/schema/common/permissions.db";
-import { inArray } from "drizzle-orm";
+import { inArray, and, eq } from "drizzle-orm";
 import logger from "@/lib/logger";
 import { enforceAuthMiddleware } from "@/middlewares/enforce-auth-middleware";
 import factory from "@/lib/factory";
@@ -35,6 +35,21 @@ export const createRoleHandler = factory.createHandlers(
       if (missing.length > 0) {
         logger.warn("Invalid permission keys in create role", { module: "organizer", missing });
         return c.json({ error: "Invalid permission keys", missing }, 400);
+      }
+
+      // Prevent duplicate active role name for organizer
+      const existingRole = await db
+        .select()
+        .from(eventRolesTable)
+        .where(
+          and(
+            eq(eventRolesTable.organizerId, organizerId),
+            eq(eventRolesTable.name, name),
+            eq(eventRolesTable.state, "active"),
+          ),
+        );
+      if (existingRole.length > 0) {
+        return c.json({ error: "Role with this name already exists for this organizer" }, 400);
       }
 
       // Insert role

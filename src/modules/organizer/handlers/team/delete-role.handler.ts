@@ -20,14 +20,18 @@ export const deleteRoleHandler = factory.createHandlers(
       if (!role) {
         return c.json({ error: "Role not found" }, 404);
       }
-      // Delete permissions for the role
+      // Soft delete all permissions for the role
       await db
-        .delete(eventRolePermissionsTable)
+        .update(eventRolePermissionsTable)
+        .set({ state: "deleted", createdAt: new Date() })
         .where(eq(eventRolePermissionsTable.roleId, roleId));
-      // Delete the role
-      await db.delete(eventRolesTable).where(eq(eventRolesTable.id, roleId));
-      logger.info("Role deleted", { module: "organizer", roleId });
-      return c.json({ message: "Role deleted" });
+      // Soft delete the role
+      await db
+        .update(eventRolesTable)
+        .set({ state: "deleted", updatedAt: new Date() })
+        .where(eq(eventRolesTable.id, roleId));
+      logger.info("Role and permissions soft-deleted", { module: "organizer", roleId });
+      return c.json({ message: "Role deleted (soft)" });
     } catch (err) {
       logger.error("Failed to delete role", { module: "organizer", error: err });
       return c.json({ error: "Internal server error" }, 500);

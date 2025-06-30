@@ -11,6 +11,7 @@ export const eventRolesTable = eventSchema.table(
     name: text("name").notNull(),
     description: text("description"),
     isDefault: boolean("is_default").default(false),
+    state: text("state").notNull().default("active"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
@@ -28,6 +29,7 @@ export const eventRolePermissionsTable = eventSchema.table(
       .notNull()
       .references(() => eventRolesTable.id),
     permissionKey: text("permission_key").notNull(), // references permissions constants
+    state: text("state").notNull().default("active"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
