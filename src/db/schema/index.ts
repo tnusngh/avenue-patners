@@ -134,6 +134,8 @@ export {
   eventPromosTable,
   eventPromosEventTicketsTableRelations,
   eventPromosTableRelations,
+  EventPromoDiscountType,
+  EventPromoStats,
 } from "./event/event_promos.db";
 
 export type DBTransaction = PgTransaction<

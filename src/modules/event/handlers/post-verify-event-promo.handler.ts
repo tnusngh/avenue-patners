@@ -26,7 +26,7 @@ export const postVerifyEventPromoHandler = factory.createHandlers(
     if (!promo.isActive) return c.json({ valid: false, reason: "Promo is not active" }, 400);
     if (now < promo.startTime || now > promo.endTime)
       return c.json({ valid: false, reason: "Promo not in valid time window" }, 400);
-    if (Number(promo.totalRedeemed) >= Number(promo.maxRedeemAmount))
+    if (Number(promo.stats?.totalRedeemed || 0) >= Number(promo.maxRedeemAmount))
       return c.json({ valid: false, reason: "Promo max redeem reached" }, 400);
 
     // 3. Check if promo applies to all ticketIds

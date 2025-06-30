@@ -169,7 +169,7 @@ export const postEventTicketIntentPaymentBreakdown = factory.createHandlers(
             throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
               res: c.json({ message: `Promo not in valid time window for ticket ${ticket.name}` }),
             });
-          if (Number(promo.totalRedeemed) >= Number(promo.maxRedeemAmount))
+          if (Number(promo.stats?.totalRedeemed || 0) >= Number(promo.maxRedeemAmount))
             throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
               res: c.json({ message: `Promo max redeem reached for ticket ${ticket.name}` }),
             });

@@ -1,8 +1,25 @@
 import { eventsTable } from "./events.db";
 import { eventTicketsTable } from "./event_tickets.db";
-import { uuid, text, timestamp, boolean, integer, index } from "drizzle-orm/pg-core";
+import { uuid, text, timestamp, boolean, integer, index, jsonb } from "drizzle-orm/pg-core";
 import eventSchema from ".";
 import { relations } from "drizzle-orm";
+import { enumToPgEnum } from "../../../lib";
+
+export interface EventPromoStats {
+  totalRedeemed?: number;
+  totalSales?: number;
+  totalRevenue?: number;
+}
+
+export enum EventPromoDiscountType {
+  PERCENT = "percent",
+  FIXED = "fixed",
+}
+
+const promoDiscountTypeEnum = eventSchema.enum(
+  "promo_discount_type",
+  enumToPgEnum(EventPromoDiscountType),
+);
 
 export const eventPromosTable = eventSchema.table(
   "event_promos",
@@ -13,15 +30,20 @@ export const eventPromosTable = eventSchema.table(
       .notNull()
       .references(() => eventsTable.id),
     code: text("code").notNull(),
-    discountType: text("discount_type").notNull(), // 'percent' or 'fixed'
+    discountType: promoDiscountTypeEnum("discount_type").notNull(), // 'percent' or 'fixed'
     discountValue: integer("discount_value").notNull(),
     startTime: timestamp("start_time", { withTimezone: true }).notNull(),
     endTime: timestamp("end_time", { withTimezone: true }).notNull(),
     isActive: boolean("is_active").notNull().default(true),
     maxRedeemAmount: integer("max_redeem_amount").notNull(),
-    totalRedeemed: integer("total_redeemed").notNull().default(0),
-    totalSales: integer("total_sales").notNull().default(0),
-    totalRevenue: integer("total_revenue").notNull().default(0),
+    stats: jsonb("stats")
+      .default({
+        totalRedeemed: 0,
+        totalSales: 0,
+        totalRevenue: 0,
+      })
+      .notNull()
+      .$type<EventPromoStats>(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),

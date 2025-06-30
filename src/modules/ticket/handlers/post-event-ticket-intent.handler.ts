@@ -241,7 +241,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
             { message: "Promo not in valid time window" },
             StatusCodes.HTTP_400_BAD_REQUEST,
           );
-        if (Number(promo.totalRedeemed) >= Number(promo.maxRedeemAmount))
+        if (Number(promo.stats?.totalRedeemed || 0) >= Number(promo.maxRedeemAmount))
           return c.json({ message: "Promo max redeem reached" }, StatusCodes.HTTP_400_BAD_REQUEST);
         // Check if promo applies to all ticketIds
         const promoTickets = await EventPromoService.getPromoTicketIds(promo.id);

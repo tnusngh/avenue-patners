@@ -1,6 +1,6 @@
 import { db } from "../connection";
 import { eventPromosTable, eventPromosEventTicketsTable, type NewEventPromo } from "@/db/schema";
-import { eq, and, inArray, not, sql, isNull } from "drizzle-orm";
+import { eq, and, inArray, not, isNull } from "drizzle-orm";
 
 type CreatePromo = NewEventPromo & {
   ticketIds: string[];
@@ -28,6 +28,11 @@ export namespace EventPromoService {
         endTime: payload.endTime,
         isActive: payload.isActive,
         maxRedeemAmount: payload.maxRedeemAmount,
+        stats: {
+          totalRedeemed: 0,
+          totalSales: 0,
+          totalRevenue: 0,
+        },
       })
       .returning();
 
@@ -53,7 +58,7 @@ export namespace EventPromoService {
       serialize?: boolean;
     },
   ) {
-    return await db.query.eventPromosTable.findMany({
+    const promos = await db.query.eventPromosTable.findMany({
       columns: options?.serialize
         ? {
             id: true,
@@ -64,14 +69,20 @@ export namespace EventPromoService {
             startTime: true,
             endTime: true,
             maxRedeemAmount: true,
-            totalRedeemed: true,
-            totalSales: true,
-            totalRevenue: true,
+            stats: true,
             createdAt: true,
           }
         : undefined,
       where: and(eq(eventPromosTable.eventId, eventId), isNull(eventPromosTable.deletedAt)),
     });
+
+    return promos.map((promo) => ({
+      ...promo,
+      totalRedeemed: promo.stats?.totalRedeemed || 0,
+      totalSales: promo.stats?.totalSales || 0,
+      totalRevenue: promo.stats?.totalRevenue || 0,
+      stats: undefined,
+    }));
   }
 
   // Edit a promo (simplified - validation should be done in handler)
@@ -117,12 +128,28 @@ export namespace EventPromoService {
     promoId: string,
     { discountAmount, revenue }: { discountAmount: number; revenue: number },
   ) {
+    // First get the current promo to update stats
+    const [currentPromo] = await db
+      .select({ stats: eventPromosTable.stats })
+      .from(eventPromosTable)
+      .where(eq(eventPromosTable.id, promoId));
+
+    if (!currentPromo) {
+      throw new Error("Promo not found");
+    }
+
+    const currentStats = currentPromo.stats || { totalRedeemed: 0, totalSales: 0, totalRevenue: 0 };
+
+    const updatedStats = {
+      totalRedeemed: (currentStats.totalRedeemed || 0) + discountAmount,
+      totalSales: (currentStats.totalSales || 0) + 1,
+      totalRevenue: (currentStats.totalRevenue || 0) + revenue,
+    };
+
     await db
       .update(eventPromosTable)
       .set({
-        totalRedeemed: sql`${eventPromosTable.totalRedeemed} + ${discountAmount}`,
-        totalSales: sql`${eventPromosTable.totalSales} + 1`,
-        totalRevenue: sql`${eventPromosTable.totalRevenue} + ${revenue}`,
+        stats: updatedStats,
       })
       .where(eq(eventPromosTable.id, promoId));
   }

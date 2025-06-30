@@ -1,0 +1,2 @@
+CREATE TYPE "event"."promo_discount_type" AS ENUM('percentage', 'fixed_amount');
+ALTER TABLE "event"."event_promos" ALTER COLUMN "discount_type" SET DATA TYPE "event"."promo_discount_type" USING "discount_type"::"event"."promo_discount_type";

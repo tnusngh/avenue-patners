@@ -11,10 +11,11 @@ import StatusCodes from "@/config/status-codes";
 import { db } from "@/db/connection";
 import { HTTPException } from "hono/http-exception";
 import logger from "@/lib/logger";
+import { EventPromoDiscountType } from "@/db/schema";
 
 const bodySchema = z.object({
   code: z.string().min(2),
-  discountType: z.enum(["percent", "fixed"]),
+  discountType: z.nativeEnum(EventPromoDiscountType),
   discountValue: z.number().positive(),
   startTime: z.string().datetime(),
   endTime: z.string().datetime(),

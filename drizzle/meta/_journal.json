@@ -379,6 +379,20 @@
       "when": 1751288199141,
       "tag": "0053_needy_nighthawk",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1751289036605,
+      "tag": "0054_condemned_old_lace",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1751289385478,
+      "tag": "0055_lumpy_kulan_gath",
+      "breakpoints": true
     }
   ]
 }
