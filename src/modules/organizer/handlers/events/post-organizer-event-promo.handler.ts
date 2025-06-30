@@ -12,8 +12,7 @@ import { db } from "@/db/connection";
 import { HTTPException } from "hono/http-exception";
 import logger from "@/lib/logger";
 
-const createPromoSchema = z.object({
-  eventId: z.string().uuid(),
+const bodySchema = z.object({
   code: z.string().min(2),
   discountType: z.enum(["percent", "fixed"]),
   discountValue: z.number().positive(),
@@ -24,14 +23,19 @@ const createPromoSchema = z.object({
   ticketIds: z.array(z.string().uuid()).min(1),
 });
 
-export const postEventPromoHandler = factory.createHandlers(
+const paramsSchema = z.object({
+  eventId: z.string().uuid(),
+});
+
+export const postOrganizerEventPromoHandler = factory.createHandlers(
   getUserMiddleware,
   enforceAuthMiddleware,
   enforceOrganizerMiddleware,
-  customZValidator("json", createPromoSchema),
+  customZValidator("param", paramsSchema),
+  customZValidator("json", bodySchema),
   async (c) => {
+    const { eventId } = c.req.valid("param");
     const {
-      eventId,
       code,
       discountType,
       discountValue,
