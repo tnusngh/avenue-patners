@@ -22,6 +22,10 @@ import { postOrganizerEventCompTicketHandler } from "@/modules/organizer/handler
 import { postOrganizerEventPromoHandler } from "@/modules/organizer/handlers/events/post-organizer-event-promo.handler";
 import { updateOrganizerEventPromo } from "@/modules/organizer/handlers/events/update-organizer-event-promo.handler";
 import { getOrganizerEventPromoHandler } from "./handlers/events/get-organizer-event-promo";
+import { assignRolesHandler } from "./handlers/team/assign-roles.handler";
+import { getAllPermissionsHandler } from "./handlers/team/get-all-permissions.handler";
+import { getOrganizerRolesHandler } from "./handlers/team/get-organizer-roles.handler";
+import { createRoleHandler } from "./handlers/team/create-role.handler";
 
 const organizerRouter = new Hono();
 
@@ -61,5 +65,9 @@ organizerRouter.get(
 organizerRouter.get("/:organizerId/profile", ...getOrganizerProfileHandler);
 organizerRouter.patch("/:organizerId/profile", ...updateOrganizerProfileHandler);
 organizerRouter.post("/:organizerId/analytics/events", ...postOrganizerEventAnalytics);
+organizerRouter.post("/team/assign-roles", ...assignRolesHandler);
+organizerRouter.get("/team/permissions", ...getAllPermissionsHandler);
+organizerRouter.get("/team/roles", ...getOrganizerRolesHandler);
+organizerRouter.post("/team/roles", ...createRoleHandler);
 
 export default organizerRouter;
