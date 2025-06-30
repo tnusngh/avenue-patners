@@ -4,7 +4,6 @@ export const ticketItemSchema = z.object({
   ticketId: z.string().uuid(),
   quantity: z.number().int().positive(),
   password: z.string().optional(),
-  promoCode: z.string().optional(),
 });
 
 export const postEventTicketIntentSchema = z.object({
@@ -19,6 +18,7 @@ export const postEventTicketIntentSchema = z.object({
 export const postEventTicketIntentPaymentBreakdownSchema = z.object({
   eventSlug: z.string(),
   tickets: z.array(ticketItemSchema).min(1),
+  promoCode: z.string().optional(),
 });
 
 export const postEventTicketVerifyPasswordSchema = z.object({

@@ -15,7 +15,7 @@ export const postEventTicketIntentPaymentBreakdown = factory.createHandlers(
   enforceAuthMiddleware,
   customZValidator("json", postEventTicketIntentPaymentBreakdownSchema),
   async (c) => {
-    const { tickets, eventSlug } = c.req.valid("json");
+    const { tickets, eventSlug, promoCode } = c.req.valid("json");
     const user = c.var.user;
 
     const event = await EventService.getBySlug(eventSlug, {
@@ -60,39 +60,14 @@ export const postEventTicketIntentPaymentBreakdown = factory.createHandlers(
 
     try {
       let totalBasePrice = 0;
-      let totalDiscountAmount = 0;
       const ticketBreakdown = [];
-      // --- Per-ticket promo code validation ---
-      const promoCodeUsage: Record<string, string[]> = {};
-      for (const ticketItem of tickets) {
-        if (ticketItem.promoCode) {
-          if (!promoCodeUsage[ticketItem.promoCode]) promoCodeUsage[ticketItem.promoCode] = [];
-          promoCodeUsage[ticketItem.promoCode].push(ticketItem.ticketId);
-        }
-      }
-      for (const [promoCode, ticketIds] of Object.entries(promoCodeUsage)) {
-        const promo = await EventPromoService.getPromoByCode(event.id, promoCode);
-        if (!promo) {
-          throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-            res: c.json({ message: `Promo code '${promoCode}' is invalid.` }),
-          });
-        }
-        const promoTickets = await EventPromoService.getPromoTicketIds(promo.id);
-        const promoTicketIds = promoTickets.map((pt) => pt.ticketId);
-        const invalidTicketIds = ticketIds.filter((id) => !promoTicketIds.includes(id));
-        if (invalidTicketIds.length > 0) {
-          throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-            res: c.json({
-              message: `Promo code '${promoCode}' is not valid for ticket(s): ${invalidTicketIds.join(", ")}. Please check your promo code and try again.`,
-            }),
-          });
-        }
-      }
-      // --- End per-ticket promo code validation ---
+
+      // First, calculate base price and validate all tickets
       for (const ticketItem of tickets) {
         const ticket = await EventTicketService.getById(ticketItem.ticketId, {
           eventId: event.id,
         });
+
         // Check if ticket exists
         if (!ticket) {
           throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
@@ -101,7 +76,9 @@ export const postEventTicketIntentPaymentBreakdown = factory.createHandlers(
             }),
           });
         }
+
         const currentQuantity = ticket.quantity - ticket.soldQuantity;
+
         // Check if the requested amount of ticket is available
         if (currentQuantity < ticketItem.quantity) {
           throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
@@ -113,7 +90,8 @@ export const postEventTicketIntentPaymentBreakdown = factory.createHandlers(
             }),
           });
         }
-        // Check if quantity is less than max purchase power and greater than max purchase power
+
+        // Check if quantity is within purchase limits
         if (
           ticketItem.quantity < ticket.minPurchasePower ||
           ticketItem.quantity > ticket.maxPurchasePower
@@ -127,6 +105,7 @@ export const postEventTicketIntentPaymentBreakdown = factory.createHandlers(
             }),
           });
         }
+
         // Check if password is required then verify it
         if (ticket.password) {
           if (!ticketItem.password) {
@@ -139,6 +118,7 @@ export const postEventTicketIntentPaymentBreakdown = factory.createHandlers(
               }),
             });
           }
+
           const isPasswordValid = await compare(ticketItem.password, ticket.password);
           if (!isPasswordValid) {
             throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
@@ -151,69 +131,71 @@ export const postEventTicketIntentPaymentBreakdown = factory.createHandlers(
             });
           }
         }
+
         const basePrice = ticket.price * ticketItem.quantity;
-        let discountAmount = 0;
-        if (ticketItem.promoCode) {
-          const promo = await EventPromoService.getPromoByCode(event.id, ticketItem.promoCode);
-          if (!promo) {
-            throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-              res: c.json({ message: `Invalid promo code for ticket ${ticket.name}` }),
-            });
-          }
-          // Check active, date, maxRedeem, etc.
-          const now = new Date();
-          if (!promo.isActive)
-            throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-              res: c.json({ message: `Promo is not active for ticket ${ticket.name}` }),
-            });
-          if (now < promo.startTime || now > promo.endTime)
-            throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-              res: c.json({ message: `Promo not in valid time window for ticket ${ticket.name}` }),
-            });
-          if (Number(promo.stats?.timesUsed || 0) >= Number(promo.maxRedeemAmount))
-            throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-              res: c.json({ message: `Promo max redeem reached for ticket ${ticket.name}` }),
-            });
-          // Check if promo applies to this ticketId
-          const promoTickets = await EventPromoService.getPromoTicketIds(promo.id);
-          const promoTicketIds = promoTickets.map((pt) => pt.ticketId);
-          if (!promoTicketIds.includes(ticketItem.ticketId)) {
-            throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-              res: c.json({ message: `Promo not valid for ticket ${ticket.name}` }),
-            });
-          }
-          // Calculate discount
-          if (promo.discountType === EventPromoDiscountType.PERCENT) {
-            discountAmount = basePrice * (Number(promo.discountValue) / 100);
-          } else {
-            discountAmount = Number(promo.discountValue) * ticketItem.quantity;
-          }
-          if (discountAmount > basePrice) discountAmount = basePrice;
-        }
         totalBasePrice += basePrice;
-        totalDiscountAmount += discountAmount;
+
         ticketBreakdown.push({
           ticketId: ticketItem.ticketId,
           quantity: ticketItem.quantity,
           basePrice,
-          discountAmount,
-          discountedPrice: basePrice - discountAmount,
-          promoCode: ticketItem.promoCode || null,
+          name: ticket.name,
+          price: ticket.price,
         });
       }
-      const discountedBasePrice = totalBasePrice - totalDiscountAmount;
-      const platformFee = discountedBasePrice * 0.09; // 9% platform fee
+
+      // Apply global promo code if provided
+      let totalDiscountAmount = 0;
+      let discountedBasePrice = totalBasePrice;
+
+      if (promoCode) {
+        const ticketIds = tickets.map((t) => t.ticketId);
+        const promoValidation = await EventPromoService.verifyPromoCode(
+          event.id,
+          promoCode,
+          ticketIds,
+        );
+
+        if (!promoValidation.valid) {
+          throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+            res: c.json({
+              message: promoValidation.reason,
+            }),
+          });
+        }
+
+        const validatedPromo = promoValidation.promo!;
+
+        // Calculate discount amount
+        if (validatedPromo.discountType === EventPromoDiscountType.PERCENT) {
+          totalDiscountAmount = totalBasePrice * (Number(validatedPromo.discountValue) / 100);
+        } else {
+          totalDiscountAmount = Number(validatedPromo.discountValue);
+        }
+
+        // Cap discount at base price
+        if (totalDiscountAmount > totalBasePrice) {
+          totalDiscountAmount = totalBasePrice;
+        }
+
+        discountedBasePrice = totalBasePrice - totalDiscountAmount;
+      }
+
+      // Calculate fees based on discounted price
       const transactionFee = discountedBasePrice > 0 ? 89 : 0;
-      const totalPrice = Math.floor(discountedBasePrice + platformFee + transactionFee);
+      const platformFee = Math.floor(discountedBasePrice * 0.09) + transactionFee;
+      const totalPrice = discountedBasePrice + platformFee;
+
       return c.json({
         message: "Payment breakdown calculated successfully",
         payload: {
           basePrice: totalBasePrice,
           totalDiscountAmount,
           discountedBasePrice,
-          platformFee: platformFee + transactionFee,
+          platformFee,
           totalPrice,
           ticketBreakdown,
+          promoCode: promoCode || null,
         },
       });
     } catch (err) {
