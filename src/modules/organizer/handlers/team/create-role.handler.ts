@@ -2,7 +2,7 @@ import { z } from "zod";
 import { db } from "@/db/connection";
 import { eventRolesTable, eventRolePermissionsTable } from "@/db/schema/event/event_roles.db";
 import { permissionsTable } from "@/db/schema/common/permissions.db";
-import { eq, inArray } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 import logger from "@/lib/logger";
 import { enforceAuthMiddleware } from "@/middlewares/enforce-auth-middleware";
 import factory from "@/lib/factory";
