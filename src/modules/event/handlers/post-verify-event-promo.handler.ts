@@ -3,49 +3,133 @@ import { customZValidator } from "@/middlewares";
 import { z } from "zod";
 import { EventPromoService } from "@/db/services/event-promo.service";
 import StatusCodes from "@/config/status-codes";
+import { HTTPException } from "hono/http-exception";
+import logger from "@/lib/logger";
 
 const verifyPromoSchema = z.object({
   eventId: z.string().uuid(),
-  code: z.string(),
+  code: z.string().min(1),
   ticketIds: z.array(z.string().uuid()).min(1),
-  currentTime: z.string().datetime(),
-  amount: z.number().positive(),
 });
 
 export const postVerifyEventPromoHandler = factory.createHandlers(
   customZValidator("json", verifyPromoSchema),
   async (c) => {
-    const { eventId, code, ticketIds, currentTime, amount } = c.req.valid("json");
-    // 1. Find promo by code and event
-    const promo = await EventPromoService.getPromoByCode(eventId, code);
-    if (!promo) {
-      return c.json({ valid: false, reason: "Promo not found" }, StatusCodes.HTTP_404_NOT_FOUND);
+    const { eventId, code, ticketIds } = c.req.valid("json");
+
+    try {
+      const promo = await EventPromoService.getPromoByCode(eventId, code);
+      if (!promo) {
+        return c.json(
+          {
+            message: "Promo code not found for this event",
+            payload: {
+              valid: false,
+            },
+          },
+          StatusCodes.HTTP_400_BAD_REQUEST,
+        );
+      }
+
+      if (!promo.isActive) {
+        return c.json(
+          {
+            message: "Promo code is currently inactive",
+            payload: {
+              valid: false,
+            },
+          },
+          StatusCodes.HTTP_400_BAD_REQUEST,
+        );
+      }
+
+      const now = new Date();
+      if (now < promo.startTime) {
+        return c.json(
+          {
+            message: "Promo code is not yet active",
+            payload: {
+              valid: false,
+            },
+          },
+          StatusCodes.HTTP_400_BAD_REQUEST,
+        );
+      }
+
+      if (now > promo.endTime) {
+        return c.json(
+          {
+            message: "Promo code has expired",
+            payload: {
+              valid: false,
+            },
+          },
+          StatusCodes.HTTP_400_BAD_REQUEST,
+        );
+      }
+
+      const totalRedeemed = Number(promo.stats?.totalSales || 0);
+      const maxRedeemAmount = Number(promo.maxRedeemAmount);
+
+      if (totalRedeemed >= maxRedeemAmount) {
+        return c.json(
+          {
+            message: "Promo code redemption limit has been reached",
+            payload: {
+              valid: false,
+            },
+          },
+          StatusCodes.HTTP_400_BAD_REQUEST,
+        );
+      }
+
+      const promoTickets = await EventPromoService.getPromoTicketIds(promo.id);
+      const promoTicketIds = new Set(promoTickets.map((pt) => pt.ticketId));
+
+      const invalidTickets = ticketIds.filter((ticketId) => !promoTicketIds.has(ticketId));
+
+      if (invalidTickets.length > 0) {
+        return c.json(
+          {
+            message: "Promo code is not valid for one or more selected tickets",
+            payload: {
+              valid: false,
+              invalidTickets,
+            },
+          },
+          StatusCodes.HTTP_400_BAD_REQUEST,
+        );
+      }
+
+      return c.json(
+        {
+          message: "Promo code is valid",
+          payload: {
+            valid: true,
+          },
+        },
+        StatusCodes.HTTP_200_OK,
+      );
+    } catch (err) {
+      if (err instanceof HTTPException) {
+        throw err;
+      }
+
+      logger.error("Error verifying event promo", {
+        error: err,
+        eventId,
+        code,
+        ticketIds,
+        module: "event",
+      });
+
+      if (err instanceof HTTPException) {
+        throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
+          res: c.json({
+            message: "Internal server error",
+          }),
+        });
+      }
     }
-    // 2. Check active, date, maxRedeem, etc.
-    const now = new Date(currentTime);
-    if (!promo.isActive) return c.json({ valid: false, reason: "Promo is not active" }, 400);
-    if (now < promo.startTime || now > promo.endTime)
-      return c.json({ valid: false, reason: "Promo not in valid time window" }, 400);
-    if (Number(promo.stats?.totalRedeemed || 0) >= Number(promo.maxRedeemAmount))
-      return c.json({ valid: false, reason: "Promo max redeem reached" }, 400);
-
-    // 3. Check if promo applies to all ticketIds
-    const promoTickets = await EventPromoService.getPromoTicketIds(promo.id);
-    const promoTicketIds = promoTickets.map((pt: { ticketId: string }) => pt.ticketId);
-    const allTicketsValid = ticketIds.every((id) => promoTicketIds.includes(id));
-    if (!allTicketsValid)
-      return c.json({ valid: false, reason: "Promo not valid for selected tickets" }, 400);
-
-    // 4. Calculate discount
-    let discountAmount = 0;
-    if (promo.discountType === "percent") {
-      discountAmount = amount * (Number(promo.discountValue) / 100);
-    } else {
-      discountAmount = Number(promo.discountValue);
-    }
-    // Cap discount to amount
-    if (discountAmount > amount) discountAmount = amount;
-
-    return c.json({ valid: true, discountAmount }, StatusCodes.HTTP_200_OK);
   },
 );

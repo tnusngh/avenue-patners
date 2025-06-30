@@ -33,7 +33,6 @@ eventRoutes.patch("/:slug", ...updateEventHandler);
 eventRoutes.delete("/:slug", ...deleteEventHandler);
 
 eventRoutes.post("/:slug/buy/:ticketId");
-
 eventRoutes.post("/promo/verify", ...postVerifyEventPromoHandler);
 
 export default eventRoutes;
