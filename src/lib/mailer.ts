@@ -26,14 +26,26 @@ export class Mailer {
    * @param {string} options.to - The recipient's email address.
    * @param {string} options.subject - The subject of the email.
    * @param {string} options.html - The HTML body of the email.
+   * @param {Array} options.attachments - Optional array of attachments.
    */
-  public sendMail(options: { to: string; subject: string; html: string }) {
+  public sendMail(options: {
+    to: string;
+    subject: string;
+    html: string;
+    attachments?: Array<{
+      filename: string;
+      content: string;
+      encoding?: string;
+      cid?: string;
+    }>;
+  }) {
     try {
       void transporter.sendMail({
         from: env.AWS_FROM_EMAIL,
         to: options.to,
         subject: options.subject,
         html: options.html,
+        attachments: options.attachments,
       });
 
       logger.info(`Sending email to ${options.to}`, {
@@ -42,6 +54,7 @@ export class Mailer {
         to: options.to,
         subject: options.subject,
         html: options.html,
+        attachments: options.attachments?.length || 0,
       });
     } catch (err) {
       logger.error("Error sending email", {

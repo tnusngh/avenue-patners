@@ -1,3 +1,5 @@
+import qrcode from "qrcode";
+
 export interface TicketPurchaseEmailData {
   // Order information
   orderId: string;
@@ -29,7 +31,6 @@ export interface TicketPurchaseEmailData {
   totalQty: number;
 
   // Payment information
-  basePrice: string;
   platformFee: string;
   totalPrice: string;
 
@@ -38,9 +39,37 @@ export interface TicketPurchaseEmailData {
     phone?: string;
     email?: string;
   };
+
+  // QR code data (optional - if provided, will generate QR code)
+  qrData?: {
+    transactionId: string;
+    organizerId: string;
+    eventId: string;
+    eventSlug: string;
+    customerId: string;
+    customerEmail: string;
+    customerFirstName: string;
+    customerLastName?: string;
+    tickets: Array<{
+      ticketId: string;
+      name: string;
+      quantity: number;
+    }>;
+    totalTickets: number;
+  };
 }
 
-export function generateTicketPurchaseSuccessTemplate(data: TicketPurchaseEmailData) {
+export async function generateTicketPurchaseSuccessTemplate(
+  data: TicketPurchaseEmailData,
+): Promise<{
+  html: string;
+  attachments?: Array<{
+    filename: string;
+    content: string;
+    encoding: string;
+    cid: string;
+  }>;
+}> {
   const {
     orderId,
     date,
@@ -49,13 +78,38 @@ export function generateTicketPurchaseSuccessTemplate(data: TicketPurchaseEmailD
     event,
     tickets,
     totalQty,
-    basePrice,
     totalPrice,
     platformFee,
     organizer,
+    qrData,
   } = data;
 
-  return `
+  // Generate QR code if data is provided
+  let qrAttachment:
+    | Array<{
+        filename: string;
+        content: string;
+        encoding: string;
+        cid: string;
+      }>
+    | undefined;
+
+  let qrImageSrc = "";
+
+  if (qrData) {
+    const qrDataUrl = await qrcode.toDataURL(JSON.stringify(qrData));
+    qrImageSrc = "cid:qrcode";
+    qrAttachment = [
+      {
+        filename: "qrcode.png",
+        content: qrDataUrl.split(",")[1], // Remove data:image/png;base64, prefix
+        encoding: "base64",
+        cid: "qrcode",
+      },
+    ];
+  }
+
+  const htmlContent = `
   <style>
                 @media screen and (min-width: 768px) {
                     .desktop-shrink {
@@ -65,7 +119,7 @@ export function generateTicketPurchaseSuccessTemplate(data: TicketPurchaseEmailD
                 }
             </style>
 
-              <div style="background-color: #fff; color: #fff; font-family: Arial, sans-serif; padding: 20px; max-width: 600px; margin: 0 auto;">
+              <div style="background-color: #000; color: #fff; font-family: Arial, sans-serif; padding: 20px; max-width: 600px; margin: 0 auto;">
                 <!-- Success Card -->
                 <div style="margin-bottom:20px; background-color: #00BA88; border-radius: 24px; padding: 20px 24px; text-align: center; margin: 0 auto; max-width: 600px; box-sizing: border-box;">
                     <!-- Icon Container - Using table-based layout for better email client support -->
@@ -93,7 +147,7 @@ export function generateTicketPurchaseSuccessTemplate(data: TicketPurchaseEmailD
                 <!-- Event Card -->
                 <div class="desktop-shrink" style="
                     margin-top: 20px;
-                    background-color: #fff;
+                    background-color: #111;
                     border-radius: 12px;
                     overflow: hidden;
                     padding: 16px;
@@ -102,31 +156,32 @@ export function generateTicketPurchaseSuccessTemplate(data: TicketPurchaseEmailD
                 ">
                     <div style="
                         padding: 16px;
-                        background-color: #fff;
-                        color: #000;
+                        background-color: #111;
+                        color: #fff;
                         font-family: Arial, sans-serif;
                         width: 100%;
-                        border: 1px solid #e2e2e2;
+                        border: 1px solid #222;
                         border-radius: 8px;
                         box-sizing: border-box;
                     ">
                         <img src="${event.flyer}" alt="Event Image" style="
-                            max-width: 100%;
-                            height: auto;
+                            width: 300px;
+                            height: 300px;
+                            object-fit: contain;
+                            margin: 8px auto;
                             display: block;
-                            margin: 0 auto;
                             border-radius: 12px;
-                            background-color: #fff;
+                            background-color: #111;
                         " />
 
                         <div style="padding: 16px;">
-                            <h2 style="font-size: 20px; margin: 0 0 12px 0; color: black">${event.name}</h2>
-                            <p style="color: rgba(0, 0, 0, 0.7); font-size: 14px; margin: 12px 0;">${event.startDate} ${event.startTime} - ${event.endDate} ${event.endTime}</p>
-                            <p style="color: rgba(0, 0, 0, 0.7); font-size: 14px; margin: 12px 0;">${event.venue}</p>
+                            <h2 style="font-size: 20px; margin: 0 0 12px 0; color: white">${event.name}</h2>
+                            <p style="color: #888; font-size: 14px; margin: 12px 0;">${event.startDate} ${event.startTime} - ${event.endDate} ${event.endTime}</p>
+                            <p style="color: #888; font-size: 14px; margin: 12px 0;">${event.venue}</p>
                             ${tickets
                               .map(
                                 (ticket) =>
-                                  `<p style="color: rgba(0, 0, 0, 0.7); font-size: 14px; margin: 12px 0;">${ticket.name} x ${ticket.quantity} Tickets</p>`,
+                                  `<p style="color: #888; font-size: 14px; margin: 12px 0;">${ticket.name} x ${ticket.quantity} Tickets</p>`,
                               )
                               .join("")}
                         </div>
@@ -135,7 +190,7 @@ export function generateTicketPurchaseSuccessTemplate(data: TicketPurchaseEmailD
 
 
                 <div style="
-                    background-color: #fff;
+                    background-color: #111;
                     border-radius: 12px;
                     overflow: hidden;
                     padding: 16px;
@@ -144,38 +199,38 @@ export function generateTicketPurchaseSuccessTemplate(data: TicketPurchaseEmailD
                 ">
                     <div style="
                         padding: 16px;
-                        background-color: #fff;
-                        color: #000;
+                        background-color: #111;
+                        color: #fff;
                         font-family: Arial, sans-serif;
                         width: 100%;
-                        border: 1px solid #e2e2e2;
+                        border: 1px solid #222;
                         border-radius: 8px;
                         box-sizing: border-box;
                     ">
-                        <h2 style="font-size: 18px; margin: 0 0 15px; color: #000; border-bottom: 1px solid #e2e2e2; padding-bottom: 0px;">Order Summary</h2>
+                        <h2 style="font-size: 18px; margin: 0 0 15px; color: #fff; border-bottom: 1px solid #333; padding-bottom: 0px;">Order Summary</h2>
                         <div style="display: flex; justify-content: space-between; margin-bottom: 16px;">
                             <div style="flex: 1;">
-                                <h3 style="font-size: 14px; margin: 0 0 8px; color: rgba(0, 0, 0, 0.9);">Order</h3>
-                                <p style="font-size: 12px; margin: 0; color: rgba(0, 0, 0, 0.7);">#${orderId}</p>
+                                <h3 style="font-size: 14px; margin: 0 0 8px; color: #888;">Order</h3>
+                                <p style="font-size: 12px; margin: 0; color: #fff;">#${orderId}</p>
                             </div>
                         </div>
                         <div style="display: flex; justify-content: space-between; margin-top: 16px;">
                             <div style="flex: 1; padding-right: 16px;">
-                                <h3 style="font-size: 14px; margin: 0 0 8px; color: rgba(0, 0, 0, 0.9);">Purchase</h3>
-                                <p style="font-size: 12px; margin: 4px 0; color: rgba(0, 0, 0, 0.7);">${date}</p>
+                                <h3 style="font-size: 14px; margin: 0 0 8px; color: #888;">Purchase</h3>
+                                <p style="font-size: 12px; margin: 4px 0; color: #fff;">${date}</p>
                             </div>
                             <div style="flex: 1; padding-left: 16px;">
-                                <h3 style="font-size: 14px; margin: 0 0 8px; color: rgba(0, 0, 0, 0.9);">Billing</h3>
-                                <p style="font-size: 12px; margin: 0; color: rgba(0, 0, 0, 0.7);">${customerFirstName} ${customerLastName || ""}</p>
-                                <p style="font-size: 12px; margin: 4px 0; color: rgba(0, 0, 0, 0.7);">Total Tickets: ${totalQty}</p>
-                                <p style="font-size: 12px; margin: 4px 0; color: rgba(0, 0, 0, 0.7);">Charge: ${totalPrice}</p>
+                                <h3 style="font-size: 14px; margin: 0 0 8px; color: #888;">Billing</h3>
+                                <p style="font-size: 12px; margin: 0; color: #fff;">${customerFirstName} ${customerLastName || ""}</p>
+                                <p style="font-size: 12px; margin: 4px 0; color: #fff;">Total Tickets: ${totalQty}</p>
+                                <p style="font-size: 12px; margin: 4px 0; color: #fff;">Charge: ${totalPrice}</p>
                             </div>
                         </div>
                     </div>
                 </div>
 
                 <div style="
-                    background-color: #fff;
+                    background-color: #111;
                     border-radius: 12px;
                     overflow: hidden;
                     padding: 16px;
@@ -184,27 +239,27 @@ export function generateTicketPurchaseSuccessTemplate(data: TicketPurchaseEmailD
                 ">
                     <div style="
                         padding: 16px;
-                        background-color: #fff;
-                        color: #000;
+                        background-color: #111;
+                        color: #fff;
                         font-family: Arial, sans-serif;
                         width: 100%;
-                        border: 1px solid #e2e2e2;
+                        border: 1px solid #222;
                         border-radius: 8px;
                         box-sizing: border-box;
                     ">
-                        <h2 style="font-size: 18px; margin: 0 0 15px; color: #000; border-bottom: 1px solid #e2e2e2; padding-bottom: 5px; text-align: start;">Your Order</h2>
+                        <h2 style="font-size: 18px; margin: 0 0 15px; color: #fff; border-bottom: 1px solid #333; padding-bottom: 5px; text-align: start;">Your Order</h2>
 
                         <!-- Table Layout Without Borders -->
                         <table style="width: 100%; border-spacing: 0 8px; table-layout: fixed;">
                             <tr>
                                 <th style="text-align: center; vertical-align: top; width: 33%;">
-                                <h3 style="font-size: 14px; margin: 0; color: rgba(0, 0, 0, 0.9); line-height: 1.4;">Ticket</h3>
+                                <h3 style="font-size: 14px; margin: 0; color: #888; line-height: 1.4;">Ticket</h3>
                                 </th>
                                 <th style="text-align: center; vertical-align: top; width: 33%;">
-                                <h3 style="font-size: 14px; margin: 0; color: rgba(0, 0, 0, 0.9); line-height: 1.4;">Quantity</h3>
+                                <h3 style="font-size: 14px; margin: 0; color: #888; line-height: 1.4;">Quantity</h3>
                                 </th>
                                 <th style="text-align: center; vertical-align: top; width: 33%;">
-                                <h3 style="font-size: 14px; margin: 0; color: rgba(0, 0, 0, 0.9); line-height: 1.4;">Price</h3>
+                                <h3 style="font-size: 14px; margin: 0; color: #888; line-height: 1.4;">Price</h3>
                                 </th>
                             </tr>
                             ${tickets
@@ -212,32 +267,32 @@ export function generateTicketPurchaseSuccessTemplate(data: TicketPurchaseEmailD
                                 (ticket) => `
                             <tr>
                                 <td style="text-align: center; vertical-align: top; width: 33%;">
-                                <p style="font-size: 12px; margin: 4px 0 0; color: rgba(0, 0, 0, 0.7);">${ticket.name}</p>
+                                <p style="font-size: 12px; margin: 4px 0 0; color: #fff;">${ticket.name}</p>
                                 </td>
                                 <td style="text-align: center; vertical-align: top; width: 33%;">
-                                <p style="font-size: 12px; margin: 4px 0 0; color: rgba(0, 0, 0, 0.7);">${ticket.quantity}</p>
+                                <p style="font-size: 12px; margin: 4px 0 0; color: #fff;">${ticket.quantity}</p>
                                 </td>
                                 <td style="text-align: center; vertical-align: top; width: 33%;">
-                                <p style="font-size: 12px; margin: 4px 0 0; color: rgba(0, 0, 0, 0.7);">$${ticket.price}</p>
+                                <p style="font-size: 12px; margin: 4px 0 0; color: #fff;">$${ticket.price}</p>
                                 </td>
                             </tr>
                             `,
                               )
                               .join("")}
                              <tr>
-                                <td colspan="2" style="text-align: right; padding-top: 10px; border-top: 1px solid #e2e2e2;">
-                                <p style="font-size: 12px; margin: 4px 0 0; color: rgba(0, 0, 0, 0.9); font-weight: bold;">Platform Fee:</p>
+                                <td colspan="2" style="text-align: right; padding-top: 10px; border-top: 1px solid #333;">
+                                <p style="font-size: 12px; margin: 4px 0 0; color: #fff; font-weight: bold;">Platform Fee:</p>
                                 </td>
-                                <td style="text-align: center; padding-top: 10px; border-top: 1px solid #e2e2e2;">
-                                <p style="font-size: 12px; margin: 4px 0 0; color: rgba(0, 0, 0, 0.9); font-weight: bold;">${platformFee}</p>
+                                <td style="text-align: center; padding-top: 10px; border-top: 1px solid #333;">
+                                <p style="font-size: 12px; margin: 4px 0 0; color: #fff; font-weight: bold;">${platformFee}</p>
                                 </td>
                             </tr>
                             <tr>
-                                <td colspan="2" style="text-align: right; padding-top: 10px; border-top: 1px solid #e2e2e2;">
-                                <p style="font-size: 12px; margin: 4px 0 0; color: rgba(0, 0, 0, 0.9); font-weight: bold;">Total:</p>
+                                <td colspan="2" style="text-align: right; padding-top: 10px; border-top: 1px solid #333;">
+                                <p style="font-size: 12px; margin: 4px 0 0; color: #fff; font-weight: bold;">Total:</p>
                                 </td>
-                                <td style="text-align: center; padding-top: 10px; border-top: 1px solid #e2e2e2;">
-                                <p style="font-size: 12px; margin: 4px 0 0; color: rgba(0, 0, 0, 0.9); font-weight: bold;">${totalPrice}</p>
+                                <td style="text-align: center; padding-top: 10px; border-top: 1px solid #333;">
+                                <p style="font-size: 12px; margin: 4px 0 0; color: #fff; font-weight: bold;">${totalPrice}</p>
                                 </td>
                             </tr>
                         </table>
@@ -249,7 +304,7 @@ export function generateTicketPurchaseSuccessTemplate(data: TicketPurchaseEmailD
                       organizer?.phone || organizer?.email
                         ? `
                     <div style="
-                        background-color: #fff;
+                        background-color: #111;
                         border-radius: 12px;
                         overflow: hidden;
                         padding: 16px;
@@ -258,26 +313,26 @@ export function generateTicketPurchaseSuccessTemplate(data: TicketPurchaseEmailD
                     ">
                         <div style="
                             padding: 16px;
-                            background-color: #fff;
-                            color: #000;
+                            background-color: #111;
+                            color: #fff;
                             font-family: Arial, sans-serif;
                             width: 100%;
-                            border: 1px solid #e2e2e2;
+                            border: 1px solid #222;
                             border-radius: 8px;
                             box-sizing: border-box;
                         ">
-                            <h2 style="font-size: 18px; margin: 0 0 15px; color: #000; border-bottom: 1px solid #e2e2e2; padding-bottom: 0px;">Need Help?</h2>
+                            <h2 style="font-size: 18px; margin: 0 0 15px; color: #fff; border-bottom: 1px solid #333; padding-bottom: 0px;">Need Help?</h2>
                             <div style="margin-top: 16px;">
-                                <h3 style="font-size: 14px; margin: 0 0 8px; color: #000;">We are here for you</h3>
-                                <p style="font-size: 12px; margin: 0 0 14px; color: rgba(0, 0, 0, 0.9);">Reach out to us over email or phone 24/7</p>
+                                <h3 style="font-size: 14px; margin: 0 0 8px; color: #fff;">We are here for you</h3>
+                                <p style="font-size: 12px; margin: 0 0 14px; color: #888;">Reach out to us over email or phone 24/7</p>
                             </div>
                             ${
                               organizer.phone
                                 ? `
                             <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; margin-top: 16px; gap: 16px;">
                                 <div style="flex: 1; min-width: 200px;">
-                                <p style="font-size: 14px; margin: 0 0 8px; color: rgba(0, 0, 0, 0.9);">Phone number</p>
-                                <p style="font-size: 12px; margin: 0; color: rgba(0, 0, 0, 0.7); padding: 16px; border: 1px solid #e2e2e2; border-radius: 20px;">
+                                <p style="font-size: 14px; margin: 0 0 8px; color: #fff;">Phone number</p>
+                                <p style="font-size: 12px; margin: 0; color: #fff; padding: 16px; border: 1px solid #222; border-radius: 20px;">
                                     ${organizer.phone}
                                 </p>
                                 </div>
@@ -290,8 +345,8 @@ export function generateTicketPurchaseSuccessTemplate(data: TicketPurchaseEmailD
                                 ? `
                             <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; margin-top: 16px; gap: 16px;">
                                 <div style="flex: 1; min-width: 200px;">
-                                <p style="font-size: 14px; margin: 0 0 8px; color: rgba(0, 0, 0, 0.9);">Email Address</p>
-                                <p style="font-size: 12px; margin: 0; color: rgba(0, 0, 0, 0.7); padding: 16px; border: 1px solid #e2e2e2; border-radius: 20px;">
+                                <p style="font-size: 14px; margin: 0 0 8px; color: #fff;">Email Address</p>
+                                <p style="font-size: 12px; margin: 0; color: #fff; padding: 16px; border: 1px solid #222; border-radius: 20px;">
                                     ${organizer.email}
                                 </p>
                                 </div>
@@ -321,6 +376,22 @@ export function generateTicketPurchaseSuccessTemplate(data: TicketPurchaseEmailD
                 </style>
 
                 <!-- QR Code Section -->
+                ${
+                  qrImageSrc
+                    ? `
+                <div style="background-color: #111; border-radius: 12px; overflow: hidden; margin: 20px 0; display: flex; justify-content: center;">
+                    <div style="padding: 24px; background-color: #111; color: #fff; font-family: Arial, sans-serif; width: 100%; max-width: 600px; text-align: center;">
+                        <h2 style="font-size: 18px; margin: 0 0 20px; color: #fff; border-bottom: 1px solid #333; padding-bottom: 10px;">Your Ticket QR Code</h2>
+                        <p style="font-size: 14px; margin: 0 0 20px; color: #888;">Present this QR code at the event entrance</p>
+                        <div style="background-color: #fff; border-radius: 12px; padding: 20px; display: inline-block; margin: 0 auto;">
+                            <img src="${qrImageSrc}" alt="QR Code" style="max-width: 250px; height: auto; display: block;">
+                        </div>
+                        <p style="font-size: 12px; margin: 20px 0 0; color: #888;">Scan this code for entry verification</p>
+                    </div>
+                </div>
+                `
+                    : ""
+                }
 
                 <!-- Footer -->
                 <div style="text-align: center; margin-top: 32px;">
@@ -341,4 +412,9 @@ export function generateTicketPurchaseSuccessTemplate(data: TicketPurchaseEmailD
                 </div>
 
               </div>`;
+
+  return {
+    html: htmlContent,
+    attachments: qrAttachment,
+  };
 }
