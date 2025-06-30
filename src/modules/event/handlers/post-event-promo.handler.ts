@@ -8,6 +8,9 @@ import {
 import { z } from "zod";
 import { EventPromoService } from "@/db/services/event-promo.service";
 import StatusCodes from "@/config/status-codes";
+import { db } from "@/db/connection";
+import { HTTPException } from "hono/http-exception";
+import logger from "@/lib/logger";
 
 const createPromoSchema = z.object({
   eventId: z.string().uuid(),
@@ -41,34 +44,71 @@ export const postEventPromoHandler = factory.createHandlers(
     const organizerId = c.var.user.id;
 
     try {
-      const promo = await EventPromoService.createPromo(
-        {
+      await db.transaction(async (tx) => {
+        const existingPromos = await EventPromoService.getActivePromosByCodeAndEvent(
           organizerId,
           eventId,
           code,
-          discountType,
-          discountValue: String(discountValue),
-          startTime: new Date(startTime),
-          endTime: new Date(endTime),
-          isActive,
-          maxRedeemAmount: String(maxRedeemAmount),
-        },
-        ticketIds,
-      );
-      return c.json({ message: "Promo created", promo }, StatusCodes.HTTP_201_CREATED);
+          undefined,
+          { tx },
+        );
+
+        if (existingPromos.length > 0) {
+          const existingPromoIds = existingPromos.map((p: any) => p.id);
+          const existingPromoTickets = await EventPromoService.getTicketIdsForPromos(
+            existingPromoIds,
+            { tx },
+          );
+          const existingTicketIds = new Set<string>(
+            existingPromoTickets.map((pt: any) => pt.ticketId as string),
+          );
+
+          if (EventPromoService.hasTicketOverlap(ticketIds, existingTicketIds)) {
+            throw new HTTPException(StatusCodes.HTTP_409_CONFLICT, {
+              res: c.json({
+                message:
+                  "An active promo with this code already exists for this event and one or more of these tickets.",
+              }),
+            });
+          }
+        }
+
+        // Create the promo within the transaction
+        return await EventPromoService.createPromo(
+          {
+            organizerId,
+            eventId,
+            code,
+            discountType,
+            discountValue,
+            startTime: new Date(startTime),
+            endTime: new Date(endTime),
+            isActive,
+            maxRedeemAmount,
+            ticketIds,
+          },
+          { tx },
+        );
+      });
+
+      return c.json({ message: "Promo created" }, StatusCodes.HTTP_201_CREATED);
     } catch (err: any) {
-      if (
-        err instanceof Error &&
-        err.message.includes("An active promo with this code already exists")
-      ) {
-        return c.json({ message: err.message }, StatusCodes.HTTP_409_CONFLICT);
+      if (err instanceof HTTPException) {
+        throw err;
       }
-      // TEMP: log and return error for debugging
-      console.error("Promo API error:", err);
-      return c.json(
-        { message: "Internal server error", error: err.message || err },
-        StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR,
-      );
+
+      logger.error("Error creating event promo", {
+        module: "event",
+        action: "handler:postEventPromoHandler",
+        payload: c.req.valid("json"),
+        organizerId,
+      });
+
+      throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
+        res: c.json({
+          message: "Internal server error",
+        }),
+      });
     }
   },
 );

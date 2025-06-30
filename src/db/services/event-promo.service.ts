@@ -6,54 +6,45 @@ import {
 } from "../schema/event/event_promos.db";
 import { eq, and, inArray, not, sql } from "drizzle-orm";
 
-export namespace EventPromoService {
-  // Create a new promo
-  export async function createPromo(promo: NewEventPromo, ticketIds: string[]) {
-    return await db.transaction(async (tx) => {
-      // Uniqueness check: active promo with same code, event, and overlapping ticketIds
-      const existingPromos = await tx
-        .select()
-        .from(eventPromosTable)
-        .where(
-          and(
-            eq(eventPromosTable.organizerId, promo.organizerId),
-            eq(eventPromosTable.eventId, promo.eventId),
-            eq(eventPromosTable.code, promo.code),
-            eq(eventPromosTable.isActive, true),
-          ),
-        );
+type CreatePromo = NewEventPromo & {
+  ticketIds: string[];
+};
 
-      if (existingPromos.length > 0) {
-        const existingPromoIds = existingPromos.map((p) => p.id);
-        const existingPromoTickets = await tx
-          .select()
-          .from(eventPromosEventTicketsTable)
-          .where(inArray(eventPromosEventTicketsTable.promoId, existingPromoIds));
-        const existingTicketIds = new Set(existingPromoTickets.map((pt) => pt.ticketId));
-        const overlap = ticketIds.some((id) => existingTicketIds.has(id));
-        if (overlap) {
-          throw new Error(
-            "An active promo with this code already exists for this event and one or more of these tickets.",
-          );
-        }
-      }
-      // Convert numeric fields to string
-      const promoToInsert = {
-        ...promo,
-        discountValue: String(promo.discountValue),
-        maxRedeemAmount: String(promo.maxRedeemAmount),
-      };
-      const [createdPromo] = await tx.insert(eventPromosTable).values(promoToInsert).returning();
-      if (ticketIds.length > 0) {
-        await tx.insert(eventPromosEventTicketsTable).values(
-          ticketIds.map((ticketId) => ({
-            promoId: createdPromo.id,
-            ticketId,
-          })),
-        );
-      }
-      return createdPromo;
-    });
+export namespace EventPromoService {
+  /**
+   * Create a new event promo
+   * @param payload The promo data
+   * @param options Optional transaction options
+   * @returns The created promo
+   */
+  export async function createPromo(payload: CreatePromo, options?: { tx?: any }) {
+    const queryBuilder = options?.tx || db;
+
+    const [createdPromo] = await queryBuilder
+      .insert(eventPromosTable)
+      .values({
+        organizerId: payload.organizerId,
+        eventId: payload.eventId,
+        code: payload.code,
+        discountType: payload.discountType,
+        discountValue: payload.discountValue,
+        startTime: payload.startTime,
+        endTime: payload.endTime,
+        isActive: payload.isActive,
+        maxRedeemAmount: payload.maxRedeemAmount,
+      })
+      .returning();
+
+    if (payload.ticketIds.length > 0) {
+      await queryBuilder.insert(eventPromosEventTicketsTable).values(
+        payload.ticketIds.map((ticketId) => ({
+          promoId: createdPromo.id,
+          ticketId,
+        })),
+      );
+    }
+
+    return createdPromo;
   }
 
   // List all promos for an organizer (optionally filter by event)
@@ -71,75 +62,26 @@ export namespace EventPromoService {
       );
   }
 
-  // Edit a promo
+  // Edit a promo (simplified - validation should be done in handler)
   export async function updatePromo(
     promoId: string,
     updates: Partial<NewEventPromo>,
-    ticketIds?: string[],
+    options?: { tx?: any },
   ) {
-    return await db.transaction(async (tx) => {
-      // Fetch the promo being updated
-      const [currentPromo] = await tx
-        .select()
-        .from(eventPromosTable)
-        .where(eq(eventPromosTable.id, promoId));
-      if (!currentPromo) throw new Error("Promo not found");
+    const dbToUse = options?.tx || db;
 
-      // If code, eventId, or isActive is being changed, or ticketIds are provided, check for uniqueness
-      const newCode = updates.code ?? currentPromo.code;
-      const newEventId = updates.eventId ?? currentPromo.eventId;
-      const newIsActive = updates.isActive ?? currentPromo.isActive;
-      const checkTicketIds =
-        ticketIds ??
-        (
-          await tx
-            .select()
-            .from(eventPromosEventTicketsTable)
-            .where(eq(eventPromosEventTicketsTable.promoId, promoId))
-        ).map((pt) => pt.ticketId);
+    // Convert numeric fields to string if present
+    const updatesToApply = { ...updates };
+    if (updates.discountValue !== undefined)
+      updatesToApply.discountValue = String(updates.discountValue) as any;
+    if (updates.maxRedeemAmount !== undefined)
+      updatesToApply.maxRedeemAmount = String(updates.maxRedeemAmount) as any;
 
-      if (newIsActive) {
-        const existingPromos = await tx
-          .select()
-          .from(eventPromosTable)
-          .where(
-            and(
-              eq(eventPromosTable.organizerId, currentPromo.organizerId),
-              eq(eventPromosTable.eventId, newEventId),
-              eq(eventPromosTable.code, newCode),
-              eq(eventPromosTable.isActive, true),
-              not(eq(eventPromosTable.id, promoId)),
-            ),
-          );
-        // Remove undefined from where clause
-        const filteredPromos = existingPromos.filter((p) => p.id !== promoId);
-        if (filteredPromos.length > 0) {
-          const existingPromoIds = filteredPromos.map((p) => p.id);
-          const existingPromoTickets = await tx
-            .select()
-            .from(eventPromosEventTicketsTable)
-            .where(inArray(eventPromosEventTicketsTable.promoId, existingPromoIds));
-          const existingTicketIds = new Set(existingPromoTickets.map((pt) => pt.ticketId));
-          const overlap = checkTicketIds.some((id) => existingTicketIds.has(id));
-          if (overlap) {
-            throw new Error(
-              "An active promo with this code already exists for this event and one or more of these tickets.",
-            );
-          }
-        }
-      }
-      // Convert numeric fields to string if present
-      const updatesToApply = { ...updates };
-      if (updates.discountValue !== undefined)
-        updatesToApply.discountValue = String(updates.discountValue);
-      if (updates.maxRedeemAmount !== undefined)
-        updatesToApply.maxRedeemAmount = String(updates.maxRedeemAmount);
-      return await tx
-        .update(eventPromosTable)
-        .set(updatesToApply)
-        .where(eq(eventPromosTable.id, promoId))
-        .returning();
-    });
+    return await dbToUse
+      .update(eventPromosTable)
+      .set(updatesToApply)
+      .where(eq(eventPromosTable.id, promoId))
+      .returning();
   }
 
   // Get promo by code (for verification)
@@ -171,5 +113,59 @@ export namespace EventPromoService {
         totalRevenue: sql`${eventPromosTable.totalRevenue} + ${revenue}`,
       })
       .where(eq(eventPromosTable.id, promoId));
+  }
+
+  // Helper function to check for existing active promos with same code/event
+  export async function getActivePromosByCodeAndEvent(
+    organizerId: string,
+    eventId: string,
+    code: string,
+    excludePromoId?: string,
+    options?: { tx?: any },
+  ) {
+    const queryBuilder = options?.tx || db;
+
+    const whereConditions = [
+      eq(eventPromosTable.organizerId, organizerId),
+      eq(eventPromosTable.eventId, eventId),
+      eq(eventPromosTable.code, code),
+      eq(eventPromosTable.isActive, true),
+    ];
+
+    if (excludePromoId) {
+      whereConditions.push(not(eq(eventPromosTable.id, excludePromoId)));
+    }
+
+    return await queryBuilder
+      .select()
+      .from(eventPromosTable)
+      .where(and(...whereConditions));
+  }
+
+  // Helper function to get ticket IDs for multiple promos
+  export async function getTicketIdsForPromos(promoIds: string[], options?: { tx?: any }) {
+    const dbToUse = options?.tx || db;
+
+    return await dbToUse
+      .select()
+      .from(eventPromosEventTicketsTable)
+      .where(inArray(eventPromosEventTicketsTable.promoId, promoIds));
+  }
+
+  // Helper function to check if promo exists
+  export async function getPromoById(promoId: string, options?: { tx?: any }) {
+    const dbToUse = options?.tx || db;
+
+    const [promo] = await dbToUse
+      .select()
+      .from(eventPromosTable)
+      .where(eq(eventPromosTable.id, promoId));
+
+    return promo;
+  }
+
+  // Helper function to check ticket overlap
+  export function hasTicketOverlap(ticketIds: string[], existingTicketIds: Set<string>): boolean {
+    return ticketIds.some((id) => existingTicketIds.has(id));
   }
 }

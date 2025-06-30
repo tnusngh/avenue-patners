@@ -1,6 +1,6 @@
 import { eventsTable } from "./events.db";
 import { eventTicketsTable } from "./event_tickets.db";
-import { uuid, text, numeric, timestamp, boolean, integer, index } from "drizzle-orm/pg-core";
+import { uuid, text, timestamp, boolean, integer, index } from "drizzle-orm/pg-core";
 import eventSchema from ".";
 
 export const eventPromosTable = eventSchema.table(
@@ -13,14 +13,14 @@ export const eventPromosTable = eventSchema.table(
       .references(() => eventsTable.id),
     code: text("code").notNull(),
     discountType: text("discount_type").notNull(), // 'percent' or 'fixed'
-    discountValue: numeric("discount_value").notNull(),
+    discountValue: integer("discount_value").notNull(),
     startTime: timestamp("start_time", { withTimezone: true }).notNull(),
     endTime: timestamp("end_time", { withTimezone: true }).notNull(),
     isActive: boolean("is_active").notNull().default(true),
-    maxRedeemAmount: numeric("max_redeem_amount").notNull(), // can be set to a very high value for 'infinite'
-    totalRedeemed: numeric("total_redeemed").notNull().default("0"),
+    maxRedeemAmount: integer("max_redeem_amount").notNull(), // can be set to a very high value for 'infinite'
+    totalRedeemed: integer("total_redeemed").notNull().default(0),
     totalSales: integer("total_sales").notNull().default(0),
-    totalRevenue: numeric("total_revenue").notNull().default("0"),
+    totalRevenue: integer("total_revenue").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
