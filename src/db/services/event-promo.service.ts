@@ -1,5 +1,10 @@
 import { db } from "../connection";
-import { eventPromosTable, eventPromosEventTicketsTable, type NewEventPromo } from "@/db/schema";
+import {
+  eventPromosTable,
+  eventPromosEventTicketsTable,
+  type NewEventPromo,
+  type EventPromoDiscountType,
+} from "@/db/schema";
 import { eq, and, inArray, not, isNull, sql } from "drizzle-orm";
 
 type CreatePromo = NewEventPromo & {
@@ -34,8 +39,7 @@ export namespace EventPromoService {
         maxRedeemAmount: payload.maxRedeemAmount,
         stats: {
           totalRedeemed: 0,
-          totalSales: 0,
-          totalRevenue: 0,
+          timesUsed: 0,
         },
       })
       .returning();
@@ -83,8 +87,7 @@ export namespace EventPromoService {
     return promos.map((promo) => ({
       ...promo,
       totalRedeemed: promo.stats?.totalRedeemed || 0,
-      totalSales: promo.stats?.totalSales || 0,
-      totalRevenue: promo.stats?.totalRevenue || 0,
+      timesUsed: promo.stats?.timesUsed || 0,
       stats: undefined,
     }));
   }
@@ -159,7 +162,7 @@ export namespace EventPromoService {
 
   export async function incrementPromoStats(
     promoId: string,
-    { discountAmount, revenue }: { discountAmount: number; revenue: number },
+    { discountAmount }: { discountAmount: number },
   ) {
     // First get the current promo to update stats
     const [currentPromo] = await db
@@ -171,12 +174,11 @@ export namespace EventPromoService {
       throw new Error("Promo not found");
     }
 
-    const currentStats = currentPromo.stats || { totalRedeemed: 0, totalSales: 0, totalRevenue: 0 };
+    const currentStats = currentPromo.stats || { totalRedeemed: 0, timesUsed: 0 };
 
     const updatedStats = {
       totalRedeemed: (currentStats.totalRedeemed || 0) + discountAmount,
-      totalSales: (currentStats.totalSales || 0) + 1,
-      totalRevenue: (currentStats.totalRevenue || 0) + revenue,
+      timesUsed: (currentStats.timesUsed || 0) + 1,
     };
 
     await db
@@ -239,5 +241,101 @@ export namespace EventPromoService {
   // Helper function to check ticket overlap
   export function hasTicketOverlap(ticketIds: string[], existingTicketIds: Set<string>): boolean {
     return ticketIds.some((id) => existingTicketIds.has(id));
+  }
+
+  /**
+   * Verify a promo code for an event and ticket IDs
+   * @param eventId The ID of the event
+   * @param code The promo code to verify
+   * @param ticketIds Array of ticket IDs to validate against
+   * @returns Verification result with promo details if valid
+   */
+  export async function verifyPromoCode(
+    eventId: string,
+    code: string,
+    ticketIds: string[],
+  ): Promise<{
+    valid: boolean;
+    reason?: string;
+    invalidTickets?: string[];
+    promo?: {
+      id: string;
+      code: string;
+      discountType: EventPromoDiscountType;
+      discountValue: number;
+      remainingRedemptions: number;
+      validUntil: Date;
+    };
+  }> {
+    // 1. Find promo by code and event
+    const promo = await getPromoByCode(eventId, code);
+    if (!promo) {
+      return {
+        valid: false,
+        reason: "Promo code not found for this event",
+      };
+    }
+
+    // 2. Check if promo is active
+    if (!promo.isActive) {
+      return {
+        valid: false,
+        reason: "Promo code is currently inactive",
+      };
+    }
+
+    // 3. Check if promo is within valid time window
+    const now = new Date();
+    if (now < promo.startTime) {
+      return {
+        valid: false,
+        reason: "Promo code is not yet active",
+      };
+    }
+
+    if (now > promo.endTime) {
+      return {
+        valid: false,
+        reason: "Promo code has expired",
+      };
+    }
+
+    // 4. Check if promo has reached maximum redemption limit
+    const totalRedeemed = Number(promo.stats?.timesUsed || 0);
+    const maxRedeemAmount = Number(promo.maxRedeemAmount);
+
+    if (totalRedeemed >= maxRedeemAmount) {
+      return {
+        valid: false,
+        reason: "Promo code redemption limit has been reached",
+      };
+    }
+
+    // 5. Check if promo applies to the provided ticket IDs
+    const promoTickets = await getPromoTicketIds(promo.id);
+    const promoTicketIds = new Set(promoTickets.map((pt) => pt.ticketId));
+
+    const invalidTickets = ticketIds.filter((ticketId) => !promoTicketIds.has(ticketId));
+
+    if (invalidTickets.length > 0) {
+      return {
+        valid: false,
+        reason: "Promo code is not valid for one or more selected tickets",
+        invalidTickets,
+      };
+    }
+
+    // 6. Return success with promo details
+    return {
+      valid: true,
+      promo: {
+        id: promo.id,
+        code: promo.code,
+        discountType: promo.discountType,
+        discountValue: Number(promo.discountValue),
+        remainingRedemptions: maxRedeemAmount - totalRedeemed,
+        validUntil: promo.endTime,
+      },
+    };
   }
 }

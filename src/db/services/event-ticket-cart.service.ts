@@ -36,16 +36,18 @@ export namespace EventTicketCartService {
           })
           .returning();
 
-      const tickets =   await tx.insert(eventTicketCartItemsTable).values(
-          payload.tickets.map((ticket) => ({
-            cartId: cart.id,
-            ticketId: ticket.ticketId,
-            quantity: ticket.quantity,
-            price: ticket.price,
-            name: ticket.name,
-            promoCode: ticket.promoCode ?? null,
-          })),
-        ).returning();
+        const tickets = await tx
+          .insert(eventTicketCartItemsTable)
+          .values(
+            payload.tickets.map((ticket) => ({
+              cartId: cart.id,
+              ticketId: ticket.ticketId,
+              quantity: ticket.quantity,
+              price: ticket.price,
+              name: ticket.name,
+            })),
+          )
+          .returning();
 
         return { ...cart, tickets };
       });

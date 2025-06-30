@@ -7,8 +7,7 @@ import { enumToPgEnum } from "../../../lib";
 
 export interface EventPromoStats {
   totalRedeemed?: number;
-  totalSales?: number;
-  totalRevenue?: number;
+  timesUsed?: number;
 }
 
 export enum EventPromoDiscountType {
@@ -39,8 +38,7 @@ export const eventPromosTable = eventSchema.table(
     stats: jsonb("stats")
       .default({
         totalRedeemed: 0,
-        totalSales: 0,
-        totalRevenue: 0,
+        timesUsed: 0,
       })
       .notNull()
       .$type<EventPromoStats>(),

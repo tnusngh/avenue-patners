@@ -91,7 +91,7 @@ export const postVerifyOrganizerEventPromoHandler = factory.createHandlers(
       }
 
       // 5. Check if promo has reached maximum redemption limit
-      const totalRedeemed = Number(promo.stats?.totalSales || 0);
+      const totalRedeemed = Number(promo.stats?.totalRedeemed || 0);
       const maxRedeemAmount = Number(promo.maxRedeemAmount);
 
       if (totalRedeemed >= maxRedeemAmount) {

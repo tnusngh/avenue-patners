@@ -18,6 +18,7 @@ import { EventCounterService } from "@/db/services/event-counter.service";
 import { EventTicketTransactionService } from "@/db/services/event-ticket-transaction.service";
 import { TransactionStatus } from "@/db/schema";
 import { EventPromoService } from "@/db/services/event-promo.service";
+import { EventPromoDiscountType } from "@/db/schema";
 import { Mailer } from "@/lib/mailer";
 import { generateTicketPurchaseSuccessTemplate } from "@/constants/mail-templates";
 import { format } from "date-fns";
@@ -192,74 +193,46 @@ export const postEventTicketIntentHandler = factory.createHandlers(
         totalBasePrice += ticket.price * quantity;
       });
 
-      // --- Per-ticket promo code validation ---
-      // Map to track promoCode usage per ticket
-      const promoCodeUsage: Record<string, string[]> = {};
-      for (const ticketItem of tickets) {
-        if (ticketItem.promoCode) {
-          if (!promoCodeUsage[ticketItem.promoCode]) promoCodeUsage[ticketItem.promoCode] = [];
-          promoCodeUsage[ticketItem.promoCode].push(ticketItem.ticketId);
-        }
-      }
-      // For each promoCode used, check if it is valid for all associated ticketIds
-      for (const [promoCode, ticketIds] of Object.entries(promoCodeUsage)) {
-        const promo = await EventPromoService.getPromoByCode(event.id, promoCode);
-        if (!promo) {
-          throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-            res: c.json({ message: `Promo code '${promoCode}' is invalid.` }),
-          });
-        }
-        const promoTickets = await EventPromoService.getPromoTicketIds(promo.id);
-        const promoTicketIds = promoTickets.map((pt) => pt.ticketId);
-        // If promo is not valid for all ticketIds, throw error
-        const invalidTicketIds = ticketIds.filter((id) => !promoTicketIds.includes(id));
-        if (invalidTicketIds.length > 0) {
-          throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-            res: c.json({
-              message: `Promo code '${promoCode}' is not valid for ticket(s): ${invalidTicketIds.join(", ")}. Please check your promo code and try again.`,
-            }),
-          });
-        }
-      }
-      // --- End per-ticket promo code validation ---
-
-      // Promo code logic
-      let promo = null;
+      // Promo code verification and discount calculation
       let discountAmount = 0;
       let promoId = null;
+      let validatedPromo = null;
+
       if (promoCode) {
-        promo = await EventPromoService.getPromoByCode(event.id, promoCode);
-        if (!promo) {
-          return c.json({ message: "Invalid promo code" }, StatusCodes.HTTP_400_BAD_REQUEST);
+        // Get all ticket IDs for verification
+        const allTicketIds = tickets.map((t) => t.ticketId);
+
+        // Use the centralized verification function
+        const verification = await EventPromoService.verifyPromoCode(
+          event.id,
+          promoCode,
+          allTicketIds,
+        );
+
+        if (!verification.valid) {
+          return c.json(
+            {
+              message: verification.reason,
+              invalidTickets: verification.invalidTickets,
+            },
+            StatusCodes.HTTP_400_BAD_REQUEST,
+          );
         }
-        // Check active, date, maxRedeem, etc.
-        const now = new Date();
-        if (!promo.isActive)
-          return c.json({ message: "Promo is not active" }, StatusCodes.HTTP_400_BAD_REQUEST);
-        if (now < promo.startTime || now > promo.endTime)
-          return c.json(
-            { message: "Promo not in valid time window" },
-            StatusCodes.HTTP_400_BAD_REQUEST,
-          );
-        if (Number(promo.stats?.totalRedeemed || 0) >= Number(promo.maxRedeemAmount))
-          return c.json({ message: "Promo max redeem reached" }, StatusCodes.HTTP_400_BAD_REQUEST);
-        // Check if promo applies to all ticketIds
-        const promoTickets = await EventPromoService.getPromoTicketIds(promo.id);
-        const promoTicketIds = promoTickets.map((pt: { ticketId: string }) => pt.ticketId);
-        const allTicketsValid = tickets.every((t: any) => promoTicketIds.includes(t.ticketId));
-        if (!allTicketsValid)
-          return c.json(
-            { message: "Promo not valid for selected tickets" },
-            StatusCodes.HTTP_400_BAD_REQUEST,
-          );
-        // Calculate discount
-        if (promo.discountType === "percent") {
-          discountAmount = totalBasePrice * (Number(promo.discountValue) / 100);
+
+        validatedPromo = verification.promo!;
+        promoId = validatedPromo.id;
+
+        // Calculate discount amount
+        if (validatedPromo.discountType === EventPromoDiscountType.PERCENT) {
+          discountAmount = totalBasePrice * (validatedPromo.discountValue / 100);
         } else {
-          discountAmount = Number(promo.discountValue);
+          discountAmount = validatedPromo.discountValue;
         }
-        if (discountAmount > totalBasePrice) discountAmount = totalBasePrice;
-        promoId = promo.id;
+
+        // Cap discount to total base price
+        if (discountAmount > totalBasePrice) {
+          discountAmount = totalBasePrice;
+        }
       }
 
       // Subtract discount from totalBasePrice
@@ -401,6 +374,8 @@ export const postEventTicketIntentHandler = factory.createHandlers(
               customerFirstName: firstName,
               customerLastName: lastName,
               customerEmail: email,
+              promoId: promoId ?? null,
+              promoCode: promoCode ?? null,
               succeededAt: new Date(),
             },
             {
@@ -431,6 +406,8 @@ export const postEventTicketIntentHandler = factory.createHandlers(
               customerFirstName: paymentIntent.customerFirstName,
               customerLastName: paymentIntent.customerLastName,
               customerEmail: paymentIntent.customerEmail,
+              promoId: paymentIntent.promoId,
+              promoCode: paymentIntent.promoCode,
             },
             {
               tx,
@@ -455,6 +432,31 @@ export const postEventTicketIntentHandler = factory.createHandlers(
               );
             }),
           );
+
+          // Update promo stats if promo was used
+          if (promoId && validatedPromo) {
+            // Get current promo to calculate new stats
+            const currentPromo = await EventPromoService.getPromoById(promoId, { tx });
+            if (currentPromo) {
+              const currentStats = currentPromo.stats || {
+                totalRedeemed: 0,
+                timesUsed: 0,
+              };
+
+              const updatedStats = {
+                totalRedeemed: (currentStats.totalRedeemed || 0) + discountAmount,
+                timesUsed: (currentStats.timesUsed || 0) + 1,
+              };
+
+              await EventPromoService.updatePromo(
+                promoId,
+                {
+                  stats: updatedStats,
+                },
+                { tx },
+              );
+            }
+          }
 
           // Invalidate the event cache once after all tickets are updated
           try {

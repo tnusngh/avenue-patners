@@ -16,6 +16,7 @@ import { OrganizerService } from "@/db/services/organizer.service";
 import { OrganizerCustomersService } from "@/db/services/organizer-customers.service";
 import { db } from "@/db/connection";
 import { EventPromoService } from "@/db/services/event-promo.service";
+import { EventPromoDiscountType } from "@/db/schema";
 import { Mailer } from "@/lib/mailer";
 import { generateTicketPurchaseSuccessTemplate } from "@/constants/mail-templates";
 import { format } from "date-fns";
@@ -115,10 +116,33 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
     // Calculate amounts for the entire cart
     const totalAmount = cart.totalAmount;
     const basePrice = cart.tickets.reduce((acc, ticket) => acc + ticket.price * ticket.quantity, 0);
-    const transactionFee = basePrice > 0 ? 89 : 0;
-    const platformFee = Math.floor(basePrice * 0.09) + transactionFee;
-    const platformShare = Math.floor(basePrice * 0.09) + transactionFee - stripeFee; // 9% of base price
-    const organizerShare = basePrice;
+
+    // Apply promo discount if exists
+    let discountedBasePrice = basePrice;
+    let discountAmount = 0;
+
+    if (intentFromDb.promoId && intentFromDb.promoCode) {
+      const promoForCalculation = await EventPromoService.getPromoByCode(
+        metaData.eventId,
+        intentFromDb.promoCode,
+      );
+      if (promoForCalculation) {
+        if (promoForCalculation.discountType === EventPromoDiscountType.PERCENT) {
+          discountAmount = basePrice * (Number(promoForCalculation.discountValue) / 100);
+        } else {
+          discountAmount = Number(promoForCalculation.discountValue);
+        }
+        if (discountAmount > basePrice) {
+          discountAmount = basePrice;
+        }
+        discountedBasePrice = basePrice - discountAmount;
+      }
+    }
+
+    const transactionFee = discountedBasePrice > 0 ? 89 : 0;
+    const platformFee = Math.floor(discountedBasePrice * 0.09) + transactionFee;
+    const platformShare = Math.floor(discountedBasePrice * 0.09) + transactionFee - stripeFee;
+    const organizerShare = discountedBasePrice;
 
     const totalTickets = cart.tickets.reduce((acc, ticket) => acc + ticket.quantity, 0);
 
@@ -185,63 +209,45 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
           customerFirstName: intentFromDb.customerFirstName,
           customerLastName: intentFromDb.customerLastName,
           customerEmail: intentFromDb.customerEmail,
+          promoId: intentFromDb.promoId,
+          promoCode: intentFromDb.promoCode,
         },
         {
           tx,
         },
       );
 
-      // --- Per-ticket promo stats update ---
-      // Map to track promoCode usage per ticket
-      const promoCodeUsage: Record<string, string[]> = {};
-      for (const ticket of cart.tickets) {
-        if (ticket.promoCode) {
-          if (!promoCodeUsage[ticket.promoCode]) promoCodeUsage[ticket.promoCode] = [];
-          promoCodeUsage[ticket.promoCode].push(ticket.ticketId);
-        }
-      }
-      // For each promoCode used, check if it is valid for all associated ticketIds
-      for (const [promoCode, ticketIds] of Object.entries(promoCodeUsage)) {
-        const promo = await EventPromoService.getPromoByCode(metaData.eventId, promoCode);
-        if (!promo) {
-          throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-            res: c.json({ message: `Promo code '${promoCode}' is invalid.` }),
-          });
-        }
-        const promoTickets = await EventPromoService.getPromoTicketIds(promo.id);
-        const promoTicketIds = promoTickets.map((pt) => pt.ticketId);
-        // If promo is not valid for all ticketIds, throw error
-        const invalidTicketIds = ticketIds.filter((id) => !promoTicketIds.includes(id));
-        if (invalidTicketIds.length > 0) {
-          throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-            res: c.json({
-              message: `Promo code '${promoCode}' is not valid for ticket(s): ${invalidTicketIds.join(", ")}. Please check your promo code and try again.`,
-            }),
-          });
-        }
-      }
-      // For each ticket, update promo stats if promoCode is present
-      for (const ticket of cart.tickets) {
-        if (ticket.promoCode) {
-          const promo = await EventPromoService.getPromoByCode(metaData.eventId, ticket.promoCode);
-          if (promo) {
-            const basePrice = ticket.price * ticket.quantity;
-            let discountAmount = 0;
-            if (promo.discountType === "percent") {
-              discountAmount = basePrice * (Number(promo.discountValue) / 100);
-            } else {
-              discountAmount = Number(promo.discountValue) * ticket.quantity;
-            }
-            if (discountAmount > basePrice) discountAmount = basePrice;
-            const revenue = basePrice - discountAmount;
-            await EventPromoService.incrementPromoStats(promo.id, {
-              discountAmount,
-              revenue,
-            });
+      // Update promo stats if promo was used
+      if (intentFromDb.promoId && intentFromDb.promoCode) {
+        const promoFromDb = await EventPromoService.getPromoByCode(
+          metaData.eventId,
+          intentFromDb.promoCode,
+        );
+        if (promoFromDb) {
+          // Use the discount amount and discounted price calculated above
+          // Get current promo to calculate new stats
+          const currentPromo = await EventPromoService.getPromoById(promoFromDb.id, { tx });
+          if (currentPromo) {
+            const currentStats = currentPromo.stats || {
+              totalRedeemed: 0,
+              timesUsed: 0,
+            };
+
+            const updatedStats = {
+              totalRedeemed: (currentStats.totalRedeemed || 0) + discountAmount,
+              timesUsed: (currentStats.timesUsed || 0) + 1,
+            };
+
+            await EventPromoService.updatePromo(
+              promoFromDb.id,
+              {
+                stats: updatedStats,
+              },
+              { tx },
+            );
           }
         }
       }
-      // --- End per-ticket promo stats update ---
 
       // Update ticket quantities
       await Promise.all(
@@ -264,16 +270,16 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
 
       // Invalidate the event cache once after all tickets are updated
       try {
-        await EventTicketService.invalidateEventCache(metaData.eventSlug);
+        await EventTicketService.invalidateEventCache(eventFromDb.slug);
         await EventService.invalidateEventCaches({
-          eventSlug: metaData.eventSlug,
+          eventSlug: eventFromDb.slug,
           organizerId: metaData.organizerId,
         });
       } catch (err) {
         logger.warn("Failed to invalidate caches, but tickets were updated successfully", {
           module: "ticket",
           action: "webhook:handleEventTicketIntentSucceeded",
-          eventSlug: metaData.eventSlug,
+          eventSlug: eventFromDb.slug,
           error: err,
         });
       }
@@ -294,7 +300,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
 
       // update event total earnings
       await EventService.updateBySlug(
-        metaData.eventSlug,
+        eventFromDb.slug,
         {
           stats: {
             totalOrganizerEarnings:
@@ -333,7 +339,6 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
           customerId: metaData.customerId,
           organizerId: organizer.id,
           ticketsBought: totalTickets,
-          // TODO: verify this formula with yash
           totalTicketAmountSpent: cart.totalAmount - platformFee,
           lastBoughtAt: new Date(),
         });

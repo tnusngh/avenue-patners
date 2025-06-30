@@ -68,7 +68,7 @@ export const postVerifyEventPromoHandler = factory.createHandlers(
         );
       }
 
-      const totalRedeemed = Number(promo.stats?.totalSales || 0);
+      const totalRedeemed = Number(promo.stats?.totalRedeemed || 0);
       const maxRedeemAmount = Number(promo.maxRedeemAmount);
 
       if (totalRedeemed >= maxRedeemAmount) {
@@ -106,6 +106,14 @@ export const postVerifyEventPromoHandler = factory.createHandlers(
           message: "Promo code is valid",
           payload: {
             valid: true,
+            promo: {
+              id: promo.id,
+              code: promo.code,
+              discountType: promo.discountType,
+              discountValue: Number(promo.discountValue),
+              remainingRedemptions: maxRedeemAmount - totalRedeemed,
+              validUntil: promo.endTime,
+            },
           },
         },
         StatusCodes.HTTP_200_OK,

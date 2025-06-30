@@ -8,6 +8,7 @@ import { EventTicketService } from "@/db/services/event-ticket.service";
 import { compare } from "bcrypt";
 import { EventService } from "@/db/services/event.service";
 import { EventPromoService } from "@/db/services/event-promo.service";
+import { EventPromoDiscountType } from "@/db/schema";
 
 export const postEventTicketIntentPaymentBreakdown = factory.createHandlers(
   getUserMiddleware,
@@ -169,7 +170,7 @@ export const postEventTicketIntentPaymentBreakdown = factory.createHandlers(
             throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
               res: c.json({ message: `Promo not in valid time window for ticket ${ticket.name}` }),
             });
-          if (Number(promo.stats?.totalRedeemed || 0) >= Number(promo.maxRedeemAmount))
+          if (Number(promo.stats?.timesUsed || 0) >= Number(promo.maxRedeemAmount))
             throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
               res: c.json({ message: `Promo max redeem reached for ticket ${ticket.name}` }),
             });
@@ -182,7 +183,7 @@ export const postEventTicketIntentPaymentBreakdown = factory.createHandlers(
             });
           }
           // Calculate discount
-          if (promo.discountType === "percent") {
+          if (promo.discountType === EventPromoDiscountType.PERCENT) {
             discountAmount = basePrice * (Number(promo.discountValue) / 100);
           } else {
             discountAmount = Number(promo.discountValue) * ticketItem.quantity;
