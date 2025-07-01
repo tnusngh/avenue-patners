@@ -65,12 +65,12 @@ export const postOrganizerEventTransactionRefundHandler = factory.createHandlers
       }
 
       if (
-        amount > transaction.organizerShare ||
-        (transaction?.refundAmount || 0) + amount > transaction.organizerShare
+        amount > transaction.transactionAmount ||
+        (transaction?.refundAmount || 0) + amount > transaction.transactionAmount
       ) {
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           res: c.json({
-            message: `You can only refund up to ${transaction.organizerShare - (transaction.refundAmount || 0)} for this transaction.`,
+            message: `You can only refund up to ${transaction.transactionAmount - (transaction.refundAmount || 0)} for this transaction.`,
           }),
         });
       }
