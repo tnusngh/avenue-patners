@@ -482,6 +482,39 @@ class StripeService {
       throw err;
     }
   }
+
+  /**
+   * Initiates a refund for a payment intent
+   * @param paymentIntentId - The ID of the payment intent to refund
+   * @returns The created refund object
+   */
+  public async initiateRefund(paymentIntentId: string, amount: number) {
+    try {
+      const refund = await this.stripe.refunds.create({
+        payment_intent: paymentIntentId,
+        amount: amount, // Amount in cents
+        reason: "requested_by_customer",
+        reverse_transfer: true,
+      });
+
+      logger.audit("Refund initiated successfully:", {
+        module: "stripe",
+        action: "stripe:initiateRefund",
+        refund,
+        paymentIntentId,
+      });
+
+      return refund;
+    } catch (err) {
+      logger.error("Error initiating refund:", {
+        module: "stripe",
+        action: "stripe:initiateRefund",
+        error: err,
+        paymentIntentId,
+      });
+      throw err;
+    }
+  }
 }
 
 export default StripeService;
