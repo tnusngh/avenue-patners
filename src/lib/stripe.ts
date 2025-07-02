@@ -486,22 +486,38 @@ class StripeService {
   /**
    * Initiates a refund for a payment intent
    * @param paymentIntentId - The ID of the payment intent to refund
+   * @param options - Refund options including amount and application fee handling
    * @returns The created refund object
    */
-  public async initiateRefund(paymentIntentId: string, amount: number) {
+  public async initiateRefund(
+    paymentIntentId: string,
+    options: {
+      amount: number;
+      refundApplicationFee?: boolean;
+      reason?: "duplicate" | "fraudulent" | "requested_by_customer";
+    },
+  ) {
     try {
-      const refund = await this.stripe.refunds.create({
+      const refundParams: Stripe.RefundCreateParams = {
         payment_intent: paymentIntentId,
-        amount: amount, // Amount in cents
-        reason: "requested_by_customer",
+        amount: options.amount, // Amount in cents
+        reason: options.reason || "requested_by_customer",
         reverse_transfer: true,
-      });
+      };
+
+      // Add refund_application_fee if requested
+      if (options.refundApplicationFee) {
+        refundParams.refund_application_fee = true;
+      }
+
+      const refund = await this.stripe.refunds.create(refundParams);
 
       logger.audit("Refund initiated successfully:", {
         module: "stripe",
         action: "stripe:initiateRefund",
         refund,
         paymentIntentId,
+        options,
       });
 
       return refund;
@@ -511,6 +527,7 @@ class StripeService {
         action: "stripe:initiateRefund",
         error: err,
         paymentIntentId,
+        options,
       });
       throw err;
     }

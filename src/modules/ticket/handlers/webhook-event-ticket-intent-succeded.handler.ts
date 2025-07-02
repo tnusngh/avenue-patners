@@ -21,14 +21,17 @@ import { Mailer } from "@/lib/mailer";
 import { generateTicketPurchaseSuccessTemplate } from "@/constants/mail-templates";
 import { format } from "date-fns";
 import { getCurrencySignFromCode } from "@/lib/helpers";
+import { triggerAutomaticRefund } from "@/lib/utils/triggerRefundUtil";
 
 // WARNING: 🚨 If you are editing the logic, make sure it's in sync with free ticket logic in post-event-ticket-intent.handler.ts
 
 export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) {
+  let stripeIntentId: string | undefined;
+
   try {
     const event = c.get("stripeEvent");
     const eventObj = event.data.object as Stripe.PaymentIntent;
-    const stripeIntentId = eventObj.id;
+    stripeIntentId = eventObj.id;
 
     const stripeService = new StripeService();
 
@@ -50,7 +53,11 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
     const organizer = await OrganizerService.getById(metaData.organizerId);
 
     if (!organizer || organizer.deletedAt) {
-      // TODO: trigger a refund for this payment intent
+      // Issue refund for this payment intent
+      await triggerAutomaticRefund(stripeIntentId, "organizer_not_found", {
+        organizerId: metaData.organizerId,
+      });
+
       throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
         res: c.json({
           message: "Organizer not found",
@@ -64,7 +71,11 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
     });
 
     if (!eventFromDb || eventFromDb.deletedAt || !eventFromDb.isActive) {
-      // TODO: trigger a refund for this payment
+      // Issue refund for this payment
+      await triggerAutomaticRefund(stripeIntentId, "event_not_found_or_inactive", {
+        eventId: metaData.eventId,
+      });
+
       throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
         res: c.json({
           message: "Event not found",
@@ -75,7 +86,9 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
     const intentFromDb = await EventTicketIntentService.getByStripIntentId(stripeIntentId);
 
     if (!intentFromDb) {
-      // TODO: trigger a refund for this payment intent
+      // Issue refund for this payment intent
+      await triggerAutomaticRefund(stripeIntentId, "intent_not_found_in_db");
+
       throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
         res: c.json({
           message: "Payment intent not found in db",
@@ -106,6 +119,9 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
     const cart = await EventTicketCartService.getById(intentFromDb.cartId);
 
     if (!cart) {
+      // Issue refund for this payment intent
+      await triggerAutomaticRefund(stripeIntentId, "cart_not_found");
+
       throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
         res: c.json({
           message: "Cart not found",
@@ -151,6 +167,11 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
       const ticketDetails = await EventTicketService.getById(ticket.ticketId);
 
       if (!ticketDetails) {
+        // Issue refund for this payment intent
+        await triggerAutomaticRefund(stripeIntentId, "ticket_not_found", {
+          ticketId: ticket.ticketId.toString(),
+        });
+
         throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
           res: c.json({
             message: `Ticket with id ${ticket.ticketId} not found`,
@@ -161,7 +182,13 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
       const currentQuantity = ticketDetails.quantity - ticketDetails.soldQuantity;
 
       if (currentQuantity < ticket.quantity) {
-        // TODO: if ticket is not available, issue a refund
+        // Issue refund if ticket is not available
+        await triggerAutomaticRefund(stripeIntentId, "insufficient_ticket_quantity", {
+          ticketId: ticket.ticketId.toString(),
+          requestedQuantity: ticket.quantity.toString(),
+          availableQuantity: currentQuantity.toString(),
+        });
+
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           res: c.json({
             message: `Not enough tickets available for ${ticketDetails.name}`,
@@ -345,7 +372,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
       }
 
       // add sale ref in stripe
-      await stripeService.updateConnectedAccountPaymentIntent(stripeIntentId, {
+      await stripeService.updateConnectedAccountPaymentIntent(stripeIntentId!, {
         metadata: {
           saleReference: saleReference,
         },
@@ -411,8 +438,32 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
       StatusCodes.HTTP_200_OK,
     );
   } catch (err) {
+    // If there's an error and we haven't already issued a refund, try to issue one
     if (err instanceof HTTPException) {
+      // HTTPExceptions are expected errors where we've already handled refunds
       throw err;
+    }
+
+    // For unexpected errors, try to issue a refund
+    if (stripeIntentId) {
+      try {
+        await triggerAutomaticRefund(stripeIntentId, "unexpected_error_during_processing");
+
+        logger.info("Issued refund due to unexpected error", {
+          module: "ticket",
+          action: "webhook:handleEventTicketIntentSucceeded",
+          stripeIntentId,
+          error: err,
+        });
+      } catch (refundError) {
+        logger.error("Failed to issue refund after unexpected error", {
+          module: "ticket",
+          action: "webhook:handleEventTicketIntentSucceeded",
+          stripeIntentId,
+          originalError: err,
+          refundError,
+        });
+      }
     }
 
     logger.error("Error handling event ticket intent succeeded", {

@@ -11,10 +11,9 @@ import { z } from "zod";
 import logger from "@/lib/logger";
 import { EventTicketTransactionService } from "@/db/services/event-ticket-transaction.service";
 import StatusCodes from "@/config/status-codes";
-import StripeService from "@/lib/stripe";
-import { EventTicketTransactionRefundService } from "@/db/services/event-ticket-transaction-refund.service";
-import { EventTicketTransactionRefundStatus, TransactionStatus } from "@/db/schema";
+import { TransactionStatus } from "@/db/schema";
 import { db } from "@/db/connection";
+import { triggerRefund } from "@/lib/utils/triggerRefundUtil";
 
 const paramSchema = z.object({
   organizerId: z
@@ -75,37 +74,24 @@ export const postOrganizerEventTransactionRefundHandler = factory.createHandlers
         });
       }
 
-      // Call the service to issue the refund
-      const stripe = new StripeService();
+      // Use the unified refund utility
+      const refundResult = await triggerRefund(transaction.intent.stripeIntentId, {
+        amount: amount,
+        reason: reason,
+        refundApplicationFee: false, // Don't refund application fees for manual refunds
+        transactionId: transaction.id, // Required for manual refunds
+      });
 
-      const stripeRefund = await stripe.initiateRefund(transaction.intent.stripeIntentId, amount);
-
-      if (stripeRefund.status !== "succeeded" && stripeRefund.status !== "pending") {
+      if (!refundResult.success) {
         throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
           res: c.json({
-            message: "Failed to issue refund with Stripe",
+            message: refundResult.error || "Failed to issue refund",
           }),
         });
       }
 
+      // Update the transaction with the new refund amount
       await db.transaction(async (tx) => {
-        // Create a refund record in the database
-        await EventTicketTransactionRefundService.create(
-          {
-            amount,
-            transactionId: transaction.id,
-            intentId: transaction.intentId ?? "",
-            reason: reason,
-            stripeRefundId: stripeRefund.id,
-            status:
-              stripeRefund.status === "succeeded"
-                ? EventTicketTransactionRefundStatus.SUCCEEDED
-                : EventTicketTransactionRefundStatus.PENDING,
-          },
-          { tx },
-        );
-
-        // update the transaction with the new refund amount
         const newRefundAmount = (transaction.refundAmount || 0) + amount;
         await EventTicketTransactionService.update(
           transaction.id,
