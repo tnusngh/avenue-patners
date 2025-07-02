@@ -4,6 +4,7 @@ import { getMyTransactionsHandler } from "@/modules/user/handlers/get-my-transac
 
 const userRouter = new Hono();
 
+// User profile routes - will validate user ownership in handlers
 userRouter.patch("/profile", ...updateUserHandler);
 userRouter.get("/transactions", ...getMyTransactionsHandler);
 

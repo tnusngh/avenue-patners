@@ -22,7 +22,7 @@ export const getOrganizerRolesHandler = factory.createHandlers(
       return c.json({ roles });
     } catch (err) {
       logger.error("Failed to fetch organizer roles", {
-        module: "get-organizer-roles",
+        module: "organizer",
         error: err,
       });
       return c.json({ error: "Internal server error" }, 500);

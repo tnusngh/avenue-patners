@@ -9,6 +9,7 @@ import webhookRouter from "@/modules/webhook/webhook.routes";
 import ticketRoutes from "@/modules/ticket/ticket.routes";
 import paymentRoutes from "@/modules/payments/payment.routes";
 import adminRoutes from "@/modules/admin/admin.routes";
+import testRoutes from "@/modules/test/test.routes";
 
 const v1Router = new Hono();
 
@@ -22,5 +23,10 @@ v1Router.route("/webhooks", webhookRouter);
 v1Router.route("/ticket", ticketRoutes);
 v1Router.route("/payment", paymentRoutes);
 v1Router.route("/admin", adminRoutes);
+
+// Test routes (only in development)
+if (process.env.NODE_ENV !== "production") {
+  v1Router.route("/test", testRoutes);
+}
 
 export default v1Router;

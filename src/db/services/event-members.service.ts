@@ -1,7 +1,7 @@
 import { db } from "@/db/connection";
 import { eventMembersTable } from "@/db/schema/event/event_members.db";
 import { eventRolesTable } from "@/db/schema/event/event_roles.db";
-import { userTable } from "@/db/schema/user/users.db";
+import { eq, and, inArray, isNull } from "drizzle-orm";
 
 export async function assignRolesToUser({
   userId,
@@ -22,7 +22,7 @@ export async function assignRolesToUser({
   const roles = await db
     .select()
     .from(eventRolesTable)
-    .where((r, { inArray, eq }) => inArray(r.id, roleIds).and(eq(r.organizerId, organizerId)));
+    .where(and(inArray(eventRolesTable.id, roleIds), eq(eventRolesTable.organizerId, organizerId)));
   if (roles.length !== roleIds.length)
     throw new Error("One or more roles not found for this organizer");
 
@@ -30,11 +30,13 @@ export async function assignRolesToUser({
   const existing = await db
     .select()
     .from(eventMembersTable)
-    .where((m, { eq, inArray, and }) =>
-      eq(m.userId, userId)
-        .and(eq(m.organizerId, organizerId))
-        .and(eventId ? eq(m.eventId, eventId) : eq(m.eventId, null))
-        .and(inArray(m.roleId, roleIds)),
+    .where(
+      and(
+        eq(eventMembersTable.userId, userId),
+        eq(eventMembersTable.organizerId, organizerId),
+        eventId ? eq(eventMembersTable.eventId, eventId) : isNull(eventMembersTable.eventId),
+        inArray(eventMembersTable.roleId, roleIds)
+      )
     );
   const existingRoleIds = new Set(existing.map((m) => m.roleId));
   const toAssign = roleIds.filter((id) => !existingRoleIds.has(id));
