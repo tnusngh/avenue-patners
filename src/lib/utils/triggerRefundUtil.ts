@@ -3,6 +3,17 @@ import { EventTicketIntentService } from "@/db/services/event-ticket-intent.serv
 import { EventTicketIntentStatus } from "@/db/schema/payments/event_ticket_intent.db";
 import { EventTicketTransactionRefundService } from "@/db/services/event-ticket-transaction-refund.service";
 import { EventTicketTransactionRefundStatus } from "@/db/schema";
+import { EventService } from "@/db/services/event.service";
+import { EventTicketTransactionService } from "@/db/services/event-ticket-transaction.service";
+import { OrganizerService } from "@/db/services/organizer.service";
+import {
+  generateManualRefundTemplate,
+  generateAutomaticRefundTemplate,
+  type RefundEmailData,
+} from "@/constants/mail-templates";
+import { Mailer } from "@/lib/mailer";
+import { format } from "date-fns";
+import { getCurrencySignFromCode } from "@/lib/helpers";
 import logger from "@/lib/logger";
 import { db } from "@/db/connection";
 
@@ -77,6 +88,7 @@ export async function triggerRefund(
     }
 
     // Update database records
+    let dbRefundRecord: any = null;
     await db.transaction(async (tx) => {
       // Update intent status to refunded
       const intentFromDb = await EventTicketIntentService.getByStripIntentId(stripeIntentId);
@@ -94,8 +106,8 @@ export async function triggerRefund(
           { tx },
         );
 
-        // Create refund record
-        await EventTicketTransactionRefundService.create(
+        // Create refund record and capture the returned record
+        dbRefundRecord = await EventTicketTransactionRefundService.create(
           {
             amount: stripeRefund.amount,
             transactionId: options.transactionId || "", // Empty string for failed transactions
@@ -112,7 +124,103 @@ export async function triggerRefund(
       }
     });
 
-    logger.info("Refund issued successfully", {
+    // Send refund email to customer
+    try {
+      const intentFromDb = await EventTicketIntentService.getByStripIntentId(stripeIntentId);
+
+      if (intentFromDb && intentFromDb.customerEmail) {
+        let transaction = null;
+        let event = null;
+        let organizer = null;
+
+        // Try to get transaction data if transactionId is provided (for manual refunds)
+        if (options.transactionId) {
+          transaction = await EventTicketTransactionService.getById(options.transactionId, {
+            withIntent: true,
+          });
+        }
+
+        // Get event data from the intent
+        if (intentFromDb.eventId) {
+          event = await EventService.getById(intentFromDb.eventId);
+
+          // Get organizer data if event is found
+          if (event && event.organizerId) {
+            organizer = await OrganizerService.getById(event.organizerId);
+          }
+        }
+
+        if (event) {
+          const isManualRefund = options.refundApplicationFee === false; // Manual refunds don't refund app fees
+
+          const refundEmailData: RefundEmailData = {
+            customerFirstName: intentFromDb.customerFirstName,
+            customerLastName: intentFromDb.customerLastName || undefined,
+            customerEmail: intentFromDb.customerEmail,
+            event: {
+              name: event.name,
+              flyer: event.flyer,
+              startDate: format(event.startDate, "dd/MM/yyyy"),
+              endDate: format(event.endDate, "dd/MM/yyyy"),
+              startTime: format(event.startDate, "hh:mm a"),
+              endTime: format(event.endDate, "hh:mm a"),
+              venue: event.venueName,
+            },
+            refund: {
+              orderId: transaction?.transactionNumber?.toString() || "N/A",
+              refundId: dbRefundRecord?.id || stripeRefund.id, // Use database refund ID if available, fallback to Stripe ID
+              amount: `${getCurrencySignFromCode(intentFromDb.currency || "USD")}${stripeRefund.amount / 100}`,
+              reason: options.reason,
+              date: format(new Date(), "dd/MM/yyyy"),
+              originalPurchaseDate: transaction
+                ? format(transaction.createdAt, "dd/MM/yyyy")
+                : format(intentFromDb.createdAt, "dd/MM/yyyy"),
+            },
+            organizer: organizer
+              ? {
+                  name: organizer.name || undefined,
+                  phone: organizer.phone || undefined,
+                  email: organizer.email || undefined,
+                }
+              : undefined,
+            isManualRefund,
+          };
+
+          const emailTemplate = isManualRefund
+            ? generateManualRefundTemplate(refundEmailData)
+            : generateAutomaticRefundTemplate(refundEmailData);
+
+          const mailer = new Mailer();
+          const emailSubject = isManualRefund
+            ? `Refund processed for ${event.name}`
+            : `Automatic refund processed for ${event.name}`;
+
+          mailer.sendMail({
+            to: intentFromDb.customerEmail,
+            subject: emailSubject,
+            html: emailTemplate.html,
+          });
+
+          logger.info("Refund email sent successfully", {
+            module: "ticket",
+            action: "triggerRefund",
+            stripeIntentId,
+            customerEmail: intentFromDb.customerEmail,
+            isManualRefund,
+          });
+        }
+      }
+    } catch (emailError) {
+      // Don't fail the refund if email sending fails
+      logger.error("Failed to send refund email", {
+        module: "ticket",
+        action: "triggerRefund",
+        stripeIntentId,
+        error: emailError,
+      });
+    }
+
+    logger.audit(`Issued refund for payment intent: ${stripeIntentId}`, {
       module: "ticket",
       action: "triggerRefund",
       stripeIntentId,

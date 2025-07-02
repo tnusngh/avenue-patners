@@ -449,7 +449,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
       try {
         await triggerAutomaticRefund(stripeIntentId, "unexpected_error_during_processing");
 
-        logger.info("Issued refund due to unexpected error", {
+        logger.audit("Issued refund due to unexpected error", {
           module: "ticket",
           action: "webhook:handleEventTicketIntentSucceeded",
           stripeIntentId,

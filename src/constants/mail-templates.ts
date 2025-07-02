@@ -418,3 +418,282 @@ export async function generateTicketPurchaseSuccessTemplate(
     attachments: qrAttachment,
   };
 }
+
+export interface RefundEmailData {
+  // Customer information
+  customerFirstName: string;
+  customerLastName?: string;
+  customerEmail: string;
+
+  // Event information
+  event: {
+    name: string;
+    flyer: string;
+    startDate: string;
+    endDate: string;
+    startTime: string;
+    endTime: string;
+    venue: string;
+  };
+
+  // Refund information
+  refund: {
+    orderId: string;
+    refundId: string;
+    amount: string;
+    reason: string;
+    date: string;
+    originalPurchaseDate: string;
+  };
+
+  // Organizer information
+  organizer?: {
+    name?: string;
+    phone?: string;
+    email?: string;
+  };
+
+  // Refund type
+  isManualRefund: boolean; // true for organizer-initiated, false for automatic
+}
+
+export function generateManualRefundTemplate(data: RefundEmailData): { html: string } {
+  const { customerFirstName, customerLastName, event, refund, organizer } = data;
+
+  const htmlContent = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #f9f9f9; padding: 20px;">
+      <!-- Header -->
+      <div style="text-align: center; margin-bottom: 30px;">
+        <img src="https://avenue-ticketing.s3.eu-north-1.amazonaws.com/favicon.png" alt="Avenue" style="height: 50px;">
+      </div>
+
+      <!-- Main Content -->
+      <div style="background-color: white; padding: 30px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);">
+        
+        <!-- Refund Notification -->
+        <div style="text-align: center; margin-bottom: 30px;">
+          <div style="background-color: #22c55e; color: white; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
+            <h2 style="margin: 0; font-size: 24px;">Refund Processed</h2>
+          </div>
+        </div>
+
+        <!-- Greeting -->
+        <h3 style="color: #333; margin-bottom: 20px;">
+          Hi ${customerFirstName}${customerLastName ? ` ${customerLastName}` : ""},
+        </h3>
+        
+        <p style="color: #666; line-height: 1.6; margin-bottom: 20px;">
+          We wanted to let you know that your refund for <strong>${event.name}</strong> has been processed successfully by the event organizer.
+        </p>
+
+        <!-- Event Details -->
+        <div style="background-color: #f8f9fa; padding: 20px; border-radius: 8px; margin-bottom: 25px;">
+          <div style="display: flex; align-items: center; margin-bottom: 15px;">
+            <img src="${event.flyer}" alt="${event.name}" style="width: 80px; height: 80px; object-fit: cover; border-radius: 8px; margin-right: 15px;">
+            <div>
+              <h4 style="margin: 0 0 5px 0; color: #333; font-size: 18px;">${event.name}</h4>
+              <p style="margin: 0; color: #666; font-size: 14px;">${event.venue}</p>
+              <p style="margin: 5px 0 0 0; color: #666; font-size: 14px;">
+                ${event.startDate} at ${event.startTime}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Refund Details -->
+        <div style="background-color: #e8f5e8; padding: 20px; border-radius: 8px; margin-bottom: 25px;">
+          <h4 style="color: #333; margin: 0 0 15px 0;">Refund Details</h4>
+          <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+            <span style="color: #666;">Order ID:</span>
+            <strong style="color: #333;">#${refund.orderId}</strong>
+          </div>
+          <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+            <span style="color: #666;">Refund ID:</span>
+            <strong style="color: #333;">#${refund.refundId}</strong>
+          </div>
+          <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+            <span style="color: #666;">Refund Amount:</span>
+            <strong style="color: #22c55e; font-size: 16px; font-weight: 600;">${refund.amount}</strong>
+          </div>
+          <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+            <span style="color: #666;">Original Purchase Date:</span>
+            <strong style="color: #333;">${refund.originalPurchaseDate}</strong>
+          </div>
+          <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+            <span style="color: #666;">Refund Date:</span>
+            <strong style="color: #333;">${refund.date}</strong>
+          </div>
+          <div style="margin-top: 15px;">
+            <span style="color: #666;">Reason:</span>
+            <p style="margin: 5px 0 0 0; color: #333; font-style: italic;">${refund.reason}</p>
+          </div>
+        </div>
+
+        <!-- Processing Time -->
+        <div style="background-color: #fff3cd; padding: 15px; border-radius: 8px; margin-bottom: 25px; border-left: 4px solid #ffc107;">
+          <p style="margin: 0; color: #856404; font-size: 14px;">
+            <strong>Please note:</strong> It may take 5-10 business days for the refund to appear in your original payment method.
+          </p>
+        </div>
+
+        <!-- Organizer Contact -->
+        ${
+          organizer && (organizer.name || organizer.email || organizer.phone)
+            ? `
+        <div style="background-color: #f8f9fa; padding: 15px; border-radius: 8px; margin-bottom: 25px;">
+          <h4 style="color: #333; margin: 0 0 10px 0;">Questions about this refund?</h4>
+          <p style="margin: 0 0 10px 0; color: #666; font-size: 14px;">
+            Contact the event organizer directly:
+          </p>
+          ${organizer.name ? `<p style="margin: 0; color: #333;"><strong>${organizer.name}</strong></p>` : ""}
+          ${organizer.email ? `<p style="margin: 0; color: #666;"><a href="mailto:${organizer.email}" style="color: #007bff;">${organizer.email}</a></p>` : ""}
+          ${organizer.phone ? `<p style="margin: 0; color: #666;">${organizer.phone}</p>` : ""}
+        </div>
+        `
+            : ""
+        }
+
+        <!-- Thank You -->
+        <div style="text-align: center; margin-top: 30px;">
+          <p style="color: #666; margin-bottom: 10px;">Thank you for using Avenue!</p>
+          <p style="color: #888; font-size: 14px;">
+            If you have any questions about this refund, please contact our support team.
+          </p>
+        </div>
+      </div>
+
+      <!-- Footer -->
+      <div style="text-align: center; margin-top: 30px; color: #888; font-size: 14px;">
+        <div style="margin-bottom: 15px;">
+          <a href="https://www.instagram.com" style="text-decoration: none; margin: 0 10px;">
+            <img src="https://static.vecteezy.com/system/resources/previews/018/930/415/non_2x/instagram-logo-instagram-icon-transparent-free-png.png" alt="Instagram" style="width: 30px; height: 30px;">
+          </a>
+          <a href="https://www.facebook.com" style="text-decoration: none; margin: 0 10px;">
+            <img src="https://img.icons8.com/?size=512&id=118497&format=png" alt="Facebook" style="width: 30px; height: 30px;">
+          </a>
+          <a href="https://www.twitter.com" style="text-decoration: none; margin: 0 10px;">
+            <img src="https://static.vecteezy.com/system/resources/previews/042/148/611/non_2x/new-twitter-x-logo-twitter-icon-x-social-media-icon-free-png.png" alt="Twitter" style="width: 30px; height: 30px;">
+          </a>
+        </div>
+        <p style="color: #888; margin: 1px 0;">Avenue</p>
+        <p style="color: #888; margin: 1px 0;">Copyright © 2025 Avenue Ticketing Inc.</p>
+        <p style="color: #888; margin: 1px 0;">All rights reserved</p>
+      </div>
+    </div>`;
+
+  return { html: htmlContent };
+}
+
+export function generateAutomaticRefundTemplate(data: RefundEmailData): { html: string } {
+  const { customerFirstName, customerLastName, event, refund } = data;
+
+  const htmlContent = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #f9f9f9; padding: 20px;">
+      <!-- Header -->
+      <div style="text-align: center; margin-bottom: 30px;">
+        <img src="https://avenue-ticketing.s3.eu-north-1.amazonaws.com/favicon.png" alt="Avenue" style="height: 50px;">
+      </div>
+
+      <!-- Main Content -->
+      <div style="background-color: white; padding: 30px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);">
+        
+        <!-- Refund Notification -->
+        <div style="text-align: center; margin-bottom: 30px;">
+          <div style="background-color: #ef4444; color: white; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
+            <h2 style="margin: 0; font-size: 24px;">Automatic Refund Processed</h2>
+          </div>
+        </div>
+
+        <!-- Greeting -->
+        <h3 style="color: #333; margin-bottom: 20px;">
+          Hi ${customerFirstName}${customerLastName ? ` ${customerLastName}` : ""},
+        </h3>
+        
+        <p style="color: #666; line-height: 1.6; margin-bottom: 20px;">
+          We encountered an issue processing your ticket purchase for <strong>${event.name}</strong>. Don't worry - we've automatically processed a full refund for you.
+        </p>
+
+        <!-- Event Details -->
+        <div style="background-color: #f8f9fa; padding: 20px; border-radius: 8px; margin-bottom: 25px;">
+          <div style="display: flex; align-items: center; margin-bottom: 15px;">
+            <img src="${event.flyer}" alt="${event.name}" style="width: 80px; height: 80px; object-fit: cover; border-radius: 8px; margin-right: 15px;">
+            <div>
+              <h4 style="margin: 0 0 5px 0; color: #333; font-size: 18px;">${event.name}</h4>
+              <p style="margin: 0; color: #666; font-size: 14px;">${event.venue}</p>
+              <p style="margin: 5px 0 0 0; color: #666; font-size: 14px;">
+                ${event.startDate} at ${event.startTime}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Refund Details -->
+        <div style="background-color: #fee2e2; padding: 20px; border-radius: 8px; margin-bottom: 25px;">
+          <h4 style="color: #333; margin: 0 0 15px 0;">Refund Details</h4>
+          <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+            <span style="color: #666;">Order ID:</span>
+            <strong style="color: #333;">#${refund.orderId}</strong>
+          </div>
+          <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+            <span style="color: #666;">Refund ID:</span>
+            <strong style="color: #333;">#${refund.refundId}</strong>
+          </div>
+          <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+            <span style="color: #666;">Refund Amount:</span>
+            <strong style="color: #22c55e; font-size: 16px; font-weight: 600;">${refund.amount}</strong>
+          </div>
+          <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+            <span style="color: #666;">Refund Date:</span>
+            <strong style="color: #333;">${refund.date}</strong>
+          </div>
+          <div style="margin-top: 15px;">
+            <span style="color: #666;">Reason:</span>
+            <p style="margin: 5px 0 0 0; color: #333; font-style: italic;">${refund.reason}</p>
+          </div>
+        </div>
+
+        <!-- Processing Time -->
+        <div style="background-color: #fff3cd; padding: 15px; border-radius: 8px; margin-bottom: 25px; border-left: 4px solid #ffc107;">
+          <p style="margin: 0; color: #856404; font-size: 14px;">
+            <strong>Please note:</strong> It may take 5-10 business days for the refund to appear in your original payment method. This includes any application fees you paid.
+          </p>
+        </div>
+
+        <!-- Try Again -->
+        <div style="background-color: #e8f5e8; padding: 20px; border-radius: 8px; margin-bottom: 25px;">
+          <h4 style="color: #333; margin: 0 0 10px 0;">Want to try purchasing again?</h4>
+          <p style="margin: 0; color: #666; font-size: 14px;">
+            You can visit our platform again and attempt your purchase. If you continue to experience issues, please contact our support team.
+          </p>
+        </div>
+
+        <!-- Thank You -->
+        <div style="text-align: center; margin-top: 30px;">
+          <p style="color: #666; margin-bottom: 10px;">We apologize for the inconvenience!</p>
+          <p style="color: #888; font-size: 14px;">
+            If you have any questions about this refund, please contact our support team.
+          </p>
+        </div>
+      </div>
+
+      <!-- Footer -->
+      <div style="text-align: center; margin-top: 30px; color: #888; font-size: 14px;">
+        <div style="margin-bottom: 15px;">
+          <a href="https://www.instagram.com" style="text-decoration: none; margin: 0 10px;">
+            <img src="https://static.vecteezy.com/system/resources/previews/018/930/415/non_2x/instagram-logo-instagram-icon-transparent-free-png.png" alt="Instagram" style="width: 30px; height: 30px;">
+          </a>
+          <a href="https://www.facebook.com" style="text-decoration: none; margin: 0 10px;">
+            <img src="https://img.icons8.com/?size=512&id=118497&format=png" alt="Facebook" style="width: 30px; height: 30px;">
+          </a>
+          <a href="https://www.twitter.com" style="text-decoration: none; margin: 0 10px;">
+            <img src="https://static.vecteezy.com/system/resources/previews/042/148/611/non_2x/new-twitter-x-logo-twitter-icon-x-social-media-icon-free-png.png" alt="Twitter" style="width: 30px; height: 30px;">
+          </a>
+        </div>
+        <p style="color: #888; margin: 1px 0;">Avenue</p>
+        <p style="color: #888; margin: 1px 0;">Copyright © 2025 Avenue Ticketing Inc.</p>
+        <p style="color: #888; margin: 1px 0;">All rights reserved</p>
+      </div>
+    </div>`;
+
+  return { html: htmlContent };
+}
