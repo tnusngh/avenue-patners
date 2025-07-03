@@ -106,21 +106,23 @@ export async function triggerRefund(
           { tx },
         );
 
-        // Create refund record and capture the returned record
-        dbRefundRecord = await EventTicketTransactionRefundService.create(
-          {
-            amount: stripeRefund.amount,
-            transactionId: options.transactionId || "", // Empty string for failed transactions
-            intentId: intentFromDb.id,
-            reason: options.reason,
-            stripeRefundId: stripeRefund.id,
-            status:
-              stripeRefund.status === "succeeded"
-                ? EventTicketTransactionRefundStatus.SUCCEEDED
-                : EventTicketTransactionRefundStatus.PENDING,
-          },
-          { tx },
-        );
+        if (options.transactionId) {
+          // Create refund record and capture the returned record
+          dbRefundRecord = await EventTicketTransactionRefundService.create(
+            {
+              amount: stripeRefund.amount,
+              transactionId: options.transactionId || "", // Empty string for failed transactions
+              intentId: intentFromDb.id,
+              reason: options.reason,
+              stripeRefundId: stripeRefund.id,
+              status:
+                stripeRefund.status === "succeeded"
+                  ? EventTicketTransactionRefundStatus.SUCCEEDED
+                  : EventTicketTransactionRefundStatus.PENDING,
+            },
+            { tx },
+          );
+        }
       }
     });
 
