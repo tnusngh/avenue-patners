@@ -10,8 +10,12 @@ import ticketRoutes from "@/modules/ticket/ticket.routes";
 import paymentRoutes from "@/modules/payments/payment.routes";
 import adminRoutes from "@/modules/admin/admin.routes";
 import testRoutes from "@/modules/test/test.routes";
+import { getUserMiddleware } from "@/middlewares/get-user.middleware";
 
 const v1Router = new Hono();
+
+// Apply getUserMiddleware globally to extract user info from JWT if present
+v1Router.use("*", getUserMiddleware);
 
 v1Router.route("/auth", authRoutes);
 v1Router.route("/organizer", organizerRouter);

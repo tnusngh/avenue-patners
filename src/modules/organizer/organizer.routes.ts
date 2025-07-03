@@ -37,7 +37,9 @@ import { removeTeamMemberHandler } from "./handlers/team/remove-team-member.hand
 import { getUserPermissionsHandler } from "./handlers/team/get-user-permissions.handler";
 import { seedDefaultRolesHandler } from "./handlers/team/seed-default-roles.handler";
 import { getAuditLogHandler } from "./handlers/team/get-audit-log.handler";
-import { enforcePermissionMiddleware } from "@/middlewares/enforce-permission.middleware";
+import {
+  PermissionGuards,
+} from "@/middlewares/enforce-permission.middleware";
 
 const organizerRouter = new Hono();
 
@@ -48,174 +50,124 @@ organizerRouter.get("/:slug", ...getOrganizerBySlugHandler);
 
 // Basic stats - require read access
 organizerRouter.get(
-  "/:organizerId/basic-stats", 
-  enforcePermissionMiddleware("organizer.stats.read", {
-    getOrganizerId: (c) => c.req.param("organizerId"),
-  }),
-  ...getOrganizerBasicStats
+  "/:organizerId/basic-stats",
+  PermissionGuards.custom("organizer.stats.read"),
+  ...getOrganizerBasicStats,
 );
 
 // Event management routes
 organizerRouter.get(
-  "/:organizerId/events", 
-  enforcePermissionMiddleware("events.read", {
-    getOrganizerId: (c) => c.req.param("organizerId"),
-  }),
-  ...getAllOrganizerEventsHandler
+  "/:organizerId/events",
+  PermissionGuards.events.read(),
+  ...getAllOrganizerEventsHandler,
 );
 
 organizerRouter.post(
-  "/:organizerId/events/checkin", 
-  enforcePermissionMiddleware("events.checkin", {
-    getOrganizerId: (c) => c.req.param("organizerId"),
-  }),
-  ...postOrganizerEventCheckinHandler
+  "/:organizerId/events/checkin",
+  PermissionGuards.events.checkin(),
+  ...postOrganizerEventCheckinHandler,
 );
 
 organizerRouter.post(
-  "/:organizerId/events/comp-ticket", 
-  enforcePermissionMiddleware("events.tickets.comp", {
-    getOrganizerId: (c) => c.req.param("organizerId"),
-  }),
-  ...postOrganizerEventCompTicketHandler
+  "/:organizerId/events/comp-ticket",
+  PermissionGuards.custom("events.tickets.comp"),
+  ...postOrganizerEventCompTicketHandler,
 );
 
 organizerRouter.get(
-  "/:organizerId/events/:eventId", 
-  enforcePermissionMiddleware("events.read", {
-    getOrganizerId: (c) => c.req.param("organizerId"),
-    getEventId: (c) => c.req.param("eventId"),
-  }),
-  ...getOrganizerEventHandler
+  "/:organizerId/events/:eventId",
+  PermissionGuards.events.read(),
+  ...getOrganizerEventHandler,
 );
 // Promo code management
 organizerRouter.post(
-  "/:organizerId/events/:eventId/promos", 
-  enforcePermissionMiddleware("events.promos.create", {
-    getOrganizerId: (c) => c.req.param("organizerId"),
-    getEventId: (c) => c.req.param("eventId"),
-  }),
-  ...postOrganizerEventPromoHandler
+  "/:organizerId/events/:eventId/promos",
+  PermissionGuards.custom("events.promos.create"),
+  ...postOrganizerEventPromoHandler,
 );
 organizerRouter.get(
-  "/:organizerId/events/:eventId/promos", 
-  enforcePermissionMiddleware("events.promos.read", {
-    getOrganizerId: (c) => c.req.param("organizerId"),
-    getEventId: (c) => c.req.param("eventId"),
-  }),
-  ...getOrganizerEventPromoHandler
+  "/:organizerId/events/:eventId/promos",
+  PermissionGuards.custom("events.promos.read"),
+  ...getOrganizerEventPromoHandler,
 );
 organizerRouter.patch(
   "/:organizerId/events/:eventId/promos/:promoId",
-  enforcePermissionMiddleware("events.promos.update", {
-    getOrganizerId: (c) => c.req.param("organizerId"),
-    getEventId: (c) => c.req.param("eventId"),
-  }),
+  PermissionGuards.custom("events.promos.update"),
   ...updateOrganizerEventPromo,
 );
 // Sales and financial data - require high-level permissions
 organizerRouter.get(
-  "/:organizerId/events/:eventId/sales", 
-  enforcePermissionMiddleware("sales.read", {
-    getOrganizerId: (c) => c.req.param("organizerId"),
-    getEventId: (c) => c.req.param("eventId"),
-  }),
-  ...getOrganizerEventSalesHandler
+  "/:organizerId/events/:eventId/sales",
+  PermissionGuards.sales.read(),
+  ...getOrganizerEventSalesHandler,
 );
 organizerRouter.get(
   "/:organizerId/events/:eventId/sales/basic-stats",
-  enforcePermissionMiddleware("sales.read", {
-    getOrganizerId: (c) => c.req.param("organizerId"),
-    getEventId: (c) => c.req.param("eventId"),
-  }),
+  PermissionGuards.sales.read(),
   ...getOrganizerEventSalesStatsHandler,
 );
 // Ticket management
 organizerRouter.get(
-  "/:organizerId/events/:eventId/tickets", 
-  enforcePermissionMiddleware("events.tickets.read", {
-    getOrganizerId: (c) => c.req.param("organizerId"),
-    getEventId: (c) => c.req.param("eventId"),
-  }),
-  ...getOrganizerEventTicketsHandler
+  "/:organizerId/events/:eventId/tickets",
+  PermissionGuards.custom("events.tickets.read"),
+  ...getOrganizerEventTicketsHandler,
 );
 organizerRouter.patch(
   "/:organizerId/events/:eventId/tickets/update-quantity",
-  enforcePermissionMiddleware("events.tickets.update", {
-    getOrganizerId: (c) => c.req.param("organizerId"),
-    getEventId: (c) => c.req.param("eventId"),
-  }),
+  PermissionGuards.custom("events.tickets.update"),
   ...updateEventTicketQuantityHandler,
 );
 // Global organizer sales and financial data
 organizerRouter.get(
-  "/:organizerId/sales", 
-  enforcePermissionMiddleware("sales.read", {
-    getOrganizerId: (c) => c.req.param("organizerId"),
-  }),
-  ...getOrganizerSalesHandler
+  "/:organizerId/sales",
+  PermissionGuards.sales.read(),
+  ...getOrganizerSalesHandler,
 );
 
 // Wallet and payout information - highly sensitive
 organizerRouter.get(
-  "/:organizerId/wallet/payouts", 
-  enforcePermissionMiddleware("payments.payouts", {
-    getOrganizerId: (c) => c.req.param("organizerId"),
-  }),
-  ...getOrganizerPayoutsHandler
+  "/:organizerId/wallet/payouts",
+  PermissionGuards.payments.payouts(),
+  ...getOrganizerPayoutsHandler,
 );
 organizerRouter.get(
-  "/:organizerId/wallet/basic-stats", 
-  enforcePermissionMiddleware("payments.payouts", {
-    getOrganizerId: (c) => c.req.param("organizerId"),
-  }),
-  ...getOrganizerWalletStats
+  "/:organizerId/wallet/basic-stats",
+  PermissionGuards.payments.payouts(),
+  ...getOrganizerWalletStats,
 );
 // Customer management
 organizerRouter.get(
-  "/:organizerId/customers", 
-  enforcePermissionMiddleware("customers.read", {
-    getOrganizerId: (c) => c.req.param("organizerId"),
-  }),
-  ...getOrganizerCustomersHandler
+  "/:organizerId/customers",
+  PermissionGuards.customers.read(),
+  ...getOrganizerCustomersHandler,
 );
 organizerRouter.post(
-  "/:organizerId/customers/restrict", 
-  enforcePermissionMiddleware("customers.restrict", {
-    getOrganizerId: (c) => c.req.param("organizerId"),
-  }),
-  ...postOrganizerRestrictCustomer
+  "/:organizerId/customers/restrict",
+  PermissionGuards.customers.restrict(),
+  ...postOrganizerRestrictCustomer,
 );
 organizerRouter.get(
   "/:organizerId/customers/:customerId/purchase-history",
-  enforcePermissionMiddleware("customers.read", {
-    getOrganizerId: (c) => c.req.param("organizerId"),
-  }),
+  PermissionGuards.customers.read(),
   ...getOrganizerCustomerPurchaseHistory,
 );
 // Profile management
 organizerRouter.get(
-  "/:organizerId/profile", 
-  enforcePermissionMiddleware("organizer.profile.read", {
-    getOrganizerId: (c) => c.req.param("organizerId"),
-  }),
-  ...getOrganizerProfileHandler
+  "/:organizerId/profile",
+  PermissionGuards.custom("organizer.profile.read"),
+  ...getOrganizerProfileHandler,
 );
 organizerRouter.patch(
-  "/:organizerId/profile", 
-  enforcePermissionMiddleware("organizer.profile.update", {
-    getOrganizerId: (c) => c.req.param("organizerId"),
-  }),
-  ...updateOrganizerProfileHandler
+  "/:organizerId/profile",
+  PermissionGuards.custom("organizer.profile.update"),
+  ...updateOrganizerProfileHandler,
 );
 
 // Analytics
 organizerRouter.post(
-  "/:organizerId/analytics/events", 
-  enforcePermissionMiddleware("analytics.read", {
-    getOrganizerId: (c) => c.req.param("organizerId"),
-  }),
-  ...postOrganizerEventAnalytics
+  "/:organizerId/analytics/events",
+  PermissionGuards.analytics.read(),
+  ...postOrganizerEventAnalytics,
 );
 organizerRouter.post("/team/assign-roles", ...assignRolesHandler);
 organizerRouter.get("/team/permissions", ...getAllPermissionsHandler);

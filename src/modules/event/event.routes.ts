@@ -13,7 +13,8 @@ import { postSaveEventHandler } from "./handlers/post-save-event.handler";
 import { getSavedEventHandler } from "./handlers/get-saved-event.handler";
 import { deleteSavedEventHandler } from "./handlers/delete-saved-event.handler";
 import { postVerifyEventPromoHandler } from "./handlers/post-verify-event-promo.handler";
-import { enforcePermissionMiddleware } from "@/middlewares/enforce-permission.middleware";
+import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
+import { enforceAuthMiddleware } from "@/middlewares/enforce-auth-middleware";
 
 const eventRoutes = new Hono();
 
@@ -25,61 +26,62 @@ eventRoutes.post("/promo/verify", ...postVerifyEventPromoHandler);
 
 // Category management routes - require admin or event management permissions
 eventRoutes.post(
-  "/category", 
-  enforcePermissionMiddleware("events.categories.create", {
-    getOrganizerId: (c) => c.req.query("organizerId") || "system",
+  "/category",
+  PermissionGuards.custom("events.categories.create", {
+    getOrganizerId: (c: any) => c.req.query("organizerId") || "system",
   }),
-  ...postEventCategoryHandler
+  ...postEventCategoryHandler,
 );
 
 eventRoutes.get("/category", ...getAllEventCategoriesHandler); // Public
 
 eventRoutes.patch(
-  "/category/:id", 
-  enforcePermissionMiddleware("events.categories.update", {
-    getOrganizerId: (c) => c.req.query("organizerId") || "system",
+  "/category/:id",
+  PermissionGuards.custom("events.categories.update", {
+    getOrganizerId: (c: any) => c.req.query("organizerId") || "system",
   }),
-  ...updateEventCategoryHandler
+  ...updateEventCategoryHandler,
 );
 
 eventRoutes.delete(
-  "/category/:id", 
-  enforcePermissionMiddleware("events.categories.delete", {
-    getOrganizerId: (c) => c.req.query("organizerId") || "system",
+  "/category/:id",
+  PermissionGuards.custom("events.categories.delete", {
+    getOrganizerId: (c: any) => c.req.query("organizerId") || "system",
   }),
-  ...deleteEventCategoryHandler
+  ...deleteEventCategoryHandler,
 );
 
 // User-specific saved events - require authentication
 eventRoutes.post("/save", ...postSaveEventHandler); // Will check user ownership in handler
-eventRoutes.get("/save", ...getSavedEventHandler);   // Will check user ownership in handler  
+eventRoutes.get("/save", ...getSavedEventHandler); // Will check user ownership in handler
 eventRoutes.delete("/save/:slug", ...deleteSavedEventHandler); // Will check user ownership in handler
 
 // Event CRUD operations - require event management permissions
 eventRoutes.post(
-  "/", 
-  enforcePermissionMiddleware("events.create", {
-    getOrganizerId: (c) => c.req.query("organizerId") || "system", // Will be validated in handler
+  "/",
+  enforceAuthMiddleware,
+  PermissionGuards.events.create({
+    getOrganizerId: (c: any) => c.req.query("organizerId") || "system", // Will be validated in handler
   }),
-  ...postEventHandler
+  ...postEventHandler,
 );
 
 eventRoutes.patch(
-  "/:slug", 
-  enforcePermissionMiddleware("events.update", {
-    getOrganizerId: (c) => c.req.query("organizerId") || "system", // Will be extracted from event data in handler
-    getEventId: (c) => c.req.param("slug"),
+  "/:slug",
+  PermissionGuards.events.update({
+    getOrganizerId: (c: any) => c.req.query("organizerId") || "system", // Will be extracted from event data in handler
+    getEventId: (c: any) => c.req.param("slug"),
   }),
-  ...updateEventHandler
+  ...updateEventHandler,
 );
 
 eventRoutes.delete(
-  "/:slug", 
-  enforcePermissionMiddleware("events.delete", {
-    getOrganizerId: (c) => c.req.query("organizerId") || "system", // Will be extracted from event data in handler
-    getEventId: (c) => c.req.param("slug"),
+  "/:slug",
+  PermissionGuards.events.delete({
+    getOrganizerId: (c: any) => c.req.query("organizerId") || "system", // Will be extracted from event data in handler
+    getEventId: (c: any) => c.req.param("slug"),
   }),
-  ...deleteEventHandler
+  ...deleteEventHandler,
 );
 
 eventRoutes.post("/:slug/buy/:ticketId"); // Ticket purchase - public but will have its own validation
