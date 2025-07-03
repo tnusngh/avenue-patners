@@ -9,6 +9,8 @@ export const permissions = [
   { key: "events.categories.update", label: "Update Event Categories" },
   { key: "events.categories.delete", label: "Delete Event Categories" },
   { key: "events.promos.create", label: "Create Event Promos" },
+  { key: "events.promos.read", label: "View Event Promos" },
+  { key: "events.promos.update", label: "Update Event Promos" },
   { key: "events.tickets.comp", label: "Create Comp Tickets" },
 
   // Sales permissions

@@ -1,7 +1,7 @@
 import { db } from "@/db/connection";
 import { eventMembersTable } from "@/db/schema/event/event_members.db";
-import { eventRolesTable } from "@/db/schema/event/event_roles.db";
-import { eventRolePermissionsTable } from "@/db/schema/event/event_roles.db";
+import { organizerRolesTable } from "@/db/schema/event/event_roles.db";
+import { organizerRolePermissionsTable } from "@/db/schema/event/event_roles.db";
 import { eq, and, inArray, isNull } from "drizzle-orm";
 import logger from "@/lib/logger";
 
@@ -22,8 +22,8 @@ export namespace RBACService {
       eq(eventMembersTable.userId, userId),
       eq(eventMembersTable.organizerId, organizerId),
       eq(eventMembersTable.isActive, true),
-      eq(eventRolesTable.state, "active"),
-      eq(eventRolePermissionsTable.state, "active"),
+      eq(organizerRolesTable.state, "active"),
+      eq(organizerRolePermissionsTable.state, "active"),
     ];
 
     if (eventId) {
@@ -34,13 +34,13 @@ export namespace RBACService {
 
     const permissions = await db
       .select({
-        permissionKey: eventRolePermissionsTable.permissionKey,
+        permissionKey: organizerRolePermissionsTable.permissionKey,
       })
       .from(eventMembersTable)
-      .innerJoin(eventRolesTable, eq(eventMembersTable.roleId, eventRolesTable.id))
+      .innerJoin(organizerRolesTable, eq(eventMembersTable.roleId, organizerRolesTable.id))
       .innerJoin(
-        eventRolePermissionsTable,
-        eq(eventRolesTable.id, eventRolePermissionsTable.roleId),
+        organizerRolePermissionsTable,
+        eq(organizerRolesTable.id, organizerRolePermissionsTable.roleId),
       )
       .where(and(...whereClauses));
 
@@ -100,7 +100,7 @@ export namespace RBACService {
       eq(eventMembersTable.userId, userId),
       eq(eventMembersTable.organizerId, organizerId),
       eq(eventMembersTable.isActive, true),
-      eq(eventRolesTable.state, "active"),
+      eq(organizerRolesTable.state, "active"),
     ];
 
     if (eventId) {
@@ -111,11 +111,11 @@ export namespace RBACService {
 
     return await db
       .select({
-        role: eventRolesTable,
+        role: organizerRolesTable,
         assignment: eventMembersTable,
       })
       .from(eventMembersTable)
-      .innerJoin(eventRolesTable, eq(eventMembersTable.roleId, eventRolesTable.id))
+      .innerJoin(organizerRolesTable, eq(eventMembersTable.roleId, organizerRolesTable.id))
       .where(and(...whereClauses));
   }
 

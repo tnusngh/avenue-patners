@@ -421,6 +421,13 @@
       "when": 1751312678412,
       "tag": "0059_perfect_tiger_shark",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1751562860466,
+      "tag": "0060_easy_iron_patriot",
+      "breakpoints": true
     }
   ]
 }

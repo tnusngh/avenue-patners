@@ -1,5 +1,5 @@
 import { db } from "@/db/connection";
-import { eventRolesTable } from "@/db/schema/event/event_roles.db";
+import { organizerRolesTable } from "@/db/schema/event/event_roles.db";
 import { eq } from "drizzle-orm";
 import logger from "@/lib/logger";
 import { enforceAuthMiddleware } from "@/middlewares/enforce-auth-middleware";
@@ -17,8 +17,8 @@ export const getOrganizerRolesHandler = factory.createHandlers(
       }
       const roles = await db
         .select()
-        .from(eventRolesTable)
-        .where(eq(eventRolesTable.organizerId, organizerId));
+        .from(organizerRolesTable)
+        .where(eq(organizerRolesTable.organizerId, organizerId));
       return c.json({ roles });
     } catch (err) {
       logger.error("Failed to fetch organizer roles", {

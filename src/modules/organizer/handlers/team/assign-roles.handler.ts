@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { db } from "@/db/connection";
 import { eventMembersTable } from "@/db/schema/event/event_members.db";
-import { eventRolesTable } from "@/db/schema/event/event_roles.db";
+import { organizerRolesTable } from "@/db/schema/event/event_roles.db";
 import { eq, inArray, and, isNull } from "drizzle-orm";
 import logger from "@/lib/logger";
 import { enforceAuthMiddleware } from "@/middlewares/enforce-auth-middleware";
@@ -33,12 +33,12 @@ export const assignRolesHandler = factory.createHandlers(
       // Validate roles exist and belong to organizer and are active
       const roles = await db
         .select()
-        .from(eventRolesTable)
+        .from(organizerRolesTable)
         .where(
           and(
-            inArray(eventRolesTable.id, roleIds),
-            eq(eventRolesTable.organizerId, organizerId),
-            eq(eventRolesTable.state, "active"),
+            inArray(organizerRolesTable.id, roleIds),
+            eq(organizerRolesTable.organizerId, organizerId),
+            eq(organizerRolesTable.state, "active"),
           ),
         );
       if (roles.length !== roleIds.length) {

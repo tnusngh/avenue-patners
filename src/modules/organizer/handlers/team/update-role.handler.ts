@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { db } from "@/db/connection";
-import { eventRolesTable, eventRolePermissionsTable } from "@/db/schema/event/event_roles.db";
+import { organizerRolesTable, organizerRolePermissionsTable } from "@/db/schema/event/event_roles.db";
 import { permissionsTable } from "@/db/schema/common/permissions.db";
 import { eq, inArray, and } from "drizzle-orm";
 import logger from "@/lib/logger";
@@ -29,8 +29,8 @@ export const updateRoleHandler = factory.createHandlers(
       // Validate role exists and is active
       const [role] = await db
         .select()
-        .from(eventRolesTable)
-        .where(and(eq(eventRolesTable.id, roleId), eq(eventRolesTable.state, "active")));
+        .from(organizerRolesTable)
+        .where(and(eq(organizerRolesTable.id, roleId), eq(organizerRolesTable.state, "active")));
       if (!role) {
         return c.json({ error: "Role not found or deleted" }, 404);
       }
@@ -49,28 +49,28 @@ export const updateRoleHandler = factory.createHandlers(
 
       // Update role
       await db
-        .update(eventRolesTable)
+        .update(organizerRolesTable)
         .set({
           ...(name && { name }),
           ...(description !== undefined && { description }),
           updatedAt: new Date(),
         })
-        .where(eq(eventRolesTable.id, roleId));
+        .where(eq(organizerRolesTable.id, roleId));
 
       // Soft-delete old permissions
       await db
-        .update(eventRolePermissionsTable)
+        .update(organizerRolePermissionsTable)
         .set({ state: "deleted", createdAt: new Date() })
         .where(
           and(
-            eq(eventRolePermissionsTable.roleId, roleId),
-            eq(eventRolePermissionsTable.state, "active"),
+            eq(organizerRolePermissionsTable.roleId, roleId),
+            eq(organizerRolePermissionsTable.state, "active"),
           ),
         );
 
       // Insert new permissions
       const insertedPermissions = await db
-        .insert(eventRolePermissionsTable)
+        .insert(organizerRolePermissionsTable)
         .values(
           permissionKeys.map((permissionKey) => ({
             roleId,
@@ -82,8 +82,8 @@ export const updateRoleHandler = factory.createHandlers(
       // Fetch updated role
       const [updatedRole] = await db
         .select()
-        .from(eventRolesTable)
-        .where(eq(eventRolesTable.id, roleId));
+        .from(organizerRolesTable)
+        .where(eq(organizerRolesTable.id, roleId));
 
       logger.info("Role updated", { module: "organizer", roleId });
       return c.json({ role: updatedRole, permissions: insertedPermissions });

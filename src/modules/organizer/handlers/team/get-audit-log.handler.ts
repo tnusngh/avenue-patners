@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { db } from "@/db/connection";
 import { eventMembersTable } from "@/db/schema/event/event_members.db";
-import { eventRolesTable } from "@/db/schema/event/event_roles.db";
+import { organizerRolesTable } from "@/db/schema/event/event_roles.db";
 import { userTable } from "@/db/schema/user/users.db";
 import { eq, and, isNull, desc } from "drizzle-orm";
 import logger from "@/lib/logger";
@@ -38,7 +38,7 @@ export const getAuditLogHandler = factory.createHandlers(
       const auditLog = await db
         .select({
           assignment: eventMembersTable,
-          role: eventRolesTable,
+          role: organizerRolesTable,
           user: {
             id: userTable.id,
             firstName: userTable.firstName,
@@ -48,7 +48,7 @@ export const getAuditLogHandler = factory.createHandlers(
           },
         })
         .from(eventMembersTable)
-        .innerJoin(eventRolesTable, eq(eventMembersTable.roleId, eventRolesTable.id))
+        .innerJoin(organizerRolesTable, eq(eventMembersTable.roleId, organizerRolesTable.id))
         .innerJoin(userTable, eq(eventMembersTable.userId, userTable.id))
         .where(and(...whereClauses))
         .orderBy(desc(eventMembersTable.createdAt))

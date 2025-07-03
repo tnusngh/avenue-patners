@@ -1,6 +1,6 @@
 import { db } from "@/db/connection";
 import { eventMembersTable } from "@/db/schema/event/event_members.db";
-import { eventRolesTable } from "@/db/schema/event/event_roles.db";
+import { organizerRolesTable } from "@/db/schema/event/event_roles.db";
 import { eq, and, inArray, isNull } from "drizzle-orm";
 
 export async function assignRolesToUser({
@@ -21,8 +21,8 @@ export async function assignRolesToUser({
   // Validate roles exist and belong to organizer
   const roles = await db
     .select()
-    .from(eventRolesTable)
-    .where(and(inArray(eventRolesTable.id, roleIds), eq(eventRolesTable.organizerId, organizerId)));
+    .from(organizerRolesTable)
+    .where(and(inArray(organizerRolesTable.id, roleIds), eq(organizerRolesTable.organizerId, organizerId)));
   if (roles.length !== roleIds.length)
     throw new Error("One or more roles not found for this organizer");
 

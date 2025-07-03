@@ -1,5 +1,5 @@
 import { db } from "@/db/connection";
-import { eventRolesTable, eventRolePermissionsTable } from "@/db/schema/event/event_roles.db";
+import { organizerRolesTable, organizerRolePermissionsTable } from "@/db/schema/event/event_roles.db";
 import { defaultRoles } from "@/constants/default-roles";
 import { permissions } from "@/constants/permissions";
 
@@ -23,7 +23,7 @@ async function seedDefaultRoles(organizerId: string) {
   for (const role of defaultRoles) {
     // Insert role
     const [insertedRole] = await db
-      .insert(eventRolesTable)
+      .insert(organizerRolesTable)
       .values({
         organizerId,
         name: role.name,
@@ -33,7 +33,7 @@ async function seedDefaultRoles(organizerId: string) {
       .returning();
 
     // Insert permissions for the role
-    await db.insert(eventRolePermissionsTable).values(
+    await db.insert(organizerRolePermissionsTable).values(
       role.permissions.map((permissionKey) => ({
         roleId: insertedRole.id,
         permissionKey,

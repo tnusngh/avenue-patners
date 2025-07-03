@@ -1,0 +1,112 @@
+# RBAC API Testing - REST Client
+
+@baseUrl = http://localhost:8000/api/v1
+@organizerId = 550e8400-e29b-41d4-a716-446655440000
+@userId = 329b0be6-66ac-4298-9fc9-da8e95dfcbd1
+@eventId = 550e8400-e29b-41d4-a716-446655440001
+@authToken = YOUR_JWT_TOKEN_HERE
+
+### 🔐 Authentication
+
+### 1. Login with phone number
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "phoneNumber": "+919501852700"
+}
+
+### 2. Verify OTP to get auth token
+POST {{baseUrl}}/auth/verify-otp
+Content-Type: application/json
+
+{
+  "phoneNumber": "+919501852700",
+  "otp": "100001"
+}
+
+### 🌱 Setup
+
+### 3. Seed permissions
+GET {{baseUrl}}/test/seed-permissions
+
+### 4. Seed default roles
+POST {{baseUrl}}/organizer/team/seed-default-roles?organizerId={{organizerId}}
+Authorization: Bearer {{authToken}}
+
+### 📋 Core RBAC APIs
+
+### 5. List all permissions
+GET {{baseUrl}}/organizer/team/permissions
+Authorization: Bearer {{authToken}}
+
+### 6. List roles for organizer
+GET {{baseUrl}}/organizer/team/roles?organizerId={{organizerId}}
+Authorization: Bearer {{authToken}}
+
+### 7. Create custom role
+POST {{baseUrl}}/organizer/team/roles
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{
+  "organizerId": "{{organizerId}}",
+  "name": "Event Coordinator",
+  "description": "Can coordinate events but not manage finances", 
+  "permissionKeys": ["events.read", "events.update", "events.checkin"],
+  "isDefault": false
+}
+
+### 8. Get role details (replace ROLE_ID with actual ID)
+GET {{baseUrl}}/organizer/team/roles/ROLE_ID?organizerId={{organizerId}}
+Authorization: Bearer {{authToken}}
+
+### 9. Assign roles to user
+POST {{baseUrl}}/organizer/team/assign-roles
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{
+  "userId": "{{userId}}",
+  "organizerId": "{{organizerId}}",
+  "roleIds": ["ROLE_ID_FROM_STEP_7"],
+  "eventId": "{{eventId}}"
+}
+
+### 10. Get user roles
+GET {{baseUrl}}/organizer/team/user-roles?userId={{userId}}&organizerId={{organizerId}}&eventId={{eventId}}
+Authorization: Bearer {{authToken}}
+
+### 11. Get user permissions
+GET {{baseUrl}}/organizer/team/user-permissions?userId={{userId}}&organizerId={{organizerId}}&eventId={{eventId}}
+Authorization: Bearer {{authToken}}
+
+### 12. List team members
+GET {{baseUrl}}/organizer/team/members?organizerId={{organizerId}}&eventId={{eventId}}
+Authorization: Bearer {{authToken}}
+
+### 13. Get audit log
+GET {{baseUrl}}/organizer/team/audit-log?organizerId={{organizerId}}&eventId={{eventId}}&limit=50&offset=0
+Authorization: Bearer {{authToken}}
+
+### 🔍 Debug Authentication
+
+### 13.5. Test authentication with /auth/me endpoint
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{authToken}}
+
+### 🔒 Test Protected Endpoints
+
+### 14. Test event creation (should require permissions)
+POST {{baseUrl}}/events
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{
+  "name": "Test Event",
+  "organizerId": "{{organizerId}}"
+}
+
+### 15. Test financial endpoint (should require finance permissions)
+GET {{baseUrl}}/organizer/{{organizerId}}/sales
+Authorization: Bearer {{authToken}}

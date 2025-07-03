@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { db } from "@/db/connection";
 import { eventMembersTable } from "@/db/schema/event/event_members.db";
-import { eventRolesTable } from "@/db/schema/event/event_roles.db";
-import { eventRolePermissionsTable } from "@/db/schema/event/event_roles.db";
+import { organizerRolesTable } from "@/db/schema/event/event_roles.db";
+import { organizerRolePermissionsTable } from "@/db/schema/event/event_roles.db";
 import { eq, and, isNull } from "drizzle-orm";
 import logger from "@/lib/logger";
 import { enforceAuthMiddleware } from "@/middlewares/enforce-auth-middleware";
@@ -29,8 +29,8 @@ export const getUserPermissionsHandler = factory.createHandlers(
         eq(eventMembersTable.userId, userId),
         eq(eventMembersTable.organizerId, organizerId),
         eq(eventMembersTable.isActive, true),
-        eq(eventRolesTable.state, "active"),
-        eq(eventRolePermissionsTable.state, "active"),
+        eq(organizerRolesTable.state, "active"),
+        eq(organizerRolePermissionsTable.state, "active"),
       ];
 
       if (eventId) {
@@ -42,15 +42,15 @@ export const getUserPermissionsHandler = factory.createHandlers(
       // Fetch all permissions from all roles assigned to the user
       const userPermissions = await db
         .select({
-          permissionKey: eventRolePermissionsTable.permissionKey,
-          roleName: eventRolesTable.name,
-          roleId: eventRolesTable.id,
+          permissionKey: organizerRolePermissionsTable.permissionKey,
+          roleName: organizerRolesTable.name,
+          roleId: organizerRolesTable.id,
         })
         .from(eventMembersTable)
-        .innerJoin(eventRolesTable, eq(eventMembersTable.roleId, eventRolesTable.id))
+        .innerJoin(organizerRolesTable, eq(eventMembersTable.roleId, organizerRolesTable.id))
         .innerJoin(
-          eventRolePermissionsTable,
-          eq(eventRolesTable.id, eventRolePermissionsTable.roleId),
+          organizerRolePermissionsTable,
+          eq(organizerRolesTable.id, organizerRolePermissionsTable.roleId),
         )
         .where(and(...whereClauses));
 

@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { db } from "@/db/connection";
-import { eventRolesTable, eventRolePermissionsTable } from "@/db/schema/event/event_roles.db";
+import {
+  organizerRolesTable,
+  organizerRolePermissionsTable,
+} from "@/db/schema/event/event_roles.db";
 import { permissionsTable } from "@/db/schema/common/permissions.db";
 import { inArray, and, eq } from "drizzle-orm";
 import logger from "@/lib/logger";
@@ -40,12 +43,12 @@ export const createRoleHandler = factory.createHandlers(
       // Prevent duplicate active role name for organizer
       const existingRole = await db
         .select()
-        .from(eventRolesTable)
+        .from(organizerRolesTable)
         .where(
           and(
-            eq(eventRolesTable.organizerId, organizerId),
-            eq(eventRolesTable.name, name),
-            eq(eventRolesTable.state, "active"),
+            eq(organizerRolesTable.organizerId, organizerId),
+            eq(organizerRolesTable.name, name),
+            eq(organizerRolesTable.state, "active"),
           ),
         );
       if (existingRole.length > 0) {
@@ -54,7 +57,7 @@ export const createRoleHandler = factory.createHandlers(
 
       // Insert role
       const [role] = await db
-        .insert(eventRolesTable)
+        .insert(organizerRolesTable)
         .values({
           organizerId,
           name,
@@ -65,7 +68,7 @@ export const createRoleHandler = factory.createHandlers(
 
       // Insert permissions
       const insertedPermissions = await db
-        .insert(eventRolePermissionsTable)
+        .insert(organizerRolePermissionsTable)
         .values(
           permissionKeys.map((permissionKey) => ({
             roleId: role.id,

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { db } from "@/db/connection";
-import { eventRolesTable, eventRolePermissionsTable } from "@/db/schema/event/event_roles.db";
+import { organizerRolesTable, organizerRolePermissionsTable } from "@/db/schema/event/event_roles.db";
 import { defaultRoles } from "@/constants/default-roles";
 import { permissions } from "@/constants/permissions";
 import { eq, and } from "drizzle-orm";
@@ -48,12 +48,12 @@ export const seedDefaultRolesHandler = factory.createHandlers(
         // Check if role already exists for this organizer
         const existingRole = await db
           .select()
-          .from(eventRolesTable)
+          .from(organizerRolesTable)
           .where(
             and(
-              eq(eventRolesTable.organizerId, organizerId),
-              eq(eventRolesTable.name, roleData.name),
-              eq(eventRolesTable.state, "active"),
+              eq(organizerRolesTable.organizerId, organizerId),
+              eq(organizerRolesTable.name, roleData.name),
+              eq(organizerRolesTable.state, "active"),
             ),
           );
 
@@ -68,7 +68,7 @@ export const seedDefaultRolesHandler = factory.createHandlers(
 
         // Insert role
         const [insertedRole] = await db
-          .insert(eventRolesTable)
+          .insert(organizerRolesTable)
           .values({
             organizerId,
             name: roleData.name,
@@ -79,7 +79,7 @@ export const seedDefaultRolesHandler = factory.createHandlers(
 
         // Insert permissions for the role
         const insertedPermissions = await db
-          .insert(eventRolePermissionsTable)
+          .insert(organizerRolePermissionsTable)
           .values(
             roleData.permissions.map((permissionKey) => ({
               roleId: insertedRole.id,

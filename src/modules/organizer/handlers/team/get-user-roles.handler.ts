@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { db } from "@/db/connection";
 import { eventMembersTable } from "@/db/schema/event/event_members.db";
-import { eventRolesTable } from "@/db/schema/event/event_roles.db";
+import { organizerRolesTable } from "@/db/schema/event/event_roles.db";
 import { userTable } from "@/db/schema/user/users.db";
 import { eq, and, isNull } from "drizzle-orm";
 import logger from "@/lib/logger";
@@ -29,7 +29,7 @@ export const getUserRolesHandler = factory.createHandlers(
         eq(eventMembersTable.userId, userId),
         eq(eventMembersTable.organizerId, organizerId),
         eq(eventMembersTable.isActive, true),
-        eq(eventRolesTable.state, "active"),
+        eq(organizerRolesTable.state, "active"),
       ];
 
       if (eventId) {
@@ -42,7 +42,7 @@ export const getUserRolesHandler = factory.createHandlers(
       const userRoles = await db
         .select({
           assignment: eventMembersTable,
-          role: eventRolesTable,
+          role: organizerRolesTable,
           user: {
             id: userTable.id,
             firstName: userTable.firstName,
@@ -52,7 +52,7 @@ export const getUserRolesHandler = factory.createHandlers(
           },
         })
         .from(eventMembersTable)
-        .innerJoin(eventRolesTable, eq(eventMembersTable.roleId, eventRolesTable.id))
+        .innerJoin(organizerRolesTable, eq(eventMembersTable.roleId, organizerRolesTable.id))
         .innerJoin(userTable, eq(eventMembersTable.userId, userTable.id))
         .where(and(...whereClauses));
 

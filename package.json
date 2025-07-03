@@ -7,6 +7,7 @@
     "start": "node dist/index.js",
     "lint": "eslint . --ext .ts",
     "permission-seeding": "tsx src/scripts/seed-permissions.ts",
+    "role-seeding": "tsx src/scripts/seed-default-roles.ts",
     "format": "prettier --write \"src/**/*.ts\"",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",

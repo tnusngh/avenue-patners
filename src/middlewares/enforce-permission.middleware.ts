@@ -128,6 +128,21 @@ export const PermissionGuards = {
     update: (options?: any) => requirePermission("events.update", options),
     delete: (options?: any) => requirePermission("events.delete", options),
     checkin: (options?: any) => requirePermission("events.checkin", options),
+    
+    // Event sub-resource permissions
+    categories: {
+      create: (options?: any) => requirePermission("events.categories.create", options),
+      update: (options?: any) => requirePermission("events.categories.update", options),
+      delete: (options?: any) => requirePermission("events.categories.delete", options),
+    },
+    promos: {
+      create: (options?: any) => requirePermission("events.promos.create", options),
+      read: (options?: any) => requirePermission("events.promos.read", options),
+      update: (options?: any) => requirePermission("events.promos.update", options),
+    },
+    tickets: {
+      comp: (options?: any) => requirePermission("events.tickets.comp", options),
+    },
   },
 
   // Sales & Finance permissions
@@ -164,6 +179,11 @@ export const PermissionGuards = {
   admin: {
     users: (options?: any) => requirePermission("admin.users", options),
     system: (options?: any) => requirePermission("admin.system", options),
+  },
+
+  // Upload permissions
+  uploads: {
+    create: (options?: any) => requirePermission("uploads.create", options),
   },
 
   // Custom permission checker

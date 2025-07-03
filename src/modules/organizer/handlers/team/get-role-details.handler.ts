@@ -1,5 +1,5 @@
 import { db } from "@/db/connection";
-import { eventRolesTable, eventRolePermissionsTable } from "@/db/schema/event/event_roles.db";
+import { organizerRolesTable, organizerRolePermissionsTable } from "@/db/schema/event/event_roles.db";
 import { eq, and } from "drizzle-orm";
 import logger from "@/lib/logger";
 import { enforceAuthMiddleware } from "@/middlewares/enforce-auth-middleware";
@@ -18,19 +18,19 @@ export const getRoleDetailsHandler = factory.createHandlers(
       // Fetch role (must be active)
       const [role] = await db
         .select()
-        .from(eventRolesTable)
-        .where(and(eq(eventRolesTable.id, roleId), eq(eventRolesTable.state, "active")));
+        .from(organizerRolesTable)
+        .where(and(eq(organizerRolesTable.id, roleId), eq(organizerRolesTable.state, "active")));
       if (!role) {
         return c.json({ error: "Role not found or deleted" }, 404);
       }
       // Fetch active permissions for the role
       const permissions = await db
         .select()
-        .from(eventRolePermissionsTable)
+        .from(organizerRolePermissionsTable)
         .where(
           and(
-            eq(eventRolePermissionsTable.roleId, roleId),
-            eq(eventRolePermissionsTable.state, "active"),
+            eq(organizerRolePermissionsTable.roleId, roleId),
+            eq(organizerRolePermissionsTable.state, "active"),
           ),
         );
       return c.json({ role, permissions });

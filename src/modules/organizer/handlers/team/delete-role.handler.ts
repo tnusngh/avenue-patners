@@ -1,5 +1,5 @@
 import { db } from "@/db/connection";
-import { eventRolesTable, eventRolePermissionsTable } from "@/db/schema/event/event_roles.db";
+import { organizerRolesTable, organizerRolePermissionsTable } from "@/db/schema/event/event_roles.db";
 import { eq } from "drizzle-orm";
 import logger from "@/lib/logger";
 import { enforceAuthMiddleware } from "@/middlewares/enforce-auth-middleware";
@@ -16,20 +16,20 @@ export const deleteRoleHandler = factory.createHandlers(
         return c.json({ error: "Missing roleId in path" }, 400);
       }
       // Check if role exists
-      const [role] = await db.select().from(eventRolesTable).where(eq(eventRolesTable.id, roleId));
+      const [role] = await db.select().from(organizerRolesTable).where(eq(organizerRolesTable.id, roleId));
       if (!role) {
         return c.json({ error: "Role not found" }, 404);
       }
       // Soft delete all permissions for the role
       await db
-        .update(eventRolePermissionsTable)
+        .update(organizerRolePermissionsTable)
         .set({ state: "deleted", createdAt: new Date() })
-        .where(eq(eventRolePermissionsTable.roleId, roleId));
+        .where(eq(organizerRolePermissionsTable.roleId, roleId));
       // Soft delete the role
       await db
-        .update(eventRolesTable)
+        .update(organizerRolesTable)
         .set({ state: "deleted", updatedAt: new Date() })
-        .where(eq(eventRolesTable.id, roleId));
+        .where(eq(organizerRolesTable.id, roleId));
       logger.info("Role and permissions soft-deleted", { module: "organizer", roleId });
       return c.json({ message: "Role deleted (soft)" });
     } catch (err) {
