@@ -113,6 +113,7 @@ export const updateEventHandler = factory.createHandlers(
 
       return c.json({ message: "Event updated successfully" }, StatusCodes.HTTP_200_OK);
     } catch (err: any) {
+      console.log(err);
       if (err instanceof HTTPException) {
         throw err;
       }
