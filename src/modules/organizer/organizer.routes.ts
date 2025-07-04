@@ -26,6 +26,9 @@ import { postOrganizerEventTransactionRefundHandler } from "./handlers/events/po
 import { postOrganizerContactListHandler } from "./handlers/marketing/post-organizer-contact-list";
 import { getAllOrganizerMarketingList } from "./handlers/marketing/get-all-organizer-contact-list";
 import { getOrganizerContactList } from "./handlers/marketing/get-organizer-contact-list";
+import { patchOrganizerContactListHandler } from "./handlers/marketing/patch-organizer-contact-list";
+import { postOrganizerContactListAddContactsHandler } from "./handlers/marketing/post-organizer-contact-list-add-contacts";
+import { deleteOrganizerContactListContactsHandler } from "./handlers/marketing/delete-organizer-contact-list-contacts";
 
 const organizerRouter = new Hono();
 
@@ -75,6 +78,18 @@ organizerRouter.get("/:organizerId/marketing/contact-list", ...getAllOrganizerMa
 organizerRouter.get(
   "/:organizerId/marketing/contact-list/:contactListId",
   ...getOrganizerContactList,
+);
+organizerRouter.patch(
+  "/:organizerId/marketing/contact-list/:contactListId",
+  ...patchOrganizerContactListHandler,
+);
+organizerRouter.post(
+  "/:organizerId/marketing/contact-list/:contactListId/contacts",
+  ...postOrganizerContactListAddContactsHandler,
+);
+organizerRouter.delete(
+  "/:organizerId/marketing/contact-list/:contactListId/contacts",
+  ...deleteOrganizerContactListContactsHandler,
 );
 
 export default organizerRouter;

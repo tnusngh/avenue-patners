@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, inArray } from "drizzle-orm";
 import logger from "../../lib/logger";
 import { db } from "../connection";
 import { type NewContactListContact, type NewContactList, contactListsTable } from "../schema";
@@ -147,6 +147,191 @@ export namespace ContactListsService {
         options,
         module: "marketing",
         action: "service:contactLists:getById",
+      });
+
+      throw err;
+    }
+  }
+
+  /**
+   * Update a contact list's title and description.
+   * @param id The ID of the contact list to update.
+   * @param payload The fields to update.
+   */
+  export async function update(id: string, payload: { title?: string; description?: string }) {
+    try {
+      const [updatedContactList] = await db
+        .update(contactListsTable)
+        .set({
+          title: payload.title,
+          description: payload.description,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(contactListsTable.id, id), isNull(contactListsTable.deletedAt)))
+        .returning();
+
+      if (!updatedContactList) {
+        throw new Error("Contact list not found or has been deleted");
+      }
+
+      logger.audit("Contact list updated", {
+        contactListId: id,
+        payload,
+        module: "marketing",
+        action: "service:contactLists:update",
+      });
+
+      return updatedContactList;
+    } catch (err) {
+      logger.error("Error updating contact list", {
+        error: err,
+        id,
+        payload,
+        module: "marketing",
+        action: "service:contactLists:update",
+      });
+
+      throw err;
+    }
+  }
+
+  /**
+   * Add multiple contacts to a contact list in bulk.
+   * @param contactListId The ID of the contact list.
+   * @param contacts Array of contacts to add.
+   */
+  export async function addContacts(
+    contactListId: string,
+    contacts: Omit<NewContactListContact, "contactListId">[],
+  ) {
+    try {
+      const result = await db.transaction(async (tx) => {
+        // Insert new contacts
+        const newContacts = await tx
+          .insert(contactListsContactsTable)
+          .values(
+            contacts.map((contact) => ({
+              contactListId,
+              userId: contact.userId || null,
+              organizerCustomerId: contact.organizerCustomerId || null,
+              name: contact.name,
+              email: contact.email || null,
+              phone: contact.phone || null,
+              isSubscribed: contact.isSubscribed ?? true,
+            })),
+          )
+          .returning();
+
+        // Update stats - get current count and add new contacts
+        const currentStats = await tx.query.contactListsTable.findFirst({
+          where: eq(contactListsTable.id, contactListId),
+          columns: { stats: true },
+        });
+
+        const newSubscribedCount = contacts.filter((c) => c.isSubscribed !== false).length;
+        const updatedStats = {
+          totalContacts: (currentStats?.stats?.totalContacts || 0) + contacts.length,
+          totalSubscribed: (currentStats?.stats?.totalSubscribed || 0) + newSubscribedCount,
+        };
+
+        await tx
+          .update(contactListsTable)
+          .set({
+            stats: updatedStats,
+            updatedAt: new Date(),
+          })
+          .where(eq(contactListsTable.id, contactListId));
+
+        return { newContacts, updatedStats };
+      });
+
+      logger.audit("Contacts added to contact list", {
+        contactListId,
+        contactsCount: contacts.length,
+        module: "marketing",
+        action: "service:contactLists:addContacts",
+      });
+
+      return result;
+    } catch (err) {
+      logger.error("Error adding contacts to contact list", {
+        error: err,
+        contactListId,
+        contactsCount: contacts.length,
+        module: "marketing",
+        action: "service:contactLists:addContacts",
+      });
+
+      throw err;
+    }
+  }
+
+  /**
+   * Remove multiple contacts from a contact list in bulk.
+   * @param contactListId The ID of the contact list.
+   * @param contactIds Array of contact IDs to remove.
+   */
+  export async function removeContacts(contactListId: string, contactIds: string[]) {
+    try {
+      const result = await db.transaction(async (tx) => {
+        // Get contacts to be deleted to calculate stats
+        const contactsToDelete = await tx.query.contactListsContactsTable.findMany({
+          where: and(
+            eq(contactListsContactsTable.contactListId, contactListId),
+            inArray(contactListsContactsTable.id, contactIds),
+          ),
+          columns: { isSubscribed: true },
+        });
+
+        // Delete the contacts
+        const deletedContacts = await tx
+          .delete(contactListsContactsTable)
+          .where(
+            and(
+              eq(contactListsContactsTable.contactListId, contactListId),
+              inArray(contactListsContactsTable.id, contactIds),
+            ),
+          )
+          .returning();
+
+        // Update stats - subtract deleted contacts
+        const currentStats = await tx.query.contactListsTable.findFirst({
+          where: eq(contactListsTable.id, contactListId),
+          columns: { stats: true },
+        });
+
+        const deletedSubscribedCount = contactsToDelete.filter((c) => c.isSubscribed).length;
+        const updatedStats = {
+          totalContacts: (currentStats?.stats?.totalContacts || 0) - deletedContacts.length,
+          totalSubscribed: (currentStats?.stats?.totalSubscribed || 0) - deletedSubscribedCount,
+        };
+
+        await tx
+          .update(contactListsTable)
+          .set({
+            stats: updatedStats,
+            updatedAt: new Date(),
+          })
+          .where(eq(contactListsTable.id, contactListId));
+
+        return { deletedContacts, updatedStats };
+      });
+
+      logger.audit("Contacts removed from contact list", {
+        contactListId,
+        contactsCount: result.deletedContacts.length,
+        module: "marketing",
+        action: "service:contactLists:removeContacts",
+      });
+
+      return result;
+    } catch (err) {
+      logger.error("Error removing contacts from contact list", {
+        error: err,
+        contactListId,
+        contactIds,
+        module: "marketing",
+        action: "service:contactLists:removeContacts",
       });
 
       throw err;
