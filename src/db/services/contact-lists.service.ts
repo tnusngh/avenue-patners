@@ -116,6 +116,15 @@ export namespace ContactListsService {
     try {
       return await db.query.contactListsTable.findFirst({
         where: and(eq(contactListsTable.id, id), isNull(contactListsTable.deletedAt)),
+        columns: options?.serialize
+          ? {
+              id: true,
+              title: true,
+              description: true,
+              createdAt: true,
+              stats: true,
+            }
+          : undefined,
         with: {
           contacts: options?.withContacts
             ? {

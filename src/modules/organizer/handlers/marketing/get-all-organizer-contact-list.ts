@@ -8,9 +8,9 @@ import {
 } from "@/middlewares";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
-import logger from "../../../../lib/logger";
-import StatusCodes from "../../../../config/status-codes";
-import { ContactListsService } from "../../../../db/services/contact-lists.service";
+import logger from "@/lib/logger";
+import StatusCodes from "@/config/status-codes";
+import { ContactListsService } from "@/db/services/contact-lists.service";
 
 export const getAllOrganizerMarketingList = factory.createHandlers(
   getUserMiddleware,
