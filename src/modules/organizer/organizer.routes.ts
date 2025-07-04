@@ -24,6 +24,7 @@ import { updateOrganizerEventPromo } from "@/modules/organizer/handlers/events/u
 import { getOrganizerEventPromoHandler } from "./handlers/events/get-organizer-event-promo";
 import { postOrganizerEventTransactionRefundHandler } from "./handlers/events/post-organizer-event-transaction-refund.handler";
 import { postOrganizerContactListHandler } from "./handlers/marketing/post-organizer-contact-list";
+import { getAllOrganizerMarketingList } from "./handlers/marketing/get-all-organizer-marketing-list";
 
 const organizerRouter = new Hono();
 
@@ -69,5 +70,6 @@ organizerRouter.patch("/:organizerId/profile", ...updateOrganizerProfileHandler)
 organizerRouter.post("/:organizerId/analytics/events", ...postOrganizerEventAnalytics);
 
 organizerRouter.post("/:organizerId/marketing/contact-list", ...postOrganizerContactListHandler);
+organizerRouter.get("/:organizerId/marketing/contact-list", ...getAllOrganizerMarketingList);
 
 export default organizerRouter;

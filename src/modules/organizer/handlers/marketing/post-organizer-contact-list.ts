@@ -49,6 +49,7 @@ export const postOrganizerContactListHandler = factory.createHandlers(
         title,
         description,
         contacts,
+        organizerId,
       });
 
       return c.json(

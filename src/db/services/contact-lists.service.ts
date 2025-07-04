@@ -1,3 +1,4 @@
+import { and, eq, isNull } from "drizzle-orm";
 import logger from "../../lib/logger";
 import { db } from "../connection";
 import { type NewContactListContact, type NewContactList, contactListsTable } from "../schema";
@@ -20,6 +21,11 @@ export namespace ContactListsService {
           .values({
             title: payload.title,
             description: payload.description,
+            organizerId: payload.organizerId,
+            stats: {
+              totalContacts: payload.contacts.length,
+              totalSubscribed: payload.contacts.length,
+            },
           })
           .returning();
 
@@ -48,7 +54,7 @@ export namespace ContactListsService {
         contactListId: contactList.id,
         payload,
         module: "marketing",
-        action: "service:contact-lists:create",
+        action: "service:contactLists:create",
       });
 
       return contactList;
@@ -58,6 +64,80 @@ export namespace ContactListsService {
         payload,
         module: "marketing",
         action: "service:contact-lists:create",
+      });
+
+      throw err;
+    }
+  }
+
+  /**
+   * Get all contact lists.
+   * @param options Options for fetching contact lists.
+   */
+  export async function getByOrganizerId(organizerId: string, options?: { serialize?: boolean }) {
+    try {
+      return await db.query.contactListsTable.findMany({
+        where: and(
+          eq(contactListsTable.organizerId, organizerId),
+          isNull(contactListsTable.deletedAt),
+        ),
+
+        columns: options?.serialize
+          ? {
+              id: true,
+              title: true,
+              description: true,
+              createdAt: true,
+              stats: true,
+            }
+          : undefined,
+      });
+    } catch (err) {
+      logger.error("Error fetching all contact lists", {
+        error: err,
+        options,
+        module: "marketing",
+        action: "service:contactLists:getAll",
+      });
+
+      throw err;
+    }
+  }
+
+  /**
+   * Get a contact list by its ID.
+   * @param id The ID of the contact list to fetch.
+   * @param options Options for fetching the contact list.
+   */
+  export async function getById(
+    id: string,
+    options?: { serialize?: boolean; withContacts?: boolean },
+  ) {
+    try {
+      return await db.query.contactListsTable.findFirst({
+        where: and(eq(contactListsTable.id, id), isNull(contactListsTable.deletedAt)),
+        with: {
+          contacts: options?.withContacts
+            ? {
+                columns: options?.serialize
+                  ? {
+                      name: true,
+                      email: true,
+                      phone: true,
+                      isSubscribed: true,
+                    }
+                  : undefined,
+              }
+            : undefined,
+        },
+      });
+    } catch (err) {
+      logger.error("Error fetching contact list by ID", {
+        error: err,
+        id,
+        options,
+        module: "marketing",
+        action: "service:contactLists:getById",
       });
 
       throw err;

@@ -1,0 +1,1 @@
+ALTER TABLE "marketing"."contact_lists" ADD COLUMN "organizer_id" uuid NOT NULL;
