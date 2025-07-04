@@ -267,6 +267,8 @@ export namespace EventTicketTransactionService {
               slug: true,
               type: true,
               flyer: true,
+              venueName: true,
+              startDate: true,
             },
           },
           cart: {
