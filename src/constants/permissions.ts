@@ -12,6 +12,8 @@ export const permissions = [
   { key: "events.promos.read", label: "View Event Promos" },
   { key: "events.promos.update", label: "Update Event Promos" },
   { key: "events.tickets.comp", label: "Create Comp Tickets" },
+  { key: "events.tickets.read", label: "View Event Tickets" },
+  { key: "events.tickets.update", label: "Update Event Tickets" },
 
   // Sales permissions
   { key: "sales.read", label: "View Sales Data" },
@@ -40,4 +42,9 @@ export const permissions = [
 
   // Upload permissions
   { key: "uploads.create", label: "Upload Files" },
+
+  // Organizer-specific permissions
+  { key: "organizer.profile.read", label: "View Organizer Profile" },
+  { key: "organizer.profile.update", label: "Update Organizer Profile" },
+  { key: "organizer.stats.read", label: "View Organizer Statistics" },
 ];

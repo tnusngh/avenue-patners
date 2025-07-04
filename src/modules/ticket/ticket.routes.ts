@@ -5,9 +5,10 @@ import { postEventTicketIntentPaymentBreakdown } from "@/modules/ticket/handlers
 
 const ticketRoutes = new Hono();
 
+// Public ticket routes - for customers purchasing tickets
 ticketRoutes.post("/intent", ...postEventTicketIntentHandler);
 ticketRoutes.post("/intent/payment-breakdown", ...postEventTicketIntentPaymentBreakdown);
 ticketRoutes.post("/verify-password", ...postEventTicketVerifyPasswordHandler);
-ticketRoutes.post("/update-event-tickets", )
+// ticketRoutes.post("/update-event-tickets", ) // TODO: Add handler if needed
 
 export default ticketRoutes;

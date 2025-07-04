@@ -37,9 +37,7 @@ import { removeTeamMemberHandler } from "./handlers/team/remove-team-member.hand
 import { getUserPermissionsHandler } from "./handlers/team/get-user-permissions.handler";
 import { seedDefaultRolesHandler } from "./handlers/team/seed-default-roles.handler";
 import { getAuditLogHandler } from "./handlers/team/get-audit-log.handler";
-import {
-  PermissionGuards,
-} from "@/middlewares/enforce-permission.middleware";
+import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 
 const organizerRouter = new Hono();
 
@@ -169,21 +167,51 @@ organizerRouter.post(
   PermissionGuards.analytics.read(),
   ...postOrganizerEventAnalytics,
 );
-organizerRouter.post("/team/assign-roles", ...assignRolesHandler);
-organizerRouter.get("/team/permissions", ...getAllPermissionsHandler);
-organizerRouter.get("/team/roles", ...getOrganizerRolesHandler);
-organizerRouter.post("/team/roles", ...createRoleHandler);
-organizerRouter.put("/team/roles/:roleId", ...updateRoleHandler);
-organizerRouter.delete("/team/roles/:roleId", ...deleteRoleHandler);
-organizerRouter.get("/team/roles/:roleId", ...getRoleDetailsHandler);
-organizerRouter.get("/team/members", ...getTeamMembersHandler);
+
+// Team management routes - require team management permissions
+organizerRouter.post("/team/assign-roles", PermissionGuards.team.manage(), ...assignRolesHandler);
+
+organizerRouter.get("/team/permissions", PermissionGuards.team.read(), ...getAllPermissionsHandler);
+
+organizerRouter.get("/team/roles", PermissionGuards.team.read(), ...getOrganizerRolesHandler);
+
+organizerRouter.post("/team/roles", PermissionGuards.team.manage(), ...createRoleHandler);
+
+organizerRouter.put("/team/roles/:roleId", PermissionGuards.team.manage(), ...updateRoleHandler);
+
+organizerRouter.delete("/team/roles/:roleId", PermissionGuards.team.manage(), ...deleteRoleHandler);
+
+organizerRouter.get("/team/roles/:roleId", PermissionGuards.team.read(), ...getRoleDetailsHandler);
+
+organizerRouter.get("/team/members", PermissionGuards.team.read(), ...getTeamMembersHandler);
 
 // New RBAC endpoints
-organizerRouter.delete("/team/assign-roles", ...removeRoleAssignmentHandler);
-organizerRouter.get("/team/user-roles", ...getUserRolesHandler);
-organizerRouter.delete("/team/members/:userId", ...removeTeamMemberHandler);
-organizerRouter.get("/team/user-permissions", ...getUserPermissionsHandler);
-organizerRouter.post("/team/seed-default-roles", ...seedDefaultRolesHandler);
-organizerRouter.get("/team/audit-log", ...getAuditLogHandler);
+organizerRouter.delete(
+  "/team/assign-roles",
+  PermissionGuards.team.manage(),
+  ...removeRoleAssignmentHandler,
+);
+
+organizerRouter.get("/team/user-roles", PermissionGuards.team.read(), ...getUserRolesHandler);
+
+organizerRouter.delete(
+  "/team/members/:userId",
+  PermissionGuards.team.manage(),
+  ...removeTeamMemberHandler,
+);
+
+organizerRouter.get(
+  "/team/user-permissions",
+  PermissionGuards.team.read(),
+  ...getUserPermissionsHandler,
+);
+
+organizerRouter.post(
+  "/team/seed-default-roles",
+  PermissionGuards.team.manage(),
+  ...seedDefaultRolesHandler,
+);
+
+organizerRouter.get("/team/audit-log", PermissionGuards.team.read(), ...getAuditLogHandler);
 
 export default organizerRouter;

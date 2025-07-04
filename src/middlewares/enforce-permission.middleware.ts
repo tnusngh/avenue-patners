@@ -128,7 +128,7 @@ export const PermissionGuards = {
     update: (options?: any) => requirePermission("events.update", options),
     delete: (options?: any) => requirePermission("events.delete", options),
     checkin: (options?: any) => requirePermission("events.checkin", options),
-    
+
     // Event sub-resource permissions
     categories: {
       create: (options?: any) => requirePermission("events.categories.create", options),
