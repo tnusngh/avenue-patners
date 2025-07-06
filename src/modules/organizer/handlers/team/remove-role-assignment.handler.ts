@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { db } from "@/db/connection";
-import { eventMembersTable } from "@/db/schema/event/event_members.db";
+import { organizerMembersTable } from "@/db/schema/organizer/organizer_members.db";
 import { eq, and, inArray, isNull } from "drizzle-orm";
 import logger from "@/lib/logger";
 import { enforceAuthMiddleware } from "@/middlewares/enforce-auth-middleware";
@@ -24,21 +24,21 @@ export const removeRoleAssignmentHandler = factory.createHandlers(
 
       // Build where clause for removing role assignments
       const whereClauses = [
-        eq(eventMembersTable.userId, userId),
-        eq(eventMembersTable.organizerId, organizerId),
-        inArray(eventMembersTable.roleId, roleIds),
-        eq(eventMembersTable.isActive, true),
+        eq(organizerMembersTable.userId, userId),
+        eq(organizerMembersTable.organizerId, organizerId),
+        inArray(organizerMembersTable.roleId, roleIds),
+        eq(organizerMembersTable.isActive, true),
       ];
 
       if (eventId) {
-        whereClauses.push(eq(eventMembersTable.eventId, eventId));
+        whereClauses.push(eq(organizerMembersTable.eventId, eventId));
       } else {
-        whereClauses.push(isNull(eventMembersTable.eventId));
+        whereClauses.push(isNull(organizerMembersTable.eventId));
       }
 
       // Soft delete the role assignments
       const updatedAssignments = await db
-        .update(eventMembersTable)
+        .update(organizerMembersTable)
         .set({ isActive: false, updatedAt: new Date() })
         .where(and(...whereClauses))
         .returning();

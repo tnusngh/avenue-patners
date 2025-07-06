@@ -34,8 +34,8 @@ export {
   UpdateEventCategory,
   NewEventCategory,
 } from "./event/event_category.db";
-export { eventMembersTable } from "./event/event_members.db";
-export { organizerRolesTable } from "./event/event_roles.db";
+export { organizerMembersTable } from "./organizer/organizer_members.db";
+export { organizerRolesTable } from "./organizer/organizer_roles.db";
 export {
   organizersTable,
   Organizer,
@@ -48,7 +48,7 @@ export { permissionsTable } from "./common/permissions.db";
 export {
   organizerRolePermissionsTable,
   organizerRolePermissionsTableRelations,
-} from "./event/event_roles.db";
+} from "./organizer/organizer_roles.db";
 export {
   eventTicketsTable,
   eventTicketsRelations,

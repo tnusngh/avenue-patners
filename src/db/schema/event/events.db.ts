@@ -1,4 +1,4 @@
-import eventSchema from ".";
+import { eventSchema } from ".";
 import {
   boolean,
   index,
@@ -83,7 +83,7 @@ export const eventsTable = eventSchema.table(
     latitude: text("latitude"),
     longitude: text("longitude"),
   },
-  (table) => [
+  (table: any) => [
     uniqueIndex("event_slug_idx").on(table.slug),
     uniqueIndex("event_serial_number_idx").on(table.serialNumber),
     index("event_organizer_id_idx").on(table.organizerId),

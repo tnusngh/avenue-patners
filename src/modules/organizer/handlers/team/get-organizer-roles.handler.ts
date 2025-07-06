@@ -1,5 +1,5 @@
 import { db } from "@/db/connection";
-import { organizerRolesTable } from "@/db/schema/event/event_roles.db";
+import { organizerRolesTable } from "@/db/schema/organizer/organizer_roles.db";
 import { eq } from "drizzle-orm";
 import logger from "@/lib/logger";
 import { enforceAuthMiddleware } from "@/middlewares/enforce-auth-middleware";

@@ -1,5 +1,5 @@
 import { db } from "@/db/connection";
-import { eventMembersTable } from "@/db/schema/event/event_members.db";
+import { organizerMembersTable } from "@/db/schema/organizer/organizer_members.db";
 import { organizerRolesTable } from "@/db/schema/event/event_roles.db";
 import { userTable } from "@/db/schema/user/users.db";
 import { eq, and, isNull } from "drizzle-orm";
@@ -20,30 +20,30 @@ export const getTeamMembersHandler = factory.createHandlers(
       }
       // Build where clause
       const whereClauses = [
-        eq(eventMembersTable.organizerId, organizerId),
-        eq(eventMembersTable.isActive, true),
+        eq(organizerMembersTable.organizerId, organizerId),
+        eq(organizerMembersTable.isActive, true),
       ];
       if (eventId) {
-        whereClauses.push(eq(eventMembersTable.eventId, eventId));
+        whereClauses.push(eq(organizerMembersTable.eventId, eventId));
       } else {
-        whereClauses.push(isNull(eventMembersTable.eventId));
+        whereClauses.push(isNull(organizerMembersTable.eventId));
       }
-      // Join eventMembersTable, organizerRolesTable, userTable
+      // Join organizerMembersTable, organizerRolesTable, userTable
       const rows = await db
         .select({
           user: userTable,
           role: organizerRolesTable,
-          eventMember: eventMembersTable,
+          eventMember: organizerMembersTable,
         })
-        .from(eventMembersTable)
+        .from(organizerMembersTable)
         .innerJoin(
           organizerRolesTable,
           and(
-            eq(eventMembersTable.roleId, organizerRolesTable.id),
+            eq(organizerMembersTable.roleId, organizerRolesTable.id),
             eq(organizerRolesTable.state, "active"),
           ),
         )
-        .innerJoin(userTable, eq(eventMembersTable.userId, userTable.id))
+        .innerJoin(userTable, eq(organizerMembersTable.userId, userTable.id))
         .where(and(...whereClauses));
       // Group by user, aggregate roles
       const membersMap = new Map();

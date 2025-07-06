@@ -1,8 +1,7 @@
 import { z } from "zod";
 import { db } from "@/db/connection";
-import { eventMembersTable } from "@/db/schema/event/event_members.db";
-import { organizerRolesTable } from "@/db/schema/event/event_roles.db";
-import { organizerRolePermissionsTable } from "@/db/schema/event/event_roles.db";
+import { organizerMembersTable } from "@/db/schema/organizer/organizer_members.db";
+import { organizerRolesTable, organizerRolePermissionsTable } from "@/db/schema/organizer/organizer_roles.db";
 import { eq, and, isNull } from "drizzle-orm";
 import logger from "@/lib/logger";
 import { enforceAuthMiddleware } from "@/middlewares/enforce-auth-middleware";
@@ -26,17 +25,17 @@ export const getUserPermissionsHandler = factory.createHandlers(
 
       // Build where clause for fetching user's role assignments
       const whereClauses = [
-        eq(eventMembersTable.userId, userId),
-        eq(eventMembersTable.organizerId, organizerId),
-        eq(eventMembersTable.isActive, true),
+        eq(organizerMembersTable.userId, userId),
+        eq(organizerMembersTable.organizerId, organizerId),
+        eq(organizerMembersTable.isActive, true),
         eq(organizerRolesTable.state, "active"),
         eq(organizerRolePermissionsTable.state, "active"),
       ];
 
       if (eventId) {
-        whereClauses.push(eq(eventMembersTable.eventId, eventId));
+        whereClauses.push(eq(organizerMembersTable.eventId, eventId));
       } else {
-        whereClauses.push(isNull(eventMembersTable.eventId));
+        whereClauses.push(isNull(organizerMembersTable.eventId));
       }
 
       // Fetch all permissions from all roles assigned to the user
@@ -46,8 +45,8 @@ export const getUserPermissionsHandler = factory.createHandlers(
           roleName: organizerRolesTable.name,
           roleId: organizerRolesTable.id,
         })
-        .from(eventMembersTable)
-        .innerJoin(organizerRolesTable, eq(eventMembersTable.roleId, organizerRolesTable.id))
+        .from(organizerMembersTable)
+        .innerJoin(organizerRolesTable, eq(organizerMembersTable.roleId, organizerRolesTable.id))
         .innerJoin(
           organizerRolePermissionsTable,
           eq(organizerRolesTable.id, organizerRolePermissionsTable.roleId),

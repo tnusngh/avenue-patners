@@ -3,7 +3,7 @@ import { db } from "@/db/connection";
 import {
   organizerRolesTable,
   organizerRolePermissionsTable,
-} from "@/db/schema/event/event_roles.db";
+} from "@/db/schema/organizer/organizer_roles.db";
 import { permissionsTable } from "@/db/schema/common/permissions.db";
 import { inArray, and, eq } from "drizzle-orm";
 import logger from "@/lib/logger";

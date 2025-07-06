@@ -1,5 +1,5 @@
 import { text, timestamp, uuid } from "drizzle-orm/pg-core";
-import eventSchema from ".";
+import { eventSchema } from ".";
 import { eventsTable } from "./events.db";
 import { enumToPgEnum } from "@/lib";
 import { relations } from "drizzle-orm";

@@ -1,12 +1,12 @@
 import { uuid, boolean, timestamp, index } from "drizzle-orm/pg-core";
-import eventSchema from ".";
-import { organizerRolesTable } from "./event_roles.db";
-import { eventsTable } from "./events.db";
+import { organizerSchema } from ".";
+import { organizerRolesTable } from "./organizer_roles.db";
+import { eventsTable } from "../event/events.db";
 import { userTable } from "../user/users.db";
 import { relations } from "drizzle-orm";
 
-export const eventMembersTable = eventSchema.table(
-  "event_members",
+export const organizerMembersTable = organizerSchema.table(
+  "organizer_members",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     userId: uuid("user_id").notNull(),
@@ -19,28 +19,28 @@ export const eventMembersTable = eventSchema.table(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (table) => [
-    index("event_members_user_id_idx").on(table.userId),
-    index("event_members_organizer_id_idx").on(table.organizerId),
-    index("event_members_event_id_idx").on(table.eventId),
+  (table: any) => [
+    index("organizer_members_user_id_idx").on(table.userId),
+    index("organizer_members_organizer_id_idx").on(table.organizerId),
+    index("organizer_members_event_id_idx").on(table.eventId),
   ],
 );
 
-export const eventMembersTableRelations = relations(eventMembersTable, ({ one }) => ({
+export const organizerMembersTableRelations = relations(organizerMembersTable, ({ one }) => ({
   user: one(userTable, {
-    fields: [eventMembersTable.userId],
+    fields: [organizerMembersTable.userId],
     references: [userTable.id],
   }),
   role: one(organizerRolesTable, {
-    fields: [eventMembersTable.roleId],
+    fields: [organizerMembersTable.roleId],
     references: [organizerRolesTable.id],
   }),
   event: one(eventsTable, {
-    fields: [eventMembersTable.eventId],
+    fields: [organizerMembersTable.eventId],
     references: [eventsTable.id],
   }),
 }));
 
-export type EventMember = typeof eventMembersTable.$inferSelect;
-export type NewEventMember = typeof eventMembersTable.$inferInsert;
-export type UpdateEventMember = Partial<NewEventMember>;
+export type OrganizerMember = typeof organizerMembersTable.$inferSelect;
+export type NewOrganizerMember = typeof organizerMembersTable.$inferInsert;
+export type UpdateOrganizerMember = Partial<NewOrganizerMember>;

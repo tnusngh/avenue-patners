@@ -1,6 +1,6 @@
 import { uuid, text, timestamp, boolean, integer, index } from "drizzle-orm/pg-core";
 import { eventsTable } from "./events.db";
-import eventSchema from ".";
+import { eventSchema } from ".";
 import { relations } from "drizzle-orm";
 
 export const eventTicketsTable = eventSchema.table(
@@ -25,7 +25,7 @@ export const eventTicketsTable = eventSchema.table(
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
-  (table) => [
+  (table: any) => [
     index("event_ticket_event_id_idx").on(table.eventId),
     index("event_ticket_created_at_idx").on(table.createdAt),
     index("event_ticket_is_active_idx").on(table.isActive),

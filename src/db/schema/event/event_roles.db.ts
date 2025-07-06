@@ -1,5 +1,5 @@
 import { uuid, text, boolean, timestamp, index } from "drizzle-orm/pg-core";
-import eventSchema from ".";
+import { eventSchema } from ".";
 
 import { relations } from "drizzle-orm";
 
@@ -15,7 +15,7 @@ export const organizerRolesTable = eventSchema.table(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (table) => [
+  (table: any) => [
     // Indexes for common queries
     index("organizer_roles_organizer_id_idx").on(table.organizerId),
   ],
@@ -32,7 +32,7 @@ export const organizerRolePermissionsTable = eventSchema.table(
     state: text("state").notNull().default("active"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (table) => [
+  (table: any) => [
     index("organizer_role_permissions_role_id_idx").on(table.roleId),
     index("organizer_role_permissions_permission_key_idx").on(table.permissionKey),
   ],

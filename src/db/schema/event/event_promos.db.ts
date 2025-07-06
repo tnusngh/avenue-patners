@@ -1,7 +1,7 @@
 import { eventsTable } from "./events.db";
 import { eventTicketsTable } from "./event_tickets.db";
 import { uuid, text, timestamp, boolean, integer, index, jsonb } from "drizzle-orm/pg-core";
-import eventSchema from ".";
+import { eventSchema } from ".";
 import { relations } from "drizzle-orm";
 import { enumToPgEnum } from "../../../lib";
 
@@ -46,7 +46,7 @@ export const eventPromosTable = eventSchema.table(
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
-  (table) => [
+  (table: any) => [
     index("event_promos_event_id_idx").on(table.eventId),
     index("event_promos_organizer_id_idx").on(table.organizerId),
     index("event_promos_code_idx").on(table.code),
@@ -65,7 +65,7 @@ export const eventPromosEventTicketsTable = eventSchema.table(
       .references(() => eventTicketsTable.id),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (table) => [
+  (table: any) => [
     index("event_promos_event_tickets_promo_id_idx").on(table.promoId),
     index("event_promos_event_tickets_ticket_id_idx").on(table.ticketId),
   ],

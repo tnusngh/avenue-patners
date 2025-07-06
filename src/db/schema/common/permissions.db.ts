@@ -1,6 +1,7 @@
 import { index, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import commonSchema from ".";
 
+
 export const permissionsTable = commonSchema.table(
   "permissions",
   {
@@ -15,5 +16,5 @@ export const permissionsTable = commonSchema.table(
   ],
 );
 
-export type Permission = typeof permissionsTable.$inferSelect;
+// Permission type now in constants/permissions.ts
 export type NewPermission = typeof permissionsTable.$inferInsert;

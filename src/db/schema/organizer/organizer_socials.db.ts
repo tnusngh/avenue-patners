@@ -1,6 +1,6 @@
 import { uuid, text, timestamp, index } from "drizzle-orm/pg-core";
 import { organizersTable } from "@/db/schema";
-import organizerSchema from "@/db/schema/organizer/index";
+import { organizerSchema } from "@/db/schema/organizer/index";
 import { relations } from "drizzle-orm";
 
 export const organizerSocialsTable = organizerSchema.table(
@@ -15,7 +15,7 @@ export const organizerSocialsTable = organizerSchema.table(
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).defaultNow().notNull(),
   },
-  (table) => [index("organizer_socials_organizer_id_idx").on(table.organizerId)],
+  (table: any) => [index("organizer_socials_organizer_id_idx").on(table.organizerId)],
 );
 
 export const organizerSocialsRelations = relations(organizerSocialsTable, ({ one }) => ({

@@ -1,3 +1,7 @@
+export type Permission = {
+  key: string;
+  label: string;
+};
 export const permissions = [
   // Event permissions
   { key: "events.read", label: "View Events" },

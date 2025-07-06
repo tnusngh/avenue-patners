@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { db } from "@/db/connection";
-import { eventMembersTable } from "@/db/schema/event/event_members.db";
-import { organizerRolesTable } from "@/db/schema/event/event_roles.db";
+import { organizerMembersTable } from "@/db/schema/organizer/organizer_members.db";
+import { organizerRolesTable } from "@/db/schema/organizer/organizer_roles.db";
 import { eq, inArray, and, isNull } from "drizzle-orm";
 import logger from "@/lib/logger";
 import { enforceAuthMiddleware } from "@/middlewares/enforce-auth-middleware";
@@ -22,6 +22,7 @@ export const assignRolesHandler = factory.createHandlers(
     try {
       const body = await c.req.json();
       const { userId, organizerId, roleIds, eventId } = assignRolesSchema.parse(body);
+
 
       // Validate user exists
       const user = await db.query.userTable.findFirst({ where: (u, { eq }) => eq(u.id, userId) });
@@ -55,18 +56,18 @@ export const assignRolesHandler = factory.createHandlers(
 
       // Prevent duplicate assignments
       const whereClauses = [
-        eq(eventMembersTable.userId, userId),
-        eq(eventMembersTable.organizerId, organizerId),
-        inArray(eventMembersTable.roleId, roleIds),
+        eq(organizerMembersTable.userId, userId),
+        eq(organizerMembersTable.organizerId, organizerId),
+        inArray(organizerMembersTable.roleId, roleIds),
       ];
       if (eventId) {
-        whereClauses.push(eq(eventMembersTable.eventId, eventId));
+        whereClauses.push(eq(organizerMembersTable.eventId, eventId));
       } else {
-        whereClauses.push(isNull(eventMembersTable.eventId));
+        whereClauses.push(isNull(organizerMembersTable.eventId));
       }
       const existing = await db
         .select()
-        .from(eventMembersTable)
+        .from(organizerMembersTable)
         .where(and(...whereClauses));
       const existingRoleIds = new Set(existing.map((m) => m.roleId));
       const toAssign = roleIds.filter((id) => !existingRoleIds.has(id));
@@ -82,7 +83,7 @@ export const assignRolesHandler = factory.createHandlers(
       }
 
       const inserted = await db
-        .insert(eventMembersTable)
+        .insert(organizerMembersTable)
         .values(
           toAssign.map((roleId) => ({
             userId,

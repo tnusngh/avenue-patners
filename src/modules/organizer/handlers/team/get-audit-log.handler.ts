@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { db } from "@/db/connection";
-import { eventMembersTable } from "@/db/schema/event/event_members.db";
-import { organizerRolesTable } from "@/db/schema/event/event_roles.db";
+import { organizerMembersTable } from "@/db/schema/organizer/organizer_members.db";
+import { organizerRolesTable } from "@/db/schema/organizer/organizer_roles.db";
 import { userTable } from "@/db/schema/user/users.db";
 import { eq, and, isNull, desc } from "drizzle-orm";
 import logger from "@/lib/logger";
@@ -25,19 +25,20 @@ export const getAuditLogHandler = factory.createHandlers(
     try {
       const { organizerId, eventId, limit, offset } = c.req.valid("query");
 
+
       // Build where clause
-      const whereClauses = [eq(eventMembersTable.organizerId, organizerId)];
+      const whereClauses = [eq(organizerMembersTable.organizerId, organizerId)];
 
       if (eventId) {
-        whereClauses.push(eq(eventMembersTable.eventId, eventId));
+        whereClauses.push(eq(organizerMembersTable.eventId, eventId));
       } else {
-        whereClauses.push(isNull(eventMembersTable.eventId));
+        whereClauses.push(isNull(organizerMembersTable.eventId));
       }
 
       // Fetch audit log (role assignments/changes)
       const auditLog = await db
         .select({
-          assignment: eventMembersTable,
+          assignment: organizerMembersTable,
           role: organizerRolesTable,
           user: {
             id: userTable.id,
@@ -47,18 +48,18 @@ export const getAuditLogHandler = factory.createHandlers(
             phoneNumber: userTable.phoneNumber,
           },
         })
-        .from(eventMembersTable)
-        .innerJoin(organizerRolesTable, eq(eventMembersTable.roleId, organizerRolesTable.id))
-        .innerJoin(userTable, eq(eventMembersTable.userId, userTable.id))
+        .from(organizerMembersTable)
+        .innerJoin(organizerRolesTable, eq(organizerMembersTable.roleId, organizerRolesTable.id))
+        .innerJoin(userTable, eq(organizerMembersTable.userId, userTable.id))
         .where(and(...whereClauses))
-        .orderBy(desc(eventMembersTable.createdAt))
+        .orderBy(desc(organizerMembersTable.createdAt))
         .limit(limit)
         .offset(offset);
 
       // Get total count for pagination
       const totalCountResult = await db
-        .select({ count: eventMembersTable.id })
-        .from(eventMembersTable)
+        .select({ count: organizerMembersTable.id })
+        .from(organizerMembersTable)
         .where(and(...whereClauses));
 
       const totalCount = totalCountResult.length;

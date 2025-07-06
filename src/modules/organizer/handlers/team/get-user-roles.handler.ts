@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { db } from "@/db/connection";
-import { eventMembersTable } from "@/db/schema/event/event_members.db";
-import { organizerRolesTable } from "@/db/schema/event/event_roles.db";
+import { organizerMembersTable } from "@/db/schema/organizer/organizer_members.db";
+import { organizerRolesTable } from "@/db/schema/organizer/organizer_roles.db";
 import { userTable } from "@/db/schema/user/users.db";
 import { eq, and, isNull } from "drizzle-orm";
 import logger from "@/lib/logger";
@@ -26,22 +26,22 @@ export const getUserRolesHandler = factory.createHandlers(
 
       // Build where clause
       const whereClauses = [
-        eq(eventMembersTable.userId, userId),
-        eq(eventMembersTable.organizerId, organizerId),
-        eq(eventMembersTable.isActive, true),
+        eq(organizerMembersTable.userId, userId),
+        eq(organizerMembersTable.organizerId, organizerId),
+        eq(organizerMembersTable.isActive, true),
         eq(organizerRolesTable.state, "active"),
       ];
 
       if (eventId) {
-        whereClauses.push(eq(eventMembersTable.eventId, eventId));
+        whereClauses.push(eq(organizerMembersTable.eventId, eventId));
       } else {
-        whereClauses.push(isNull(eventMembersTable.eventId));
+        whereClauses.push(isNull(organizerMembersTable.eventId));
       }
 
       // Fetch user roles with assignments
       const userRoles = await db
         .select({
-          assignment: eventMembersTable,
+          assignment: organizerMembersTable,
           role: organizerRolesTable,
           user: {
             id: userTable.id,
@@ -51,9 +51,9 @@ export const getUserRolesHandler = factory.createHandlers(
             phoneNumber: userTable.phoneNumber,
           },
         })
-        .from(eventMembersTable)
-        .innerJoin(organizerRolesTable, eq(eventMembersTable.roleId, organizerRolesTable.id))
-        .innerJoin(userTable, eq(eventMembersTable.userId, userTable.id))
+        .from(organizerMembersTable)
+        .innerJoin(organizerRolesTable, eq(organizerMembersTable.roleId, organizerRolesTable.id))
+        .innerJoin(userTable, eq(organizerMembersTable.userId, userTable.id))
         .where(and(...whereClauses));
 
       logger.info("User roles fetched", {
