@@ -140,6 +140,31 @@ export {
   EventPromoDiscountType,
   EventPromoStats,
 } from "./event/event_promos.db";
+export {
+  eventTicketTransactionRefundTable,
+  NewEventTicketTransactionRefund,
+  EventTicketTransactionRefund,
+  UpdateEventTicketTransactionRefund,
+  eventTicketTransactionRefundRelations,
+  EventTicketTransactionRefundStatus,
+  eventTicketTransactionRefundStatusEnum,
+} from "./payments/event_ticket_transaction_refund.db";
+
+export {
+  ContactList,
+  NewContactList,
+  UpdateContactList,
+  contactListsTable,
+  contactListsTableRelations,
+} from "./marketing/contact_lists.db";
+
+export {
+  ContactListContact,
+  NewContactListContact,
+  UpdateContactListContact,
+  contactListsContactsTable,
+  contactListsContactsTableRelations,
+} from "./marketing/contact_lists_contacts.db";
 
 export type DBTransaction = PgTransaction<
   NodePgQueryResultHKT,

@@ -38,6 +38,13 @@ import { getUserPermissionsHandler } from "./handlers/team/get-user-permissions.
 import { seedDefaultRolesHandler } from "./handlers/team/seed-default-roles.handler";
 import { getAuditLogHandler } from "./handlers/team/get-audit-log.handler";
 import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
+import { postOrganizerEventTransactionRefundHandler } from "./handlers/events/post-organizer-event-transaction-refund.handler";
+import { postOrganizerContactListHandler } from "./handlers/marketing/post-organizer-contact-list";
+import { getAllOrganizerMarketingList } from "./handlers/marketing/get-all-organizer-contact-list";
+import { getOrganizerContactList } from "./handlers/marketing/get-organizer-contact-list";
+import { patchOrganizerContactListHandler } from "./handlers/marketing/patch-organizer-contact-list";
+import { postOrganizerContactListAddContactsHandler } from "./handlers/marketing/post-organizer-contact-list-add-contacts";
+import { deleteOrganizerContactListContactsHandler } from "./handlers/marketing/delete-organizer-contact-list-contacts";
 
 const organizerRouter = new Hono();
 
@@ -93,11 +100,10 @@ organizerRouter.patch(
   PermissionGuards.custom("events.promos.update"),
   ...updateOrganizerEventPromo,
 );
-// Sales and financial data - require high-level permissions
-organizerRouter.get(
-  "/:organizerId/events/:eventId/sales",
-  PermissionGuards.sales.read(),
-  ...getOrganizerEventSalesHandler,
+organizerRouter.get("/:organizerId/events/:eventId/sales", ...getOrganizerEventSalesHandler);
+organizerRouter.post(
+  "/:organizerId/events/:eventId/refund",
+  ...postOrganizerEventTransactionRefundHandler,
 );
 organizerRouter.get(
   "/:organizerId/events/:eventId/sales/basic-stats",
@@ -166,6 +172,25 @@ organizerRouter.post(
   "/:organizerId/analytics/events",
   PermissionGuards.analytics.read(),
   ...postOrganizerEventAnalytics,
+);
+
+organizerRouter.post("/:organizerId/marketing/contact-list", ...postOrganizerContactListHandler);
+organizerRouter.get("/:organizerId/marketing/contact-list", ...getAllOrganizerMarketingList);
+organizerRouter.get(
+  "/:organizerId/marketing/contact-list/:contactListId",
+  ...getOrganizerContactList,
+);
+organizerRouter.patch(
+  "/:organizerId/marketing/contact-list/:contactListId",
+  ...patchOrganizerContactListHandler,
+);
+organizerRouter.post(
+  "/:organizerId/marketing/contact-list/:contactListId/contacts",
+  ...postOrganizerContactListAddContactsHandler,
+);
+organizerRouter.delete(
+  "/:organizerId/marketing/contact-list/:contactListId/contacts",
+  ...deleteOrganizerContactListContactsHandler,
 );
 
 // Team management routes - require team management permissions

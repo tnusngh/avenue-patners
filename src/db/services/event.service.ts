@@ -848,7 +848,9 @@ export namespace EventService {
           .set({
             ...event,
             // only update provided stats
-            stats: sql`COALESCE(${eventsTable.stats}, '{}'::jsonb) || ${JSON.stringify(event.stats)}::jsonb`,
+            ...(event.stats && {
+              stats: sql`COALESCE(${eventsTable.stats}, '{}'::jsonb) || ${JSON.stringify(event.stats)}::jsonb`,
+            }),
           })
           .where(eq(eventsTable.slug, slug))
           .returning();

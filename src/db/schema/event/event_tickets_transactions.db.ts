@@ -9,6 +9,7 @@ import { eventTicketCartTable } from "./event_ticket_cart.db";
 import { relations } from "drizzle-orm";
 import { eventCheckinsTable } from "@/db/schema/event/event_checkins.db";
 import { eventPromosTable } from "@/db/schema/event/event_promos.db";
+import { eventTicketTransactionRefundTable } from "../payments/event_ticket_transaction_refund.db";
 
 export enum TransactionStatus {
   COMPLETED = "completed",
@@ -79,13 +80,11 @@ export const eventTicketTransactionTable = eventSchema.table(
     stripeFee: integer("stripe_fee").notNull(),
     currency: text("currency").notNull(),
     status: transactionStatusEnum("status").notNull().default(TransactionStatus.COMPLETED),
-    refundAmount: integer("refund_amount"),
-    refundReason: text("refund_reason"),
+    refundAmount: integer("refund_amount").notNull().default(0),
     checkinStatus: ticketTransactionStatusEnum("checkin_status")
       .notNull()
       .default(TicketTransactionCheckinStatus.PENDING),
     checkinQuantity: integer("checkin_quantity").default(0).notNull(), // How many people have checked in
-    refundedAt: timestamp("refunded_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
@@ -125,6 +124,7 @@ export const eventTicketTransactionRelations = relations(
       references: [eventTicketIntentTable.id],
     }),
     checkins: many(eventCheckinsTable),
+    refunds: many(eventTicketTransactionRefundTable),
   }),
 );
 

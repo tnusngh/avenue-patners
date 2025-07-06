@@ -42,8 +42,6 @@ export namespace EventTicketTransactionService {
           platformFee: payload.platformFee,
           receiptUrl: payload.receiptUrl,
           refundAmount: payload.refundAmount,
-          refundReason: payload.refundReason,
-          refundedAt: payload.refundedAt,
           organizerShare: payload.organizerShare,
           status: payload.status,
           stripeChargeId: payload.stripeChargeId,
@@ -269,6 +267,8 @@ export namespace EventTicketTransactionService {
               slug: true,
               type: true,
               flyer: true,
+              venueName: true,
+              startDate: true,
             },
           },
           cart: {
@@ -588,7 +588,7 @@ export namespace EventTicketTransactionService {
    * @param id of the transaction
    * @param options extra options to configure the query
    */
-  export async function getById(id: string) {
+  export async function getById(id: string, options?: { withIntent?: boolean }) {
     logger.info("Getting event ticket transaction by id", { module: "ticket", id });
     try {
       const transaction = await db.query.eventTicketTransactionTable.findFirst({
@@ -599,6 +599,7 @@ export namespace EventTicketTransactionService {
               items: true,
             },
           },
+          intent: options?.withIntent || undefined,
         },
       });
       logger.info("Fetched event ticket transaction by id", {
@@ -650,10 +651,7 @@ export namespace EventTicketTransactionService {
         action: "service:eventTicketTransaction:update",
         updatedTransaction,
       });
-      logger.info("Event ticket transaction updated successfully", {
-        module: "ticket",
-        transactionId,
-      });
+
       return updatedTransaction;
     } catch (err) {
       logger.error("Error updating event ticket transaction", {

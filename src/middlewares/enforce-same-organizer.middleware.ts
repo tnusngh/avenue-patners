@@ -40,7 +40,7 @@ export function enforceSameOrganizer(type: "params" | "value", param: string) {
       }
 
       const organizers = c.var.organizers;
-      const organizerId = type === "params" ? c.req.param(param) : param;
+      const organizerId = type === "params" ? c.req.param(param) : (await c.req.json()).organizerId;
 
       const isActualOrganizer = organizers.some((organizer) => organizer.id === organizerId);
 

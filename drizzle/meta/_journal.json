@@ -411,22 +411,50 @@
     {
       "idx": 58,
       "version": "7",
-      "when": 1751305248537,
-      "tag": "0058_nosy_adam_warlock",
+      "when": 1751305008849,
+      "tag": "0058_robust_kingpin",
       "breakpoints": true
     },
     {
       "idx": 59,
       "version": "7",
-      "when": 1751312678412,
-      "tag": "0059_perfect_tiger_shark",
+      "when": 1751306453899,
+      "tag": "0059_misty_payback",
       "breakpoints": true
     },
     {
       "idx": 60,
       "version": "7",
-      "when": 1751562860466,
-      "tag": "0060_easy_iron_patriot",
+      "when": 1751561026532,
+      "tag": "0060_pretty_proteus",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1751645646809,
+      "tag": "0061_kind_lightspeed",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1751649267095,
+      "tag": "0062_natural_korvac",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1751649698654,
+      "tag": "0063_lovely_zaladane",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1751650159739,
+      "tag": "0064_supreme_blue_marvel",
       "breakpoints": true
     }
   ]
