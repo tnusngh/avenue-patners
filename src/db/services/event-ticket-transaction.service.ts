@@ -169,6 +169,7 @@ export namespace EventTicketTransactionService {
         receiptUrl: transaction.receiptUrl,
         cartId: transaction.cartId,
         event: transaction.event,
+        createdAt: transaction.createdAt,
         customer: {
           firstName: transaction.customerFirstName,
           lastName: transaction.customerLastName,
