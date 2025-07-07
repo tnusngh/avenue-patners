@@ -1,5 +1,5 @@
 {
-  "id": "3b5699e9-7f95-4c9b-9156-6f9f4dbd3a3c",
+  "id": "6b774bce-62d8-477e-8830-b26242c25a96",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -105,6 +105,69 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "common.permissions": {
+      "name": "permissions",
+      "schema": "common",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "permissions_key_idx": {
+          "name": "permissions_key_idx",
+          "columns": [
+            {
+              "expression": "key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "permissions_key_unique": {
+          "name": "permissions_key_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "key"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "event.event_attachments": {
       "name": "event_attachments",
       "schema": "event",
@@ -122,15 +185,15 @@
           "primaryKey": false,
           "notNull": true
         },
-        "attachment_type": {
-          "name": "attachment_type",
+        "type": {
+          "name": "type",
           "type": "attachment_type",
           "typeSchema": "event",
           "primaryKey": false,
           "notNull": true
         },
-        "attachment_url": {
-          "name": "attachment_url",
+        "url": {
+          "name": "url",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -245,6 +308,332 @@
           ]
         }
       },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "event.event_checkins_items": {
+      "name": "event_checkins_items",
+      "schema": "event",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "ticket_id": {
+          "name": "ticket_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cart_item_id": {
+          "name": "cart_item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "checkin_id": {
+          "name": "checkin_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "checkin_quantity": {
+          "name": "checkin_quantity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "event_checkins_items_ticket_id_idx": {
+          "name": "event_checkins_items_ticket_id_idx",
+          "columns": [
+            {
+              "expression": "ticket_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "event_checkins_items_cart_item_id_idx": {
+          "name": "event_checkins_items_cart_item_id_idx",
+          "columns": [
+            {
+              "expression": "cart_item_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "event_checkins_items_checkin_id_idx": {
+          "name": "event_checkins_items_checkin_id_idx",
+          "columns": [
+            {
+              "expression": "checkin_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "event_checkins_items_ticket_id_event_tickets_id_fk": {
+          "name": "event_checkins_items_ticket_id_event_tickets_id_fk",
+          "tableFrom": "event_checkins_items",
+          "tableTo": "event_tickets",
+          "schemaTo": "event",
+          "columnsFrom": [
+            "ticket_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "event_checkins_items_cart_item_id_event_ticket_cart_items_id_fk": {
+          "name": "event_checkins_items_cart_item_id_event_ticket_cart_items_id_fk",
+          "tableFrom": "event_checkins_items",
+          "tableTo": "event_ticket_cart_items",
+          "schemaTo": "event",
+          "columnsFrom": [
+            "cart_item_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "event_checkins_items_checkin_id_event_checkins_id_fk": {
+          "name": "event_checkins_items_checkin_id_event_checkins_id_fk",
+          "tableFrom": "event_checkins_items",
+          "tableTo": "event_checkins",
+          "schemaTo": "event",
+          "columnsFrom": [
+            "checkin_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "event.event_checkins": {
+      "name": "event_checkins",
+      "schema": "event",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "transaction_id": {
+          "name": "transaction_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "customer_id": {
+          "name": "customer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "checked_in_by": {
+          "name": "checked_in_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "checkin_quantity": {
+          "name": "checkin_quantity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "event_ticket_transactions_checkin_event_id_idx": {
+          "name": "event_ticket_transactions_checkin_event_id_idx",
+          "columns": [
+            {
+              "expression": "event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "event_ticket_transactions_checkin_transaction_id_idx": {
+          "name": "event_ticket_transactions_checkin_transaction_id_idx",
+          "columns": [
+            {
+              "expression": "transaction_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "event_ticket_transactions_checkin_customer_id_idx": {
+          "name": "event_ticket_transactions_checkin_customer_id_idx",
+          "columns": [
+            {
+              "expression": "customer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "event_checkins_event_id_events_id_fk": {
+          "name": "event_checkins_event_id_events_id_fk",
+          "tableFrom": "event_checkins",
+          "tableTo": "events",
+          "schemaTo": "event",
+          "columnsFrom": [
+            "event_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "event_checkins_transaction_id_event_ticket_transactions_id_fk": {
+          "name": "event_checkins_transaction_id_event_ticket_transactions_id_fk",
+          "tableFrom": "event_checkins",
+          "tableTo": "event_ticket_transactions",
+          "schemaTo": "event",
+          "columnsFrom": [
+            "transaction_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "event_checkins_customer_id_users_id_fk": {
+          "name": "event_checkins_customer_id_users_id_fk",
+          "tableFrom": "event_checkins",
+          "tableTo": "users",
+          "schemaTo": "user",
+          "columnsFrom": [
+            "customer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "event_checkins_checked_in_by_users_id_fk": {
+          "name": "event_checkins_checked_in_by_users_id_fk",
+          "tableFrom": "event_checkins",
+          "tableTo": "users",
+          "schemaTo": "user",
+          "columnsFrom": [
+            "checked_in_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -429,8 +818,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "event.event_members": {
-      "name": "event_members",
+    "event.event_promos_event_tickets": {
+      "name": "event_promos_event_tickets",
       "schema": "event",
       "columns": {
         "id": {
@@ -440,8 +829,107 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
-        "user_id": {
-          "name": "user_id",
+        "promo_id": {
+          "name": "promo_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ticket_id": {
+          "name": "ticket_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "event_promos_event_tickets_promo_id_idx": {
+          "name": "event_promos_event_tickets_promo_id_idx",
+          "columns": [
+            {
+              "expression": "promo_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "event_promos_event_tickets_ticket_id_idx": {
+          "name": "event_promos_event_tickets_ticket_id_idx",
+          "columns": [
+            {
+              "expression": "ticket_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "event_promos_event_tickets_promo_id_event_promos_id_fk": {
+          "name": "event_promos_event_tickets_promo_id_event_promos_id_fk",
+          "tableFrom": "event_promos_event_tickets",
+          "tableTo": "event_promos",
+          "schemaTo": "event",
+          "columnsFrom": [
+            "promo_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "event_promos_event_tickets_ticket_id_event_tickets_id_fk": {
+          "name": "event_promos_event_tickets_ticket_id_event_tickets_id_fk",
+          "tableFrom": "event_promos_event_tickets",
+          "tableTo": "event_tickets",
+          "schemaTo": "event",
+          "columnsFrom": [
+            "ticket_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "event.event_promos": {
+      "name": "event_promos",
+      "schema": "event",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organizer_id": {
+          "name": "organizer_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
@@ -452,11 +940,56 @@
           "primaryKey": false,
           "notNull": true
         },
-        "role_id": {
-          "name": "role_id",
-          "type": "uuid",
+        "code": {
+          "name": "code",
+          "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "discount_type": {
+          "name": "discount_type",
+          "type": "promo_discount_type",
+          "typeSchema": "event",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "discount_value": {
+          "name": "discount_value",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "start_time": {
+          "name": "start_time",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "end_time": {
+          "name": "end_time",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "max_redeem_amount": {
+          "name": "max_redeem_amount",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stats": {
+          "name": "stats",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{\"totalRedeemed\":0,\"timesUsed\":0}'::jsonb"
         },
         "created_at": {
           "name": "created_at",
@@ -471,27 +1004,65 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
-      "indexes": {},
-      "foreignKeys": {
-        "event_members_user_id_users_id_fk": {
-          "name": "event_members_user_id_users_id_fk",
-          "tableFrom": "event_members",
-          "tableTo": "users",
-          "schemaTo": "user",
-          "columnsFrom": [
-            "user_id"
+      "indexes": {
+        "event_promos_event_id_idx": {
+          "name": "event_promos_event_id_idx",
+          "columns": [
+            {
+              "expression": "event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
           ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
-        "event_members_event_id_events_id_fk": {
-          "name": "event_members_event_id_events_id_fk",
-          "tableFrom": "event_members",
+        "event_promos_organizer_id_idx": {
+          "name": "event_promos_organizer_id_idx",
+          "columns": [
+            {
+              "expression": "organizer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "event_promos_code_idx": {
+          "name": "event_promos_code_idx",
+          "columns": [
+            {
+              "expression": "code",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "event_promos_event_id_events_id_fk": {
+          "name": "event_promos_event_id_events_id_fk",
+          "tableFrom": "event_promos",
           "tableTo": "events",
           "schemaTo": "event",
           "columnsFrom": [
@@ -502,11 +1073,89 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "event.organizer_role_permissions": {
+      "name": "organizer_role_permissions",
+      "schema": "event",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
         },
-        "event_members_role_id_event_roles_id_fk": {
-          "name": "event_members_role_id_event_roles_id_fk",
-          "tableFrom": "event_members",
-          "tableTo": "event_roles",
+        "role_id": {
+          "name": "role_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "permission_key": {
+          "name": "permission_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'active'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "organizer_role_permissions_role_id_idx": {
+          "name": "organizer_role_permissions_role_id_idx",
+          "columns": [
+            {
+              "expression": "role_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "organizer_role_permissions_permission_key_idx": {
+          "name": "organizer_role_permissions_permission_key_idx",
+          "columns": [
+            {
+              "expression": "permission_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "organizer_role_permissions_role_id_organizer_roles_id_fk": {
+          "name": "organizer_role_permissions_role_id_organizer_roles_id_fk",
+          "tableFrom": "organizer_role_permissions",
+          "tableTo": "organizer_roles",
           "schemaTo": "event",
           "columnsFrom": [
             "role_id"
@@ -524,8 +1173,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "event.event_role_permissions": {
-      "name": "event_role_permissions",
+    "event.organizer_roles": {
+      "name": "organizer_roles",
       "schema": "event",
       "columns": {
         "id": {
@@ -535,84 +1184,37 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
-        "event_role_id": {
-          "name": "event_role_id",
+        "organizer_id": {
+          "name": "organizer_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "permission_id": {
-          "name": "permission_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "event_role_permissions_event_role_id_event_roles_id_fk": {
-          "name": "event_role_permissions_event_role_id_event_roles_id_fk",
-          "tableFrom": "event_role_permissions",
-          "tableTo": "event_roles",
-          "schemaTo": "event",
-          "columnsFrom": [
-            "event_role_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "event_role_permissions_permission_id_permissions_id_fk": {
-          "name": "event_role_permissions_permission_id_permissions_id_fk",
-          "tableFrom": "event_role_permissions",
-          "tableTo": "permissions",
-          "columnsFrom": [
-            "permission_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "event.event_roles": {
-      "name": "event_roles",
-      "schema": "event",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "event_id": {
-          "name": "event_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "role_name": {
-          "name": "role_name",
+        "name": {
+          "name": "name",
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_default": {
+          "name": "is_default",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'active'"
         },
         "created_at": {
           "name": "created_at",
@@ -629,23 +1231,24 @@
           "default": "now()"
         }
       },
-      "indexes": {},
-      "foreignKeys": {
-        "event_roles_event_id_events_id_fk": {
-          "name": "event_roles_event_id_events_id_fk",
-          "tableFrom": "event_roles",
-          "tableTo": "events",
-          "schemaTo": "event",
-          "columnsFrom": [
-            "event_id"
+      "indexes": {
+        "organizer_roles_organizer_id_idx": {
+          "name": "organizer_roles_organizer_id_idx",
+          "columns": [
+            {
+              "expression": "organizer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
           ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -687,6 +1290,18 @@
           "primaryKey": false,
           "notNull": true
         },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -723,6 +1338,27 @@
           "columns": [
             {
               "expression": "ticket_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "event_ticket_cart_items_cart_id_ticket_id_idx": {
+          "name": "event_ticket_cart_items_cart_id_ticket_id_idx",
+          "columns": [
+            {
+              "expression": "ticket_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cart_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -912,7 +1548,7 @@
           "name": "event_ticket_cart_organizer_id_organizers_id_fk",
           "tableFrom": "event_ticket_cart",
           "tableTo": "organizers",
-          "schemaTo": "user",
+          "schemaTo": "organizer",
           "columnsFrom": [
             "organizer_id"
           ],
@@ -968,17 +1604,67 @@
           "name": "intent_id",
           "type": "uuid",
           "primaryKey": false,
+          "notNull": false
+        },
+        "transaction_type": {
+          "name": "transaction_type",
+          "type": "event_ticket_transaction_type",
+          "typeSchema": "event",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'paid'"
+        },
+        "comp_given_by": {
+          "name": "comp_given_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "customer_first_name": {
+          "name": "customer_first_name",
+          "type": "text",
+          "primaryKey": false,
           "notNull": true
+        },
+        "customer_last_name": {
+          "name": "customer_last_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "customer_email": {
+          "name": "customer_email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "promo_id": {
+          "name": "promo_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "promo_code": {
+          "name": "promo_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "stripe_charge_id": {
           "name": "stripe_charge_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "sale_reference": {
           "name": "sale_reference",
           "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "transaction_number": {
+          "name": "transaction_number",
+          "type": "serial",
           "primaryKey": false,
           "notNull": true
         },
@@ -1036,19 +1722,23 @@
           "name": "refund_amount",
           "type": "integer",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true,
+          "default": 0
         },
-        "refund_reason": {
-          "name": "refund_reason",
-          "type": "text",
+        "checkin_status": {
+          "name": "checkin_status",
+          "type": "event_ticket_checkin_status",
+          "typeSchema": "event",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true,
+          "default": "'pending'"
         },
-        "refunded_at": {
-          "name": "refunded_at",
-          "type": "timestamp with time zone",
+        "checkin_quantity": {
+          "name": "checkin_quantity",
+          "type": "integer",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true,
+          "default": 0
         },
         "created_at": {
           "name": "created_at",
@@ -1147,6 +1837,21 @@
           "method": "btree",
           "with": {}
         },
+        "event_ticket_transaction_number_idx": {
+          "name": "event_ticket_transaction_number_idx",
+          "columns": [
+            {
+              "expression": "transaction_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "event_ticket_transaction_intent_id_idx": {
           "name": "event_ticket_transaction_intent_id_idx",
           "columns": [
@@ -1210,7 +1915,7 @@
           "name": "event_ticket_transactions_organizer_id_organizers_id_fk",
           "tableFrom": "event_ticket_transactions",
           "tableTo": "organizers",
-          "schemaTo": "user",
+          "schemaTo": "organizer",
           "columnsFrom": [
             "organizer_id"
           ],
@@ -1227,6 +1932,34 @@
           "schemaTo": "payments",
           "columnsFrom": [
             "intent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "event_ticket_transactions_comp_given_by_users_id_fk": {
+          "name": "event_ticket_transactions_comp_given_by_users_id_fk",
+          "tableFrom": "event_ticket_transactions",
+          "tableTo": "users",
+          "schemaTo": "user",
+          "columnsFrom": [
+            "comp_given_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "event_ticket_transactions_promo_id_event_promos_id_fk": {
+          "name": "event_ticket_transactions_promo_id_event_promos_id_fk",
+          "tableFrom": "event_ticket_transactions",
+          "tableTo": "event_promos",
+          "schemaTo": "event",
+          "columnsFrom": [
+            "promo_id"
           ],
           "columnsTo": [
             "id"
@@ -1270,11 +2003,12 @@
           "primaryKey": false,
           "notNull": true
         },
-        "current_quantity": {
-          "name": "current_quantity",
+        "sold_quantity": {
+          "name": "sold_quantity",
           "type": "integer",
           "primaryKey": false,
-          "notNull": true
+          "notNull": true,
+          "default": 0
         },
         "price": {
           "name": "price",
@@ -1453,20 +2187,20 @@
           "primaryKey": false,
           "notNull": true
         },
-        "event_name": {
-          "name": "event_name",
+        "name": {
+          "name": "name",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "event_slug": {
-          "name": "event_slug",
+        "slug": {
+          "name": "slug",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "event_type": {
-          "name": "event_type",
+        "type": {
+          "name": "type",
           "type": "event_type",
           "typeSchema": "event",
           "primaryKey": false,
@@ -1496,8 +2230,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "event_category_id": {
-          "name": "event_category_id",
+        "category_id": {
+          "name": "category_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
@@ -1514,14 +2248,14 @@
           "primaryKey": false,
           "notNull": true
         },
-        "event_description": {
-          "name": "event_description",
+        "description": {
+          "name": "description",
           "type": "text",
           "primaryKey": false,
           "notNull": false
         },
-        "event_flyer": {
-          "name": "event_flyer",
+        "flyer": {
+          "name": "flyer",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -1544,8 +2278,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "is_live": {
-          "name": "is_live",
+        "is_discoverable": {
+          "name": "is_discoverable",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
@@ -1572,6 +2306,13 @@
           "notNull": true,
           "default": true
         },
+        "stats": {
+          "name": "stats",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{\"totalOrganizerEarnings\":0,\"totalPlatformEarnings\":0,\"totalRefundAmount\":0,\"successRate\":0,\"totalTicketsSold\":0,\"totalTicketsAmount\":0}'::jsonb"
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -1591,6 +2332,18 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "latitude": {
+          "name": "latitude",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "longitude": {
+          "name": "longitude",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -1598,7 +2351,7 @@
           "name": "event_slug_idx",
           "columns": [
             {
-              "expression": "event_slug",
+              "expression": "slug",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -1673,7 +2426,7 @@
           "name": "event_name_idx",
           "columns": [
             {
-              "expression": "event_name",
+              "expression": "name",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -1748,7 +2501,7 @@
           "name": "event_category_idx",
           "columns": [
             {
-              "expression": "event_category_id",
+              "expression": "category_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -1765,7 +2518,7 @@
           "name": "events_organizer_id_organizers_id_fk",
           "tableFrom": "events",
           "tableTo": "organizers",
-          "schemaTo": "user",
+          "schemaTo": "organizer",
           "columnsFrom": [
             "organizer_id"
           ],
@@ -1775,13 +2528,13 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "events_event_category_id_event_category_id_fk": {
-          "name": "events_event_category_id_event_category_id_fk",
+        "events_category_id_event_category_id_fk": {
+          "name": "events_category_id_event_category_id_fk",
           "tableFrom": "events",
           "tableTo": "event_category",
           "schemaTo": "event",
           "columnsFrom": [
-            "event_category_id"
+            "category_id"
           ],
           "columnsTo": [
             "id"
@@ -1806,14 +2559,267 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "events_event_slug_unique": {
-          "name": "events_event_slug_unique",
+        "events_slug_unique": {
+          "name": "events_slug_unique",
           "nullsNotDistinct": false,
           "columns": [
-            "event_slug"
+            "slug"
           ]
         }
       },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "marketing.contact_lists_contacts": {
+      "name": "contact_lists_contacts",
+      "schema": "marketing",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "contact_list_id": {
+          "name": "contact_list_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "organizer_customer_id": {
+          "name": "organizer_customer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "phone": {
+          "name": "phone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_subscribed": {
+          "name": "is_subscribed",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "contact_lists_contacts_contact_list_id_idx": {
+          "name": "contact_lists_contacts_contact_list_id_idx",
+          "columns": [
+            {
+              "expression": "contact_list_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "contact_lists_contacts_user_id_idx": {
+          "name": "contact_lists_contacts_user_id_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "contact_lists_contacts_organizer_customer_id_idx": {
+          "name": "contact_lists_contacts_organizer_customer_id_idx",
+          "columns": [
+            {
+              "expression": "organizer_customer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "contact_lists_contacts_contact_list_id_contact_lists_id_fk": {
+          "name": "contact_lists_contacts_contact_list_id_contact_lists_id_fk",
+          "tableFrom": "contact_lists_contacts",
+          "tableTo": "contact_lists",
+          "schemaTo": "marketing",
+          "columnsFrom": [
+            "contact_list_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "contact_lists_contacts_user_id_users_id_fk": {
+          "name": "contact_lists_contacts_user_id_users_id_fk",
+          "tableFrom": "contact_lists_contacts",
+          "tableTo": "users",
+          "schemaTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "contact_lists_contacts_organizer_customer_id_organizer_customers_id_fk": {
+          "name": "contact_lists_contacts_organizer_customer_id_organizer_customers_id_fk",
+          "tableFrom": "contact_lists_contacts",
+          "tableTo": "organizer_customers",
+          "schemaTo": "organizer",
+          "columnsFrom": [
+            "organizer_customer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "marketing.contact_lists": {
+      "name": "contact_lists",
+      "schema": "marketing",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "organizer_id": {
+          "name": "organizer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stats": {
+          "name": "stats",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "'{\"totalContacts\":0,\"totalSubscribed\":0}'::jsonb"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "contact_lists_organizer_id_idx": {
+          "name": "contact_lists_organizer_id_idx",
+          "columns": [
+            {
+              "expression": "organizer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -1857,13 +2863,13 @@
           "name": "stripe_intent_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "stripe_customer_id": {
           "name": "stripe_customer_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "amount": {
           "name": "amount",
@@ -1873,6 +2879,24 @@
         },
         "currency": {
           "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "customer_first_name": {
+          "name": "customer_first_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "customer_last_name": {
+          "name": "customer_last_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "customer_email": {
+          "name": "customer_email",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -1920,6 +2944,18 @@
         "deleted_at": {
           "name": "deleted_at",
           "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "promo_id": {
+          "name": "promo_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "promo_code": {
+          "name": "promo_code",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         }
@@ -2048,7 +3084,312 @@
           "name": "event_ticket_intent_organizer_id_organizers_id_fk",
           "tableFrom": "event_ticket_intent",
           "tableTo": "organizers",
+          "schemaTo": "organizer",
+          "columnsFrom": [
+            "organizer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "event_ticket_intent_promo_id_event_promos_id_fk": {
+          "name": "event_ticket_intent_promo_id_event_promos_id_fk",
+          "tableFrom": "event_ticket_intent",
+          "tableTo": "event_promos",
+          "schemaTo": "event",
+          "columnsFrom": [
+            "promo_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "payments.event_ticket_transaction_refund": {
+      "name": "event_ticket_transaction_refund",
+      "schema": "payments",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "transaction_id": {
+          "name": "transaction_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "intent_id": {
+          "name": "intent_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stripe_refund_id": {
+          "name": "stripe_refund_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "event_ticket_transaction_refund_status",
+          "typeSchema": "payments",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount": {
+          "name": "amount",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "event_ticket_transaction_refund_transaction_id_idx": {
+          "name": "event_ticket_transaction_refund_transaction_id_idx",
+          "columns": [
+            {
+              "expression": "transaction_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "event_ticket_transaction_refund_intent_id_idx": {
+          "name": "event_ticket_transaction_refund_intent_id_idx",
+          "columns": [
+            {
+              "expression": "intent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "event_ticket_transaction_refund_transaction_id_event_ticket_transactions_id_fk": {
+          "name": "event_ticket_transaction_refund_transaction_id_event_ticket_transactions_id_fk",
+          "tableFrom": "event_ticket_transaction_refund",
+          "tableTo": "event_ticket_transactions",
+          "schemaTo": "event",
+          "columnsFrom": [
+            "transaction_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "event_ticket_transaction_refund_intent_id_event_ticket_intent_id_fk": {
+          "name": "event_ticket_transaction_refund_intent_id_event_ticket_intent_id_fk",
+          "tableFrom": "event_ticket_transaction_refund",
+          "tableTo": "event_ticket_intent",
+          "schemaTo": "payments",
+          "columnsFrom": [
+            "intent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "organizer.organizer_customers": {
+      "name": "organizer_customers",
+      "schema": "organizer",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "organizer_id": {
+          "name": "organizer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "is_restricted": {
+          "name": "is_restricted",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "tickets_bought": {
+          "name": "tickets_bought",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "total_ticket_amount_spent": {
+          "name": "total_ticket_amount_spent",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "last_bought_at": {
+          "name": "last_bought_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "organizer_customers_customer_id_idx": {
+          "name": "organizer_customers_customer_id_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "organizer_customers_organizer_id_idx": {
+          "name": "organizer_customers_organizer_id_idx",
+          "columns": [
+            {
+              "expression": "organizer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "organizer_customers_organizer_customer_unique_idx": {
+          "name": "organizer_customers_organizer_customer_unique_idx",
+          "columns": [
+            {
+              "expression": "organizer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "organizer_customers_user_id_users_id_fk": {
+          "name": "organizer_customers_user_id_users_id_fk",
+          "tableFrom": "organizer_customers",
+          "tableTo": "users",
           "schemaTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "organizer_customers_organizer_id_organizers_id_fk": {
+          "name": "organizer_customers_organizer_id_organizers_id_fk",
+          "tableFrom": "organizer_customers",
+          "tableTo": "organizers",
+          "schemaTo": "organizer",
           "columnsFrom": [
             "organizer_id"
           ],
@@ -2065,9 +3406,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "user.organizers": {
-      "name": "organizers",
-      "schema": "user",
+    "organizer.organizer_members": {
+      "name": "organizer_members",
+      "schema": "organizer",
       "columns": {
         "id": {
           "name": "id",
@@ -2082,66 +3423,30 @@
           "primaryKey": false,
           "notNull": true
         },
-        "organizer_name": {
-          "name": "organizer_name",
-          "type": "text",
+        "organizer_id": {
+          "name": "organizer_id",
+          "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "stripe_account_id": {
-          "name": "stripe_account_id",
-          "type": "text",
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "role_id": {
+          "name": "role_id",
+          "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "organizer_profile_image": {
-          "name": "organizer_profile_image",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "organizer_cover_image": {
-          "name": "organizer_cover_image",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "organizer_bio": {
-          "name": "organizer_bio",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "organizer_email": {
-          "name": "organizer_email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "organizer_phone": {
-          "name": "organizer_phone",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "organizer_slug": {
-          "name": "organizer_slug",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "organizer_website": {
-          "name": "organizer_website",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "is_stripe_onboarded": {
-          "name": "is_stripe_onboarded",
+        "is_active": {
+          "name": "is_active",
           "type": "boolean",
           "primaryKey": false,
-          "notNull": true,
-          "default": false
+          "notNull": false,
+          "default": true
         },
         "created_at": {
           "name": "created_at",
@@ -2156,6 +3461,458 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        }
+      },
+      "indexes": {
+        "organizer_members_user_id_idx": {
+          "name": "organizer_members_user_id_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "organizer_members_organizer_id_idx": {
+          "name": "organizer_members_organizer_id_idx",
+          "columns": [
+            {
+              "expression": "organizer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "organizer_members_event_id_idx": {
+          "name": "organizer_members_event_id_idx",
+          "columns": [
+            {
+              "expression": "event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "organizer_members_role_id_organizer_roles_id_fk": {
+          "name": "organizer_members_role_id_organizer_roles_id_fk",
+          "tableFrom": "organizer_members",
+          "tableTo": "organizer_roles",
+          "schemaTo": "organizer",
+          "columnsFrom": [
+            "role_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "organizer.organizer_role_permissions": {
+      "name": "organizer_role_permissions",
+      "schema": "organizer",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "role_id": {
+          "name": "role_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "permission_key": {
+          "name": "permission_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'active'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "organizer_role_permissions_role_id_idx": {
+          "name": "organizer_role_permissions_role_id_idx",
+          "columns": [
+            {
+              "expression": "role_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "organizer_role_permissions_permission_key_idx": {
+          "name": "organizer_role_permissions_permission_key_idx",
+          "columns": [
+            {
+              "expression": "permission_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "organizer_role_permissions_role_id_organizer_roles_id_fk": {
+          "name": "organizer_role_permissions_role_id_organizer_roles_id_fk",
+          "tableFrom": "organizer_role_permissions",
+          "tableTo": "organizer_roles",
+          "schemaTo": "organizer",
+          "columnsFrom": [
+            "role_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "organizer.organizer_roles": {
+      "name": "organizer_roles",
+      "schema": "organizer",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organizer_id": {
+          "name": "organizer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_default": {
+          "name": "is_default",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'active'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "organizer_roles_organizer_id_idx": {
+          "name": "organizer_roles_organizer_id_idx",
+          "columns": [
+            {
+              "expression": "organizer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "organizer.organizer_socials": {
+      "name": "organizer_socials",
+      "schema": "organizer",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organizer_id": {
+          "name": "organizer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "link": {
+          "name": "link",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "organizer_socials_organizer_id_idx": {
+          "name": "organizer_socials_organizer_id_idx",
+          "columns": [
+            {
+              "expression": "organizer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "organizer_socials_organizer_id_organizers_id_fk": {
+          "name": "organizer_socials_organizer_id_organizers_id_fk",
+          "tableFrom": "organizer_socials",
+          "tableTo": "organizers",
+          "schemaTo": "organizer",
+          "columnsFrom": [
+            "organizer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "organizer.organizers": {
+      "name": "organizers",
+      "schema": "organizer",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stripe_account_id": {
+          "name": "stripe_account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "profile_image": {
+          "name": "profile_image",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cover_image": {
+          "name": "cover_image",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bio": {
+          "name": "bio",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "phone": {
+          "name": "phone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slug": {
+          "name": "slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "website": {
+          "name": "website",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_stripe_onboarded": {
+          "name": "is_stripe_onboarded",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "country": {
+          "name": "country",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'USD'"
+        },
+        "stats": {
+          "name": "stats",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{\"totalPayoutBalanceAmount\":0,\"totalPayoutPendingAmount\":0,\"totalPayoutPaidAmount\":0,\"totalRevenueAmount\":0,\"totalSaleAmount\":0,\"totalRefundAmount\":0}'::jsonb"
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -2193,7 +3950,7 @@
           "name": "organizers_slug_idx",
           "columns": [
             {
-              "expression": "organizer_slug",
+              "expression": "slug",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -2223,11 +3980,18 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "organizers_organizer_slug_unique": {
-          "name": "organizers_organizer_slug_unique",
+        "organizers_email_unique": {
+          "name": "organizers_email_unique",
           "nullsNotDistinct": false,
           "columns": [
-            "organizer_slug"
+            "email"
+          ]
+        },
+        "organizers_slug_unique": {
+          "name": "organizers_slug_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "slug"
           ]
         }
       },
@@ -2235,9 +3999,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.permissions": {
-      "name": "permissions",
-      "schema": "",
+    "payments.payouts": {
+      "name": "payouts",
+      "schema": "payments",
       "columns": {
         "id": {
           "name": "id",
@@ -2246,17 +4010,55 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
-        "name": {
-          "name": "name",
+        "organizer_id": {
+          "name": "organizer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stripe_payout_id": {
+          "name": "stripe_payout_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "description": {
-          "name": "description",
+        "status": {
+          "name": "status",
+          "type": "payout_status",
+          "typeSchema": "payments",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "amount": {
+          "name": "amount",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency": {
+          "name": "currency",
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "bank_account_last_four": {
+          "name": "bank_account_last_four",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stripe_bank_account": {
+          "name": "stripe_bank_account",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "arrived_at": {
+          "name": "arrived_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -2264,10 +4066,38 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
-      "foreignKeys": {},
+      "foreignKeys": {
+        "payouts_organizer_id_organizers_id_fk": {
+          "name": "payouts_organizer_id_organizers_id_fk",
+          "tableFrom": "payouts",
+          "tableTo": "organizers",
+          "schemaTo": "organizer",
+          "columnsFrom": [
+            "organizer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -2387,9 +4217,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "socials.organizer_socials": {
-      "name": "organizer_socials",
-      "schema": "socials",
+    "user.user_saved_events": {
+      "name": "user_saved_events",
+      "schema": "user",
       "columns": {
         "id": {
           "name": "id",
@@ -2398,48 +4228,62 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
-        "organizer_id": {
-          "name": "organizer_id",
+        "user_id": {
+          "name": "user_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "link": {
-          "name": "link",
-          "type": "text",
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
         "created_at": {
           "name": "created_at",
-          "type": "timestamp with time zone",
+          "type": "timestamp",
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
         },
         "updated_at": {
           "name": "updated_at",
-          "type": "timestamp with time zone",
+          "type": "timestamp",
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
       "foreignKeys": {
-        "organizer_socials_organizer_id_organizers_id_fk": {
-          "name": "organizer_socials_organizer_id_organizers_id_fk",
-          "tableFrom": "organizer_socials",
-          "tableTo": "organizers",
+        "user_saved_events_user_id_users_id_fk": {
+          "name": "user_saved_events_user_id_users_id_fk",
+          "tableFrom": "user_saved_events",
+          "tableTo": "users",
           "schemaTo": "user",
           "columnsFrom": [
-            "organizer_id"
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "user_saved_events_event_id_events_id_fk": {
+          "name": "user_saved_events_event_id_events_id_fk",
+          "tableFrom": "user_saved_events",
+          "tableTo": "events",
+          "schemaTo": "event",
+          "columnsFrom": [
+            "event_id"
           ],
           "columnsTo": [
             "id"
@@ -2514,6 +4358,14 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "role": {
+          "name": "role",
+          "type": "user_role",
+          "typeSchema": "user",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'user'"
         },
         "created_at": {
           "name": "created_at",
@@ -2615,87 +4467,6 @@
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
-    },
-    "user.user_saved_events": {
-      "name": "user_saved_events",
-      "schema": "user",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "event_id": {
-          "name": "event_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "deleted_at": {
-          "name": "deleted_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "user_saved_events_user_id_users_id_fk": {
-          "name": "user_saved_events_user_id_users_id_fk",
-          "tableFrom": "user_saved_events",
-          "tableTo": "users",
-          "schemaTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "user_saved_events_event_id_events_id_fk": {
-          "name": "user_saved_events_event_id_events_id_fk",
-          "tableFrom": "user_saved_events",
-          "tableTo": "events",
-          "schemaTo": "event",
-          "columnsFrom": [
-            "event_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
     }
   },
   "enums": {
@@ -2714,6 +4485,31 @@
       "schema": "event",
       "values": [
         "sale_reference"
+      ]
+    },
+    "event.promo_discount_type": {
+      "name": "promo_discount_type",
+      "schema": "event",
+      "values": [
+        "percent",
+        "fixed"
+      ]
+    },
+    "event.event_ticket_checkin_status": {
+      "name": "event_ticket_checkin_status",
+      "schema": "event",
+      "values": [
+        "pending",
+        "partial",
+        "complete"
+      ]
+    },
+    "event.event_ticket_transaction_type": {
+      "name": "event_ticket_transaction_type",
+      "schema": "event",
+      "values": [
+        "paid",
+        "comp"
       ]
     },
     "event.transaction_status": {
@@ -2742,14 +4538,42 @@
         "failed",
         "refunded"
       ]
+    },
+    "payments.event_ticket_transaction_refund_status": {
+      "name": "event_ticket_transaction_refund_status",
+      "schema": "payments",
+      "values": [
+        "pending",
+        "succeeded",
+        "failed",
+        "canceled",
+        "requires_action"
+      ]
+    },
+    "payments.payout_status": {
+      "name": "payout_status",
+      "schema": "payments",
+      "values": [
+        "pending",
+        "succeeded",
+        "failed"
+      ]
+    },
+    "user.user_role": {
+      "name": "user_role",
+      "schema": "user",
+      "values": [
+        "super_admin",
+        "user"
+      ]
     }
   },
   "schemas": {
     "common": "common",
     "event": "event",
     "marketing": "marketing",
+    "organizer": "organizer",
     "payments": "payments",
-    "socials": "socials",
     "user": "user"
   },
   "sequences": {},

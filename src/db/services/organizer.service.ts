@@ -8,6 +8,12 @@ import logger from "@/lib/logger";
 import { generateSlug } from "@/lib";
 import { eq, sql } from "drizzle-orm";
 import { type DBTransaction } from "@/db/schema";
+import {
+  organizerRolesTable,
+  organizerRolePermissionsTable,
+} from "@/db/schema/organizer/organizer_roles.db";
+import { organizerMembersTable } from "@/db/schema/organizer/organizer_members.db";
+import { defaultRoles } from "@/constants/default-roles";
 
 export namespace OrganizerService {
   /**
@@ -206,30 +212,77 @@ export namespace OrganizerService {
    */
   export async function create(payload: NewOrganizer) {
     try {
-      const organizer = await db
-        .insert(organizersTable)
-        .values({
-          name: payload.name,
-          email: payload.email,
-          stripeAccountId: payload.stripeAccountId,
+      return await db.transaction(async (tx) => {
+        const organizer = await tx
+          .insert(organizersTable)
+          .values({
+            name: payload.name,
+            email: payload.email,
+            stripeAccountId: payload.stripeAccountId,
+            userId: payload.userId,
+            slug: payload.slug ?? generateSlug(payload.name),
+            country: payload.country,
+            currency: payload.currency,
+            phone: payload.phone,
+            bio: payload.bio,
+            website: payload.website,
+            coverImage: payload.coverImage,
+            profileImage: payload.profileImage,
+          })
+          .returning();
+        
+        logger.audit(`new organizer created: ${organizer[0].id}`, {
+          module: "organizer",
+          action: "service:create",
           userId: payload.userId,
-          slug: payload.slug ?? generateSlug(payload.name),
-          country: payload.country,
-          currency: payload.currency,
-          phone: payload.phone,
-          bio: payload.bio,
-          website: payload.website,
-          coverImage: payload.coverImage,
-          profileImage: payload.profileImage,
-        })
-        .returning();
-      logger.audit(`new organizer created: ${organizer[0].id}`, {
-        module: "organizer",
-        action: "service:create",
-        userId: payload.userId,
-      });
+        });
 
-      return organizer[0];
+        // Seed default roles for this organizer
+        const roleNameToId: Record<string, string> = {};
+        
+        // Batch insert all roles
+        const insertedRoles = await tx
+          .insert(organizerRolesTable)
+          .values(
+            defaultRoles.map((role) => ({
+              organizerId: organizer[0].id,
+              name: role.name,
+              description: role.description,
+              isDefault: role.isDefault,
+            })),
+          )
+          .returning();
+
+        // Create role name to ID mapping
+        insertedRoles.forEach((insertedRole, index) => {
+          roleNameToId[defaultRoles[index].name] = insertedRole.id;
+        });
+
+        // Batch insert all permissions
+        const allPermissions = insertedRoles.flatMap((insertedRole, index) =>
+          defaultRoles[index].permissions.map((permissionKey) => ({
+            roleId: insertedRole.id,
+            permissionKey,
+          })),
+        );
+
+        if (allPermissions.length > 0) {
+          await tx.insert(organizerRolePermissionsTable).values(allPermissions);
+        }
+
+        // Assign the user as Administrator
+        const adminRoleId = roleNameToId["Administrator"];
+        if (adminRoleId) {
+          await tx.insert(organizerMembersTable).values({
+            userId: payload.userId,
+            organizerId: organizer[0].id,
+            roleId: adminRoleId,
+            isActive: true,
+          });
+        }
+
+        return organizer[0];
+      });
     } catch (error) {
       logger.error("Error creating organizer:", {
         module: "organizer",

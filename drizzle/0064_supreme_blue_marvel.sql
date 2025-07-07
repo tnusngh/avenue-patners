@@ -1,1 +1,0 @@
-ALTER TABLE "marketing"."contact_lists" ADD COLUMN "stats" jsonb DEFAULT '{"totalContacts":0,"totalSubscribed":0}'::jsonb;

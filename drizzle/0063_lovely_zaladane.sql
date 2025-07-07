@@ -1,1 +1,0 @@
-CREATE INDEX "contact_lists_organizer_id_idx" ON "marketing"."contact_lists" USING btree ("organizer_id");

@@ -39,7 +39,7 @@ async function seedDefaultRoles(organizerId: string) {
         permissionKey,
       })),
     );
-    console.log(`Seeded role: ${role.name}`);
+
   }
 }
 
@@ -52,7 +52,6 @@ if (!organizerId) {
 
 seedDefaultRoles(organizerId)
   .then(() => {
-    console.log("Default roles seeded successfully.");
     process.exit(0);
   })
   .catch((err) => {

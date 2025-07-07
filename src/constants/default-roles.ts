@@ -1,11 +1,11 @@
 export const defaultRoles = [
   {
-    name: "Manager",
+    name: "Administrator",
     description: "Full access to all event and organizer features.",
     isDefault: true,
     permissions: [
       "events.create",
-      "events.read", 
+      "events.read",
       "events.update",
       "events.delete",
       "events.checkin",
@@ -21,7 +21,7 @@ export const defaultRoles = [
       "team.manage",
       "customers.read",
       "customers.restrict",
-      "payments.payouts"
+      "payments.payouts",
     ],
   },
   {
@@ -37,7 +37,7 @@ export const defaultRoles = [
       "events.promos.read",
       "sales.read",
       "analytics.read",
-      "customers.read"
+      "customers.read",
     ],
   },
   {
@@ -52,5 +52,4 @@ export const defaultRoles = [
     isDefault: true,
     permissions: ["events.read", "sales.read", "analytics.read", "analytics.export"],
   },
-
 ];

@@ -200,7 +200,10 @@ organizerRouter.get("/team/permissions", PermissionGuards.team.read(), ...getAll
 
 organizerRouter.get("/team/roles", PermissionGuards.team.read(), ...getOrganizerRolesHandler);
 
-organizerRouter.post("/team/roles", PermissionGuards.team.manage(), ...createRoleHandler);
+organizerRouter.post(
+  "/team/roles",
+  ...createRoleHandler,
+);
 
 organizerRouter.put("/team/roles/:roleId", PermissionGuards.team.manage(), ...updateRoleHandler);
 

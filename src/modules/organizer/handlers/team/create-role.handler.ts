@@ -9,7 +9,8 @@ import { inArray, and, eq } from "drizzle-orm";
 import logger from "@/lib/logger";
 import { enforceAuthMiddleware } from "@/middlewares/enforce-auth-middleware";
 import factory from "@/lib/factory";
-import { getUserMiddleware } from "@/middlewares";
+import { customZValidator, getUserMiddleware } from "@/middlewares";
+import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 
 const createRoleSchema = z.object({
   organizerId: z.string().uuid(),
@@ -22,6 +23,19 @@ const createRoleSchema = z.object({
 export const createRoleHandler = factory.createHandlers(
   getUserMiddleware,
   enforceAuthMiddleware,
+  customZValidator(
+    "json",
+    z.object({
+      organizerId: z.string().uuid(),
+      name: z.string().min(2),
+      description: z.string().optional(),
+      permissionKeys: z.array(z.string().min(1)),
+      isDefault: z.boolean().optional(),
+    }),
+  ),
+  PermissionGuards.team.manage({
+    getOrganizerId: (c: any) => c.req.valid("json").organizerId || c.req.query("organizerId"),
+  }),
   async (c) => {
     try {
       const body = await c.req.json();

@@ -1,2 +1,0 @@
-ALTER TABLE "event"."event_ticket_transactions" ADD COLUMN "comp_given_by" uuid;--> statement-breakpoint
-ALTER TABLE "event"."event_ticket_transactions" ADD CONSTRAINT "event_ticket_transactions_comp_given_by_users_id_fk" FOREIGN KEY ("comp_given_by") REFERENCES "user"."users"("id") ON DELETE no action ON UPDATE no action;

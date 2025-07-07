@@ -1,12 +1,12 @@
 import { db } from "@/db/connection";
 import { organizerMembersTable } from "@/db/schema/organizer/organizer_members.db";
-import { organizerRolesTable } from "@/db/schema/event/event_roles.db";
 import { userTable } from "@/db/schema/user/users.db";
 import { eq, and, isNull } from "drizzle-orm";
 import logger from "@/lib/logger";
 import { enforceAuthMiddleware } from "@/middlewares/enforce-auth-middleware";
 import factory from "@/lib/factory";
 import { getUserMiddleware } from "@/middlewares";
+import { organizerRolesTable } from "@/db/schema";
 
 export const getTeamMembersHandler = factory.createHandlers(
   getUserMiddleware,

@@ -1,1 +1,0 @@
-ALTER TABLE "event"."event_ticket_cart_items" DROP COLUMN "promo_code";

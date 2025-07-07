@@ -1,1 +1,0 @@
-ALTER TABLE "event"."events" ALTER COLUMN "total_earnings" SET NOT NULL;

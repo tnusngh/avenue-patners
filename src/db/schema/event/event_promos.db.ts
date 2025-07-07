@@ -15,7 +15,7 @@ export enum EventPromoDiscountType {
   FIXED = "fixed",
 }
 
-const promoDiscountTypeEnum = eventSchema.enum(
+export const promoDiscountTypeEnum = eventSchema.enum(
   "promo_discount_type",
   enumToPgEnum(EventPromoDiscountType),
 );

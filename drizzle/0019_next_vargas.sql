@@ -1,1 +1,0 @@
-ALTER TABLE "event"."events" RENAME COLUMN "is_live" TO "is_discoverable";

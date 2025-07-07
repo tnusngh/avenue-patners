@@ -35,7 +35,15 @@ export {
   NewEventCategory,
 } from "./event/event_category.db";
 export { organizerMembersTable } from "./organizer/organizer_members.db";
-export { organizerRolesTable } from "./organizer/organizer_roles.db";
+export {
+  organizerRolesTable,
+  NewOrganizerRole,
+  OrganizerRole,
+  UpdateOrganizerRole,
+  organizerRolePermissionsTable,
+  organizerRolePermissionsTableRelations,
+  organizerRolesTableRelations,
+} from "./organizer/organizer_roles.db";
 export {
   organizersTable,
   Organizer,
@@ -45,10 +53,6 @@ export {
 } from "./organizer/organizers.db";
 export { organizerSocialsTable, organizerSocialsRelations } from "./organizer/organizer_socials.db";
 export { permissionsTable } from "./common/permissions.db";
-export {
-  organizerRolePermissionsTable,
-  organizerRolePermissionsTableRelations,
-} from "./organizer/organizer_roles.db";
 export {
   eventTicketsTable,
   eventTicketsRelations,
@@ -139,6 +143,7 @@ export {
   eventPromosTableRelations,
   EventPromoDiscountType,
   EventPromoStats,
+  promoDiscountTypeEnum,
 } from "./event/event_promos.db";
 export {
   eventTicketTransactionRefundTable,

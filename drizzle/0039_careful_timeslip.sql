@@ -1,2 +1,0 @@
-ALTER TABLE "event"."event_checkins" ADD COLUMN "checked_in_by" uuid NOT NULL;--> statement-breakpoint
-ALTER TABLE "event"."event_checkins" ADD CONSTRAINT "event_checkins_checked_in_by_users_id_fk" FOREIGN KEY ("checked_in_by") REFERENCES "user"."users"("id") ON DELETE no action ON UPDATE no action;
