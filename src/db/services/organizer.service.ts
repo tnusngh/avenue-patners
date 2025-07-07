@@ -6,7 +6,7 @@ import {
 } from "../schema/organizer/organizers.db";
 import logger from "@/lib/logger";
 import { generateSlug } from "@/lib";
-import { eq, sql } from "drizzle-orm";
+import { eq, sql, inArray } from "drizzle-orm";
 import { type DBTransaction } from "@/db/schema";
 import {
   organizerRolesTable,
@@ -230,55 +230,99 @@ export namespace OrganizerService {
             profileImage: payload.profileImage,
           })
           .returning();
-        
+
         logger.audit(`new organizer created: ${organizer[0].id}`, {
           module: "organizer",
           action: "service:create",
           userId: payload.userId,
         });
 
-        // Seed default roles for this organizer
-        const roleNameToId: Record<string, string> = {};
-        
-        // Batch insert all roles
-        const insertedRoles = await tx
-          .insert(organizerRolesTable)
-          .values(
-            defaultRoles.map((role) => ({
-              organizerId: organizer[0].id,
-              name: role.name,
-              description: role.description,
-              isDefault: role.isDefault,
-            })),
-          )
-          .returning();
+        // Seed default roles for this organizer, but only if they don't already exist for this organizer
+        const existingRoles = await tx
+          .select({ name: organizerRolesTable.name, id: organizerRolesTable.id })
+          .from(organizerRolesTable)
+          .where(eq(organizerRolesTable.organizerId, organizer[0].id));
 
-        // Create role name to ID mapping
-        insertedRoles.forEach((insertedRole, index) => {
-          roleNameToId[defaultRoles[index].name] = insertedRole.id;
+        const roleNameToId: Record<string, string> = {};
+        existingRoles.forEach((role) => {
+          roleNameToId[role.name] = role.id;
         });
 
-        // Batch insert all permissions
-        const allPermissions = insertedRoles.flatMap((insertedRole, index) =>
-          defaultRoles[index].permissions.map((permissionKey) => ({
-            roleId: insertedRole.id,
-            permissionKey,
-          })),
+        // Only insert roles that do not exist for this organizer
+        const rolesToInsert = defaultRoles.filter((role) => !roleNameToId[role.name]);
+        let insertedRoles: { id: string }[] = [];
+        if (rolesToInsert.length > 0) {
+          insertedRoles = await tx
+            .insert(organizerRolesTable)
+            .values(
+              rolesToInsert.map((role) => ({
+                organizerId: organizer[0].id,
+                name: role.name,
+                description: role.description,
+                isDefault: role.isDefault,
+              })),
+            )
+            .returning();
+          // Add new roles to roleNameToId
+          insertedRoles.forEach((insertedRole, idx) => {
+            roleNameToId[rolesToInsert[idx].name] = insertedRole.id;
+          });
+        }
+
+        // Now, for all roles (existing + newly inserted), ensure permissions are seeded only if not already present
+        // Get all role IDs for this organizer
+        const allRoleNames = defaultRoles.map((r) => r.name);
+        const allRoleIds = allRoleNames.map((name) => roleNameToId[name]).filter(Boolean);
+
+        // Get existing permissions for these roles
+        let existingPermissions: { roleId: string; permissionKey: string }[] = [];
+        if (allRoleIds.length > 0) {
+          existingPermissions = await tx
+            .select({
+              roleId: organizerRolePermissionsTable.roleId,
+              permissionKey: organizerRolePermissionsTable.permissionKey,
+            })
+            .from(organizerRolePermissionsTable)
+            .where(inArray(organizerRolePermissionsTable.roleId, allRoleIds));
+        }
+
+        // Build a Set for quick lookup
+        const existingPermSet = new Set(
+          existingPermissions.map((p) => `${p.roleId}:${p.permissionKey}`),
         );
+
+        // Build all permissions to insert (skip if already exists)
+        const allPermissions = allRoleNames.flatMap((roleName) => {
+          const roleId = roleNameToId[roleName];
+          const roleDef = defaultRoles.find((r) => r.name === roleName);
+          if (!roleId || !roleDef) return [];
+          return roleDef.permissions
+            .filter((permissionKey) => !existingPermSet.has(`${roleId}:${permissionKey}`))
+            .map((permissionKey) => ({ roleId, permissionKey }));
+        });
 
         if (allPermissions.length > 0) {
           await tx.insert(organizerRolePermissionsTable).values(allPermissions);
         }
 
-        // Assign the user as Administrator
+        // Assign the user as Administrator for this organizer only if not already assigned
         const adminRoleId = roleNameToId["Administrator"];
         if (adminRoleId) {
-          await tx.insert(organizerMembersTable).values({
-            userId: payload.userId,
-            organizerId: organizer[0].id,
-            roleId: adminRoleId,
-            isActive: true,
-          });
+          // Check if this user is already an admin for this organizer
+          const existingAdmin = await tx
+            .select({ id: organizerMembersTable.id })
+            .from(organizerMembersTable)
+            .where(
+              sql`${organizerMembersTable.userId} = ${payload.userId} and ${organizerMembersTable.organizerId} = ${organizer[0].id} and ${organizerMembersTable.roleId} = ${adminRoleId}`,
+            );
+          if (!existingAdmin.length) {
+            await tx.insert(organizerMembersTable).values({
+              userId: payload.userId,
+              organizerId: organizer[0].id,
+              roleId: adminRoleId,
+              isActive: true,
+            });
+          }
         }
 
         return organizer[0];

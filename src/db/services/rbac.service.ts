@@ -17,6 +17,14 @@ export namespace RBACService {
     organizerId: string;
     eventId?: string;
   }) {
+    logger.info("Getting user effective permissions", {
+      module: "auth",
+      action: "getUserEffectivePermissions",
+      userId,
+      organizerId,
+      eventId,
+    });
+
     const whereClauses = [
       eq(organizerMembersTable.userId, userId),
       eq(organizerMembersTable.organizerId, organizerId),
@@ -31,6 +39,54 @@ export namespace RBACService {
       whereClauses.push(isNull(organizerMembersTable.eventId));
     }
 
+    // Debug: Check if user has any members records
+    const memberRecords = await db
+      .select()
+      .from(organizerMembersTable)
+      .where(
+        and(
+          eq(organizerMembersTable.userId, userId),
+          eq(organizerMembersTable.organizerId, organizerId),
+        )
+      );
+    
+    logger.info("Found member records", {
+      module: "auth",
+      action: "getUserEffectivePermissions",
+      userId,
+      organizerId,
+      memberRecords,
+    });
+
+    // Debug: Check roles for this organizer
+    const roles = await db
+      .select()
+      .from(organizerRolesTable)
+      .where(eq(organizerRolesTable.organizerId, organizerId));
+    
+    logger.info("Found roles for organizer", {
+      module: "auth",
+      action: "getUserEffectivePermissions",
+      organizerId,
+      roles,
+    });
+
+    // Debug: Check permissions for these roles
+    if (roles.length > 0) {
+      const roleIds = roles.map(r => r.id);
+      const rolePermissions = await db
+        .select()
+        .from(organizerRolePermissionsTable)
+        .where(inArray(organizerRolePermissionsTable.roleId, roleIds));
+      
+      logger.info("Found permissions for roles", {
+        module: "auth",
+        action: "getUserEffectivePermissions",
+        organizerId,
+        rolePermissions,
+      });
+    }
+
     const permissions = await db
       .select({
         permissionKey: organizerRolePermissionsTable.permissionKey,
@@ -42,6 +98,16 @@ export namespace RBACService {
         eq(organizerRolesTable.id, organizerRolePermissionsTable.roleId),
       )
       .where(and(...whereClauses));
+
+    logger.info("Permission query result", {
+      module: "auth",
+      action: "getUserEffectivePermissions",
+      userId,
+      organizerId,
+      eventId,
+      permissions,
+      whereClausesCount: whereClauses.length,
+    });
 
     // Return unique permissions
     return [...new Set(permissions.map((p) => p.permissionKey))];
@@ -78,9 +144,38 @@ export namespace RBACService {
     organizerId: string;
     eventId?: string;
     permissionKeys: string[];
-  }): Promise<boolean> {
+  }): Promise<boolean> {    // Debug logging
+    logger.info("Checking permissions", {
+      module: "auth",
+      action: "userHasAnyPermission",
+      userId,
+      organizerId,
+      eventId,
+      permissionKeys,
+    });
+
     const permissions = await getUserEffectivePermissions({ userId, organizerId, eventId });
-    return permissionKeys.some((key) => permissions.includes(key));
+    
+    logger.info("Retrieved permissions", {
+      module: "auth",
+      action: "userHasAnyPermission",
+      userId,
+      organizerId,
+      eventId,
+      permissions,
+    });
+
+    const hasPermission = permissionKeys.some((key) => permissions.includes(key));
+    
+    logger.info("Permission check result", {
+      module: "auth",
+      action: "userHasAnyPermission",
+      hasPermission,
+      requiredPermissions: permissionKeys,
+      userPermissions: permissions,
+    });
+
+    return hasPermission;
   }
 
   /**
