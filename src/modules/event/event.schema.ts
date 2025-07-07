@@ -7,12 +7,12 @@ import { REGEX_PATTERNS } from "@/constants/regex-patterns";
 export const postEventSchema = z
   .object({
     organizerId: z.string().uuid("Please enter a valid organizer"),
-    eventName: z
+    name: z
       .string({ required_error: "Event name is required" })
       .min(1, { message: "Event name is required" })
       .max(100, { message: "Event name must be less than 100 characters" })
       .trim(),
-    eventType: z.nativeEnum(EventType, { required_error: "Event type is required" }),
+    type: z.nativeEnum(EventType, { required_error: "Event type is required" }),
     timezone: z.nativeEnum(Timezones, {
       required_error: "Timezone is required",
       message: "Please select a valid timezone",
@@ -33,7 +33,7 @@ export const postEventSchema = z
       .uuid("Please enter a valid category"),
     venueName: z.string({ required_error: "Venue name is required" }).min(1).max(100).trim(),
     venueAddress: z.string({ required_error: "Venue address is required" }).min(1).max(200).trim(),
-    eventDescription: z
+    description: z
       .string()
       .max(2000, { message: "Description must be less than 2000 characters" })
       .trim()
@@ -46,10 +46,10 @@ export const postEventSchema = z
     isShowAttendee: z.boolean().default(true),
     isPublic: z.boolean().default(true),
     isActive: z.boolean().default(true),
-    eventFlyer: z
+    flyer: z
       .string({ required_error: "Event flyer is required" })
       .regex(REGEX_PATTERNS.ASSET_URL, "Please enter a valid url"),
-    eventSlug: z
+    slug: z
       .string({ required_error: "Event slug is required" })
       .regex(
         REGEX_PATTERNS.SLUG,
@@ -141,13 +141,13 @@ export const postEventSchema = z
 
 export const updateEventSchema = z
   .object({
-    eventName: z
+    name: z
       .string()
       .min(1, { message: "Event name is required" })
       .max(100, { message: "Event name must be less than 100 characters" })
       .trim()
       .optional(),
-    eventType: z.nativeEnum(EventType, { required_error: "Event type is required" }).optional(),
+    type: z.nativeEnum(EventType, { required_error: "Event type is required" }).optional(),
     timezone: z.nativeEnum(Timezones, { message: "Please select the valid timezone" }).optional(),
     startDate: z
       .string()
@@ -159,7 +159,7 @@ export const updateEventSchema = z
       .datetime({ message: "Date must be in ISO format" })
       .transform((date) => new Date(date))
       .optional(),
-    eventSlug: z
+    slug: z
       .string()
       .regex(
         REGEX_PATTERNS.SLUG,
@@ -175,7 +175,7 @@ export const updateEventSchema = z
     categoryId: z.string().uuid("Please enter a valid category").optional(),
     venueName: z.string().min(1).max(100).trim().optional(),
     venueAddress: z.string().min(1).max(200).trim().optional(),
-    eventDescription: z
+    description: z
       .string()
       .max(2000, { message: "Description must be less than 2000 characters" })
       .trim()
@@ -189,7 +189,7 @@ export const updateEventSchema = z
     isShowAttendee: z.boolean().optional(),
     isPublic: z.boolean().optional(),
     isActive: z.boolean().optional(),
-    eventFlyer: z.string().regex(REGEX_PATTERNS.ASSET_URL, "Please enter a valid url").optional(),
+    flyer: z.string().regex(REGEX_PATTERNS.ASSET_URL, "Please enter a valid url").optional(),
     latitude: z.string().optional(),
     longitude: z.string().optional(),
 

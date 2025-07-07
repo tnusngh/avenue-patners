@@ -28,7 +28,9 @@ export const getOrganizerEventHandler = factory.createHandlers(
     try {
       const { eventId } = c.req.valid("param");
 
-      const event = await EventService.getById(eventId);
+      const event = await EventService.getById(eventId, {
+        withTickets: true,
+      });
 
       if (!event) {
         throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
