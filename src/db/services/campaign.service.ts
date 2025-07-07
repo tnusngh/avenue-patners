@@ -118,4 +118,81 @@ export namespace CampaignService {
       throw err;
     }
   }
+
+  export async function getById(
+    campaignId: string,
+    options?: {
+      serialize?: boolean;
+    },
+  ) {
+    try {
+      const { serialize = false } = options || {};
+
+      const campaign = await db.query.campaignTable.findFirst({
+        columns: serialize
+          ? {
+              id: true,
+              title: true,
+              description: true,
+              content: true,
+              organizerId: true,
+              status: true,
+              stats: true,
+              createdAt: true,
+              updatedAt: true,
+            }
+          : undefined,
+        where: eq(campaignTable.id, campaignId),
+        with: {
+          campaignToContactLists: {
+            columns: {},
+            with: {
+              contactList: {
+                columns: {
+                  id: true,
+                  title: true,
+                  description: true,
+                  stats: true,
+                },
+              },
+            },
+          },
+        },
+      });
+
+      if (!campaign) {
+        return null;
+      }
+
+      // Extract contact lists from the nested relation structure
+      const contactLists = campaign.campaignToContactLists.map((rel) => rel.contactList);
+
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { campaignToContactLists, ...campaignData } = campaign;
+
+      const result = {
+        ...campaignData,
+        contactLists,
+      };
+
+      logger.info("Campaign fetched successfully", {
+        module: "marketing",
+        action: "service:CampaignService:getById",
+        campaignId,
+      });
+
+      return result;
+    } catch (err) {
+      logger.error("Error fetching campaign by ID", {
+        module: "marketing",
+        error: err,
+        action: "service:CampaignService:getById",
+        campaignId,
+
+        options,
+      });
+
+      throw err;
+    }
+  }
 }

@@ -36,9 +36,9 @@ export const campaignContactListsTableRelations = relations(
       fields: [campaignContactListsTable.campaignId],
       references: [campaignTable.id],
     }),
-    contactList: one(campaignTable, {
+    contactList: one(contactListsTable, {
       fields: [campaignContactListsTable.contactListId],
-      references: [campaignTable.id],
+      references: [contactListsTable.id],
     }),
   }),
 );
