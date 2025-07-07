@@ -791,7 +791,10 @@ export namespace EventService {
    * @param id - The ID of the event
    * @param options - Config query
    */
-  export async function getById(id: string, options?: { serialize?: boolean }) {
+  export async function getById(
+    id: string,
+    options?: { serialize?: boolean; withTickets?: boolean },
+  ) {
     try {
       return await db.query.eventsTable.findFirst({
         columns: options?.serialize
@@ -807,6 +810,32 @@ export namespace EventService {
               isActive: true,
             }
           : undefined,
+        with: {
+          tickets: options?.withTickets
+            ? {
+                columns: options?.serialize
+                  ? {
+                      id: true,
+                      name: true,
+                      price: true,
+                      quantity: true,
+                      soldQuantity: true,
+                      startDate: true,
+                      endDate: true,
+                      isActive: true,
+                      minPurchasePower: true,
+                      maxPurchasePower: true,
+                      description: true,
+                    }
+                  : undefined,
+                extras: {
+                  isPasswordProtected: sql<boolean>`${eventTicketsTable.password} IS NOT NULL`.as(
+                    "isPasswordProtected",
+                  ),
+                },
+              }
+            : undefined,
+        },
         where: and(eq(eventsTable.id, id), isNull(eventsTable.deletedAt)),
       });
     } catch (err) {
