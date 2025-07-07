@@ -196,6 +196,12 @@ export namespace OrganizerCustomersService {
           totalTicketAmountSpent: payload.totalTicketAmountSpent,
           updatedAt: new Date(),
         })
+        .where(
+          and(
+            eq(organizerCustomersTable.customerId, customerId),
+            eq(organizerCustomersTable.organizerId, organizerId),
+          ),
+        )
         .returning();
 
       logger.audit("Organizer customer updated", {
