@@ -27,13 +27,13 @@ export const updateEventHandler = factory.createHandlers(
       }
 
       const {
-        eventName,
-        eventType,
+        name,
+        type,
         timezone,
         startDate,
         endDate,
         categoryId,
-        eventDescription,
+        description,
         isActive,
         isDiscoverable,
         isPublic,
@@ -42,8 +42,8 @@ export const updateEventHandler = factory.createHandlers(
         refundPolicy,
         venueAddress,
         venueName,
-        eventFlyer,
-        eventSlug,
+        flyer,
+        slug: newSlug,
         lineUps,
         tickets,
         attachments,
@@ -55,7 +55,7 @@ export const updateEventHandler = factory.createHandlers(
 
       if (
         checkForSlug &&
-        checkForSlug.slug !== eventSlug &&
+        checkForSlug.slug !== slug &&
         checkForSlug.organizer.userId !== c.var.user.id
       ) {
         throw new HTTPException(StatusCodes.HTTP_409_CONFLICT, {
@@ -76,23 +76,23 @@ export const updateEventHandler = factory.createHandlers(
       );
 
       const event = await EventService.updateBySlug(slug, {
-        name: eventName,
-        type: eventType,
+        name,
+        type,
         timezone,
         startDate,
         endDate,
         categoryId,
-        description: eventDescription,
+        description,
         isDiscoverable,
         isActive,
         isShowAttendee,
         isPublic,
         openTime,
         refundPolicy,
-        slug: eventSlug,
+        slug: newSlug,
         venueAddress,
         venueName,
-        flyer: eventFlyer,
+        flyer,
         lineUps,
         tickets: transformedTickets,
         longitude,
