@@ -2,6 +2,7 @@ import logger from "@/lib/logger";
 import { db } from "../connection";
 import { campaignTable, type NewCampaign } from "../schema/marketing/campaign.db";
 import { campaignContactListsTable } from "../schema/marketing/campaign_contact_lists.db";
+import { eq, desc, count } from "drizzle-orm";
 
 type CreateCampaignPayload = NewCampaign & {
   contactListIds: string[];
@@ -51,6 +52,67 @@ export namespace CampaignService {
         error: err,
         action: "service:CampaignService:create",
         payload,
+      });
+
+      throw err;
+    }
+  }
+
+  export async function getByOrganizerId(
+    organizerId: string,
+    options?: {
+      serialize?: boolean;
+      page?: number;
+      limit?: number;
+    },
+  ) {
+    try {
+      const { page = 1, limit = 10, serialize = false } = options || {};
+      const offset = (page - 1) * limit;
+
+      const campaigns = await db.query.campaignTable.findMany({
+        columns: serialize
+          ? {
+              id: true,
+              title: true,
+              description: true,
+              content: true,
+              organizerId: true,
+              status: true,
+              createdAt: true,
+            }
+          : undefined,
+        where: eq(campaignTable.organizerId, organizerId),
+        orderBy: desc(campaignTable.createdAt),
+        limit,
+        offset,
+      });
+
+      // Get total count for pagination
+      const [{ count: total }] = await db
+        .select({ count: count() })
+        .from(campaignTable)
+        .where(eq(campaignTable.organizerId, organizerId));
+      const totalPages = Math.ceil(total / limit);
+
+      const result = {
+        campaigns,
+        pagination: {
+          page,
+          limit,
+          totalItems: total,
+          totalPages,
+        },
+      };
+
+      return result;
+    } catch (err) {
+      logger.error("Error fetching campaigns by organizer ID", {
+        module: "marketing",
+        error: err,
+        action: "service:CampaignService:getByOrganizerId",
+        organizerId,
+        options,
       });
 
       throw err;
