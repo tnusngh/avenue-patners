@@ -25,9 +25,16 @@ export const getLoggedInUserHandler = factory.createHandlers(
         });
       }
 
-      const organizers = await OrganizerService.getByUserId(user.id, {
+      const organizers = await OrganizerService.getAllAccessibleByUserId(user.id, {
         serialize: true,
         withSocials: true,
+      });
+
+      logger.info(`User ${user.id} has access to ${organizers.length} organizers in /me endpoint`, {
+        module: "auth", 
+        action: "handler:getLoggedInUserHandler",
+        userId: user.id,
+        organizerIds: organizers.map(org => org.id),
       });
 
       return c.json(

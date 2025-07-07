@@ -6,7 +6,7 @@ import {
 } from "../schema/organizer/organizers.db";
 import logger from "@/lib/logger";
 import { generateSlug } from "@/lib";
-import { eq, sql, inArray } from "drizzle-orm";
+import { eq, sql, inArray, and, isNull } from "drizzle-orm";
 import { type DBTransaction } from "@/db/schema";
 import {
   organizerRolesTable,
@@ -399,5 +399,123 @@ export namespace OrganizerService {
 
       throw err;
     }
+  }
+
+  /**
+   * Get all organizers accessible to a user (both owned and as team member)
+   * @param userId - The id of the user
+   * @param options - Extra options to configure query
+   * @returns Array of organizer objects the user has access to
+   */
+  export async function getAllAccessibleByUserId(
+    userId: string,
+    options?: {
+      serialize?: boolean;
+      withSocials?: boolean;
+    },
+  ) {
+    // Get organizers where user is the direct owner
+    const ownedOrganizers = await db.query.organizersTable.findMany({
+      where: eq(organizersTable.userId, userId),
+      columns: options?.serialize
+        ? {
+            id: true,
+            name: true,
+            bio: true,
+            website: true,
+            email: true,
+            phone: true,
+            slug: true,
+            profileImage: true,
+            coverImage: true,
+            isStripeOnboarded: true,
+            createdAt: true,
+            country: true,
+            currency: true,
+          }
+        : undefined,
+      with: {
+        socials: options?.withSocials
+          ? {
+              columns: options?.serialize
+                ? {
+                    id: true,
+                    title: true,
+                    link: true,
+                  }
+                : undefined,
+            }
+          : undefined,
+      },
+    });
+
+    // Get organizers where user is a team member
+    const memberOrganizers = await db
+      .select({
+        organizer: organizersTable,
+      })
+      .from(organizerMembersTable)
+      .innerJoin(
+        organizersTable,
+        eq(organizerMembersTable.organizerId, organizersTable.id)
+      )
+      .where(
+        and(
+          eq(organizerMembersTable.userId, userId),
+          eq(organizerMembersTable.isActive, true),
+          // Only get general organizer memberships (not event-specific)
+          isNull(organizerMembersTable.eventId)
+        )
+      );
+
+    // Get unique organizer IDs to avoid duplicates
+    const ownedOrganizerIds = new Set(ownedOrganizers.map(org => org.id));
+    const uniqueMemberOrganizers = memberOrganizers
+      .filter(({ organizer }) => !ownedOrganizerIds.has(organizer.id))
+      .map(({ organizer }) => organizer);
+
+    // If we need to serialize or include socials for member organizers, we need to query them properly
+    let processedMemberOrganizers = uniqueMemberOrganizers;
+    
+    if ((options?.serialize || options?.withSocials) && uniqueMemberOrganizers.length > 0) {
+      const memberOrganizerIds = uniqueMemberOrganizers.map(org => org.id);
+      
+      processedMemberOrganizers = await db.query.organizersTable.findMany({
+        where: inArray(organizersTable.id, memberOrganizerIds),
+        columns: options?.serialize
+          ? {
+              id: true,
+              name: true,
+              bio: true,
+              website: true,
+              email: true,
+              phone: true,
+              slug: true,
+              profileImage: true,
+              coverImage: true,
+              isStripeOnboarded: true,
+              createdAt: true,
+              country: true,
+              currency: true,
+            }
+          : undefined,
+        with: {
+          socials: options?.withSocials
+            ? {
+                columns: options?.serialize
+                  ? {
+                      id: true,
+                      title: true,
+                      link: true,
+                    }
+                  : undefined,
+              }
+            : undefined,
+        },
+      });
+    }
+
+    // Combine and return all accessible organizers
+    return [...ownedOrganizers, ...processedMemberOrganizers];
   }
 }

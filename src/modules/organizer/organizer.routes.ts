@@ -23,6 +23,8 @@ import { postOrganizerEventPromoHandler } from "@/modules/organizer/handlers/eve
 import { updateOrganizerEventPromo } from "@/modules/organizer/handlers/events/update-organizer-event-promo.handler";
 import { getOrganizerEventPromoHandler } from "./handlers/events/get-organizer-event-promo";
 import { assignRolesHandler } from "./handlers/team/assign-roles.handler";
+import { addTeamMemberHandler } from "./handlers/team/add-team-member.handler";
+import { updateTeamMemberHandler } from "./handlers/team/update-team-member.handler";
 import { getAllPermissionsHandler } from "./handlers/team/get-all-permissions.handler";
 import { getOrganizerRolesHandler } from "./handlers/team/get-organizer-roles.handler";
 import { createRoleHandler } from "./handlers/team/create-role.handler";
@@ -196,6 +198,12 @@ organizerRouter.delete(
 // Team management routes - require team management permissions
 
 organizerRouter.post(
+  "/:organizerId/team/members",
+  PermissionGuards.team.manage(),
+  ...addTeamMemberHandler,
+);
+
+organizerRouter.post(
   "/:organizerId/team/assign-roles",
   PermissionGuards.team.manage(),
   ...assignRolesHandler,
@@ -237,6 +245,12 @@ organizerRouter.get(
   "/:organizerId/team/members",
   PermissionGuards.team.read(),
   ...getTeamMembersHandler,
+);
+
+organizerRouter.put(
+  "/:organizerId/team/members/:userId",
+  PermissionGuards.team.manage(),
+  ...updateTeamMemberHandler,
 );
 
 // New RBAC endpoints
