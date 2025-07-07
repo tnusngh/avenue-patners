@@ -65,9 +65,16 @@ export const postOrganizerOnboardingHandler = factory.createHandlers(
       });
       const accountLink = await stripeService.createAccountLink(account.id);
 
-      const organizers = await OrganizerService.getByUserId(user.id, {
+      const organizers = await OrganizerService.getAllAccessibleByUserId(user.id, {
         withSocials: true,
         serialize: true,
+      });
+
+      logger.info(`User ${user.id} has access to ${organizers.length} organizers after onboarding`, {
+        module: "organizer",
+        action: "handler:postOrganizerOnboardingHandler",
+        userId: user.id,
+        organizerIds: organizers.map(org => org.id),
       });
 
       logger.info("Organizer onboarding completed successfully", {
