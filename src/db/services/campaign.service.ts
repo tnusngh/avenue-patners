@@ -8,6 +8,13 @@ type CreateCampaignPayload = NewCampaign & {
   contactListIds: string[];
 };
 
+type UpdateCampaignPayload = {
+  title?: string;
+  description?: string;
+  content?: string;
+  contactListIds?: string[];
+};
+
 export namespace CampaignService {
   export async function create(payload: CreateCampaignPayload) {
     try {
@@ -51,6 +58,70 @@ export namespace CampaignService {
         module: "marketing",
         error: err,
         action: "service:CampaignService:create",
+        payload,
+      });
+
+      throw err;
+    }
+  }
+
+  export async function update(campaignId: string, payload: UpdateCampaignPayload) {
+    try {
+      // Separate contactListIds from other updates
+      const { contactListIds, ...campaignUpdates } = payload;
+
+      // Prepare the update object
+      const updateData: Partial<NewCampaign> = {
+        ...campaignUpdates,
+        updatedAt: new Date(),
+      };
+
+      // Update the campaign
+      const [updatedCampaign] = await db
+        .update(campaignTable)
+        .set(updateData)
+        .where(eq(campaignTable.id, campaignId))
+        .returning();
+
+      if (!updatedCampaign) {
+        throw new Error("Campaign not found");
+      }
+
+      // Handle contact list IDs if provided
+      if (contactListIds !== undefined) {
+        await db.transaction(async (tx) => {
+          // Delete existing contact list associations
+          await tx
+            .delete(campaignContactListsTable)
+            .where(eq(campaignContactListsTable.campaignId, campaignId));
+
+          // Insert new contact list associations
+          if (contactListIds.length > 0) {
+            await tx.insert(campaignContactListsTable).values(
+              contactListIds.map((contactListId) => ({
+                campaignId,
+                contactListId,
+              })),
+            );
+          }
+        });
+      }
+
+      logger.audit("Campaign updated", {
+        module: "marketing",
+        action: "service:CampaignService:update",
+        campaignId,
+        organizerId: updatedCampaign.organizerId,
+        payload,
+      });
+
+      return updatedCampaign;
+    } catch (err) {
+      logger.error("Error updating campaign", {
+        module: "marketing",
+        error: err,
+        action: "service:CampaignService:update",
+        campaignId,
         payload,
       });
 

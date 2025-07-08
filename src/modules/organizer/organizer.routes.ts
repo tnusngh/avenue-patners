@@ -32,6 +32,7 @@ import { deleteOrganizerContactListContactsHandler } from "./handlers/marketing/
 import { postOrganizerCampaignHandler } from "./handlers/marketing/post-organizer-campaign.handler";
 import { getAllOrganizerCampaignsHandler } from "./handlers/marketing/get-all-organizer-campaigns.handler";
 import { getOrganizerCampaignHandler } from "./handlers/marketing/get-organizer-campaign.handler";
+import { patchOrganizerCampaignHandler } from "./handlers/marketing/patch-organizer-campaign.handler";
 
 const organizerRouter = new Hono();
 
@@ -97,5 +98,6 @@ organizerRouter.delete(
 organizerRouter.post("/:organizerId/marketing/campaign", ...postOrganizerCampaignHandler);
 organizerRouter.get("/:organizerId/marketing/campaign", ...getAllOrganizerCampaignsHandler);
 organizerRouter.get("/:organizerId/marketing/campaign/:campaignId", ...getOrganizerCampaignHandler);
+organizerRouter.patch("/:organizerId/marketing/campaign/:campaignId", ...patchOrganizerCampaignHandler);
 
 export default organizerRouter;
