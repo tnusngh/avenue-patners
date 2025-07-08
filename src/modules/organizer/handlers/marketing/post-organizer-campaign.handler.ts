@@ -1,0 +1,86 @@
+import factory from "@/lib/factory";
+import {
+  customZValidator,
+  enforceAuthMiddleware,
+  enforceOrganizerMiddleware,
+  enforceSameOrganizer,
+  getUserMiddleware,
+} from "@/middlewares";
+import { HTTPException } from "hono/http-exception";
+import { z } from "zod";
+import StatusCodes from "@/config/status-codes";
+import logger from "@/lib/logger";
+import { CampaignService } from "@/db/services/campaign.service";
+
+export const postOrganizerCampaignHandler = factory.createHandlers(
+  getUserMiddleware,
+  enforceAuthMiddleware,
+  enforceOrganizerMiddleware,
+  customZValidator(
+    "param",
+    z.object({
+      organizerId: z.string().uuid(),
+    }),
+  ),
+  enforceSameOrganizer("params", "organizerId"),
+  customZValidator(
+    "json",
+    z.object({
+      title: z.string({ message: "Please enter a title" }).min(1, "Title is required"),
+      description: z.string().optional(),
+      content: z.string({ message: "Please enter content" }).min(1, "Content is required"),
+      contactLists: z
+        .string({ message: "Please enter a valid contact list" })
+        .uuid("Please provide a valid id")
+        .array()
+        .min(1, "At least one contact list is required"),
+    }),
+  ),
+  async (c) => {
+    const { organizerId } = c.req.valid("param");
+    try {
+      const { title, description, content, contactLists } = c.req.valid("json");
+
+      const newCampaign = await CampaignService.create({
+        title,
+        description,
+        content,
+        organizerId,
+        contactListIds: contactLists,
+      });
+
+      logger.info("Campaign created successfully", {
+        module: "marketing",
+        action: "handler:postOrganizerCampaignHandler",
+        campaignId: newCampaign.id,
+        organizerId,
+      });
+
+      return c.json(
+        {
+          message: "Campaign created successfully",
+        },
+        {
+          status: StatusCodes.HTTP_201_CREATED,
+        },
+      );
+    } catch (err) {
+      if (err instanceof HTTPException) {
+        throw err;
+      }
+
+      logger.error("Error creating campaign", {
+        module: "marketing",
+        error: err,
+        action: "handler:postOrganizerCampaignHandler",
+        organizerId,
+      });
+
+      throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
+        res: c.json({
+          message: "Internal Server Error",
+        }),
+      });
+    }
+  },
+);

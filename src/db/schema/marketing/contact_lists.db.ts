@@ -3,6 +3,7 @@ import marketingSchema from ".";
 import { relations } from "drizzle-orm";
 import { contactListsContactsTable } from "./contact_lists_contacts.db";
 import { organizersTable } from "../organizer/organizers.db";
+import { campaignContactListsTable } from "./campaign_contact_lists.db";
 
 interface Stats {
   totalContacts: number;
@@ -37,4 +38,5 @@ export const contactListsTableRelations = relations(contactListsTable, ({ many, 
     fields: [contactListsTable.organizerId],
     references: [organizersTable.id],
   }),
+  campaignToContactLists: many(campaignContactListsTable),
 }));

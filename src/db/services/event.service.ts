@@ -927,7 +927,7 @@ export namespace EventService {
         // Handle ticket - update existing or create new ones
         if (event.tickets) {
           const tasks = event.tickets.map(async (ticket) => {
-            if (ticket.id) {
+            if (ticket?.id) {
               // Update existing ticket
               return tx
                 .update(eventTicketsTable)

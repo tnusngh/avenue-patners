@@ -171,6 +171,23 @@ export {
   contactListsContactsTableRelations,
 } from "./marketing/contact_lists_contacts.db";
 
+export {
+  Campaign,
+  CampaignStatus,
+  NewCampaign,
+  UpdateCampaign,
+  campaignRelations,
+  campaignStatusEnum,
+  campaignTable,
+} from "./marketing/campaign.db";
+export {
+  CampaignContactList,
+  NewCampaignContactList,
+  UpdateCampaignContactList,
+  campaignContactListsTable,
+  campaignContactListsTableRelations,
+} from "./marketing/campaign_contact_lists.db";
+
 export type DBTransaction = PgTransaction<
   NodePgQueryResultHKT,
   // eslint-disable-next-line @typescript-eslint/consistent-type-imports

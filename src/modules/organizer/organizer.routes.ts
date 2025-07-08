@@ -48,6 +48,11 @@ import { getOrganizerContactList } from "./handlers/marketing/get-organizer-cont
 import { patchOrganizerContactListHandler } from "./handlers/marketing/patch-organizer-contact-list";
 import { postOrganizerContactListAddContactsHandler } from "./handlers/marketing/post-organizer-contact-list-add-contacts";
 import { deleteOrganizerContactListContactsHandler } from "./handlers/marketing/delete-organizer-contact-list-contacts";
+import { postOrganizerCampaignHandler } from "./handlers/marketing/post-organizer-campaign.handler";
+import { getAllOrganizerCampaignsHandler } from "./handlers/marketing/get-all-organizer-campaigns.handler";
+import { getOrganizerCampaignHandler } from "./handlers/marketing/get-organizer-campaign.handler";
+import { patchOrganizerCampaignHandler } from "./handlers/marketing/patch-organizer-campaign.handler";
+import { deleteOrganizerCampaignHandler } from "./handlers/marketing/delete-organizer-campaign.handler";
 
 const organizerRouter = new Hono();
 
@@ -194,6 +199,17 @@ organizerRouter.post(
 organizerRouter.delete(
   "/:organizerId/marketing/contact-list/:contactListId/contacts",
   ...deleteOrganizerContactListContactsHandler,
+);
+organizerRouter.post("/:organizerId/marketing/campaign", ...postOrganizerCampaignHandler);
+organizerRouter.get("/:organizerId/marketing/campaign", ...getAllOrganizerCampaignsHandler);
+organizerRouter.get("/:organizerId/marketing/campaign/:campaignId", ...getOrganizerCampaignHandler);
+organizerRouter.patch(
+  "/:organizerId/marketing/campaign/:campaignId",
+  ...patchOrganizerCampaignHandler,
+);
+organizerRouter.delete(
+  "/:organizerId/marketing/campaign/:campaignId",
+  ...deleteOrganizerCampaignHandler,
 );
 
 // Team management routes - require team management permissions
