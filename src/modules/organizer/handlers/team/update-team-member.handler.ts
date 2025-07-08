@@ -10,7 +10,9 @@ import { getUserMiddleware } from "@/middlewares";
 
 const updateTeamMemberSchema = z.object({
   organizerId: z.string().uuid("Invalid organizer ID format"),
-  roleIds: z.array(z.string().uuid("Invalid role ID format")).min(1, "At least one role is required"),
+  roleIds: z
+    .array(z.string().uuid("Invalid role ID format"))
+    .min(1, "At least one role is required"),
   eventId: z.string().uuid("Invalid event ID format").optional(),
 });
 
@@ -31,12 +33,15 @@ export const updateTeamMemberHandler = factory.createHandlers(
       const roles = await db.query.organizerRolesTable.findMany({
         where: and(
           inArray(organizerRolesTable.id, roleIds),
-          eq(organizerRolesTable.organizerId, organizerId)
-        )
+          eq(organizerRolesTable.organizerId, organizerId),
+        ),
       });
 
       if (roles.length !== roleIds.length) {
-        return c.json({ error: "One or more roles not found or do not belong to this organizer" }, 400);
+        return c.json(
+          { error: "One or more roles not found or do not belong to this organizer" },
+          400,
+        );
       }
 
       // Begin transaction to update team member roles
@@ -61,7 +66,7 @@ export const updateTeamMemberHandler = factory.createHandlers(
           .returning();
 
         // Then, create new assignments with the specified roles
-        const newAssignments = roleIds.map(roleId => ({
+        const newAssignments = roleIds.map((roleId) => ({
           userId,
           organizerId,
           roleId,
@@ -97,7 +102,6 @@ export const updateTeamMemberHandler = factory.createHandlers(
         assignedRoles: result.newAssignments.length,
         assignments: result.newAssignments,
       });
-
     } catch (err: any) {
       if (err instanceof z.ZodError) {
         logger.warn("Validation error in update-team-member", {
@@ -107,9 +111,9 @@ export const updateTeamMemberHandler = factory.createHandlers(
         return c.json({ error: "Validation error", details: err.issues }, 400);
       }
 
-      logger.error("Failed to update team member", { 
-        module: "organizer", 
-        error: err.message || err 
+      logger.error("Failed to update team member", {
+        module: "organizer",
+        error: err.message || err,
       });
       return c.json({ error: "Internal server error" }, 500);
     }

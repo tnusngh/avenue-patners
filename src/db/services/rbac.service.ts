@@ -1,6 +1,9 @@
 import { db } from "@/db/connection";
 import { organizerMembersTable } from "@/db/schema/organizer/organizer_members.db";
-import { organizerRolesTable, organizerRolePermissionsTable } from "@/db/schema/organizer/organizer_roles.db";
+import {
+  organizerRolesTable,
+  organizerRolePermissionsTable,
+} from "@/db/schema/organizer/organizer_roles.db";
 import { eq, and, inArray, isNull } from "drizzle-orm";
 import logger from "@/lib/logger";
 
@@ -47,9 +50,9 @@ export namespace RBACService {
         and(
           eq(organizerMembersTable.userId, userId),
           eq(organizerMembersTable.organizerId, organizerId),
-        )
+        ),
       );
-    
+
     logger.info("Found member records", {
       module: "auth",
       action: "getUserEffectivePermissions",
@@ -63,7 +66,7 @@ export namespace RBACService {
       .select()
       .from(organizerRolesTable)
       .where(eq(organizerRolesTable.organizerId, organizerId));
-    
+
     logger.info("Found roles for organizer", {
       module: "auth",
       action: "getUserEffectivePermissions",
@@ -73,12 +76,12 @@ export namespace RBACService {
 
     // Debug: Check permissions for these roles
     if (roles.length > 0) {
-      const roleIds = roles.map(r => r.id);
+      const roleIds = roles.map((r) => r.id);
       const rolePermissions = await db
         .select()
         .from(organizerRolePermissionsTable)
         .where(inArray(organizerRolePermissionsTable.roleId, roleIds));
-      
+
       logger.info("Found permissions for roles", {
         module: "auth",
         action: "getUserEffectivePermissions",
@@ -144,7 +147,8 @@ export namespace RBACService {
     organizerId: string;
     eventId?: string;
     permissionKeys: string[];
-  }): Promise<boolean> {    // Debug logging
+  }): Promise<boolean> {
+    // Debug logging
     logger.info("Checking permissions", {
       module: "auth",
       action: "userHasAnyPermission",
@@ -155,7 +159,7 @@ export namespace RBACService {
     });
 
     const permissions = await getUserEffectivePermissions({ userId, organizerId, eventId });
-    
+
     logger.info("Retrieved permissions", {
       module: "auth",
       action: "userHasAnyPermission",
@@ -166,7 +170,7 @@ export namespace RBACService {
     });
 
     const hasPermission = permissionKeys.some((key) => permissions.includes(key));
-    
+
     logger.info("Permission check result", {
       module: "auth",
       action: "userHasAnyPermission",

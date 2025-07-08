@@ -455,31 +455,28 @@ export namespace OrganizerService {
         organizer: organizersTable,
       })
       .from(organizerMembersTable)
-      .innerJoin(
-        organizersTable,
-        eq(organizerMembersTable.organizerId, organizersTable.id)
-      )
+      .innerJoin(organizersTable, eq(organizerMembersTable.organizerId, organizersTable.id))
       .where(
         and(
           eq(organizerMembersTable.userId, userId),
           eq(organizerMembersTable.isActive, true),
           // Only get general organizer memberships (not event-specific)
-          isNull(organizerMembersTable.eventId)
-        )
+          isNull(organizerMembersTable.eventId),
+        ),
       );
 
     // Get unique organizer IDs to avoid duplicates
-    const ownedOrganizerIds = new Set(ownedOrganizers.map(org => org.id));
+    const ownedOrganizerIds = new Set(ownedOrganizers.map((org) => org.id));
     const uniqueMemberOrganizers = memberOrganizers
       .filter(({ organizer }) => !ownedOrganizerIds.has(organizer.id))
       .map(({ organizer }) => organizer);
 
     // If we need to serialize or include socials for member organizers, we need to query them properly
     let processedMemberOrganizers = uniqueMemberOrganizers;
-    
+
     if ((options?.serialize || options?.withSocials) && uniqueMemberOrganizers.length > 0) {
-      const memberOrganizerIds = uniqueMemberOrganizers.map(org => org.id);
-      
+      const memberOrganizerIds = uniqueMemberOrganizers.map((org) => org.id);
+
       processedMemberOrganizers = await db.query.organizersTable.findMany({
         where: inArray(organizersTable.id, memberOrganizerIds),
         columns: options?.serialize

@@ -38,6 +38,7 @@ import { getUserRolesHandler } from "./handlers/team/get-user-roles.handler";
 import { removeTeamMemberHandler } from "./handlers/team/remove-team-member.handler";
 import { getUserPermissionsHandler } from "./handlers/team/get-user-permissions.handler";
 import { seedDefaultRolesHandler } from "./handlers/team/seed-default-roles.handler";
+import { updateDefaultRolesHandler } from "./handlers/team/update-default-roles.handler";
 import { getAuditLogHandler } from "./handlers/team/get-audit-log.handler";
 import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 import { postOrganizerEventTransactionRefundHandler } from "./handlers/events/post-organizer-event-transaction-refund.handler";
@@ -282,6 +283,12 @@ organizerRouter.post(
   "/:organizerId/team/seed-default-roles",
   PermissionGuards.team.manage(),
   ...seedDefaultRolesHandler,
+);
+
+organizerRouter.post(
+  "/:organizerId/team/update-default-roles",
+  PermissionGuards.team.manage(),
+  ...updateDefaultRolesHandler,
 );
 
 organizerRouter.get(

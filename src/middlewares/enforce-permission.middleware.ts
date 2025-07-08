@@ -14,11 +14,104 @@ interface Env {
   };
 }
 
+/**
+ * Create an organizerId extractor function
+ * @param type - "params" to extract from URL params, "body" to extract from request body
+ * @param param - parameter name (for params type)
+ */
+export function createOrganizerIdExtractor(type: "params" | "body", param: string = "organizerId") {
+  return async (c: any): Promise<string> => {
+    if (type === "params") {
+      const id = c.req.param(param) || c.req.query(param);
+      if (!id) {
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          res: c.json({
+            message: `Missing ${param} in URL parameters or query`,
+          }),
+        });
+      }
+      return id;
+    } else {
+      // For body type, clone the request to avoid consuming the stream
+      try {
+        const clonedRequest = c.req.raw.clone();
+        const body = await clonedRequest.json();
+        const organizerId = body.organizerId;
+        if (!organizerId) {
+          throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+            res: c.json({
+              message: "Missing organizerId in request body",
+            }),
+          });
+        }
+        return organizerId;
+      } catch (error) {
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          res: c.json({
+            message: "Invalid JSON body or missing organizerId",
+          }),
+        });
+      }
+    }
+  };
+}
+
+/**
+ * Create an eventId extractor function
+ * @param type - "params" to extract from URL params, "body" to extract from request body
+ * @param param - parameter name (for params type)
+ */
+export function createEventIdExtractor(type: "params" | "body", param: string = "eventId") {
+  return async (c: any): Promise<string | undefined> => {
+    if (type === "params") {
+      return c.req.param(param) || c.req.query(param);
+    } else {
+      try {
+        const clonedRequest = c.req.raw.clone();
+        const body = await clonedRequest.json();
+        return body.eventId;
+      } catch (error) {
+        return undefined;
+      }
+    }
+  };
+}
+
+/**
+ * Create an organizerId extractor that gets it from an existing event
+ * This is useful for update/delete operations where organizerId is not in the request
+ */
+export function createOrganizerIdFromEventExtractor(slugParam: string = "slug") {
+  return async (c: any): Promise<string> => {
+    // First try standard extraction methods
+    try {
+      return await createOrganizerIdExtractor("params")(c);
+    } catch (error) {
+      // If not found in params/query, try to get from event data
+      const slug = c.req.param(slugParam);
+      if (slug) {
+        // Import EventService dynamically to avoid circular dependencies
+        const { EventService } = await import("@/db/services/event.service");
+        const event = await EventService.getBySlug(slug);
+        if (event?.organizerId) {
+          return event.organizerId;
+        }
+      }
+
+      throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+        res: c.json({
+          message: "Could not determine organizerId from request or event data",
+        }),
+      });
+    }
+  };
+}
+
 export function enforcePermissionMiddleware(
   permissionKeys: string | string[],
   options: {
-    getOrganizerId: (c: any) => string;
-    getEventId?: (c: any) => string | undefined;
+    getOrganizerId: (c: any) => string | Promise<string>;
+    getEventId?: (c: any) => string | undefined | Promise<string | undefined>;
   },
 ) {
   return createMiddleware<Env>(async (c, next) => {
@@ -38,8 +131,8 @@ export function enforcePermissionMiddleware(
         return await next();
       }
 
-      const organizerId = options.getOrganizerId(c);
-      const eventId = options.getEventId?.(c);
+      const organizerId = await options.getOrganizerId(c);
+      const eventId = options.getEventId ? await options.getEventId(c) : undefined;
 
       if (!organizerId) {
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
@@ -104,8 +197,8 @@ export function enforcePermissionMiddleware(
 export function requirePermission(
   permissionKey: string | string[],
   options?: {
-    getOrganizerId?: (c: any) => string;
-    getEventId?: (c: any) => string | undefined;
+    getOrganizerId?: (c: any) => string | Promise<string>;
+    getEventId?: (c: any) => string | undefined | Promise<string | undefined>;
   },
 ) {
   const defaultOptions = {

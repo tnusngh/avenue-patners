@@ -31,10 +31,10 @@ export const getLoggedInUserHandler = factory.createHandlers(
       });
 
       logger.info(`User ${user.id} has access to ${organizers.length} organizers in /me endpoint`, {
-        module: "auth", 
+        module: "auth",
         action: "handler:getLoggedInUserHandler",
         userId: user.id,
-        organizerIds: organizers.map(org => org.id),
+        organizerIds: organizers.map((org) => org.id),
       });
 
       return c.json(

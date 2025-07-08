@@ -30,7 +30,7 @@ export const enforceOrganizerMiddleware = createMiddleware<Env>(async (c: Contex
       module: "organizer",
       action: "enforceOrganizerMiddleware",
       userId: user.id,
-      organizerIds: organizers.map(org => org.id),
+      organizerIds: organizers.map((org) => org.id),
     });
 
     if ((!organizers || !organizers.length) && user.role !== UserRole.SUPER_ADMIN) {

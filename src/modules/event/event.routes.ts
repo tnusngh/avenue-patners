@@ -13,8 +13,14 @@ import { postSaveEventHandler } from "./handlers/post-save-event.handler";
 import { getSavedEventHandler } from "./handlers/get-saved-event.handler";
 import { deleteSavedEventHandler } from "./handlers/delete-saved-event.handler";
 import { postVerifyEventPromoHandler } from "./handlers/post-verify-event-promo.handler";
-import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
+import {
+  PermissionGuards,
+  createOrganizerIdExtractor,
+  createOrganizerIdFromEventExtractor,
+  createEventIdExtractor,
+} from "@/middlewares/enforce-permission.middleware";
 import { enforceAuthMiddleware } from "@/middlewares/enforce-auth-middleware";
+import { getUserMiddleware } from "@/middlewares";
 
 const eventRoutes = new Hono();
 
@@ -26,9 +32,9 @@ eventRoutes.post("/promo/verify", ...postVerifyEventPromoHandler);
 
 // Category management routes - require admin or event management permissions
 eventRoutes.post(
-  "/category",
+  "/:organizerId/category",
   PermissionGuards.custom("events.categories.create", {
-    getOrganizerId: (c: any) => c.req.query("organizerId") || "system",
+    getOrganizerId: createOrganizerIdExtractor("params", "organizerId"),
   }),
   ...postEventCategoryHandler,
 );
@@ -38,7 +44,7 @@ eventRoutes.get("/category", ...getAllEventCategoriesHandler); // Public
 eventRoutes.patch(
   "/category/:id",
   PermissionGuards.custom("events.categories.update", {
-    getOrganizerId: (c: any) => c.req.query("organizerId") || "system",
+    getOrganizerId: createOrganizerIdExtractor("params"),
   }),
   ...updateEventCategoryHandler,
 );
@@ -46,7 +52,7 @@ eventRoutes.patch(
 eventRoutes.delete(
   "/category/:id",
   PermissionGuards.custom("events.categories.delete", {
-    getOrganizerId: (c: any) => c.req.query("organizerId") || "system",
+    getOrganizerId: createOrganizerIdExtractor("params"),
   }),
   ...deleteEventCategoryHandler,
 );
@@ -59,9 +65,10 @@ eventRoutes.delete("/save/:slug", ...deleteSavedEventHandler); // Will check use
 // Event CRUD operations - require event management permissions
 eventRoutes.post(
   "/",
+  getUserMiddleware,
   enforceAuthMiddleware,
   PermissionGuards.events.create({
-    getOrganizerId: (c: any) => c.req.query("organizerId") || "system", // Will be validated in handler
+    getOrganizerId: createOrganizerIdExtractor("body"),
   }),
   ...postEventHandler,
 );
@@ -69,8 +76,8 @@ eventRoutes.post(
 eventRoutes.patch(
   "/:slug",
   PermissionGuards.events.update({
-    getOrganizerId: (c: any) => c.req.query("organizerId") || "system", // Will be extracted from event data in handler
-    getEventId: (c: any) => c.req.param("slug"),
+    getOrganizerId: createOrganizerIdFromEventExtractor("slug"),
+    getEventId: createEventIdExtractor("params", "slug"),
   }),
   ...updateEventHandler,
 );
@@ -78,8 +85,8 @@ eventRoutes.patch(
 eventRoutes.delete(
   "/:slug",
   PermissionGuards.events.delete({
-    getOrganizerId: (c: any) => c.req.query("organizerId") || "system", // Will be extracted from event data in handler
-    getEventId: (c: any) => c.req.param("slug"),
+    getOrganizerId: createOrganizerIdFromEventExtractor("slug"),
+    getEventId: createEventIdExtractor("params", "slug"),
   }),
   ...deleteEventHandler,
 );

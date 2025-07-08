@@ -43,7 +43,7 @@ export const postVerifyOtpHandler = factory.createHandlers(
         module: "auth",
         action: "handler:postVerifyOtpHandler",
         userId: user.id,
-        organizerIds: organizers.map(org => org.id),
+        organizerIds: organizers.map((org) => org.id),
       });
 
       // Check if OTP is valid
