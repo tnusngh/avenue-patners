@@ -2,7 +2,7 @@ import logger from "@/lib/logger";
 import { db } from "../connection";
 import { campaignTable, type NewCampaign } from "../schema/marketing/campaign.db";
 import { campaignContactListsTable } from "../schema/marketing/campaign_contact_lists.db";
-import { eq, desc, count } from "drizzle-orm";
+import { eq, desc, count, and, isNull } from "drizzle-orm";
 
 type CreateCampaignPayload = NewCampaign & {
   contactListIds: string[];
@@ -80,7 +80,7 @@ export namespace CampaignService {
       const [updatedCampaign] = await db
         .update(campaignTable)
         .set(updateData)
-        .where(eq(campaignTable.id, campaignId))
+        .where(and(eq(campaignTable.id, campaignId), isNull(campaignTable.deletedAt)))
         .returning();
 
       if (!updatedCampaign) {
@@ -129,6 +129,40 @@ export namespace CampaignService {
     }
   }
 
+  export async function deleteById(campaignId: string) {
+    try {
+      const [deletedCampaign] = await db
+        .update(campaignTable)
+        .set({
+          deletedAt: new Date(),
+        })
+        .where(and(eq(campaignTable.id, campaignId), isNull(campaignTable.deletedAt)))
+        .returning();
+
+      if (!deletedCampaign) {
+        throw new Error("Campaign not found");
+      }
+
+      logger.audit("Campaign deleted", {
+        module: "marketing",
+        action: "service:CampaignService:deleteById",
+        campaignId,
+        organizerId: deletedCampaign.organizerId,
+      });
+
+      return deletedCampaign;
+    } catch (err) {
+      logger.error("Error deleting campaign", {
+        module: "marketing",
+        error: err,
+        action: "service:CampaignService:deleteById",
+        campaignId,
+      });
+
+      throw err;
+    }
+  }
+
   export async function getByOrganizerId(
     organizerId: string,
     options?: {
@@ -153,7 +187,7 @@ export namespace CampaignService {
               createdAt: true,
             }
           : undefined,
-        where: eq(campaignTable.organizerId, organizerId),
+        where: and(eq(campaignTable.organizerId, organizerId), isNull(campaignTable.deletedAt)),
         orderBy: desc(campaignTable.createdAt),
         limit,
         offset,
@@ -163,7 +197,7 @@ export namespace CampaignService {
       const [{ count: total }] = await db
         .select({ count: count() })
         .from(campaignTable)
-        .where(eq(campaignTable.organizerId, organizerId));
+        .where(and(eq(campaignTable.organizerId, organizerId), isNull(campaignTable.deletedAt)));
       const totalPages = Math.ceil(total / limit);
 
       const result = {
@@ -213,7 +247,7 @@ export namespace CampaignService {
               updatedAt: true,
             }
           : undefined,
-        where: eq(campaignTable.id, campaignId),
+        where: and(eq(campaignTable.id, campaignId), isNull(campaignTable.deletedAt)),
         with: {
           campaignToContactLists: {
             columns: {},
