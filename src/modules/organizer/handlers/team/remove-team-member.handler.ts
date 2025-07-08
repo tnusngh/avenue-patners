@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { db } from "@/db/connection";
 import { organizerMembersTable } from "@/db/schema/organizer/organizer_members.db";
+import { organizerRolesTable } from "@/db/schema/organizer/organizer_roles.db";
 import { eq, and, isNull } from "drizzle-orm";
 import logger from "@/lib/logger";
 import { enforceAuthMiddleware } from "@/middlewares/enforce-auth-middleware";
@@ -22,8 +23,26 @@ export const removeTeamMemberHandler = factory.createHandlers(
     try {
       const { userId } = c.req.valid("param");
       const { organizerId, eventId } = c.req.valid("query");
+      const currentUser = c.get("user");
 
-      // Build where clause to remove all role assignments for the user
+      // Prevent users from removing themselves to avoid deadlock
+      if (currentUser?.id === userId) {
+        logger.warn("User attempted to remove themselves", {
+          module: "organizer",
+          userId,
+          organizerId,
+          currentUserId: currentUser.id,
+        });
+        return c.json(
+          {
+            error: "You cannot remove yourself from the team",
+            message: "Self-removal is not allowed to prevent access lockout",
+          },
+          400,
+        );
+      }
+
+      // Build where clause to find active role assignments for the user
       const whereClauses = [
         eq(organizerMembersTable.userId, userId),
         eq(organizerMembersTable.organizerId, organizerId),
@@ -36,10 +55,53 @@ export const removeTeamMemberHandler = factory.createHandlers(
         whereClauses.push(isNull(organizerMembersTable.eventId));
       }
 
+      // Check if removing this user would leave no administrators
+      // Only check for organizer-level roles (eventId is null)
+      if (!eventId) {
+        const adminRoleQuery = await db
+          .select({
+            memberId: organizerMembersTable.id,
+            roleName: organizerRolesTable.name,
+            userId: organizerMembersTable.userId,
+          })
+          .from(organizerMembersTable)
+          .innerJoin(organizerRolesTable, eq(organizerMembersTable.roleId, organizerRolesTable.id))
+          .where(
+            and(
+              eq(organizerMembersTable.organizerId, organizerId),
+              eq(organizerMembersTable.isActive, true),
+              isNull(organizerMembersTable.eventId), // Only organizer-level roles
+              eq(organizerRolesTable.name, "Administrator"),
+              eq(organizerRolesTable.state, "active"),
+            ),
+          );
+
+        const activeAdmins = adminRoleQuery.filter((admin) => admin.userId !== userId);
+
+        if (adminRoleQuery.length > 0 && activeAdmins.length === 0) {
+          logger.warn("Attempted to remove the last administrator", {
+            module: "organizer",
+            userId,
+            organizerId,
+            currentAdminCount: adminRoleQuery.length,
+          });
+          return c.json(
+            {
+              error: "Cannot remove the last administrator",
+              message: "At least one administrator must remain to manage the organizer",
+            },
+            400,
+          );
+        }
+      }
+
       // Soft delete all role assignments for the user in the specified scope
       const removedAssignments = await db
         .update(organizerMembersTable)
-        .set({ isActive: false, updatedAt: new Date() })
+        .set({
+          isActive: false,
+          updatedAt: new Date(),
+        })
         .where(and(...whereClauses))
         .returning();
 
