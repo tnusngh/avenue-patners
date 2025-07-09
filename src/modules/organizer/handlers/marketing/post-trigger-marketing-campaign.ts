@@ -41,6 +41,14 @@ export const postTriggerMarketingCampaignHandler = factory.createHandlers(
         });
       }
 
+      if (campaign.status === CampaignStatus.SENT) {
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          res: c.json({
+            message: "Campaign has already been sent",
+          }),
+        });
+      }
+
       // get contact list for the organizer
       const contactLists = campaign.contactLists;
       if (!contactLists || contactLists.length === 0) {
