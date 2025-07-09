@@ -1,17 +1,18 @@
 import logger from "@/lib/logger";
 import { db } from "../connection";
-import { campaignTable, type NewCampaign } from "../schema/marketing/campaign.db";
+import {
+  campaignTable,
+  type UpdateCampaign,
+  type NewCampaign,
+} from "../schema/marketing/campaign.db";
 import { campaignContactListsTable } from "../schema/marketing/campaign_contact_lists.db";
-import { eq, desc, count, and, isNull } from "drizzle-orm";
+import { eq, desc, count, and, isNull, sql } from "drizzle-orm";
 
 type CreateCampaignPayload = NewCampaign & {
   contactListIds: string[];
 };
 
-type UpdateCampaignPayload = {
-  title?: string;
-  description?: string;
-  content?: string;
+type UpdateCampaignPayload = UpdateCampaign & {
   contactListIds?: string[];
 };
 
@@ -26,6 +27,8 @@ export namespace CampaignService {
             description: payload.description,
             content: payload.content,
             organizerId: payload.organizerId,
+            type: payload.type,
+            subject: payload.subject,
           })
           .returning();
 
@@ -71,8 +74,11 @@ export namespace CampaignService {
       const { contactListIds, ...campaignUpdates } = payload;
 
       // Prepare the update object
-      const updateData: Partial<NewCampaign> = {
+      const updateData = {
         ...campaignUpdates,
+        ...(payload.stats && {
+          stats: sql`COALESCE(${campaignTable.stats}, '{}'::jsonb) || ${JSON.stringify(payload.stats)}::jsonb`,
+        }),
         updatedAt: new Date(),
       };
 

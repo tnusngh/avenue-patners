@@ -51,4 +51,6 @@ export const permissions = [
   { key: "organizer.profile.read", label: "View Organizer Profile" },
   { key: "organizer.profile.update", label: "Update Organizer Profile" },
   { key: "organizer.stats.read", label: "View Organizer Statistics" },
+
+  { key: "marketing.campaigns.trigger", label: "Trigger Marketing Campaigns" },
 ];

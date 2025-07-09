@@ -179,6 +179,8 @@ export {
   campaignRelations,
   campaignStatusEnum,
   campaignTable,
+  campaignType,
+  CampaignType,
 } from "./marketing/campaign.db";
 export {
   CampaignContactList,

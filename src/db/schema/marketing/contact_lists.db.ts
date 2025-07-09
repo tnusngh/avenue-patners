@@ -16,7 +16,9 @@ export const contactListsTable = marketingSchema.table(
     id: uuid("id").primaryKey().defaultRandom(),
     title: text("title").notNull(),
     description: text("description"),
-    organizerId: uuid("organizer_id").notNull(),
+    organizerId: uuid("organizer_id")
+      .references(() => organizersTable.id)
+      .notNull(),
     stats: jsonb("stats").$type<Stats>().default({
       totalContacts: 0,
       totalSubscribed: 0,

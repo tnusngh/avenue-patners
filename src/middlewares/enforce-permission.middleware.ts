@@ -292,6 +292,12 @@ export const PermissionGuards = {
     create: (options?: any) => requirePermission("uploads.create", options),
   },
 
+  marketing: {
+    campaigns: {
+      trigger: (options?: any) => requirePermission("marketing.campaigns.trigger", options),
+    },
+  },
+
   // Custom permission checker
   custom: (permission: string | string[], options?: any) => requirePermission(permission, options),
 };

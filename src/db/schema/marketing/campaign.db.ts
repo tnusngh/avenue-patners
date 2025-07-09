@@ -11,16 +11,23 @@ export enum CampaignStatus {
 }
 
 interface CampaignStats {
-  emailsSent: number;
-  smsSent: number;
-  totalContacts: number;
-  totalSubscribed: number;
+  emailsSent?: number;
+  smsSent?: number;
+  totalContacts?: number;
+  totalSubscribed?: number;
 }
 
 export const campaignStatusEnum = marketingSchema.enum(
   "campaign_status",
   enumToPgEnum(CampaignStatus),
 );
+
+export enum CampaignType {
+  EMAIL = "email",
+  SMS = "sms",
+}
+
+export const campaignType = marketingSchema.enum("campaign_type", enumToPgEnum(CampaignType));
 
 export const campaignTable = marketingSchema.table(
   "campaign",
@@ -33,6 +40,8 @@ export const campaignTable = marketingSchema.table(
       .notNull(),
     content: text("content").notNull(),
     status: campaignStatusEnum("status").notNull().default(CampaignStatus.DRAFT),
+    type: campaignType("type").notNull(),
+    subject: text("subject").notNull(),
     stats: jsonb("stats")
       .default({
         emailsSent: 0,

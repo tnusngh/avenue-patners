@@ -1,0 +1,2 @@
+ALTER TABLE "marketing"."campaign" ADD COLUMN "subject" text NOT NULL;--> statement-breakpoint
+ALTER TABLE "marketing"."contact_lists" ADD CONSTRAINT "contact_lists_organizer_id_organizers_id_fk" FOREIGN KEY ("organizer_id") REFERENCES "organizer"."organizers"("id") ON DELETE no action ON UPDATE no action;
