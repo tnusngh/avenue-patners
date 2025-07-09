@@ -5,7 +5,7 @@ RUN npm ci
 COPY . .
 COPY .env.prod .env
 RUN npm run db:migrate
-RUN npm run build
+RUN NODE_OPTIONS='--max-old-space-size=512' npm run build
 
 
 FROM node:22-alpine
