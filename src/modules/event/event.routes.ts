@@ -42,7 +42,7 @@ eventRoutes.post(
 eventRoutes.get("/category", ...getAllEventCategoriesHandler); // Public
 
 eventRoutes.patch(
-  "/category/:id",
+  "/:organizerId/category/:id",
   PermissionGuards.custom("events.categories.update", {
     getOrganizerId: createOrganizerIdExtractor("params"),
   }),
@@ -50,7 +50,7 @@ eventRoutes.patch(
 );
 
 eventRoutes.delete(
-  "/category/:id",
+  "/:organizerId/category/:id",
   PermissionGuards.custom("events.categories.delete", {
     getOrganizerId: createOrganizerIdExtractor("params"),
   }),
