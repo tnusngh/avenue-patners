@@ -31,31 +31,13 @@ eventRoutes.get("/:slug", ...getEventBySlugHandler);
 eventRoutes.post("/promo/verify", ...postVerifyEventPromoHandler);
 
 // Category management routes - require admin or event management permissions
-eventRoutes.post(
-  "/:organizerId/category",
-  PermissionGuards.custom("events.categories.create", {
-    getOrganizerId: createOrganizerIdExtractor("params", "organizerId"),
-  }),
-  ...postEventCategoryHandler,
-);
+eventRoutes.post("/category", ...postEventCategoryHandler);
 
 eventRoutes.get("/category", ...getAllEventCategoriesHandler); // Public
 
-eventRoutes.patch(
-  "/:organizerId/category/:id",
-  PermissionGuards.custom("events.categories.update", {
-    getOrganizerId: createOrganizerIdExtractor("params"),
-  }),
-  ...updateEventCategoryHandler,
-);
+eventRoutes.patch("/category/:id", ...updateEventCategoryHandler);
 
-eventRoutes.delete(
-  "/:organizerId/category/:id",
-  PermissionGuards.custom("events.categories.delete", {
-    getOrganizerId: createOrganizerIdExtractor("params"),
-  }),
-  ...deleteEventCategoryHandler,
-);
+eventRoutes.delete("/category/:id", ...deleteEventCategoryHandler);
 
 // User-specific saved events - require authentication
 eventRoutes.post("/save", ...postSaveEventHandler); // Will check user ownership in handler
