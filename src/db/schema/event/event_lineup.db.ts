@@ -1,7 +1,7 @@
 import { index, numeric, text, timestamp } from "drizzle-orm/pg-core";
 
 import { uuid } from "drizzle-orm/pg-core";
-import eventSchema from ".";
+import { eventSchema } from ".";
 import { eventsTable } from "./events.db";
 import { relations } from "drizzle-orm";
 
@@ -20,7 +20,7 @@ export const eventsLineUpTable = eventSchema.table(
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
-  (table) => [index("events_line_up_event_idx").on(table.eventId)],
+  (table: any) => [index("events_line_up_event_idx").on(table.eventId)],
 );
 
 export const eventsLineUpRelations = relations(eventsLineUpTable, ({ one }) => ({

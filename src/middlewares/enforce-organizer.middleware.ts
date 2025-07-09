@@ -24,7 +24,14 @@ export const enforceOrganizerMiddleware = createMiddleware<Env>(async (c: Contex
   try {
     const user = c.var.user;
 
-    const organizers = await OrganizerService.getByUserId(user.id);
+    const organizers = await OrganizerService.getAllAccessibleByUserId(user.id);
+
+    logger.info(`User ${user.id} has access to ${organizers.length} organizers in middleware`, {
+      module: "organizer",
+      action: "enforceOrganizerMiddleware",
+      userId: user.id,
+      organizerIds: organizers.map((org) => org.id),
+    });
 
     if ((!organizers || !organizers.length) && user.role !== UserRole.SUPER_ADMIN) {
       throw new HTTPException(StatusCodes.HTTP_403_FORBIDDEN, {

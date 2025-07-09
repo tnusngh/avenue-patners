@@ -1,1 +1,0 @@
-ALTER TABLE "event"."event_promos" ALTER COLUMN "stats" SET DEFAULT '{"totalRedeemed":0,"timesUsed":0}'::jsonb;

@@ -41,10 +41,20 @@ export const postRefreshTokenHandler = factory.createHandlers(
         });
       }
 
-      const organizers = await OrganizerService.getByUserId(user.id, {
+      const organizers = await OrganizerService.getAllAccessibleByUserId(user.id, {
         serialize: true,
         withSocials: true,
       });
+
+      logger.info(
+        `User ${session.userId} has access to ${organizers.length} organizers during token refresh`,
+        {
+          module: "auth",
+          action: "handler:postRefreshTokenHandler",
+          userId: session.userId,
+          organizerIds: organizers.map((org) => org.id),
+        },
+      );
 
       const accessToken = JWT.signAccessToken({
         userId: session.userId,

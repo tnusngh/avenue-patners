@@ -1,3 +1,0 @@
-ALTER TABLE "event"."events" ALTER COLUMN "stats" SET DEFAULT '{"totalOrganizerEarnings":0,"totalPlatformEarnings":0,"totalRefundAmount":0,"successRate":0,"totalTicketsSold":0,"totalTicketsAmount":0}'::jsonb;--> statement-breakpoint
-ALTER TABLE "organizer"."organizers" ADD COLUMN "country" text;--> statement-breakpoint
-ALTER TABLE "organizer"."organizers" ADD COLUMN "currency" text DEFAULT 'USD' NOT NULL;

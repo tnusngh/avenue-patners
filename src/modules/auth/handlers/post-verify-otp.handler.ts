@@ -34,9 +34,16 @@ export const postVerifyOtpHandler = factory.createHandlers(
         });
       }
 
-      const organizers = await OrganizerService.getByUserId(user.id, {
+      const organizers = await OrganizerService.getAllAccessibleByUserId(user.id, {
         withSocials: true,
         serialize: true,
+      });
+
+      logger.info(`User ${user.id} has access to ${organizers.length} organizers`, {
+        module: "auth",
+        action: "handler:postVerifyOtpHandler",
+        userId: user.id,
+        organizerIds: organizers.map((org) => org.id),
       });
 
       // Check if OTP is valid

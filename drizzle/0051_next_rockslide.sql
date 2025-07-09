@@ -1,1 +1,0 @@
-ALTER TABLE "event"."event_ticket_cart_items" ADD COLUMN IF NOT EXISTS "promo_code" text;

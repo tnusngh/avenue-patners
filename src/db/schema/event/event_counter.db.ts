@@ -1,5 +1,5 @@
 import { index, integer, uuid } from "drizzle-orm/pg-core";
-import eventSchema from ".";
+import { eventSchema } from ".";
 import { eventsTable } from "./events.db";
 import { enumToPgEnum } from "@/lib";
 
@@ -22,7 +22,7 @@ export const eventCounterTable = eventSchema.table(
     counterType: eventCounterTypeEnum("counter_type").notNull(),
     currentValue: integer("current_value").notNull().default(0),
   },
-  (table) => [
+  (table: any) => [
     index("event_counters_event_id_idx").on(table.eventId),
     index("event_counters_counter_type_idx").on(table.counterType),
   ],

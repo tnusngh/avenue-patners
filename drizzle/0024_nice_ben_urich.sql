@@ -1,1 +1,0 @@
-ALTER TABLE "event"."events" ALTER COLUMN "stats" SET DEFAULT '{"totalOrganizerEarnings":0,"totalPlatformEarnings":0,"totalRefundAmount":0,"totalSuccessRate":0}'::jsonb;

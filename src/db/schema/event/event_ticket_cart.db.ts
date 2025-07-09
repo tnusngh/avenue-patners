@@ -1,5 +1,5 @@
 import { index, integer, text, timestamp, uuid } from "drizzle-orm/pg-core";
-import eventSchema from ".";
+import { eventSchema } from ".";
 import { userTable } from "../user/users.db";
 import { eventsTable } from "./events.db";
 import { organizersTable } from "../organizer/organizers.db";
@@ -25,7 +25,7 @@ export const eventTicketCartTable = eventSchema.table(
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
-  (table) => [
+  (table: any) => [
     index("event_ticket_cart_customer_id_idx").on(table.customerId),
     index("event_ticket_cart_event_id_idx").on(table.eventId),
     index("event_ticket_cart_organizer_id_idx").on(table.organizerId),
@@ -65,7 +65,7 @@ export const eventTicketCartItemsTable = eventSchema.table(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (table) => [
+  (table: any) => [
     index("event_ticket_cart_items_cart_id_idx").on(table.cartId),
     index("event_ticket_cart_items_ticket_id_idx").on(table.ticketId),
     index("event_ticket_cart_items_cart_id_ticket_id_idx").on(table.ticketId, table.cartId), // This index is used by checkin items

@@ -6,8 +6,14 @@ import {
 } from "../schema/organizer/organizers.db";
 import logger from "@/lib/logger";
 import { generateSlug } from "@/lib";
-import { or, eq, sql } from "drizzle-orm";
+import { eq, sql, inArray, and, isNull } from "drizzle-orm";
 import { type DBTransaction } from "@/db/schema";
+import {
+  organizerRolesTable,
+  organizerRolePermissionsTable,
+} from "@/db/schema/organizer/organizer_roles.db";
+import { organizerMembersTable } from "@/db/schema/organizer/organizer_members.db";
+import { defaultRoles } from "@/constants/default-roles";
 
 export namespace OrganizerService {
   /**
@@ -206,30 +212,121 @@ export namespace OrganizerService {
    */
   export async function create(payload: NewOrganizer) {
     try {
-      const organizer = await db
-        .insert(organizersTable)
-        .values({
-          name: payload.name,
-          email: payload.email,
-          stripeAccountId: payload.stripeAccountId,
-          userId: payload.userId,
-          slug: payload.slug ?? generateSlug(payload.name),
-          country: payload.country,
-          currency: payload.currency,
-          phone: payload.phone,
-          bio: payload.bio,
-          website: payload.website,
-          coverImage: payload.coverImage,
-          profileImage: payload.profileImage,
-        })
-        .returning();
-      logger.audit(`new organizer created: ${organizer[0].id}`, {
-        module: "organizer",
-        action: "service:create",
-        userId: payload.userId,
-      });
+      return await db.transaction(async (tx) => {
+        const organizer = await tx
+          .insert(organizersTable)
+          .values({
+            name: payload.name,
+            email: payload.email,
+            stripeAccountId: payload.stripeAccountId,
+            userId: payload.userId,
+            slug: payload.slug ?? generateSlug(payload.name),
+            country: payload.country,
+            currency: payload.currency,
+            phone: payload.phone,
+            bio: payload.bio,
+            website: payload.website,
+            coverImage: payload.coverImage,
+            profileImage: payload.profileImage,
+          })
+          .returning();
 
-      return organizer[0];
+        logger.audit(`new organizer created: ${organizer[0].id}`, {
+          module: "organizer",
+          action: "service:create",
+          userId: payload.userId,
+        });
+
+        // Seed default roles for this organizer, but only if they don't already exist for this organizer
+        const existingRoles = await tx
+          .select({ name: organizerRolesTable.name, id: organizerRolesTable.id })
+          .from(organizerRolesTable)
+          .where(eq(organizerRolesTable.organizerId, organizer[0].id));
+
+        const roleNameToId: Record<string, string> = {};
+        existingRoles.forEach((role) => {
+          roleNameToId[role.name] = role.id;
+        });
+
+        // Only insert roles that do not exist for this organizer
+        const rolesToInsert = defaultRoles.filter((role) => !roleNameToId[role.name]);
+        let insertedRoles: { id: string }[] = [];
+        if (rolesToInsert.length > 0) {
+          insertedRoles = await tx
+            .insert(organizerRolesTable)
+            .values(
+              rolesToInsert.map((role) => ({
+                organizerId: organizer[0].id,
+                name: role.name,
+                description: role.description,
+                isDefault: role.isDefault,
+              })),
+            )
+            .returning();
+          // Add new roles to roleNameToId
+          insertedRoles.forEach((insertedRole, idx) => {
+            roleNameToId[rolesToInsert[idx].name] = insertedRole.id;
+          });
+        }
+
+        // Now, for all roles (existing + newly inserted), ensure permissions are seeded only if not already present
+        // Get all role IDs for this organizer
+        const allRoleNames = defaultRoles.map((r) => r.name);
+        const allRoleIds = allRoleNames.map((name) => roleNameToId[name]).filter(Boolean);
+
+        // Get existing permissions for these roles
+        let existingPermissions: { roleId: string; permissionKey: string }[] = [];
+        if (allRoleIds.length > 0) {
+          existingPermissions = await tx
+            .select({
+              roleId: organizerRolePermissionsTable.roleId,
+              permissionKey: organizerRolePermissionsTable.permissionKey,
+            })
+            .from(organizerRolePermissionsTable)
+            .where(inArray(organizerRolePermissionsTable.roleId, allRoleIds));
+        }
+
+        // Build a Set for quick lookup
+        const existingPermSet = new Set(
+          existingPermissions.map((p) => `${p.roleId}:${p.permissionKey}`),
+        );
+
+        // Build all permissions to insert (skip if already exists)
+        const allPermissions = allRoleNames.flatMap((roleName) => {
+          const roleId = roleNameToId[roleName];
+          const roleDef = defaultRoles.find((r) => r.name === roleName);
+          if (!roleId || !roleDef) return [];
+          return roleDef.permissions
+            .filter((permissionKey) => !existingPermSet.has(`${roleId}:${permissionKey}`))
+            .map((permissionKey) => ({ roleId, permissionKey }));
+        });
+
+        if (allPermissions.length > 0) {
+          await tx.insert(organizerRolePermissionsTable).values(allPermissions);
+        }
+
+        // Assign the user as Administrator for this organizer only if not already assigned
+        const adminRoleId = roleNameToId["Administrator"];
+        if (adminRoleId) {
+          // Check if this user is already an admin for this organizer
+          const existingAdmin = await tx
+            .select({ id: organizerMembersTable.id })
+            .from(organizerMembersTable)
+            .where(
+              sql`${organizerMembersTable.userId} = ${payload.userId} and ${organizerMembersTable.organizerId} = ${organizer[0].id} and ${organizerMembersTable.roleId} = ${adminRoleId}`,
+            );
+          if (!existingAdmin.length) {
+            await tx.insert(organizerMembersTable).values({
+              userId: payload.userId,
+              organizerId: organizer[0].id,
+              roleId: adminRoleId,
+              isActive: true,
+            });
+          }
+        }
+
+        return organizer[0];
+      });
     } catch (error) {
       logger.error("Error creating organizer:", {
         module: "organizer",
@@ -302,5 +399,120 @@ export namespace OrganizerService {
 
       throw err;
     }
+  }
+
+  /**
+   * Get all organizers accessible to a user (both owned and as team member)
+   * @param userId - The id of the user
+   * @param options - Extra options to configure query
+   * @returns Array of organizer objects the user has access to
+   */
+  export async function getAllAccessibleByUserId(
+    userId: string,
+    options?: {
+      serialize?: boolean;
+      withSocials?: boolean;
+    },
+  ) {
+    // Get organizers where user is the direct owner
+    const ownedOrganizers = await db.query.organizersTable.findMany({
+      where: eq(organizersTable.userId, userId),
+      columns: options?.serialize
+        ? {
+            id: true,
+            name: true,
+            bio: true,
+            website: true,
+            email: true,
+            phone: true,
+            slug: true,
+            profileImage: true,
+            coverImage: true,
+            isStripeOnboarded: true,
+            createdAt: true,
+            country: true,
+            currency: true,
+          }
+        : undefined,
+      with: {
+        socials: options?.withSocials
+          ? {
+              columns: options?.serialize
+                ? {
+                    id: true,
+                    title: true,
+                    link: true,
+                  }
+                : undefined,
+            }
+          : undefined,
+      },
+    });
+
+    // Get organizers where user is a team member
+    const memberOrganizers = await db
+      .select({
+        organizer: organizersTable,
+      })
+      .from(organizerMembersTable)
+      .innerJoin(organizersTable, eq(organizerMembersTable.organizerId, organizersTable.id))
+      .where(
+        and(
+          eq(organizerMembersTable.userId, userId),
+          eq(organizerMembersTable.isActive, true),
+          // Only get general organizer memberships (not event-specific)
+          isNull(organizerMembersTable.eventId),
+        ),
+      );
+
+    // Get unique organizer IDs to avoid duplicates
+    const ownedOrganizerIds = new Set(ownedOrganizers.map((org) => org.id));
+    const uniqueMemberOrganizers = memberOrganizers
+      .filter(({ organizer }) => !ownedOrganizerIds.has(organizer.id))
+      .map(({ organizer }) => organizer);
+
+    // If we need to serialize or include socials for member organizers, we need to query them properly
+    let processedMemberOrganizers = uniqueMemberOrganizers;
+
+    if ((options?.serialize || options?.withSocials) && uniqueMemberOrganizers.length > 0) {
+      const memberOrganizerIds = uniqueMemberOrganizers.map((org) => org.id);
+
+      processedMemberOrganizers = await db.query.organizersTable.findMany({
+        where: inArray(organizersTable.id, memberOrganizerIds),
+        columns: options?.serialize
+          ? {
+              id: true,
+              name: true,
+              bio: true,
+              website: true,
+              email: true,
+              phone: true,
+              slug: true,
+              profileImage: true,
+              coverImage: true,
+              isStripeOnboarded: true,
+              createdAt: true,
+              country: true,
+              currency: true,
+            }
+          : undefined,
+        with: {
+          socials: options?.withSocials
+            ? {
+                columns: options?.serialize
+                  ? {
+                      id: true,
+                      title: true,
+                      link: true,
+                    }
+                  : undefined,
+              }
+            : undefined,
+        },
+      });
+    }
+
+    // Combine and return all accessible organizers
+    return [...ownedOrganizers, ...processedMemberOrganizers];
   }
 }

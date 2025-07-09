@@ -1,1 +1,0 @@
-ALTER TABLE "organizer"."organizer_customers" ADD COLUMN "tickets_bought" integer DEFAULT 0 NOT NULL;

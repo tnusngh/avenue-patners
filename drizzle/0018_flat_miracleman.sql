@@ -1,1 +1,0 @@
-ALTER TABLE "organizer"."organizer_socials" RENAME COLUMN "name" TO "title";

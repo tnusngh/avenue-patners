@@ -1,1 +1,0 @@
-ALTER TABLE "event"."event_ticket_transactions" ALTER COLUMN "stripe_charge_id" DROP NOT NULL;

@@ -7,10 +7,15 @@ import { deleteCountryHandler } from "./handlers/countries/delete-country.handle
 
 const commonRoutes = new Hono();
 
+// Public routes
 commonRoutes.get("/timezones", ...getAllTimezonesHandler);
-commonRoutes.post("/countries", ...postCountryHandler);
 commonRoutes.get("/countries", ...getAllCountriesHandler);
+
+// Admin-only routes for country management
+commonRoutes.post("/countries", ...postCountryHandler);
+
 commonRoutes.put("/countries/:code", ...updateCountryHandler);
+
 commonRoutes.delete("/countries/:code", ...deleteCountryHandler);
 
 export default commonRoutes;

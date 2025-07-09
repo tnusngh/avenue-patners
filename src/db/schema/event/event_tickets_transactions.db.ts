@@ -1,5 +1,5 @@
 import { index, integer, serial, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import eventSchema from ".";
+import { eventSchema } from ".";
 import { eventsTable } from "./events.db";
 import { eventTicketIntentTable } from "../payments/event_ticket_intent.db";
 import { userTable } from "../user/users.db";
@@ -89,7 +89,7 @@ export const eventTicketTransactionTable = eventSchema.table(
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
-  (table) => [
+  (table: any) => [
     index("event_ticket_transaction_event_id_idx").on(table.eventId),
     index("event_ticket_transaction_cart_id_idx").on(table.cartId),
     index("event_ticket_transaction_customer_id_idx").on(table.customerId),

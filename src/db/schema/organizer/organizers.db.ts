@@ -1,6 +1,6 @@
 import { boolean, index, jsonb, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { organizerSocialsTable, userTable } from "@/db/schema";
-import organizerSchema from "@/db/schema/organizer/index";
+import { organizerSchema } from "@/db/schema/organizer/index";
 import { relations } from "drizzle-orm";
 
 export interface OrganizerStats {
@@ -48,7 +48,7 @@ export const organizersTable = organizerSchema.table(
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
-  (table) => [
+  (table: any) => [
     index("organizers_id_idx").on(table.id),
     index("organizers_user_id_idx").on(table.userId),
     uniqueIndex("organizers_slug_idx").on(table.slug),

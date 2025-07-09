@@ -22,6 +22,25 @@ import { postOrganizerEventCompTicketHandler } from "@/modules/organizer/handler
 import { postOrganizerEventPromoHandler } from "@/modules/organizer/handlers/events/post-organizer-event-promo.handler";
 import { updateOrganizerEventPromo } from "@/modules/organizer/handlers/events/update-organizer-event-promo.handler";
 import { getOrganizerEventPromoHandler } from "./handlers/events/get-organizer-event-promo";
+import { assignRolesHandler } from "./handlers/team/assign-roles.handler";
+import { addTeamMemberHandler } from "./handlers/team/add-team-member.handler";
+import { updateTeamMemberHandler } from "./handlers/team/update-team-member.handler";
+import { getAllPermissionsHandler } from "./handlers/team/get-all-permissions.handler";
+import { getOrganizerRolesHandler } from "./handlers/team/get-organizer-roles.handler";
+import { createRoleHandler } from "./handlers/team/create-role.handler";
+import { updateRoleHandler } from "./handlers/team/update-role.handler";
+import { deleteRoleHandler } from "./handlers/team/delete-role.handler";
+import { getRoleDetailsHandler } from "./handlers/team/get-role-details.handler";
+import { getTeamMembersHandler } from "./handlers/team/get-team-members.handler";
+// New RBAC handlers
+import { removeRoleAssignmentHandler } from "./handlers/team/remove-role-assignment.handler";
+import { getUserRolesHandler } from "./handlers/team/get-user-roles.handler";
+import { removeTeamMemberHandler } from "./handlers/team/remove-team-member.handler";
+import { getUserPermissionsHandler } from "./handlers/team/get-user-permissions.handler";
+import { seedDefaultRolesHandler } from "./handlers/team/seed-default-roles.handler";
+import { updateDefaultRolesHandler } from "./handlers/team/update-default-roles.handler";
+import { getAuditLogHandler } from "./handlers/team/get-audit-log.handler";
+import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 import { postOrganizerEventTransactionRefundHandler } from "./handlers/events/post-organizer-event-transaction-refund.handler";
 import { postOrganizerContactListHandler } from "./handlers/marketing/post-organizer-contact-list";
 import { getAllOrganizerMarketingList } from "./handlers/marketing/get-all-organizer-contact-list";
@@ -37,18 +56,56 @@ import { deleteOrganizerCampaignHandler } from "./handlers/marketing/delete-orga
 
 const organizerRouter = new Hono();
 
+// Public routes - no protection needed
 organizerRouter.post("/onboard", ...postOrganizerOnboardingHandler);
 organizerRouter.get("/slug-availability", ...getOrganizerSlugAvailability);
 organizerRouter.get("/:slug", ...getOrganizerBySlugHandler);
-organizerRouter.get("/:organizerId/basic-stats", ...getOrganizerBasicStats);
-organizerRouter.get("/:organizerId/events", ...getAllOrganizerEventsHandler);
-organizerRouter.post("/:organizerId/events/checkin", ...postOrganizerEventCheckinHandler);
-organizerRouter.post("/:organizerId/events/comp-ticket", ...postOrganizerEventCompTicketHandler);
-organizerRouter.get("/:organizerId/events/:eventId", ...getOrganizerEventHandler);
-organizerRouter.post("/:organizerId/events/:eventId/promos", ...postOrganizerEventPromoHandler);
-organizerRouter.get("/:organizerId/events/:eventId/promos", ...getOrganizerEventPromoHandler);
+
+// Basic stats - require read access
+organizerRouter.get(
+  "/:organizerId/basic-stats",
+  PermissionGuards.custom("organizer.stats.read"),
+  ...getOrganizerBasicStats,
+);
+
+// Event management routes
+organizerRouter.get(
+  "/:organizerId/events",
+  PermissionGuards.events.read(),
+  ...getAllOrganizerEventsHandler,
+);
+
+organizerRouter.post(
+  "/:organizerId/events/checkin",
+  PermissionGuards.events.checkin(),
+  ...postOrganizerEventCheckinHandler,
+);
+
+organizerRouter.post(
+  "/:organizerId/events/comp-ticket",
+  PermissionGuards.custom("events.tickets.comp"),
+  ...postOrganizerEventCompTicketHandler,
+);
+
+organizerRouter.get(
+  "/:organizerId/events/:eventId",
+  PermissionGuards.events.read(),
+  ...getOrganizerEventHandler,
+);
+// Promo code management
+organizerRouter.post(
+  "/:organizerId/events/:eventId/promos",
+  PermissionGuards.custom("events.promos.create"),
+  ...postOrganizerEventPromoHandler,
+);
+organizerRouter.get(
+  "/:organizerId/events/:eventId/promos",
+  PermissionGuards.custom("events.promos.read"),
+  ...getOrganizerEventPromoHandler,
+);
 organizerRouter.patch(
   "/:organizerId/events/:eventId/promos/:promoId",
+  PermissionGuards.custom("events.promos.update"),
   ...updateOrganizerEventPromo,
 );
 organizerRouter.get("/:organizerId/events/:eventId/sales", ...getOrganizerEventSalesHandler);
@@ -58,25 +115,72 @@ organizerRouter.post(
 );
 organizerRouter.get(
   "/:organizerId/events/:eventId/sales/basic-stats",
+  PermissionGuards.sales.read(),
   ...getOrganizerEventSalesStatsHandler,
 );
-organizerRouter.get("/:organizerId/events/:eventId/tickets", ...getOrganizerEventTicketsHandler);
+// Ticket management
+organizerRouter.get(
+  "/:organizerId/events/:eventId/tickets",
+  PermissionGuards.custom("events.tickets.read"),
+  ...getOrganizerEventTicketsHandler,
+);
 organizerRouter.patch(
   "/:organizerId/events/:eventId/tickets/update-quantity",
+  PermissionGuards.custom("events.tickets.update"),
   ...updateEventTicketQuantityHandler,
 );
-organizerRouter.get("/:organizerId/sales", ...getOrganizerSalesHandler);
-organizerRouter.get("/:organizerId/wallet/payouts", ...getOrganizerPayoutsHandler);
-organizerRouter.get("/:organizerId/wallet/basic-stats", ...getOrganizerWalletStats);
-organizerRouter.get("/:organizerId/customers", ...getOrganizerCustomersHandler);
-organizerRouter.post("/:organizerId/customers/restrict", ...postOrganizerRestrictCustomer);
+// Global organizer sales and financial data
+organizerRouter.get(
+  "/:organizerId/sales",
+  PermissionGuards.sales.read(),
+  ...getOrganizerSalesHandler,
+);
+
+// Wallet and payout information - highly sensitive
+organizerRouter.get(
+  "/:organizerId/wallet/payouts",
+  PermissionGuards.payments.payouts(),
+  ...getOrganizerPayoutsHandler,
+);
+organizerRouter.get(
+  "/:organizerId/wallet/basic-stats",
+  PermissionGuards.payments.payouts(),
+  ...getOrganizerWalletStats,
+);
+// Customer management
+organizerRouter.get(
+  "/:organizerId/customers",
+  PermissionGuards.customers.read(),
+  ...getOrganizerCustomersHandler,
+);
+organizerRouter.post(
+  "/:organizerId/customers/restrict",
+  PermissionGuards.customers.restrict(),
+  ...postOrganizerRestrictCustomer,
+);
 organizerRouter.get(
   "/:organizerId/customers/:customerId/purchase-history",
+  PermissionGuards.customers.read(),
   ...getOrganizerCustomerPurchaseHistory,
 );
-organizerRouter.get("/:organizerId/profile", ...getOrganizerProfileHandler);
-organizerRouter.patch("/:organizerId/profile", ...updateOrganizerProfileHandler);
-organizerRouter.post("/:organizerId/analytics/events", ...postOrganizerEventAnalytics);
+// Profile management
+organizerRouter.get(
+  "/:organizerId/profile",
+  PermissionGuards.custom("organizer.profile.read"),
+  ...getOrganizerProfileHandler,
+);
+organizerRouter.patch(
+  "/:organizerId/profile",
+  PermissionGuards.custom("organizer.profile.update"),
+  ...updateOrganizerProfileHandler,
+);
+
+// Analytics
+organizerRouter.post(
+  "/:organizerId/analytics/events",
+  PermissionGuards.analytics.read(),
+  ...postOrganizerEventAnalytics,
+);
 
 organizerRouter.post("/:organizerId/marketing/contact-list", ...postOrganizerContactListHandler);
 organizerRouter.get("/:organizerId/marketing/contact-list", ...getAllOrganizerMarketingList);
@@ -106,6 +210,107 @@ organizerRouter.patch(
 organizerRouter.delete(
   "/:organizerId/marketing/campaign/:campaignId",
   ...deleteOrganizerCampaignHandler,
+);
+
+// Team management routes - require team management permissions
+
+organizerRouter.post(
+  "/:organizerId/team/members",
+  PermissionGuards.team.manage(),
+  ...addTeamMemberHandler,
+);
+
+organizerRouter.post(
+  "/:organizerId/team/assign-roles",
+  PermissionGuards.team.manage(),
+  ...assignRolesHandler,
+);
+
+organizerRouter.get(
+  "/:organizerId/team/permissions",
+  PermissionGuards.team.read(),
+  ...getAllPermissionsHandler,
+);
+
+organizerRouter.get(
+  "/:organizerId/team/roles",
+  PermissionGuards.team.read(),
+  ...getOrganizerRolesHandler,
+);
+
+organizerRouter.post("/:organizerId/team/roles", ...createRoleHandler);
+
+organizerRouter.put(
+  "/:organizerId/team/roles/:roleId",
+  PermissionGuards.team.manage(),
+  ...updateRoleHandler,
+);
+
+organizerRouter.delete(
+  "/:organizerId/team/roles/:roleId",
+  PermissionGuards.team.manage(),
+  ...deleteRoleHandler,
+);
+
+organizerRouter.get(
+  "/:organizerId/team/roles/:roleId",
+  PermissionGuards.team.read(),
+  ...getRoleDetailsHandler,
+);
+
+organizerRouter.get(
+  "/:organizerId/team/members",
+  PermissionGuards.team.read(),
+  ...getTeamMembersHandler,
+);
+
+organizerRouter.put(
+  "/:organizerId/team/members/:userId",
+  PermissionGuards.team.manage(),
+  ...updateTeamMemberHandler,
+);
+
+// New RBAC endpoints
+organizerRouter.delete(
+  "/:organizerId/team/assign-roles",
+  PermissionGuards.team.manage(),
+  ...removeRoleAssignmentHandler,
+);
+
+organizerRouter.get(
+  "/:organizerId/team/user-roles",
+  PermissionGuards.team.read(),
+  ...getUserRolesHandler,
+);
+
+organizerRouter.delete(
+  "/:organizerId/team/members/:userId",
+  PermissionGuards.team.manage(),
+  ...removeTeamMemberHandler,
+);
+
+organizerRouter.get(
+  "/:organizerId/team/user-permissions",
+  PermissionGuards.team.read(),
+  ...getUserPermissionsHandler,
+);
+
+organizerRouter.post(
+  "/:organizerId/team/seed-default-roles",
+  PermissionGuards.team.manage(),
+  ...seedDefaultRolesHandler,
+);
+
+organizerRouter.post(
+  "/:organizerId/team/update-default-roles",
+  PermissionGuards.team.manage(),
+  ...updateDefaultRolesHandler,
+);
+
+organizerRouter.get(
+  "/:organizerId/team/audit-log",
+  PermissionGuards.team.read(),
+  ...getAuditLogHandler,
 );
 
 export default organizerRouter;

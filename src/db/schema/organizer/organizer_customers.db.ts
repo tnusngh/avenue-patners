@@ -1,4 +1,4 @@
-import organizerSchema from "@/db/schema/organizer/index";
+import { organizerSchema } from "@/db/schema/organizer/index";
 import { boolean, index, integer, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { organizersTable, userTable } from "@/db/schema";
 import { relations } from "drizzle-orm";
@@ -20,7 +20,7 @@ export const organizerCustomersTable = organizerSchema.table(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (table) => [
+  (table: any) => [
     index("organizer_customers_customer_id_idx").on(table.customerId),
     index("organizer_customers_organizer_id_idx").on(table.organizerId),
     uniqueIndex("organizer_customers_organizer_customer_unique_idx").on(

@@ -1,4 +1,4 @@
-import eventSchema from ".";
+import { eventSchema } from ".";
 import { text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 export const eventCategoryTable = eventSchema.table(
@@ -10,7 +10,7 @@ export const eventCategoryTable = eventSchema.table(
     updatedAt: timestamp("updatedAt").notNull().defaultNow(),
     deletedAt: timestamp("deletedAt"),
   },
-  (table) => [uniqueIndex("event_category_title_idx").on(table.title)],
+  (table: any) => [uniqueIndex("event_category_title_idx").on(table.title)],
 );
 
 export type EventCategory = typeof eventCategoryTable.$inferSelect;

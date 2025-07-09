@@ -1,1 +1,0 @@
-ALTER TABLE "organizer"."organizer_customers" ADD COLUMN "last_bought_at" timestamp with time zone;
