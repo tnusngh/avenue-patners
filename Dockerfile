@@ -15,5 +15,7 @@ COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/node_modules ./node_modules
 COPY .env.prod .env
 
+RUN npm run permission-seeding
+
 EXPOSE 8000
 CMD ["node", "dist/src/index.js"]

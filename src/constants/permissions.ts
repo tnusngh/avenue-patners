@@ -42,7 +42,7 @@ export const permissions = [
 
   // Admin permissions
   { key: "admin.users", label: "Manage Users" },
-  { key: "admin.system", label: "System Administration" },
+  { key: "admin.system", label: "System Administration" }, // This permission allows the user to bypass all permission checks
 
   // Upload permissions
   { key: "uploads.create", label: "Upload Files" },

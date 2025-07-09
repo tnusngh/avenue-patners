@@ -29,7 +29,7 @@ export const defaultRoles = [
       "organizer.profile.update",
       "uploads.create",
       "admin.users",
-      "admin.system",
+      "admin.system", // This permission allows the user to bypass all permission checks
       "payments.refunds",
       "payments.simulate",
       "payments.payouts",

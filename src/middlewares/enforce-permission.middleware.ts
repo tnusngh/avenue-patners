@@ -131,6 +131,7 @@ export function enforcePermissionMiddleware(
         return await next();
       }
 
+      // Organizer-level Administrator bypass
       const organizerId = await options.getOrganizerId(c);
       const eventId = options.getEventId ? await options.getEventId(c) : undefined;
 
@@ -142,13 +143,25 @@ export function enforcePermissionMiddleware(
         });
       }
 
+      // Check if user is an Administrator for this organizer
+      // const userRoles = await RBACService.getUserRoles({ userId: user.id, organizerId, eventId });
+      // if (userRoles.some((r) => r.role?.name === "Administrator")) {
+      //   logger.info("Bypassing permission check for organizer Administrator", {
+      //     module: "auth",
+      //     action: "middleware:enforcePermissionMiddleware",
+      //     userId: user.id,
+      //     organizerId,
+      //   });
+      //   return await next();
+      // }
+
       const permissions = Array.isArray(permissionKeys) ? permissionKeys : [permissionKeys];
 
       const hasPermission = await RBACService.userHasAnyPermission({
         userId: user.id,
         organizerId,
         eventId,
-        permissionKeys: permissions,
+        permissionKeys: [...permissions, "admin.system"], // Include admin.system for admin bypass
       });
 
       if (!hasPermission) {
