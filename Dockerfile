@@ -13,10 +13,7 @@ WORKDIR /app
 
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/package.json ./package.json
 COPY .env.prod .env
-
-RUN npm run permission-seeding
 
 EXPOSE 8000
 CMD ["node", "dist/src/index.js"]
