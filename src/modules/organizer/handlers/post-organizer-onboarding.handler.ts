@@ -30,6 +30,32 @@ export const postOrganizerOnboardingHandler = factory.createHandlers(
 
       const organizerBySlug = await OrganizerService.getBySlug(slug);
 
+      if (organizerBySlug && organizerBySlug.isStripeOnboarded === false) {
+        // organizer exists but is not onboarded yet, generate stripe account link and share it on their email
+        const accountLink = await new StripeService().createAccountLink(
+          organizerBySlug.stripeAccountId,
+        );
+        logger.info("Organizer onboarding not completed yet", {
+          module: "organizer",
+          action: "handler:postOrganizerOnboardingHandler",
+          organizerId: organizerBySlug.id,
+          userId: user.id,
+          accountLink: accountLink.url,
+        });
+
+        // return the account link to the user
+        return c.json(
+          {
+            message: "Organizer already exists but not onboarded yet",
+            payload: {
+              accountLink: accountLink.url,
+              // organizer: organizerBySlug,
+            },
+          },
+          StatusCodes.HTTP_200_OK,
+        );
+      }
+
       if (organizerBySlug) {
         throw new HTTPException(StatusCodes.HTTP_409_CONFLICT, {
           res: c.json({
@@ -70,12 +96,15 @@ export const postOrganizerOnboardingHandler = factory.createHandlers(
         serialize: true,
       });
 
-      logger.info(`User ${user.id} has access to ${organizers.length} organizers after onboarding`, {
-        module: "organizer",
-        action: "handler:postOrganizerOnboardingHandler",
-        userId: user.id,
-        organizerIds: organizers.map(org => org.id),
-      });
+      logger.info(
+        `User ${user.id} has access to ${organizers.length} organizers after onboarding`,
+        {
+          module: "organizer",
+          action: "handler:postOrganizerOnboardingHandler",
+          userId: user.id,
+          organizerIds: organizers.map((org) => org.id),
+        },
+      );
 
       logger.info("Organizer onboarding completed successfully", {
         module: "organizer",
