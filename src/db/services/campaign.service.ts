@@ -7,6 +7,7 @@ import {
 } from "../schema/marketing/campaign.db";
 import { campaignContactListsTable } from "../schema/marketing/campaign_contact_lists.db";
 import { eq, desc, count, and, isNull, sql } from "drizzle-orm";
+import { type DBTransaction } from "../schema";
 
 type CreateCampaignPayload = NewCampaign & {
   contactListIds: string[];
@@ -69,7 +70,15 @@ export namespace CampaignService {
     }
   }
 
-  export async function update(campaignId: string, payload: UpdateCampaignPayload) {
+  export async function update(
+    campaignId: string,
+    payload: UpdateCampaignPayload,
+    options?: {
+      tx: DBTransaction;
+    },
+  ) {
+    const queryBuilder = options?.tx || db;
+
     try {
       // Separate contactListIds from other updates
       const { contactListIds, ...campaignUpdates } = payload;
@@ -96,7 +105,7 @@ export namespace CampaignService {
 
       // Handle contact list IDs if provided
       if (contactListIds !== undefined) {
-        await db.transaction(async (tx) => {
+        await queryBuilder.transaction(async (tx) => {
           // Delete existing contact list associations
           await tx
             .delete(campaignContactListsTable)

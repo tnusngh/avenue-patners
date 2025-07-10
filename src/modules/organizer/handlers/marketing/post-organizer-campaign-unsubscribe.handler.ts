@@ -1,10 +1,12 @@
 import factory from "@/lib/factory";
-import { customZValidator } from "../../../../middlewares";
+import { customZValidator } from "@/middlewares";
 import { z } from "zod";
 import { HTTPException } from "hono/http-exception";
-import StatusCodes from "../../../../config/status-codes";
-import logger from "../../../../lib/logger";
-import { UnsubscribesService } from "../../../../db/services/unsubscribes.service";
+import StatusCodes from "@/config/status-codes";
+import logger from "@/lib/logger";
+import { UnsubscribesService } from "@/db/services/unsubscribes.service";
+import { CampaignService } from "@/db/services/campaign.service";
+import { db } from "@/db/connection";
 
 export const postOrganizerCampaignUnsubscribeHandler = factory.createHandlers(
   customZValidator(
@@ -19,11 +21,29 @@ export const postOrganizerCampaignUnsubscribeHandler = factory.createHandlers(
     const { contactId, campaignId, organizerId } = c.req.valid("json");
 
     try {
-      await UnsubscribesService.create({
-        contactId,
-        campaignId: campaignId || null,
-        organizerId: organizerId || null,
-        unsubscribedAt: new Date(),
+      await db.transaction(async (tx) => {
+        await UnsubscribesService.create(
+          {
+            contactId,
+            campaignId: campaignId || null,
+            organizerId: organizerId || null,
+          },
+          { tx },
+        );
+
+        if (campaignId) {
+          const campaign = await CampaignService.getById(campaignId);
+
+          await CampaignService.update(
+            campaignId,
+            {
+              stats: { totalSubscribed: (campaign?.stats?.totalSubscribed || 0) - 1 },
+            },
+            {
+              tx,
+            },
+          );
+        }
       });
 
       return c.json(

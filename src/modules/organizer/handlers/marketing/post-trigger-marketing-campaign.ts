@@ -84,12 +84,6 @@ export const postTriggerMarketingCampaignHandler = factory.createHandlers(
               subject: campaign.subject,
               html: campaign.content,
             });
-
-            // tasks.push(CampaignService.update(campaign.id, {
-            //   stats: {
-            //     emailsSent:
-            //   }
-            // }));
           }
 
           if (campaign.type === CampaignType.SMS && contact.phone) {
