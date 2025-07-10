@@ -54,6 +54,7 @@ import { getOrganizerCampaignHandler } from "./handlers/marketing/get-organizer-
 import { patchOrganizerCampaignHandler } from "./handlers/marketing/patch-organizer-campaign.handler";
 import { deleteOrganizerCampaignHandler } from "./handlers/marketing/delete-organizer-campaign.handler";
 import { postTriggerMarketingCampaignHandler } from "./handlers/marketing/post-trigger-marketing-campaign";
+import { postOrganizerCampaignUnsubscribeHandler } from "./handlers/marketing/post-organizer-campaign-unsubscribe.handler";
 
 const organizerRouter = new Hono();
 
@@ -215,6 +216,10 @@ organizerRouter.delete(
 organizerRouter.post(
   "/:organizerId/marketing/campaign/trigger",
   ...postTriggerMarketingCampaignHandler,
+);
+organizerRouter.post(
+  "/:organizerId/marketing/unsubscribe",
+  ...postOrganizerCampaignUnsubscribeHandler,
 );
 
 // Team management routes - require team management permissions

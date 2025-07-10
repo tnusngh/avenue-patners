@@ -10,7 +10,7 @@ import { relations } from "drizzle-orm";
  * - If campaignId is set, the contact is unsubscribed from that campaign.
  * - If organizerId is set (and campaignId is null), the contact is unsubscribed from all campaigns of that organizer.
  */
-export const unsubscribesTable = marketingSchema.table(
+export const campaignUnsubscribesTable = marketingSchema.table(
   "unsubscribes",
   {
     id: uuid("id").primaryKey().defaultRandom(),
@@ -28,21 +28,21 @@ export const unsubscribesTable = marketingSchema.table(
   ],
 );
 
-export type NewCampaignUnsubscribe = typeof unsubscribesTable.$inferInsert;
-export type CampaignUnsubscribe = typeof unsubscribesTable.$inferSelect;
-export type UpdateCampaignUnsubscribe = Partial<typeof unsubscribesTable.$inferInsert>;
+export type NewCampaignUnsubscribe = typeof campaignUnsubscribesTable.$inferInsert;
+export type CampaignUnsubscribe = typeof campaignUnsubscribesTable.$inferSelect;
+export type UpdateCampaignUnsubscribe = Partial<typeof campaignUnsubscribesTable.$inferInsert>;
 
-export const campaignUnsubscribesRelations = relations(unsubscribesTable, ({ one }) => ({
+export const campaignUnsubscribesRelations = relations(campaignUnsubscribesTable, ({ one }) => ({
   contact: one(contactListsContactsTable, {
-    fields: [unsubscribesTable.contactId],
+    fields: [campaignUnsubscribesTable.contactId],
     references: [contactListsContactsTable.id],
   }),
   campaign: one(campaignTable, {
-    fields: [unsubscribesTable.campaignId],
+    fields: [campaignUnsubscribesTable.campaignId],
     references: [campaignTable.id],
   }),
   organizer: one(organizersTable, {
-    fields: [unsubscribesTable.organizerId],
+    fields: [campaignUnsubscribesTable.organizerId],
     references: [organizersTable.id],
   }),
 }));

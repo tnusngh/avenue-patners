@@ -196,7 +196,7 @@ export {
   NewCampaignUnsubscribe,
   UpdateCampaignUnsubscribe,
   campaignUnsubscribesRelations,
-  unsubscribesTable as campaignUnsubscribesTable,
+  campaignUnsubscribesTable as campaignUnsubscribesTable,
 } from "./marketing/unsubscribes.db";
 
 export type DBTransaction = PgTransaction<
