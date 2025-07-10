@@ -36,7 +36,8 @@ export namespace ContactListsService {
               contactListId: contactList.id,
               userId: contact.userId || null,
               organizerCustomerId: contact.organizerCustomerId || null,
-              name: contact.name,
+              firstName: contact.firstName,
+              lastName: contact.lastName,
               email: contact.email || null,
               phone: contact.phone || null,
             })),
@@ -129,7 +130,8 @@ export namespace ContactListsService {
             ? {
                 columns: options?.serialize
                   ? {
-                      name: true,
+                      firstName: true,
+                      lastName: true,
                       email: true,
                       phone: true,
                     }
@@ -212,7 +214,8 @@ export namespace ContactListsService {
               contactListId,
               userId: contact.userId || null,
               organizerCustomerId: contact.organizerCustomerId || null,
-              name: contact.name,
+              firstName: contact.firstName,
+              lastName: contact.lastName,
               email: contact.email || null,
               phone: contact.phone || null,
             })),
