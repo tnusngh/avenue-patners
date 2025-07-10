@@ -24,27 +24,22 @@ import { getUserMiddleware } from "@/middlewares";
 
 const eventRoutes = new Hono();
 
-// Public routes - no protection needed
+// NOTE - In caase one of these api's stop working try replacing the position of the routes like maybe move the getAllEventsHandler to the bottom or top of the list
+// This is a workaround for the Hono router not being able to handle multiple routes with the same path
+// This is a temporary solution, we will need to refactor the routes in the future
+// This is because Hono uses a simple string matching for routes and does not support route parameters in the same way as Express or other frameworks
 eventRoutes.get("/", ...getAllEventsHandler);
 eventRoutes.get("/slug-availability", ...getEventSlugAvailability);
-eventRoutes.get("/:slug", ...getEventBySlugHandler);
-eventRoutes.post("/promo/verify", ...postVerifyEventPromoHandler);
-
-// Category management routes - require admin or event management permissions
 eventRoutes.post("/category", ...postEventCategoryHandler);
-
-eventRoutes.get("/category", ...getAllEventCategoriesHandler); // Public
-
+eventRoutes.get("/category", ...getAllEventCategoriesHandler);
 eventRoutes.patch("/category/:id", ...updateEventCategoryHandler);
-
 eventRoutes.delete("/category/:id", ...deleteEventCategoryHandler);
 
-// User-specific saved events - require authentication
-eventRoutes.post("/save", ...postSaveEventHandler); // Will check user ownership in handler
-eventRoutes.get("/save", ...getSavedEventHandler); // Will check user ownership in handler
-eventRoutes.delete("/save/:slug", ...deleteSavedEventHandler); // Will check user ownership in handler
+eventRoutes.post("/save", ...postSaveEventHandler);
+eventRoutes.get("/save", ...getSavedEventHandler);
+eventRoutes.delete("/save/:slug", ...deleteSavedEventHandler);
+eventRoutes.get("/:slug", ...getEventBySlugHandler);
 
-// Event CRUD operations - require event management permissions
 eventRoutes.post(
   "/",
   getUserMiddleware,
@@ -54,7 +49,6 @@ eventRoutes.post(
   }),
   ...postEventHandler,
 );
-
 eventRoutes.patch(
   "/:slug",
   PermissionGuards.events.update({
@@ -63,7 +57,6 @@ eventRoutes.patch(
   }),
   ...updateEventHandler,
 );
-
 eventRoutes.delete(
   "/:slug",
   PermissionGuards.events.delete({
@@ -73,6 +66,7 @@ eventRoutes.delete(
   ...deleteEventHandler,
 );
 
-eventRoutes.post("/:slug/buy/:ticketId"); // Ticket purchase - public but will have its own validation
+eventRoutes.post("/:slug/buy/:ticketId");
+eventRoutes.post("/promo/verify", ...postVerifyEventPromoHandler);
 
 export default eventRoutes;
