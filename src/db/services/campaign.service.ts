@@ -29,6 +29,7 @@ export namespace CampaignService {
             organizerId: payload.organizerId,
             type: payload.type,
             subject: payload.subject,
+            intention: payload.intention,
           })
           .returning();
 

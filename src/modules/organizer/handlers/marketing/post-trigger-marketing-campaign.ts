@@ -78,7 +78,7 @@ export const postTriggerMarketingCampaignHandler = factory.createHandlers(
         }
 
         listFromDb.contacts.forEach((contact) => {
-          if (campaign.type === CampaignType.EMAIL && contact.email && contact.isSubscribed) {
+          if (campaign.type === CampaignType.EMAIL && contact.email) {
             mailer.sendMail({
               to: contact.email,
               subject: campaign.subject,
@@ -92,7 +92,7 @@ export const postTriggerMarketingCampaignHandler = factory.createHandlers(
             // }));
           }
 
-          if (campaign.type === CampaignType.SMS && contact.phone && contact.isSubscribed) {
+          if (campaign.type === CampaignType.SMS && contact.phone) {
             tasks.push(
               openPhone.sendTextMessage(contact.phone, {
                 content: campaign.content,

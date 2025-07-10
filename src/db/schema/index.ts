@@ -181,6 +181,8 @@ export {
   campaignTable,
   campaignType,
   CampaignType,
+  CampaignIntention,
+  campaignIntention,
 } from "./marketing/campaign.db";
 export {
   CampaignContactList,
@@ -189,6 +191,13 @@ export {
   campaignContactListsTable,
   campaignContactListsTableRelations,
 } from "./marketing/campaign_contact_lists.db";
+export {
+  CampaignUnsubscribe,
+  NewCampaignUnsubscribe,
+  UpdateCampaignUnsubscribe,
+  campaignUnsubscribesRelations,
+  unsubscribesTable as campaignUnsubscribesTable,
+} from "./marketing/unsubscribes.db";
 
 export type DBTransaction = PgTransaction<
   NodePgQueryResultHKT,

@@ -27,7 +27,16 @@ export enum CampaignType {
   SMS = "sms",
 }
 
+export enum CampaignIntention {
+  PROMOTION = "promotion",
+  ANNOUNCEMENT = "announcement",
+}
+
 export const campaignType = marketingSchema.enum("campaign_type", enumToPgEnum(CampaignType));
+export const campaignIntention = marketingSchema.enum(
+  "campaign_intention",
+  enumToPgEnum(CampaignIntention),
+);
 
 export const campaignTable = marketingSchema.table(
   "campaign",
@@ -42,6 +51,7 @@ export const campaignTable = marketingSchema.table(
     status: campaignStatusEnum("status").notNull().default(CampaignStatus.DRAFT),
     type: campaignType("type").notNull(),
     subject: text("subject").notNull(),
+    intention: campaignIntention("intention").notNull(),
     stats: jsonb("stats")
       .default({
         emailsSent: 0,

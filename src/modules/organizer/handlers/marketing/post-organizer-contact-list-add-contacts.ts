@@ -34,7 +34,6 @@ export const postOrganizerContactListAddContactsHandler = factory.createHandlers
           name: z.string().min(1, "Name is required"),
           email: z.string().email("Invalid email format").optional(),
           phone: z.string().optional(),
-          isSubscribed: z.boolean().optional().default(true),
         })
         .array()
         .min(1, "At least one contact is required"),

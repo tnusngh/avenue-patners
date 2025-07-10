@@ -39,7 +39,6 @@ export namespace ContactListsService {
               name: contact.name,
               email: contact.email || null,
               phone: contact.phone || null,
-              isSubscribed: true,
             })),
           )
           .returning();
@@ -133,7 +132,6 @@ export namespace ContactListsService {
                       name: true,
                       email: true,
                       phone: true,
-                      isSubscribed: true,
                     }
                   : undefined,
               }
@@ -217,7 +215,6 @@ export namespace ContactListsService {
               name: contact.name,
               email: contact.email || null,
               phone: contact.phone || null,
-              isSubscribed: contact.isSubscribed ?? true,
             })),
           )
           .returning();
@@ -228,10 +225,9 @@ export namespace ContactListsService {
           columns: { stats: true },
         });
 
-        const newSubscribedCount = contacts.filter((c) => c.isSubscribed !== false).length;
         const updatedStats = {
           totalContacts: (currentStats?.stats?.totalContacts || 0) + contacts.length,
-          totalSubscribed: (currentStats?.stats?.totalSubscribed || 0) + newSubscribedCount,
+          totalSubscribed: (currentStats?.stats?.totalSubscribed || 0) + contacts.length,
         };
 
         await tx
@@ -275,12 +271,11 @@ export namespace ContactListsService {
     try {
       const result = await db.transaction(async (tx) => {
         // Get contacts to be deleted to calculate stats
-        const contactsToDelete = await tx.query.contactListsContactsTable.findMany({
+        await tx.query.contactListsContactsTable.findMany({
           where: and(
             eq(contactListsContactsTable.contactListId, contactListId),
             inArray(contactListsContactsTable.id, contactIds),
           ),
-          columns: { isSubscribed: true },
         });
 
         // Delete the contacts
@@ -300,10 +295,9 @@ export namespace ContactListsService {
           columns: { stats: true },
         });
 
-        const deletedSubscribedCount = contactsToDelete.filter((c) => c.isSubscribed).length;
         const updatedStats = {
           totalContacts: (currentStats?.stats?.totalContacts || 0) - deletedContacts.length,
-          totalSubscribed: (currentStats?.stats?.totalSubscribed || 0) - deletedSubscribedCount,
+          totalSubscribed: (currentStats?.stats?.totalSubscribed || 0) - deletedContacts.length,
         };
 
         await tx

@@ -1,4 +1,4 @@
-import { boolean, index, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { index, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import marketingSchema from ".";
 import { contactListsTable } from "./contact_lists.db";
 import { userTable } from "../user/users.db";
@@ -17,7 +17,6 @@ export const contactListsContactsTable = marketingSchema.table(
     name: text("name").notNull(),
     email: text("email"),
     phone: text("phone"),
-    isSubscribed: boolean("is_subscribed").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),

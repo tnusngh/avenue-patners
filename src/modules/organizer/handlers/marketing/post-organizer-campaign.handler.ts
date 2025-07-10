@@ -11,7 +11,7 @@ import { z } from "zod";
 import StatusCodes from "@/config/status-codes";
 import logger from "@/lib/logger";
 import { CampaignService } from "@/db/services/campaign.service";
-import { CampaignType } from "@/db/schema";
+import { CampaignIntention, CampaignType } from "@/db/schema";
 
 export const postOrganizerCampaignHandler = factory.createHandlers(
   getUserMiddleware,
@@ -32,6 +32,7 @@ export const postOrganizerCampaignHandler = factory.createHandlers(
       content: z.string({ message: "Please enter content" }).min(1, "Content is required"),
       type: z.nativeEnum(CampaignType, { message: "Please enter a valid type" }),
       subject: z.string({ message: "Please enter a subject" }).min(1, "Subject is required"),
+      intention: z.nativeEnum(CampaignIntention, { message: "Please enter a valid intention" }),
       contactLists: z
         .string({ message: "Please enter a valid contact list" })
         .uuid("Please provide a valid id")
@@ -42,7 +43,8 @@ export const postOrganizerCampaignHandler = factory.createHandlers(
   async (c) => {
     const { organizerId } = c.req.valid("param");
     try {
-      const { title, description, content, contactLists, type, subject } = c.req.valid("json");
+      const { title, description, content, contactLists, type, subject, intention } =
+        c.req.valid("json");
 
       const newCampaign = await CampaignService.create({
         title,
@@ -52,6 +54,7 @@ export const postOrganizerCampaignHandler = factory.createHandlers(
         contactListIds: contactLists,
         type,
         subject,
+        intention,
       });
 
       logger.info("Campaign created successfully", {
