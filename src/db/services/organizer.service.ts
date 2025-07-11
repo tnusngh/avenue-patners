@@ -44,6 +44,7 @@ export namespace OrganizerService {
             isStripeOnboarded: true,
             createdAt: true,
             country: true,
+            currency: true, // Always include currency
           }
         : undefined,
       with: options?.withSocials
@@ -92,7 +93,7 @@ export namespace OrganizerService {
             isStripeOnboarded: true,
             createdAt: true,
             country: true,
-            currency: true,
+            currency: true, // Always include currency
           }
         : undefined,
       with: {
@@ -140,6 +141,7 @@ export namespace OrganizerService {
             isStripeOnboarded: true,
             createdAt: true,
             country: true,
+            currency: true, // Always include currency
           }
         : undefined,
       with: {

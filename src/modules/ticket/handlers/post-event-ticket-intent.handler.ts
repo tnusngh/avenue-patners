@@ -247,7 +247,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
         eventId: event.id,
         organizerId: event.organizerId,
         totalAmount: totalPrice,
-        currency: "usd", // TODO: Make this dynamic based on organizer currency
+        currency: organizer.currency, // Use organizer's currency
         tickets: ticketDetails.map(({ ticket, quantity }) => ({
           ticketId: ticket.id,
           quantity: quantity,
@@ -296,7 +296,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
 
         const paymentIntent = await stripeService.createConnectedAccountPaymentIntent({
           amount: totalPrice,
-          currency: "usd", // TODO: Make this dynamic based on organizer currency
+          currency: organizer.currency, // Use organizer's currency
           applicationFeesAmount: Math.floor(platformFee + transactionFee),
           connectedAccountId: event.organizer.stripeAccountId,
           customerAccountId: user?.stripeCustomerId ?? undefined,
@@ -324,7 +324,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
           organizerId: event.organizerId,
           stripeIntentId: paymentIntent.id,
           totalAmount: totalPrice,
-          currency: "usd", // TODO: Make this dynamic based on organizer currency
+          currency: organizer.currency, // Use organizer's currency
           stripeCustomerId: user.stripeCustomerId,
           cartId: cart.id,
           customerFirstName: firstName,
@@ -368,7 +368,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
               eventId: event.id,
               organizerId: event.organizerId,
               totalAmount: totalPrice,
-              currency: "usd", // TODO: Make this dynamic based on organizer currency
+              currency: organizer.currency, // Use organizer's currency
               stripeCustomerId: user.stripeCustomerId ?? null,
               cartId: cart.id,
               customerFirstName: firstName,
