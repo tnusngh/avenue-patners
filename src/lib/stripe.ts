@@ -532,6 +532,13 @@ class StripeService {
       throw err;
     }
   }
+
+  /**
+   * Public method to retrieve a Stripe account by ID
+   */
+  public async getAccount(accountId: string) {
+    return this.stripe.accounts.retrieve(accountId);
+  }
 }
 
 export default StripeService;

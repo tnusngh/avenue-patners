@@ -56,6 +56,7 @@ import { deleteOrganizerCampaignHandler } from "./handlers/marketing/delete-orga
 import { postTriggerMarketingCampaignHandler } from "./handlers/marketing/post-trigger-marketing-campaign";
 import { postOrganizerCampaignUnsubscribeHandler } from "./handlers/marketing/post-organizer-campaign-unsubscribe.handler";
 import { getOrganizerRevenueAnalyticsHandler } from "./handlers/analytics/get-organizer-revenue-analytics";
+import { getOrganizerBankAccountUpdateLinkHandler } from "./handlers/profile/get-organizer-profile.handler";
 
 const organizerRouter = new Hono();
 
@@ -177,6 +178,11 @@ organizerRouter.patch(
   PermissionGuards.custom("organizer.profile.update"),
   ...updateOrganizerProfileHandler,
 );
+organizerRouter.post(
+  "/:organizerId/bank-account-update-link",
+  PermissionGuards.payments.payouts(),
+  ...getOrganizerBankAccountUpdateLinkHandler,
+);
 
 // Analytics
 organizerRouter.post(
@@ -189,7 +195,6 @@ organizerRouter.get(
   PermissionGuards.analytics.read(),
   ...getOrganizerRevenueAnalyticsHandler,
 );
-
 
 organizerRouter.post("/:organizerId/marketing/contact-list", ...postOrganizerContactListHandler);
 organizerRouter.get("/:organizerId/marketing/contact-list", ...getAllOrganizerMarketingList);
