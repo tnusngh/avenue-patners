@@ -1,5 +1,5 @@
 import { boolean, index, jsonb, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import { organizerSocialsTable, userTable } from "@/db/schema";
+import { countryTable, organizerSocialsTable, userTable } from "@/db/schema";
 import { organizerSchema } from "@/db/schema/organizer/index";
 import { relations } from "drizzle-orm";
 
@@ -29,7 +29,7 @@ export const organizersTable = organizerSchema.table(
     slug: text("slug").unique().notNull(),
     website: text("website"),
     isStripeOnboarded: boolean("is_stripe_onboarded").notNull().default(false),
-    country: text("country").notNull(),
+    country: uuid("country").references(() => countryTable.id).notNull(),
     currency: text("currency").default("USD").notNull(),
     stats: jsonb("stats")
       .notNull()

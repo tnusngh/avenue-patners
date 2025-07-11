@@ -1,0 +1,2 @@
+ALTER TABLE "organizer"."organizers" ALTER COLUMN "country" SET DATA TYPE uuid USING country::uuid;
+ALTER TABLE "organizer"."organizers" ADD CONSTRAINT "organizers_country_country_id_fk" FOREIGN KEY ("country") REFERENCES "common"."country"("id") ON DELETE no action ON UPDATE no action;
