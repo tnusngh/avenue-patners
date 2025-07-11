@@ -11,6 +11,7 @@ import { CampaignStatus, CampaignType } from "@/db/schema";
 import OpenPhone from "@/lib/open-phone";
 import { env } from "@/config/env";
 import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
+import { UnsubscribesService } from "@/db/services/unsubscribes.service";
 
 export const postTriggerMarketingCampaignHandler = factory.createHandlers(
   customZValidator(
@@ -62,6 +63,8 @@ export const postTriggerMarketingCampaignHandler = factory.createHandlers(
       const tasks: Promise<any>[] = [];
       const mailer = new Mailer();
       const openPhone = new OpenPhone(env.OPENPHONE_FROM_NUMBER, env.OPENPHONE_USER_ID);
+      let mailSentCount = 0;
+      let smsSentCount = 0;
 
       // Trigger mail/sms for each contact list
       for (const contactList of contactLists) {
@@ -77,13 +80,21 @@ export const postTriggerMarketingCampaignHandler = factory.createHandlers(
           });
         }
 
-        listFromDb.contacts.forEach((contact) => {
+        for (const contact of listFromDb.contacts) {
+          // Check if contact is unsubscribed for this campaign
+          const unsubscribes = await UnsubscribesService.getByContactId(contact.id);
+          const isUnsubscribed = unsubscribes.some(
+            (u) => u.campaignId === campaign.id || u.organizerId === organizerId,
+          );
+          if (isUnsubscribed) continue;
+
           if (campaign.type === CampaignType.EMAIL && contact.email) {
             mailer.sendMail({
               to: contact.email,
               subject: campaign.subject,
               html: campaign.content,
             });
+            mailSentCount++;
           }
 
           if (campaign.type === CampaignType.SMS && contact.phone) {
@@ -93,16 +104,17 @@ export const postTriggerMarketingCampaignHandler = factory.createHandlers(
                 inboxStatus: "done",
               }),
             );
+            smsSentCount++;
           }
-        });
+        }
 
         await Promise.allSettled(tasks);
       }
 
       await CampaignService.update(campaign.id, {
         stats: {
-          emailsSent: campaign.stats?.emailsSent || 0,
-          smsSent: campaign.stats?.smsSent || 0,
+          emailsSent: campaign.stats?.emailsSent || 0 + mailSentCount,
+          smsSent: campaign.stats?.smsSent || 0 + smsSentCount,
         },
         status: CampaignStatus.SENT,
         updatedAt: new Date(),
