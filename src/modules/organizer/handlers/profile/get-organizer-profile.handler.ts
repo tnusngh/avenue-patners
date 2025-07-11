@@ -133,10 +133,11 @@ export const getOrganizerBankAccountUpdateLinkHandler = factory.createHandlers(
         // });
 
         // Option 2: Just return a clear error
-        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+        throw new HTTPException(StatusCodes.HTTP_412_PRECONDITION_FAILED, {
           res: c.json({
             message:
-              "Stripe does not allow updating bank account for this organizer. Please complete onboarding or contact support.",
+              // "Stripe does not allow updating bank account for this organizer. Please complete onboarding or contact support.",
+              "Something went wrong. Please try contacting support.",
           }),
         });
       }
