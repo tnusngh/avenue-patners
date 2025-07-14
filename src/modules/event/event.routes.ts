@@ -15,7 +15,7 @@ import { deleteSavedEventHandler } from "./handlers/delete-saved-event.handler";
 import { postVerifyEventPromoHandler } from "./handlers/post-verify-event-promo.handler";
 import {
   PermissionGuards,
-  // createOrganizerIdExtractor,
+  createOrganizerIdExtractor,
   createOrganizerIdFromEventExtractor,
   createEventIdExtractor,
 } from "@/middlewares/enforce-permission.middleware";
@@ -45,10 +45,7 @@ eventRoutes.post(
   getUserMiddleware,
   enforceAuthMiddleware,
   PermissionGuards.events.create({
-    getOrganizerId: (c: any) => {
-      // Try to get organizerId from body, fallback to params if not present
-      return c.req.valid("json")?.organizerId ?? c.req.param("organizerId");
-    },
+    getOrganizerId: createOrganizerIdExtractor("body"),
   }),
   ...postEventHandler,
 );
