@@ -20,7 +20,7 @@ import { db } from "@/db/connection";
 import { EventCounterService } from "@/db/services/event-counter.service";
 import { EventTicketIntentService } from "@/db/services/event-ticket-intent.service";
 import { EventTicketTransactionService } from "@/db/services/event-ticket-transaction.service";
-import { TicketTransactionType, TransactionStatus } from "@/db/schema";
+import { CartStatus, TicketTransactionType, TransactionStatus } from "@/db/schema";
 import { OrganizerCustomersService } from "@/db/services/organizer-customers.service";
 import { Mailer } from "@/lib/mailer";
 import { generateTicketPurchaseSuccessTemplate } from "@/constants/mail-templates";
@@ -229,6 +229,7 @@ export const postOrganizerEventCompTicketHandler = factory.createHandlers(
             eventId: event.id,
             organizerId: event.organizerId,
             totalAmount: 0,
+            status: CartStatus.PURCHASED,
             currency: "usd", // TODO: Make this dynamic based on organizer currency
             tickets: ticketDetails.map(({ ticket, quantity }) => ({
               ticketId: ticket.id,
