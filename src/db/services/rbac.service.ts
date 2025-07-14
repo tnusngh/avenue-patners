@@ -4,7 +4,7 @@ import {
   organizerRolesTable,
   organizerRolePermissionsTable,
 } from "@/db/schema/organizer/organizer_roles.db";
-import { eq, and, inArray, isNull } from "drizzle-orm";
+import { eq, and, inArray, isNull, or } from "drizzle-orm";
 import logger from "@/lib/logger";
 
 export namespace RBACService {
@@ -20,7 +20,7 @@ export namespace RBACService {
     organizerId: string;
     eventId?: string;
   }) {
-    const whereClauses = [
+    const whereClauses: any[] = [
       eq(organizerMembersTable.userId, userId),
       eq(organizerMembersTable.organizerId, organizerId),
       eq(organizerMembersTable.isActive, true),
@@ -29,7 +29,12 @@ export namespace RBACService {
     ];
 
     if (eventId) {
-      whereClauses.push(eq(organizerMembersTable.eventId, eventId));
+      whereClauses.push(
+        or(
+          eq(organizerMembersTable.eventId, eventId),
+          isNull(organizerMembersTable.eventId)
+        )
+      );
     } else {
       whereClauses.push(isNull(organizerMembersTable.eventId));
     }
@@ -60,6 +65,10 @@ export namespace RBACService {
         .where(inArray(organizerRolePermissionsTable.roleId, roleIds));
     }
 
+    const filteredWhereClauses = whereClauses.filter(Boolean);
+    if (filteredWhereClauses.length === 0) {
+      throw new Error("RBACService: whereClauses must not be empty");
+    }
     const permissions = await db
       .select({
         permissionKey: organizerRolePermissionsTable.permissionKey,
@@ -70,7 +79,7 @@ export namespace RBACService {
         organizerRolePermissionsTable,
         eq(organizerRolesTable.id, organizerRolePermissionsTable.roleId),
       )
-      .where(and(...whereClauses));
+      .where(and(...filteredWhereClauses));
 
     // Return unique permissions
     return [...new Set(permissions.map((p) => p.permissionKey))];
@@ -127,7 +136,7 @@ export namespace RBACService {
     organizerId: string;
     eventId?: string;
   }) {
-    const whereClauses = [
+    const whereClauses: any[] = [
       eq(organizerMembersTable.userId, userId),
       eq(organizerMembersTable.organizerId, organizerId),
       eq(organizerMembersTable.isActive, true),
@@ -135,19 +144,29 @@ export namespace RBACService {
     ];
 
     if (eventId) {
-      whereClauses.push(eq(organizerMembersTable.eventId, eventId));
+      whereClauses.push(
+        or(
+          eq(organizerMembersTable.eventId, eventId),
+          isNull(organizerMembersTable.eventId)
+        )
+      );
     } else {
       whereClauses.push(isNull(organizerMembersTable.eventId));
     }
 
-    return await db
+    const filteredWhereClauses = whereClauses.filter(Boolean);
+    if (filteredWhereClauses.length === 0) {
+      throw new Error("RBACService: whereClauses must not be empty");
+    }
+    const rolesQuery = db
       .select({
         role: organizerRolesTable,
         assignment: organizerMembersTable,
       })
       .from(organizerMembersTable)
       .innerJoin(organizerRolesTable, eq(organizerMembersTable.roleId, organizerRolesTable.id))
-      .where(and(...whereClauses));
+      .where(and(...filteredWhereClauses));
+    return await rolesQuery;
   }
 
   /**
@@ -164,7 +183,7 @@ export namespace RBACService {
     roleIds: string[];
     eventId?: string;
   }) {
-    const whereClauses = [
+    const whereClauses: any[] = [
       eq(organizerMembersTable.userId, userId),
       eq(organizerMembersTable.organizerId, organizerId),
       inArray(organizerMembersTable.roleId, roleIds),
@@ -172,15 +191,24 @@ export namespace RBACService {
     ];
 
     if (eventId) {
-      whereClauses.push(eq(organizerMembersTable.eventId, eventId));
+      whereClauses.push(
+        or(
+          eq(organizerMembersTable.eventId, eventId),
+          isNull(organizerMembersTable.eventId)
+        )
+      );
     } else {
       whereClauses.push(isNull(organizerMembersTable.eventId));
     }
 
+    const filteredWhereClauses = whereClauses.filter(Boolean);
+    if (filteredWhereClauses.length === 0) {
+      throw new Error("RBACService: whereClauses must not be empty");
+    }
     const updatedAssignments = await db
       .update(organizerMembersTable)
       .set({ isActive: false, updatedAt: new Date() })
-      .where(and(...whereClauses))
+      .where(and(...filteredWhereClauses))
       .returning();
 
     logger.audit("Role assignments removed via RBAC service", {
@@ -207,22 +235,31 @@ export namespace RBACService {
     organizerId: string;
     eventId?: string;
   }) {
-    const whereClauses = [
+    const whereClauses: any[] = [
       eq(organizerMembersTable.userId, userId),
       eq(organizerMembersTable.organizerId, organizerId),
       eq(organizerMembersTable.isActive, true),
     ];
 
     if (eventId) {
-      whereClauses.push(eq(organizerMembersTable.eventId, eventId));
+      whereClauses.push(
+        or(
+          eq(organizerMembersTable.eventId, eventId),
+          isNull(organizerMembersTable.eventId)
+        )
+      );
     } else {
       whereClauses.push(isNull(organizerMembersTable.eventId));
     }
 
+    const filteredWhereClauses = whereClauses.filter(Boolean);
+    if (filteredWhereClauses.length === 0) {
+      throw new Error("RBACService: whereClauses must not be empty");
+    }
     const removedAssignments = await db
       .update(organizerMembersTable)
       .set({ isActive: false, updatedAt: new Date() })
-      .where(and(...whereClauses))
+      .where(and(...filteredWhereClauses))
       .returning();
 
     logger.audit("Team member removed via RBAC service", {
