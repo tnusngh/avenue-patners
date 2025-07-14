@@ -5,6 +5,14 @@ import { eventsTable } from "./events.db";
 import { organizersTable } from "../organizer/organizers.db";
 import { eventTicketsTable } from "./event_tickets.db";
 import { relations } from "drizzle-orm";
+import { enumToPgEnum } from "../../../lib";
+
+export enum CartStatus {
+  PENDING = "pending",
+  PURCHASED = "purchased",
+}
+
+export const cartStatus = eventSchema.enum("cart_status", enumToPgEnum(CartStatus));
 
 export const eventTicketCartTable = eventSchema.table(
   "event_ticket_cart",
@@ -21,6 +29,7 @@ export const eventTicketCartTable = eventSchema.table(
       .references(() => organizersTable.id),
     totalAmount: integer("total_amount").notNull(),
     currency: text("currency").notNull(),
+    status: cartStatus("status").default(CartStatus.PENDING).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
@@ -29,6 +38,7 @@ export const eventTicketCartTable = eventSchema.table(
     index("event_ticket_cart_customer_id_idx").on(table.customerId),
     index("event_ticket_cart_event_id_idx").on(table.eventId),
     index("event_ticket_cart_organizer_id_idx").on(table.organizerId),
+    index("event_ticket_cart_status_idx").on(table.status),
   ],
 );
 

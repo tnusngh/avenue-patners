@@ -1,0 +1,1 @@
+CREATE TYPE "event"."cart_status" AS ENUM('pending', 'purchased');

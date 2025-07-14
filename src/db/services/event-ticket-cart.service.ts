@@ -15,6 +15,36 @@ type CreateCartPayload = NewEventTicketCart & {
 
 export namespace EventTicketCartService {
   /**
+   * @description Updates a cart by ID
+   * @param id The cart ID
+   * @param data The fields to update
+   * @param options Extra options to configure query
+   * @returns The updated cart
+   */
+  export async function update(
+    id: string,
+    data: Partial<NewEventTicketCart>,
+    options?: { tx?: DBTransaction },
+  ) {
+    try {
+      const queryBuilder = options?.tx ?? db;
+      const [updatedCart] = await queryBuilder
+        .update(eventTicketCartTable)
+        .set({ ...data, updatedAt: new Date() })
+        .where(eq(eventTicketCartTable.id, id))
+        .returning();
+      return updatedCart;
+    } catch (error) {
+      logger.error("Error updating cart:", {
+        module: "cart",
+        action: "service:update",
+        error: error,
+        cartId: id,
+      });
+      throw error;
+    }
+  }
+  /**
    * @description Creates a new cart
    * @param payload The cart to create
    * @param options Extra options to configure query

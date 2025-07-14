@@ -1,0 +1,1 @@
+ALTER TABLE "event"."event_ticket_cart" ALTER COLUMN "status" SET NOT NULL;

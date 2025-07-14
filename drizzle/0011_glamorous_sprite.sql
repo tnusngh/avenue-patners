@@ -1,0 +1,1 @@
+CREATE INDEX "event_ticket_cart_status_idx" ON "event"."event_ticket_cart" USING btree ("status");

@@ -6,7 +6,6 @@ import StatusCodes from "@/config/status-codes";
 import { EventService } from "@/db/services/event.service";
 import { EventTicketService } from "@/db/services/event-ticket.service";
 import { postEventTicketIntentSchema } from "@/modules/ticket/ticket.schema";
-import { compare } from "bcrypt";
 import StripeService from "../../../lib/stripe";
 import { UserService } from "@/db/services/user.service";
 import { EventTicketCartService } from "@/db/services/event-ticket-cart.service";
@@ -16,7 +15,7 @@ import { OrganizerService } from "@/db/services/organizer.service";
 import { db } from "@/db/connection";
 import { EventCounterService } from "@/db/services/event-counter.service";
 import { EventTicketTransactionService } from "@/db/services/event-ticket-transaction.service";
-import { TransactionStatus } from "@/db/schema";
+import { TransactionStatus, CartStatus } from "@/db/schema";
 import { EventPromoService } from "@/db/services/event-promo.service";
 import { EventPromoDiscountType } from "@/db/schema";
 import { Mailer } from "@/lib/mailer";
@@ -36,7 +35,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
   customZValidator("json", postEventTicketIntentSchema),
   async (c) => {
     try {
-      const { tickets, eventSlug, email, firstName, lastName, promoCode } = c.req.valid("json");
+      const { cartId, eventSlug, email, firstName, lastName, promoCode } = c.req.valid("json");
       const user = c.var.user;
 
       const event = await EventService.getBySlug(eventSlug, {
@@ -95,7 +94,39 @@ export const postEventTicketIntentHandler = factory.createHandlers(
         });
       }
 
-      // Validate all tickets
+      // Fetch cart and tickets from cart
+      const cart = await EventTicketCartService.getById(cartId);
+      if (!cart) {
+        throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
+          res: c.json({
+            message: "Cart not found",
+          }),
+        });
+      }
+      if (cart.customerId !== user.id) {
+        throw new HTTPException(StatusCodes.HTTP_403_FORBIDDEN, {
+          res: c.json({
+            message: "You are not allowed to use this cart",
+          }),
+        });
+      }
+      if (cart.eventId !== event.id) {
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          res: c.json({
+            message: "Cart does not belong to this event",
+          }),
+        });
+      }
+      const tickets = cart.tickets;
+      if (!tickets || tickets.length === 0) {
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          res: c.json({
+            message: "No tickets found in cart",
+          }),
+        });
+      }
+
+      // Validate all tickets from cart
       const ticketDetails = await Promise.all(
         tickets.map(async (ticketItem) => {
           const ticket = await EventTicketService.getById(ticketItem.ticketId, {
@@ -140,34 +171,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
             });
           }
 
-          // Check if password is required then verify it
-          if (ticket.password) {
-            // Check if a password is provided
-            if (!ticketItem.password) {
-              throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-                res: c.json({
-                  message: `Password is required for ${ticket.name}`,
-                  errors: {
-                    password: "Password is required",
-                  },
-                }),
-              });
-            }
-
-            // Check if the password is correct
-            const isPasswordValid = await compare(ticketItem.password, ticket.password);
-
-            if (!isPasswordValid) {
-              throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-                res: c.json({
-                  message: `Invalid password for ${ticket.name}`,
-                  errors: {
-                    password: "Invalid password",
-                  },
-                }),
-              });
-            }
-          }
+          // No need to validate password here; already validated at cart creation
 
           return {
             ticket,
@@ -241,20 +245,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
       const transactionFee = discountedBasePrice > 0 ? 89 : 0;
       const totalPrice = Math.floor(discountedBasePrice + platformFee + transactionFee);
 
-      // Create a cart
-      const cart = await EventTicketCartService.create({
-        customerId: user.id,
-        eventId: event.id,
-        organizerId: event.organizerId,
-        totalAmount: totalPrice,
-        currency: organizer.currency, // Use organizer's currency
-        tickets: ticketDetails.map(({ ticket, quantity }) => ({
-          ticketId: ticket.id,
-          quantity: quantity,
-          price: ticket.price,
-          name: ticket.name,
-        })),
-      });
+      // Cart is already created, so skip cart creation here
 
       if (totalPrice > 0) {
         const stripeService = new StripeService();
@@ -413,6 +404,9 @@ export const postEventTicketIntentHandler = factory.createHandlers(
               tx,
             },
           );
+
+          // Mark cart as purchased
+          await EventTicketCartService.update(cart.id, { status: CartStatus.PURCHASED }, { tx });
 
           // Update ticket quantities
           await Promise.all(

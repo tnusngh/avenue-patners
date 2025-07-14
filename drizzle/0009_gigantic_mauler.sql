@@ -1,0 +1,1 @@
+ALTER TABLE "event"."event_ticket_cart" ADD COLUMN "status" "event"."cart_status" DEFAULT 'pending';

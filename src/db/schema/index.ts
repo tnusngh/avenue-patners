@@ -101,6 +101,8 @@ export {
   NewEventTicketCartItem,
   UpdateEventTicketCart,
   UpdateEventTicketCartItem,
+  CartStatus,
+  cartStatus,
 } from "./event/event_ticket_cart.db";
 export {
   payoutStatusEnum,

@@ -8,11 +8,12 @@ export const ticketItemSchema = z.object({
 
 export const postEventTicketIntentSchema = z.object({
   eventSlug: z.string(),
-  tickets: z.array(ticketItemSchema).min(1),
+  cartId: z.string().uuid({ message: "Cart ID is required and must be a valid UUID" }),
   email: z.string({ required_error: "Please enter email" }).email(),
   firstName: z.string({ required_error: "Please enter first name" }),
   lastName: z.string().optional(),
   promoCode: z.string().optional(),
+  passwords: z.record(z.string().uuid(), z.string()).optional(), // Map of ticketId -> password
 });
 
 export const postEventTicketIntentPaymentBreakdownSchema = z.object({

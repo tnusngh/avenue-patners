@@ -57,6 +57,34 @@
       "when": 1752242919058,
       "tag": "0007_peaceful_odin",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1752512666851,
+      "tag": "0008_minor_captain_midlands",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1752512674990,
+      "tag": "0009_gigantic_mauler",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1752512689294,
+      "tag": "0010_complete_human_fly",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1752512734067,
+      "tag": "0011_glamorous_sprite",
+      "breakpoints": true
     }
   ]
 }

@@ -16,7 +16,7 @@ import { OrganizerService } from "@/db/services/organizer.service";
 import { OrganizerCustomersService } from "@/db/services/organizer-customers.service";
 import { db } from "@/db/connection";
 import { EventPromoService } from "@/db/services/event-promo.service";
-import { EventPromoDiscountType } from "@/db/schema";
+import { EventPromoDiscountType, CartStatus } from "@/db/schema";
 import { Mailer } from "@/lib/mailer";
 import { generateTicketPurchaseSuccessTemplate } from "@/constants/mail-templates";
 import { format } from "date-fns";
@@ -310,6 +310,9 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
           error: err,
         });
       }
+
+      // Mark cart as purchased
+      await EventTicketCartService.update(cart.id, { status: CartStatus.PURCHASED }, { tx });
 
       // Update organizer revenue and sales
       await OrganizerService.updateById(
