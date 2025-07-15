@@ -368,7 +368,7 @@ export const postOrganizerEventCompTicketHandler = factory.createHandlers(
           totalPrice: `${getCurrencySignFromCode(newTransaction.currency)}0`,
           organizer: {
             phone: organizer.phone,
-            email: organizer.email,
+            email: organizer.email || undefined,
           },
         });
 

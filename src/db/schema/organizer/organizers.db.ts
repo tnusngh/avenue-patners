@@ -24,12 +24,14 @@ export const organizersTable = organizerSchema.table(
     profileImage: text("profile_image"),
     coverImage: text("cover_image"),
     bio: text("bio"),
-    email: text("email").unique().notNull(),
+    email: text("email").unique(),
     phone: text("phone").notNull(),
     slug: text("slug").unique().notNull(),
     website: text("website"),
     isStripeOnboarded: boolean("is_stripe_onboarded").notNull().default(false),
-    country: uuid("country").references(() => countryTable.id).notNull(),
+    country: uuid("country")
+      .references(() => countryTable.id)
+      .notNull(),
     currency: text("currency").default("USD").notNull(),
     stats: jsonb("stats")
       .notNull()

@@ -422,7 +422,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
         totalPrice: `${getCurrencySignFromCode(newTransaction.currency)}${totalAmount / 100}`,
         organizer: {
           phone: organizer.phone,
-          email: organizer.email,
+          email: organizer.email || undefined,
         },
         qrData: qrData,
       });
