@@ -392,12 +392,16 @@ export namespace EventTicketTransactionService {
       const whereClause = whereConditions.length > 1 ? and(...whereConditions) : whereConditions[0];
 
       let totalItems = 0;
-      let offset: number | undefined;
-      let limit: number | undefined;
+      let offset: number | undefined = undefined;
+      let limit: number | undefined = undefined;
 
       if (options?.page !== undefined && options?.limit !== undefined) {
         offset = (options.page - 1) * options.limit;
         limit = options.limit;
+      }
+
+      // Always get total count for pagination if page/limit provided
+      if (options?.page !== undefined && options?.limit !== undefined) {
         const [{ count: countResult }] = await db
           .select({ count: count() })
           .from(eventTicketTransactionTable)
