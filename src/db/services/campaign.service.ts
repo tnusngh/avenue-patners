@@ -196,11 +196,10 @@ export namespace CampaignService {
           ? {
               id: true,
               title: true,
-              description: true,
-              content: true,
-              organizerId: true,
               status: true,
               createdAt: true,
+              type: true,
+              stats: true,
             }
           : undefined,
         where: and(eq(campaignTable.organizerId, organizerId), isNull(campaignTable.deletedAt)),
@@ -261,6 +260,7 @@ export namespace CampaignService {
               stats: true,
               createdAt: true,
               updatedAt: true,
+              type: true,
             }
           : undefined,
         where: and(eq(campaignTable.id, campaignId), isNull(campaignTable.deletedAt)),
