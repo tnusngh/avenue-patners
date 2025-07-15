@@ -1,0 +1,59 @@
+import { HTTPException } from "hono/http-exception";
+import factory from "../../../../lib/factory";
+import { customZValidator } from "../../../../middlewares";
+import { PermissionGuards } from "../../../../middlewares/enforce-permission.middleware";
+import StatusCodes from "../../../../config/status-codes";
+import logger from "../../../../lib/logger";
+import { z } from "zod";
+
+import { EventTicketTransactionService } from "@/db/services/event-ticket-transaction.service";
+
+export const getOrganizerEventCustomersHandler = factory.createHandlers(
+  PermissionGuards.events.read((c: any) => c.req.valid("param").eventId),
+  customZValidator(
+    "param",
+    z.object({
+      eventId: z.string().uuid(),
+    }),
+  ),
+  async (c) => {
+    const { eventId } = c.req.valid("param");
+    const user = c.var.user;
+    try {
+      const { transactions } = await EventTicketTransactionService.getByEventId(eventId, {
+        withUsers: true,
+      });
+
+      // Return only unique customers by id
+      const seen = new Set<string>();
+      const customers = transactions
+        .map((tx: any) => tx.customer)
+        .filter((customer: any) => {
+          if (!customer || !customer.id) return false;
+          if (seen.has(customer.id)) return false;
+          seen.add(customer.id);
+          return true;
+        });
+
+      return c.json({ customers });
+    } catch (err) {
+      if (err instanceof HTTPException) {
+        throw err;
+      }
+
+      logger.error("Error fetching organizer event customers", {
+        module: "organizer",
+        error: err,
+        action: "handler:getOrganizerEventCustomersHandler",
+        eventId,
+        userId: user.id,
+      });
+
+      throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
+        res: c.json({
+          message: "Internal server error",
+        }),
+      });
+    }
+  },
+);

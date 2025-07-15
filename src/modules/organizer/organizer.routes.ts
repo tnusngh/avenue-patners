@@ -1,3 +1,4 @@
+import { getOrganizerEventCustomersHandler } from "@/modules/organizer/handlers/events/get-organizer-event-customers.handler";
 import { Hono } from "hono";
 import { postOrganizerOnboardingHandler, getOrganizerBySlugHandler } from "./handlers";
 import { getAllOrganizerEventsHandler } from "@/modules/organizer/handlers/events/get-all-organizer-events.handler";
@@ -59,6 +60,13 @@ import { getOrganizerRevenueAnalyticsHandler } from "./handlers/analytics/get-or
 import { getOrganizerBankAccountUpdateLinkHandler } from "./handlers/profile/get-organizer-profile.handler";
 
 const organizerRouter = new Hono();
+
+// Add event customers route after router declaration
+organizerRouter.get(
+  "/:organizerId/events/:eventId/customers",
+  PermissionGuards.events.read(),
+  ...getOrganizerEventCustomersHandler,
+);
 
 // Public routes - no protection needed
 organizerRouter.post("/onboard", ...postOrganizerOnboardingHandler);

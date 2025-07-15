@@ -358,32 +358,31 @@ export namespace EventTicketTransactionService {
 
   export async function getByEventId(
     eventId: string,
-    options: {
-      page: number;
-      limit: number;
+    options?: {
+      page?: number;
+      limit?: number;
       fromDate?: Date;
       toDate?: Date;
+      withUsers?: boolean;
     },
   ) {
     logger.info("Getting event ticket transactions by eventId", {
       module: "ticket",
       eventId,
-      page: options.page,
-      limit: options.limit,
-      fromDate: options.fromDate,
-      toDate: options.toDate,
+      page: options?.page,
+      limit: options?.limit,
+      fromDate: options?.fromDate,
+      toDate: options?.toDate,
     });
     try {
-      const offset = (options.page - 1) * options.limit;
-
       // Build where condition with date filters
       const whereConditions = [eq(eventTicketTransactionTable.eventId, eventId)];
 
-      if (options.fromDate) {
+      if (options?.fromDate) {
         whereConditions.push(gte(eventTicketTransactionTable.createdAt, options.fromDate));
       }
 
-      if (options.toDate) {
+      if (options?.toDate) {
         // Add one day to toDate to include the entire day
         const endOfDay = new Date(options.toDate);
         endOfDay.setDate(endOfDay.getDate() + 1);
@@ -392,10 +391,19 @@ export namespace EventTicketTransactionService {
 
       const whereClause = whereConditions.length > 1 ? and(...whereConditions) : whereConditions[0];
 
-      const [{ count: totalItems }] = await db
-        .select({ count: count() })
-        .from(eventTicketTransactionTable)
-        .where(whereClause);
+      let totalItems = 0;
+      let offset: number | undefined;
+      let limit: number | undefined;
+
+      if (options?.page !== undefined && options?.limit !== undefined) {
+        offset = (options.page - 1) * options.limit;
+        limit = options.limit;
+        const [{ count: countResult }] = await db
+          .select({ count: count() })
+          .from(eventTicketTransactionTable)
+          .where(whereClause);
+        totalItems = countResult;
+      }
 
       const transactions = await db.query.eventTicketTransactionTable.findMany({
         columns: {
@@ -412,8 +420,23 @@ export namespace EventTicketTransactionService {
           checkinStatus: true,
           checkinQuantity: true,
           transactionType: true,
+          customerId: true,
         },
         with: {
+          ...(options?.withUsers
+            ? {
+                customer: {
+                  columns: {
+                    id: true,
+                    firstName: true,
+                    lastName: true,
+                    email: true,
+                    phoneNumber: true,
+                    avatarUrl: true,
+                  },
+                },
+              }
+            : {}),
           cart: {
             with: {
               items: {
@@ -429,61 +452,67 @@ export namespace EventTicketTransactionService {
           },
         },
         where: whereClause,
-        offset,
-        limit: options.limit,
+        ...(offset !== undefined ? { offset } : {}),
+        ...(limit !== undefined ? { limit } : {}),
         orderBy: (transactions, { desc }) => [desc(transactions.createdAt)],
       });
 
-      const groupedTransactions = transactions.map((transaction) => ({
-        id: transaction.id,
-        saleReference: transaction.saleReference,
-        transactionAmount: transaction.transactionAmount,
-        transactionNumber: transaction.transactionNumber,
-        currency: transaction.currency,
-        status: transaction.status,
-        checkinStatus: transaction.checkinStatus,
-        checkinQuantity: transaction.checkinQuantity,
-        createdAt: transaction.createdAt,
-        transactionType: transaction.transactionType,
-        tickets:
-          transaction.cart?.items.map((item) => ({
-            id: item.ticketId,
-            name: item.name,
-            description: item.description,
-            price: item.price,
-            quantity: item.quantity,
-          })) ?? [],
-        customer: {
-          firstName: transaction.customerFirstName,
-          lastName: transaction.customerLastName,
-          email: transaction.customerEmail,
-        },
-      }));
+      const groupedTransactions = transactions.map((transaction: any) => {
+        return {
+          id: transaction.id,
+          saleReference: transaction.saleReference,
+          transactionAmount: transaction.transactionAmount,
+          transactionNumber: transaction.transactionNumber,
+          currency: transaction.currency,
+          status: transaction.status,
+          checkinStatus: transaction.checkinStatus,
+          checkinQuantity: transaction.checkinQuantity,
+          createdAt: transaction.createdAt,
+          transactionType: transaction.transactionType,
+          customerId: transaction.customerId,
+          tickets:
+            transaction.cart?.items.map((item: any) => ({
+              id: item.ticketId,
+              name: item.name,
+              description: item.description,
+              price: item.price,
+              quantity: item.quantity,
+            })) ?? [],
+          ...(options?.withUsers && transaction.customer ? { customer: transaction.customer } : {}),
+        };
+      });
 
       logger.info("Fetched event ticket transactions by eventId", {
         module: "ticket",
         eventId,
         count: transactions.length,
       });
-      return {
-        transactions: groupedTransactions,
-        pagination: {
-          page: options.page,
-          limit: options.limit,
-          totalPages: Math.ceil(totalItems / options.limit),
-          totalItems,
-        },
-      };
+
+      if (options?.page !== undefined && options?.limit !== undefined) {
+        return {
+          transactions: groupedTransactions,
+          pagination: {
+            page: options.page,
+            limit: options.limit,
+            totalPages: Math.ceil(totalItems / options.limit),
+            totalItems,
+          },
+        };
+      } else {
+        return {
+          transactions: groupedTransactions,
+        };
+      }
     } catch (err) {
       logger.error("Error getting event ticket transaction by eventId", {
         module: "ticket",
         action: "service:eventTicketTransaction:getByEventId",
         error: err,
         eventId,
-        page: options.page,
-        limit: options.limit,
-        fromDate: options.fromDate,
-        toDate: options.toDate,
+        page: options?.page,
+        limit: options?.limit,
+        fromDate: options?.fromDate,
+        toDate: options?.toDate,
       });
       throw err;
     }
