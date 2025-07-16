@@ -48,6 +48,27 @@ export namespace UserService {
   }
 
   /**
+   * Get a user by their email
+   * @param email - The email of the user
+   * @returns The user object
+   */
+  export async function getByEmail(email: string) {
+    try {
+      const user = await db.query.userTable.findFirst({
+        where: eq(userTable.email, email),
+      });
+      return user ?? null;
+    } catch (error) {
+      logger.error("Error getting user by email:", {
+        module: "user",
+        action: "service:getByEmail",
+        error: error,
+      });
+      throw error;
+    }
+  }
+
+  /**
    * Get a user by their id
    * @param userId - The id of the user
    * @returns The user object

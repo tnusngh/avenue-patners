@@ -59,6 +59,7 @@ import { postOrganizerCampaignUnsubscribeHandler } from "./handlers/marketing/po
 import { getOrganizerRevenueAnalyticsHandler } from "./handlers/analytics/get-organizer-revenue-analytics";
 import { getOrganizerBankAccountUpdateLinkHandler } from "./handlers/profile/get-organizer-profile.handler";
 import { postOrganizerEventWalkinTicketHandler } from "./handlers/events/post-organizer-event-walkin-ticket.handler";
+import { createUserHandler } from "./handlers/team/create-user.handler";
 
 const organizerRouter = new Hono();
 
@@ -304,6 +305,12 @@ organizerRouter.put(
   "/:organizerId/team/members/:userId",
   PermissionGuards.team.manage(),
   ...updateTeamMemberHandler,
+);
+
+organizerRouter.post(
+  "/:organizerId/team/members/:userId",
+  PermissionGuards.team.manage(),
+  ...createUserHandler,
 );
 
 // New RBAC endpoints
