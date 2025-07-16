@@ -88,7 +88,7 @@ Users with `UserRole.SUPER_ADMIN` automatically bypass all permission checks for
 
 **System Administration (2 permissions):**
 
-- `admin.users`, `admin.system`
+- `admin.users`, `system.admin`
 
 **File Management (1 permission):**
 
@@ -737,7 +737,7 @@ PermissionGuards.payments.refunds(options?)
 
 // Admin operations
 PermissionGuards.admin.users(options?)
-PermissionGuards.admin.system(options?)
+PermissionGuards.system.admin(options?)
 
 // File uploads
 PermissionGuards.uploads.create(options?)

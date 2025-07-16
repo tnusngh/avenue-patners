@@ -161,7 +161,7 @@ export function enforcePermissionMiddleware(
         userId: user.id,
         organizerId,
         eventId,
-        permissionKeys: [...permissions, "admin.system"], // Include admin.system for admin bypass
+        permissionKeys: [...permissions, "system.admin"], // Include system.admin for admin bypass
       });
 
       if (!hasPermission) {
@@ -248,6 +248,7 @@ export const PermissionGuards = {
     },
     tickets: {
       comp: (options?: any) => requirePermission("events.tickets.comp", options),
+      walkin: (options?: any) => requirePermission("events.tickets.walkin", options),
     },
   },
 
@@ -284,7 +285,10 @@ export const PermissionGuards = {
   // Admin permissions
   admin: {
     users: (options?: any) => requirePermission("admin.users", options),
-    system: (options?: any) => requirePermission("admin.system", options),
+  },
+
+  system: {
+    admin: (options?: any) => requirePermission("system.admin", options),
   },
 
   // Upload permissions

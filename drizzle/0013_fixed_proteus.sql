@@ -1,0 +1,1 @@
+ALTER TYPE "event"."event_ticket_transaction_type" ADD VALUE 'walk_in';

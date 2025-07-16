@@ -36,6 +36,7 @@ export const ticketTransactionStatusEnum = eventSchema.enum(
 export enum TicketTransactionType {
   PAID = "paid",
   COMP = "comp",
+  WALKIN = "walk_in",
 }
 
 export const ticketTransactionTypeEnum = eventSchema.enum(

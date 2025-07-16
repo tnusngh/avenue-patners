@@ -4,7 +4,7 @@ export const defaultRoles = [
     description: "Full access to all event and organizer features.",
     isDefault: true,
     permissions: [
-      "admin.system", // This permission allows the user to bypass all permission checks
+      "system.admin", // This permission allows the user to bypass all permission checks
     ],
   },
   {
