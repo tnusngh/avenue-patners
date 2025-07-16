@@ -24,7 +24,6 @@ import { postOrganizerEventPromoHandler } from "@/modules/organizer/handlers/eve
 import { updateOrganizerEventPromo } from "@/modules/organizer/handlers/events/update-organizer-event-promo.handler";
 import { getOrganizerEventPromoHandler } from "./handlers/events/get-organizer-event-promo";
 import { assignRolesHandler } from "./handlers/team/assign-roles.handler";
-import { addTeamMemberHandler } from "./handlers/team/add-team-member.handler";
 import { updateTeamMemberHandler } from "./handlers/team/update-team-member.handler";
 import { getAllPermissionsHandler } from "./handlers/team/get-all-permissions.handler";
 import { getOrganizerRolesHandler } from "./handlers/team/get-organizer-roles.handler";
@@ -254,7 +253,7 @@ organizerRouter.post(
 organizerRouter.post(
   "/:organizerId/team/members",
   PermissionGuards.team.manage(),
-  ...addTeamMemberHandler,
+  ...createUserHandler,
 );
 
 organizerRouter.post(
