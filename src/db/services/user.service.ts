@@ -1,6 +1,6 @@
 // This is to handle db logic for user
 
-import { eq } from "drizzle-orm";
+import { eq, isNull, and } from "drizzle-orm";
 import { type DBTransaction, type User } from "../schema";
 import { db, redis } from "../connection";
 import { userTable } from "@/db/schema";
@@ -28,14 +28,21 @@ export namespace UserService {
   /**
    * Get a user by their phone number
    * @param phoneNumber - The phone number of the user
+   * @param options - Optional settings (excludeDeleted)
    * @returns The user object
    */
-  export async function getByPhoneNumber(phoneNumber: string) {
+  export async function getByPhoneNumber(
+    phoneNumber: string,
+    options?: { excludeDeleted?: boolean },
+  ) {
     try {
+      const whereClause = [eq(userTable.phoneNumber, phoneNumber)];
+      if (options?.excludeDeleted) {
+        whereClause.push(isNull(userTable.deletedAt));
+      }
       const user = await db.query.userTable.findFirst({
-        where: eq(userTable.phoneNumber, phoneNumber),
+        where: and(...whereClause),
       });
-
       return user ?? null;
     } catch (error) {
       logger.error("Error getting user by phone number:", {
@@ -50,12 +57,17 @@ export namespace UserService {
   /**
    * Get a user by their email
    * @param email - The email of the user
+   * @param options - Optional settings (excludeDeleted)
    * @returns The user object
    */
-  export async function getByEmail(email: string) {
+  export async function getByEmail(email: string, options?: { excludeDeleted?: boolean }) {
     try {
+      const whereClause = [eq(userTable.email, email)];
+      if (options?.excludeDeleted) {
+        whereClause.push(isNull(userTable.deletedAt));
+      }
       const user = await db.query.userTable.findFirst({
-        where: eq(userTable.email, email),
+        where: and(...whereClause),
       });
       return user ?? null;
     } catch (error) {
