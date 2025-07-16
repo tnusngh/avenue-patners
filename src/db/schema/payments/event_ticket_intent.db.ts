@@ -40,7 +40,7 @@ export const eventTicketIntentTable = paymentsSchema.table(
     currency: text("currency").notNull(),
     customerFirstName: text("customer_first_name").notNull(),
     customerLastName: text("customer_last_name"),
-    customerEmail: text("customer_email").notNull(),
+    customerEmail: text("customer_email"),
     status: eventTicketIntentStatusEnum("status")
       .notNull()
       .default(EventTicketIntentStatus.PENDING),

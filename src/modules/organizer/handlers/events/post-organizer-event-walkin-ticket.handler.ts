@@ -38,14 +38,17 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
           ticketId: z
             .string({ message: "Please enter ticket id" })
             .uuid("Please enter a valid ticket id"),
-          quantity: z.number({ message: "Please enter quantity" }),
+          quantity: z.number({ message: "Please enter quantity" }).min(1, {
+            message: "Quantity must be at least 1",
+          }),
           password: z.string().optional(),
-          price: z.number({ message: "Please enter price" }).optional(),
+          price: z.number().optional(),
         })
-        .array(),
+        .array()
+        .optional(),
       firstName: z.string({ message: "Please enter first name" }).trim(),
       lastName: z.string().trim().optional(),
-      email: z.string({ message: "Please enter email" }).email("Please enter a valid email").trim(),
+      email: z.string().email().trim().optional(),
       phone: z
         .string({ message: "Please enter phone number" })
         .regex(REGEX_PATTERNS.PHONE, {
@@ -55,7 +58,18 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
     }),
   ),
   async (c) => {
-    const { firstName, lastName, email, phone, eventId, tickets } = c.req.valid("json");
+    const { firstName, phone, eventId, tickets, lastName, email } = c.req.valid("json");
+    // Defensive: eventId and tickets must be present for logic to work
+    if (!eventId) {
+      throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+        res: c.json({ message: "Event id is required" }),
+      });
+    }
+    if (!tickets || !Array.isArray(tickets) || tickets.length === 0) {
+      throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+        res: c.json({ message: "At least one ticket is required" }),
+      });
+    }
     try {
       // Phone is now required, always get or create customer
       const customer =
@@ -205,8 +219,8 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
             stripeCustomerId: customer.stripeCustomerId ?? null,
             cartId: cart.id,
             customerFirstName: firstName,
-            customerLastName: lastName,
-            customerEmail: email,
+            customerLastName: lastName ?? null,
+            customerEmail: email ?? null,
             succeededAt: new Date(),
           },
           { tx },
@@ -236,7 +250,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
             netTransactionAmount: totalAmount,
             customerFirstName: paymentIntent.customerFirstName,
             customerLastName: paymentIntent.customerLastName,
-            customerEmail: paymentIntent.customerEmail,
+            customerEmail: paymentIntent.customerEmail ?? "",
           },
           { tx },
         );
@@ -319,7 +333,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
           });
           const mailer = new Mailer();
           mailer.sendMail({
-            to: paymentIntent.customerEmail,
+            to: paymentIntent.customerEmail ?? "",
             subject: `Your purchase of ${event.name} ticket is successful`,
             html: emailTemplate.html,
             attachments: emailTemplate.attachments,

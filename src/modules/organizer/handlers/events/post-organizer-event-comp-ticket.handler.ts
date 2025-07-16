@@ -42,19 +42,17 @@ export const postOrganizerEventCompTicketHandler = factory.createHandlers(
   customZValidator(
     "json",
     z.object({
-      eventId: z.string({ message: "Please enter event id" }).uuid("Please enter a valid event id"),
+      eventId: z.string().uuid(),
       tickets: z
         .object({
-          ticketId: z
-            .string({ message: "Please enter ticket id" })
-            .uuid("Please enter a valid ticket id"),
-          quantity: z.number({ message: "Please enter quantity" }),
+          ticketId: z.string().uuid(),
+          quantity: z.number(),
           password: z.string().optional(),
         })
         .array(),
       firstName: z.string({ message: "Please enter first name" }).trim(),
       lastName: z.string().trim().optional(),
-      email: z.string({ message: "Please enter email" }).email("Please enter a valid email").trim(),
+      email: z.string().email().trim().optional(),
       phone: z
         .string({ message: "Please enter phone number" })
         .regex(REGEX_PATTERNS.PHONE, {
@@ -64,7 +62,7 @@ export const postOrganizerEventCompTicketHandler = factory.createHandlers(
     }),
   ),
   async (c) => {
-    const { firstName, lastName, email, phone, eventId, tickets } = c.req.valid("json");
+    const { firstName, phone, eventId, tickets, lastName, email } = c.req.valid("json");
     try {
       // get a customer from a phone number
       const customer = await UserService.getByPhoneNumber(phone);
@@ -286,7 +284,7 @@ export const postOrganizerEventCompTicketHandler = factory.createHandlers(
             netTransactionAmount: 0,
             customerFirstName: paymentIntent.customerFirstName,
             customerLastName: paymentIntent.customerLastName,
-            customerEmail: paymentIntent.customerEmail,
+            customerEmail: paymentIntent.customerEmail ?? "",
           },
           {
             tx,
@@ -374,7 +372,7 @@ export const postOrganizerEventCompTicketHandler = factory.createHandlers(
 
         const mailer = new Mailer();
         mailer.sendMail({
-          to: paymentIntent.customerEmail,
+          to: paymentIntent.customerEmail ?? "",
           subject: `Your purchase of ${event.name} ticket is successful`,
           html: emailTemplate.html,
           attachments: emailTemplate.attachments,
