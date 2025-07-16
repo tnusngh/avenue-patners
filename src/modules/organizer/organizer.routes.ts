@@ -308,7 +308,7 @@ organizerRouter.put(
 );
 
 organizerRouter.post(
-  "/:organizerId/team/members/:userId",
+  "/:organizerId/team/members",
   PermissionGuards.team.manage(),
   ...createUserHandler,
 );
