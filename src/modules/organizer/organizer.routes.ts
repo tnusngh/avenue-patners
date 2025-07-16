@@ -58,6 +58,7 @@ import { postTriggerMarketingCampaignHandler } from "./handlers/marketing/post-t
 import { postOrganizerCampaignUnsubscribeHandler } from "./handlers/marketing/post-organizer-campaign-unsubscribe.handler";
 import { getOrganizerRevenueAnalyticsHandler } from "./handlers/analytics/get-organizer-revenue-analytics";
 import { getOrganizerBankAccountUpdateLinkHandler } from "./handlers/profile/get-organizer-profile.handler";
+import { postOrganizerEventWalkinTicketHandler } from "./handlers/events/post-organizer-event-walkin-ticket.handler";
 
 const organizerRouter = new Hono();
 
@@ -91,6 +92,11 @@ organizerRouter.post(
   "/:organizerId/events/checkin",
   PermissionGuards.events.checkin(),
   ...postOrganizerEventCheckinHandler,
+);
+
+organizerRouter.post(
+  "/:organizerId/events/walkin-ticket",
+  ...postOrganizerEventWalkinTicketHandler,
 );
 
 organizerRouter.post(
