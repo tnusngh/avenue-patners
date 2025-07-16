@@ -67,7 +67,7 @@ export const eventTicketTransactionTable = eventSchema.table(
     compGivenBy: uuid("comp_given_by").references(() => userTable.id),
     customerFirstName: text("customer_first_name").notNull(),
     customerLastName: text("customer_last_name"),
-    customerEmail: text("customer_email").notNull(),
+    customerEmail: text("customer_email"),
     promoId: uuid("promo_id").references(() => eventPromosTable.id),
     promoCode: text("promo_code"),
     stripeChargeId: text("stripe_charge_id"),

@@ -495,41 +495,43 @@ export const postEventTicketIntentHandler = factory.createHandlers(
             );
           }
 
-          const emailTemplate = await generateTicketPurchaseSuccessTemplate({
-            orderId: newTransaction.transactionNumber.toString(),
-            date: format(newTransaction.createdAt, "dd/MM/yyyy"),
-            customerFirstName: newTransaction.customerFirstName,
-            customerLastName: newTransaction.customerLastName ?? "",
-            event: {
-              name: event.name,
-              flyer: event.flyer,
-              startDate: format(event.startDate, "dd/MM/yyyy"),
-              endDate: format(event.endDate, "dd/MM/yyyy"),
-              startTime: format(event.startDate, "hh:mm a"),
-              endTime: format(event.endDate, "hh:mm a"),
-              venue: event.venueName,
-            },
-            tickets: cart.tickets.map((ticket) => ({
-              name: ticket.name,
-              quantity: ticket.quantity,
-              price: ticket.price / 100,
-            })),
-            totalQty: totalTickets,
-            platformFee: `${getCurrencySignFromCode(newTransaction.currency)}${platformFee / 100}`,
-            totalPrice: `${getCurrencySignFromCode(newTransaction.currency)}${totalPrice / 100}`,
-            organizer: {
-              phone: organizer.phone,
-              email: organizer.email || undefined,
-            },
-          });
+          if (paymentIntent.customerEmail) {
+            const emailTemplate = await generateTicketPurchaseSuccessTemplate({
+              orderId: newTransaction.transactionNumber.toString(),
+              date: format(newTransaction.createdAt, "dd/MM/yyyy"),
+              customerFirstName: newTransaction.customerFirstName,
+              customerLastName: newTransaction.customerLastName ?? "",
+              event: {
+                name: event.name,
+                flyer: event.flyer,
+                startDate: format(event.startDate, "dd/MM/yyyy"),
+                endDate: format(event.endDate, "dd/MM/yyyy"),
+                startTime: format(event.startDate, "hh:mm a"),
+                endTime: format(event.endDate, "hh:mm a"),
+                venue: event.venueName,
+              },
+              tickets: cart.tickets.map((ticket) => ({
+                name: ticket.name,
+                quantity: ticket.quantity,
+                price: ticket.price / 100,
+              })),
+              totalQty: totalTickets,
+              platformFee: `${getCurrencySignFromCode(newTransaction.currency)}${platformFee / 100}`,
+              totalPrice: `${getCurrencySignFromCode(newTransaction.currency)}${totalPrice / 100}`,
+              organizer: {
+                phone: organizer.phone,
+                email: organizer.email || undefined,
+              },
+            });
 
-          const mailer = new Mailer();
-          mailer.sendMail({
-            to: paymentIntent.customerEmail,
-            subject: `Your purchase of ${event.name} ticket is successful`,
-            html: emailTemplate.html,
-            attachments: emailTemplate.attachments,
-          });
+            const mailer = new Mailer();
+            mailer.sendMail({
+              to: paymentIntent.customerEmail,
+              subject: `Your purchase of ${event.name} ticket is successful`,
+              html: emailTemplate.html,
+              attachments: emailTemplate.attachments,
+            });
+          }
         });
 
         return c.json(
