@@ -115,7 +115,6 @@ export namespace RBACService {
     permissionKeys: string[];
   }): Promise<boolean> {
     const permissions = await getUserEffectivePermissions({ userId, organizerId, eventId });
-    console.log("Permissions in DB:", permissions);
     const hasPermission = permissionKeys.some((key) => permissions.includes(key));
 
     return hasPermission;
