@@ -157,12 +157,16 @@ export function enforcePermissionMiddleware(
 
       const permissions = Array.isArray(permissionKeys) ? permissionKeys : [permissionKeys];
 
+      console.log("Required permissions:", permissions);
+
       const hasPermission = await RBACService.userHasAnyPermission({
         userId: user.id,
         organizerId,
         eventId,
         permissionKeys: [...permissions, "system.admin"], // Include system.admin for admin bypass
       });
+
+      console.log("User has permission:", hasPermission);
 
       if (!hasPermission) {
         logger.warn("Permission denied", {

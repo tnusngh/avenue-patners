@@ -30,10 +30,7 @@ export namespace RBACService {
 
     if (eventId) {
       whereClauses.push(
-        or(
-          eq(organizerMembersTable.eventId, eventId),
-          isNull(organizerMembersTable.eventId)
-        )
+        or(eq(organizerMembersTable.eventId, eventId), isNull(organizerMembersTable.eventId)),
       );
     } else {
       whereClauses.push(isNull(organizerMembersTable.eventId));
@@ -118,7 +115,7 @@ export namespace RBACService {
     permissionKeys: string[];
   }): Promise<boolean> {
     const permissions = await getUserEffectivePermissions({ userId, organizerId, eventId });
-
+    console.log("Permissions in DB:", permissions);
     const hasPermission = permissionKeys.some((key) => permissions.includes(key));
 
     return hasPermission;
@@ -145,10 +142,7 @@ export namespace RBACService {
 
     if (eventId) {
       whereClauses.push(
-        or(
-          eq(organizerMembersTable.eventId, eventId),
-          isNull(organizerMembersTable.eventId)
-        )
+        or(eq(organizerMembersTable.eventId, eventId), isNull(organizerMembersTable.eventId)),
       );
     } else {
       whereClauses.push(isNull(organizerMembersTable.eventId));
@@ -192,10 +186,7 @@ export namespace RBACService {
 
     if (eventId) {
       whereClauses.push(
-        or(
-          eq(organizerMembersTable.eventId, eventId),
-          isNull(organizerMembersTable.eventId)
-        )
+        or(eq(organizerMembersTable.eventId, eventId), isNull(organizerMembersTable.eventId)),
       );
     } else {
       whereClauses.push(isNull(organizerMembersTable.eventId));
@@ -243,10 +234,7 @@ export namespace RBACService {
 
     if (eventId) {
       whereClauses.push(
-        or(
-          eq(organizerMembersTable.eventId, eventId),
-          isNull(organizerMembersTable.eventId)
-        )
+        or(eq(organizerMembersTable.eventId, eventId), isNull(organizerMembersTable.eventId)),
       );
     } else {
       whereClauses.push(isNull(organizerMembersTable.eventId));
