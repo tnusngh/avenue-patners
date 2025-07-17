@@ -6,6 +6,35 @@ import {
 } from "@/db/schema/organizer/organizer_roles.db";
 import { eq, and, inArray, isNull, or } from "drizzle-orm";
 import logger from "@/lib/logger";
+import type { PermissionKey } from "@/constants/permissions";
+
+// Parameter types for RBACService functions
+export type GetUserEffectivePermissionsParams = {
+  userId: string;
+  organizerId: string;
+  eventId?: string;
+};
+
+export type UserHasPermissionParams = GetUserEffectivePermissionsParams & {
+  permissionKey: PermissionKey;
+};
+
+export type UserHasAnyPermissionParams = GetUserEffectivePermissionsParams & {
+  permissionKeys: PermissionKey[];
+};
+
+export type GetUserRolesParams = GetUserEffectivePermissionsParams;
+
+export type RemoveUserRoleAssignmentsParams = {
+  userId: string;
+  organizerId: string;
+  roleIds: string[];
+  eventId?: string;
+};
+
+export type RemoveTeamMemberParams = GetUserEffectivePermissionsParams;
+
+export type IsTeamMemberParams = GetUserEffectivePermissionsParams;
 
 export namespace RBACService {
   /**
@@ -15,11 +44,7 @@ export namespace RBACService {
     userId,
     organizerId,
     eventId,
-  }: {
-    userId: string;
-    organizerId: string;
-    eventId?: string;
-  }) {
+  }: GetUserEffectivePermissionsParams): Promise<PermissionKey[]> {
     const whereClauses: any[] = [
       eq(organizerMembersTable.userId, userId),
       eq(organizerMembersTable.organizerId, organizerId),
@@ -79,7 +104,7 @@ export namespace RBACService {
       .where(and(...filteredWhereClauses));
 
     // Return unique permissions
-    return [...new Set(permissions.map((p) => p.permissionKey))];
+    return [...new Set(permissions.map((p) => p.permissionKey as PermissionKey))];
   }
 
   /**
@@ -90,12 +115,7 @@ export namespace RBACService {
     organizerId,
     eventId,
     permissionKey,
-  }: {
-    userId: string;
-    organizerId: string;
-    eventId?: string;
-    permissionKey: string;
-  }): Promise<boolean> {
+  }: UserHasPermissionParams): Promise<boolean> {
     const permissions = await getUserEffectivePermissions({ userId, organizerId, eventId });
     return permissions.includes(permissionKey);
   }
@@ -108,12 +128,7 @@ export namespace RBACService {
     organizerId,
     eventId,
     permissionKeys,
-  }: {
-    userId: string;
-    organizerId: string;
-    eventId?: string;
-    permissionKeys: string[];
-  }): Promise<boolean> {
+  }: UserHasAnyPermissionParams): Promise<boolean> {
     const permissions = await getUserEffectivePermissions({ userId, organizerId, eventId });
     const hasPermission = permissionKeys.some((key) => permissions.includes(key));
 
@@ -123,15 +138,7 @@ export namespace RBACService {
   /**
    * Get all roles assigned to a user
    */
-  export async function getUserRoles({
-    userId,
-    organizerId,
-    eventId,
-  }: {
-    userId: string;
-    organizerId: string;
-    eventId?: string;
-  }) {
+  export async function getUserRoles({ userId, organizerId, eventId }: GetUserRolesParams) {
     const whereClauses: any[] = [
       eq(organizerMembersTable.userId, userId),
       eq(organizerMembersTable.organizerId, organizerId),
@@ -170,12 +177,7 @@ export namespace RBACService {
     organizerId,
     roleIds,
     eventId,
-  }: {
-    userId: string;
-    organizerId: string;
-    roleIds: string[];
-    eventId?: string;
-  }) {
+  }: RemoveUserRoleAssignmentsParams) {
     const whereClauses: any[] = [
       eq(organizerMembersTable.userId, userId),
       eq(organizerMembersTable.organizerId, organizerId),
@@ -216,15 +218,7 @@ export namespace RBACService {
   /**
    * Remove all role assignments for a user (team member removal)
    */
-  export async function removeTeamMember({
-    userId,
-    organizerId,
-    eventId,
-  }: {
-    userId: string;
-    organizerId: string;
-    eventId?: string;
-  }) {
+  export async function removeTeamMember({ userId, organizerId, eventId }: RemoveTeamMemberParams) {
     const whereClauses: any[] = [
       eq(organizerMembersTable.userId, userId),
       eq(organizerMembersTable.organizerId, organizerId),
@@ -267,11 +261,7 @@ export namespace RBACService {
     userId,
     organizerId,
     eventId,
-  }: {
-    userId: string;
-    organizerId: string;
-    eventId?: string;
-  }): Promise<boolean> {
+  }: IsTeamMemberParams): Promise<boolean> {
     const roles = await getUserRoles({ userId, organizerId, eventId });
     return roles.length > 0;
   }
