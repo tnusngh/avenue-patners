@@ -7,6 +7,7 @@ import { UserRole } from "@/db/schema/user/users.db";
 import { RBACService } from "@/db/services/rbac.service";
 import { getUserMiddleware } from "./get-user.middleware";
 import { enforceAuthMiddleware } from "./enforce-auth-middleware";
+import { PermissionKey } from "@/constants/permissions";
 
 interface Env {
   Variables: {
@@ -161,7 +162,7 @@ export function enforcePermissionMiddleware(
         userId: user.id,
         organizerId,
         eventId,
-        permissionKeys: [...permissions, "system.admin"], // Include system.admin for admin bypass
+        permissionKeys: [...permissions, PermissionKey.SYSTEM_ADMIN], // Use enum for admin bypass
       });
 
       if (!hasPermission) {
@@ -229,81 +230,86 @@ export function requirePermission(
 export const PermissionGuards = {
   // Event permissions
   events: {
-    create: (options?: any) => requirePermission("events.create", options),
-    read: (options?: any) => requirePermission("events.read", options),
-    update: (options?: any) => requirePermission("events.update", options),
-    delete: (options?: any) => requirePermission("events.delete", options),
-    checkin: (options?: any) => requirePermission("events.checkin", options),
-
+    create: (options?: any) => requirePermission(PermissionKey.EVENT_CREATE, options),
+    read: (options?: any) => requirePermission(PermissionKey.EVENT_READ, options),
+    update: (options?: any) => requirePermission(PermissionKey.EVENT_UPDATE, options),
+    delete: (options?: any) => requirePermission(PermissionKey.EVENT_DELETE, options),
+    checkin: (options?: any) => requirePermission(PermissionKey.EVENT_CHECKIN, options),
     // Event sub-resource permissions
     categories: {
-      create: (options?: any) => requirePermission("events.categories.create", options),
-      update: (options?: any) => requirePermission("events.categories.update", options),
-      delete: (options?: any) => requirePermission("events.categories.delete", options),
+      create: (options?: any) => requirePermission(PermissionKey.EVENT_CATEGORY_CREATE, options),
+      update: (options?: any) => requirePermission(PermissionKey.EVENT_CATEGORY_UPDATE, options),
+      delete: (options?: any) => requirePermission(PermissionKey.EVENT_CATEGORY_DELETE, options),
     },
     promos: {
-      create: (options?: any) => requirePermission("events.promos.create", options),
-      read: (options?: any) => requirePermission("events.promos.read", options),
-      update: (options?: any) => requirePermission("events.promos.update", options),
+      create: (options?: any) => requirePermission(PermissionKey.EVENT_PROMO_CREATE, options),
+      read: (options?: any) => requirePermission(PermissionKey.EVENT_PROMO_READ, options),
+      update: (options?: any) => requirePermission(PermissionKey.EVENT_PROMO_UPDATE, options),
+      delete: (options?: any) => requirePermission(PermissionKey.EVENT_PROMO_DELETE, options),
     },
     tickets: {
-      comp: (options?: any) => requirePermission("events.tickets.comp", options),
-      walkin: (options?: any) => requirePermission("events.tickets.walkin", options),
+      comp: (options?: any) => requirePermission(PermissionKey.EVENT_TICKET_COMP, options),
+      walkin: (options?: any) => requirePermission(PermissionKey.EVENT_TICKET_WALKIN, options),
+      read: (options?: any) => requirePermission(PermissionKey.EVENT_TICKET_READ, options),
+      update: (options?: any) => requirePermission(PermissionKey.EVENT_TICKET_UPDATE, options),
     },
   },
-
   // Sales & Finance permissions
   sales: {
-    read: (options?: any) => requirePermission("sales.read", options),
-    refund: (options?: any) => requirePermission("sales.refund", options),
+    read: (options?: any) => requirePermission(PermissionKey.SALES_READ, options),
+    refund: (options?: any) => requirePermission(PermissionKey.SALES_REFUND, options),
   },
-
   // Analytics permissions
   analytics: {
-    read: (options?: any) => requirePermission("analytics.read", options),
-    export: (options?: any) => requirePermission("analytics.export", options),
+    read: (options?: any) => requirePermission(PermissionKey.ANALYTICS_READ, options),
+    export: (options?: any) => requirePermission(PermissionKey.ANALYTICS_EXPORT, options),
   },
-
   // Team management permissions
   team: {
-    read: (options?: any) => requirePermission("team.read", options),
-    manage: (options?: any) => requirePermission("team.manage", options),
+    read: (options?: any) => requirePermission(PermissionKey.TEAM_READ, options),
+    manage: (options?: any) => requirePermission(PermissionKey.TEAM_MANAGE, options),
+    roleManage: (options?: any) => requirePermission(PermissionKey.TEAM_ROLE_MANAGE, options),
+    permissionView: (options?: any) =>
+      requirePermission(PermissionKey.TEAM_PERMISSION_VIEW, options),
   },
-
   // Customer permissions
   customers: {
-    read: (options?: any) => requirePermission("customers.read", options),
-    restrict: (options?: any) => requirePermission("customers.restrict", options),
+    read: (options?: any) => requirePermission(PermissionKey.CUSTOMER_READ, options),
+    restrict: (options?: any) => requirePermission(PermissionKey.CUSTOMER_RESTRICT, options),
   },
-
   // Payment permissions
   payments: {
-    payouts: (options?: any) => requirePermission("payments.payouts", options),
-    refunds: (options?: any) => requirePermission("payments.refunds", options),
+    payouts: (options?: any) => requirePermission(PermissionKey.PAYMENTS_PAYOUTS, options),
+    refunds: (options?: any) => requirePermission(PermissionKey.PAYMENTS_REFUNDS, options),
   },
-
   // Admin permissions
   admin: {
-    users: (options?: any) => requirePermission("admin.users", options),
+    users: (options?: any) => requirePermission(PermissionKey.ADMIN_USERS, options),
   },
-
   system: {
-    admin: (options?: any) => requirePermission("system.admin", options),
+    admin: (options?: any) => requirePermission(PermissionKey.SYSTEM_ADMIN, options),
   },
-
   // Upload permissions
   uploads: {
-    create: (options?: any) => requirePermission("uploads.create", options),
+    create: (options?: any) => requirePermission(PermissionKey.UPLOAD_CREATE, options),
   },
-
   marketing: {
     campaigns: {
-      trigger: (options?: any) => requirePermission("marketing.campaigns.trigger", options),
+      trigger: (options?: any) =>
+        requirePermission(PermissionKey.MARKETING_CAMPAIGN_TRIGGER, options),
     },
   },
-
+  // Organizer permissions
+  organizer: {
+    profileRead: (options?: any) =>
+      requirePermission(PermissionKey.ORGANIZER_PROFILE_READ, options),
+    profileUpdate: (options?: any) =>
+      requirePermission(PermissionKey.ORGANIZER_PROFILE_UPDATE, options),
+    statsRead: (options?: any) => requirePermission(PermissionKey.ORGANIZER_STATS_READ, options),
+  },
   // Custom permission checker
-  custom: (permission: string | string[], options?: any) => requirePermission(permission, options),
+  custom: (permission: PermissionKey | PermissionKey[], options?: any) =>
+    requirePermission(permission, options),
 };
 
 /**

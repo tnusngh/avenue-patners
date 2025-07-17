@@ -77,7 +77,7 @@ organizerRouter.get("/:slug", ...getOrganizerBySlugHandler);
 // Basic stats - require read access
 organizerRouter.get(
   "/:organizerId/basic-stats",
-  PermissionGuards.custom("organizer.stats.read"),
+  PermissionGuards.organizer.statsRead(),
   ...getOrganizerBasicStats,
 );
 
@@ -101,7 +101,7 @@ organizerRouter.post(
 
 organizerRouter.post(
   "/:organizerId/events/comp-ticket",
-  PermissionGuards.custom("events.tickets.comp"),
+  PermissionGuards.events.tickets.comp(),
   ...postOrganizerEventCompTicketHandler,
 );
 
@@ -113,17 +113,17 @@ organizerRouter.get(
 // Promo code management
 organizerRouter.post(
   "/:organizerId/events/:eventId/promos",
-  PermissionGuards.custom("events.promos.create"),
+  PermissionGuards.events.promos.create(),
   ...postOrganizerEventPromoHandler,
 );
 organizerRouter.get(
   "/:organizerId/events/:eventId/promos",
-  PermissionGuards.custom("events.promos.read"),
+  PermissionGuards.events.promos.read(),
   ...getOrganizerEventPromoHandler,
 );
 organizerRouter.patch(
   "/:organizerId/events/:eventId/promos/:promoId",
-  PermissionGuards.custom("events.promos.update"),
+  PermissionGuards.events.promos.update(),
   ...updateOrganizerEventPromo,
 );
 organizerRouter.get("/:organizerId/events/:eventId/sales", ...getOrganizerEventSalesHandler);
@@ -139,12 +139,12 @@ organizerRouter.get(
 // Ticket management
 organizerRouter.get(
   "/:organizerId/events/:eventId/tickets",
-  PermissionGuards.custom("events.tickets.read"),
+  PermissionGuards.events.tickets.read(),
   ...getOrganizerEventTicketsHandler,
 );
 organizerRouter.patch(
   "/:organizerId/events/:eventId/tickets/update-quantity",
-  PermissionGuards.custom("events.tickets.update"),
+  PermissionGuards.events.tickets.update(),
   ...updateEventTicketQuantityHandler,
 );
 // Global organizer sales and financial data
@@ -184,12 +184,12 @@ organizerRouter.get(
 // Profile management
 organizerRouter.get(
   "/:organizerId/profile",
-  PermissionGuards.custom("organizer.profile.read"),
+  PermissionGuards.organizer.profileRead(),
   ...getOrganizerProfileHandler,
 );
 organizerRouter.patch(
   "/:organizerId/profile",
-  PermissionGuards.custom("organizer.profile.update"),
+  PermissionGuards.organizer.profileUpdate(),
   ...updateOrganizerProfileHandler,
 );
 organizerRouter.post(

@@ -1,10 +1,12 @@
+import { PermissionKey } from "./permissions";
+
 export const defaultRoles = [
   {
     name: "Administrator",
     description: "Full access to all event and organizer features.",
     isDefault: true,
     permissions: [
-      "system.admin", // This permission allows the user to bypass all permission checks
+      PermissionKey.SYSTEM_ADMIN, // This permission allows the user to bypass all permission checks
     ],
   },
   {
@@ -12,29 +14,38 @@ export const defaultRoles = [
     description: "Can manage events and basic operations.",
     isDefault: true,
     permissions: [
-      "events.create",
-      "events.read",
-      "events.update",
-      "events.checkin",
-      "events.categories.create",
-      "events.categories.update",
-      "events.promos.create",
-      "events.promos.read",
-      "sales.read",
-      "analytics.read",
-      "customers.read",
+      PermissionKey.EVENT_CREATE,
+      PermissionKey.EVENT_READ,
+      PermissionKey.EVENT_UPDATE,
+      PermissionKey.EVENT_CHECKIN,
+      PermissionKey.EVENT_CATEGORY_CREATE,
+      PermissionKey.EVENT_CATEGORY_UPDATE,
+      PermissionKey.EVENT_PROMO_CREATE,
+      PermissionKey.EVENT_PROMO_READ,
+      PermissionKey.SALES_READ,
+      PermissionKey.ANALYTICS_READ,
+      PermissionKey.CUSTOMER_READ,
     ],
   },
   {
     name: "Receptionist",
     description: "Can view events and check in tickets.",
     isDefault: true,
-    permissions: ["events.read", "events.checkin", "customers.read"],
+    permissions: [
+      PermissionKey.EVENT_READ,
+      PermissionKey.EVENT_CHECKIN,
+      PermissionKey.CUSTOMER_READ,
+    ],
   },
   {
     name: "Sales Analyst",
     description: "Can view sales data and analytics.",
     isDefault: true,
-    permissions: ["events.read", "sales.read", "analytics.read", "analytics.export"],
+    permissions: [
+      PermissionKey.EVENT_READ,
+      PermissionKey.SALES_READ,
+      PermissionKey.ANALYTICS_READ,
+      PermissionKey.ANALYTICS_EXPORT,
+    ],
   },
 ];
