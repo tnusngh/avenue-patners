@@ -8,7 +8,7 @@ import { UserRole } from "@/db/schema/user/users.db";
  */
 export class PermissionChecker {
   private user: User;
-  
+
   constructor(user: User) {
     this.user = user;
   }
@@ -24,9 +24,9 @@ export class PermissionChecker {
    * Check if user has a specific permission
    */
   async hasPermission(
-    permissionKey: string, 
-    organizerId: string, 
-    eventId?: string
+    permissionKey: string,
+    organizerId: string,
+    eventId?: string,
   ): Promise<boolean> {
     if (this.isSuperAdmin()) return true;
 
@@ -42,9 +42,9 @@ export class PermissionChecker {
    * Check if user has any of the specified permissions
    */
   async hasAnyPermission(
-    permissionKeys: string[], 
-    organizerId: string, 
-    eventId?: string
+    permissionKeys: string[],
+    organizerId: string,
+    eventId?: string,
   ): Promise<boolean> {
     if (this.isSuperAdmin()) return true;
 
@@ -60,9 +60,9 @@ export class PermissionChecker {
    * Check if user has all of the specified permissions
    */
   async hasAllPermissions(
-    permissionKeys: string[], 
-    organizerId: string, 
-    eventId?: string
+    permissionKeys: string[],
+    organizerId: string,
+    eventId?: string,
   ): Promise<boolean> {
     if (this.isSuperAdmin()) return true;
 
@@ -73,31 +73,17 @@ export class PermissionChecker {
         eventId,
         permissionKey,
       });
-      
+
       if (!hasPermission) return false;
     }
-    
+
     return true;
   }
 
   /**
    * Get all effective permissions for user
    */
-  async getEffectivePermissions(
-    organizerId: string, 
-    eventId?: string
-  ): Promise<string[]> {
-    if (this.isSuperAdmin()) {
-      // Super admin has all permissions
-      return [
-        "event:view", "event:edit", "event:delete", "event:create",
-        "ticket:checkin", "ticket:manage",
-        "finance:view", "finance:manage",
-        "analytics:view", "analytics:export",
-        "team:manage", "roles:manage"
-      ];
-    }
-
+  async getEffectivePermissions(organizerId: string, eventId?: string): Promise<string[]> {
     return await RBACService.getUserEffectivePermissions({
       userId: this.user.id,
       organizerId,
@@ -123,30 +109,30 @@ export class PermissionChecker {
    */
   async getPermissionSummary(organizerId: string, eventId?: string) {
     const permissions = await this.getEffectivePermissions(organizerId, eventId);
-    
+
     return {
       // Event permissions
       canViewEvents: permissions.includes("event:view"),
       canEditEvents: permissions.includes("event:edit"),
       canCreateEvents: permissions.includes("event:create") || permissions.includes("event:edit"),
       canDeleteEvents: permissions.includes("event:delete") || permissions.includes("event:edit"),
-      
+
       // Ticket permissions
       canCheckinTickets: permissions.includes("ticket:checkin"),
       canManageTickets: permissions.includes("ticket:manage"),
-      
+
       // Finance permissions
       canViewFinances: permissions.includes("finance:view"),
       canManageFinances: permissions.includes("finance:manage"),
-      
+
       // Analytics permissions
       canViewAnalytics: permissions.includes("analytics:view"),
       canExportAnalytics: permissions.includes("analytics:export"),
-      
+
       // Team permissions
       canManageTeam: permissions.includes("team:manage"),
       canManageRoles: permissions.includes("roles:manage"),
-      
+
       // Raw permissions for custom checks
       allPermissions: permissions,
       isAdmin: this.isSuperAdmin(),
@@ -158,23 +144,20 @@ export class PermissionChecker {
    */
   forScope(organizerId: string, eventId?: string) {
     return {
-      hasPermission: (permissionKey: string) => 
+      hasPermission: (permissionKey: string) =>
         this.hasPermission(permissionKey, organizerId, eventId),
-      
-      hasAnyPermission: (permissionKeys: string[]) => 
+
+      hasAnyPermission: (permissionKeys: string[]) =>
         this.hasAnyPermission(permissionKeys, organizerId, eventId),
-      
-      hasAllPermissions: (permissionKeys: string[]) => 
+
+      hasAllPermissions: (permissionKeys: string[]) =>
         this.hasAllPermissions(permissionKeys, organizerId, eventId),
-      
-      getEffectivePermissions: () => 
-        this.getEffectivePermissions(organizerId, eventId),
-      
-      isTeamMember: () => 
-        this.isTeamMember(organizerId, eventId),
-      
-      getPermissionSummary: () => 
-        this.getPermissionSummary(organizerId, eventId),
+
+      getEffectivePermissions: () => this.getEffectivePermissions(organizerId, eventId),
+
+      isTeamMember: () => this.isTeamMember(organizerId, eventId),
+
+      getPermissionSummary: () => this.getPermissionSummary(organizerId, eventId),
     };
   }
 }
@@ -185,22 +168,22 @@ export class PermissionChecker {
 export const PERMISSIONS = {
   // Event permissions
   EVENT_VIEW: "event:view",
-  EVENT_EDIT: "event:edit", 
+  EVENT_EDIT: "event:edit",
   EVENT_CREATE: "event:create",
   EVENT_DELETE: "event:delete",
-  
+
   // Ticket permissions
   TICKET_CHECKIN: "ticket:checkin",
   TICKET_MANAGE: "ticket:manage",
-  
+
   // Finance permissions
   FINANCE_VIEW: "finance:view",
   FINANCE_MANAGE: "finance:manage",
-  
+
   // Analytics permissions
   ANALYTICS_VIEW: "analytics:view",
   ANALYTICS_EXPORT: "analytics:export",
-  
+
   // Team management permissions
   TEAM_MANAGE: "team:manage",
   ROLES_MANAGE: "roles:manage",
@@ -230,7 +213,7 @@ export async function checkPermission(
   user: User,
   permissionKey: string,
   organizerId: string,
-  eventId?: string
+  eventId?: string,
 ): Promise<boolean> {
   const checker = new PermissionChecker(user);
   return await checker.hasPermission(permissionKey, organizerId, eventId);

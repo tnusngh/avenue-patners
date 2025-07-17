@@ -42,7 +42,6 @@ export const postEventSchema = z
       .string()
       .max(1000, { message: "Refund policy must be less than 1000 characters" })
       .trim(),
-    isDiscoverable: z.boolean().default(false),
     isShowAttendee: z.boolean().default(true),
     isPublic: z.boolean().default(true),
     isActive: z.boolean().default(true),
@@ -185,7 +184,6 @@ export const updateEventSchema = z
       .max(1000, { message: "Refund policy must be less than 1000 characters" })
       .trim()
       .optional(),
-    isDiscoverable: z.boolean().optional(),
     isShowAttendee: z.boolean().optional(),
     isPublic: z.boolean().optional(),
     isActive: z.boolean().optional(),

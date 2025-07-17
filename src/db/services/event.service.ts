@@ -338,7 +338,6 @@ export namespace EventService {
       }
 
       const whereClause = and(
-        options.liveOnly ? eq(eventsTable.isDiscoverable, true) : undefined,
         options.publicOnly ? eq(eventsTable.isPublic, true) : undefined,
         options.activeOnly ? eq(eventsTable.isActive, true) : undefined,
         options.searchQuery ? like(eventsTable.name, `%${options.searchQuery}%`) : undefined,
@@ -463,7 +462,6 @@ export namespace EventService {
               description: true,
               flyer: true,
               refundPolicy: true,
-              isDiscoverable: true,
             }
           : undefined,
         with: {
@@ -725,7 +723,6 @@ export namespace EventService {
               flyer: true,
               createdAt: true,
               updatedAt: true,
-              isDiscoverable: true,
               isActive: true,
               stats: true,
               isPublic: true,
