@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { HTTPException } from "hono/http-exception";
+import StatusCodes from "@/config/status-codes";
 import logger from "@/lib/logger";
 import { enforceAuthMiddleware } from "@/middlewares/enforce-auth-middleware";
 import factory from "@/lib/factory";
@@ -44,13 +46,9 @@ export const addTeamMemberHandler = factory.createHandlers(
       });
 
       if (result.assignments.length === 0) {
-        return c.json(
-          {
-            message: result.message,
-            existingAssignments: result.skippedRoles,
-          },
-          400,
-        );
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          res: c.json({ message: result.message }),
+        });
       }
 
       return c.json(
@@ -65,24 +63,28 @@ export const addTeamMemberHandler = factory.createHandlers(
       );
     } catch (err: any) {
       if (err.message === "One or more roles not found or do not belong to this organizer") {
-        return c.json(
-          { error: "One or more roles not found or do not belong to this organizer" },
-          400,
-        );
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          res: c.json({
+            message: "One or more roles not found or do not belong to this organizer",
+          }),
+        });
       }
 
       if (err.message === "User not found. firstName is required to create a new user.") {
-        return c.json(
-          { error: "User not found. Please provide firstName to create a new user." },
-          404,
-        );
+        throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
+          res: c.json({
+            message: "User not found. Please provide firstName to create a new user.",
+          }),
+        });
       }
 
       logger.error("Failed to add team member", {
         module: "organizer",
         error: err.message || err,
       });
-      return c.json({ error: "Internal server error" }, 500);
+      throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
+        res: c.json({ message: "Internal server error" }),
+      });
     }
   },
 );

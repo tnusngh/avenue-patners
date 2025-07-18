@@ -2,6 +2,7 @@ import { db } from "@/db/connection";
 import { organizerMembersTable, organizerRolesTable, userTable } from "@/db/schema";
 import { eq, and, isNull, inArray } from "drizzle-orm";
 import logger from "@/lib/logger";
+import { PermissionKey } from "@/constants/permissions";
 
 export namespace TeamService {
   /**
@@ -531,6 +532,49 @@ export namespace TeamService {
         organizerId,
         roleIds,
         eventId,
+        error: error,
+      });
+      throw error;
+    }
+  }
+
+  /**
+   * Get users with system admin permission for an organizer
+   * @param organizerId - The organizer ID
+   * @returns Array of users with system admin permission
+   */
+  export async function getUsersWithSystemAdminPermission(organizerId: string) {
+    try {
+      const systemAdmins = await db.query.organizerMembersTable.findMany({
+        where: and(
+          eq(organizerMembersTable.organizerId, organizerId),
+          eq(organizerMembersTable.isActive, true),
+          isNull(organizerMembersTable.eventId), // Only organizer-level roles
+        ),
+        with: {
+          user: true,
+          role: {
+            with: {
+              permissions: true,
+            },
+          },
+        },
+      });
+
+      // Filter to only users with system admin permission
+      return systemAdmins.filter((member) => {
+        if (!member.role || member.role.state !== "active") return false;
+        return member.role.permissions.some(
+          (permission) =>
+            permission.permissionKey === PermissionKey.SYSTEM_ADMIN &&
+            permission.state === "active",
+        );
+      });
+    } catch (error) {
+      logger.error("Error getting users with system admin permission:", {
+        module: "team",
+        action: "service:getUsersWithSystemAdminPermission",
+        organizerId,
         error: error,
       });
       throw error;

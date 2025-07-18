@@ -2,6 +2,13 @@ import { uuid, text, boolean, timestamp, index } from "drizzle-orm/pg-core";
 import { organizerSchema } from ".";
 import { relations } from "drizzle-orm";
 import { organizerMembersTable } from "./organizer_members.db";
+import { enumToPgEnum } from "@/lib";
+import { PermissionKey } from "@/constants/permissions";
+
+export const permissionKeyEnum = organizerSchema.enum(
+  "permission_key",
+  enumToPgEnum(PermissionKey),
+);
 
 export const organizerRolesTable = organizerSchema.table(
   "organizer_roles",
@@ -25,7 +32,7 @@ export const organizerRolePermissionsTable = organizerSchema.table(
     roleId: uuid("role_id")
       .notNull()
       .references(() => organizerRolesTable.id),
-    permissionKey: text("permission_key").notNull(),
+    permissionKey: permissionKeyEnum("permission_key").notNull(),
     state: text("state").notNull().default("active"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
