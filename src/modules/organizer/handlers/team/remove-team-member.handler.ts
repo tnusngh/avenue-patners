@@ -9,20 +9,23 @@ import factory from "@/lib/factory";
 import { getUserMiddleware } from "@/middlewares";
 import { customZValidator } from "@/middlewares";
 
-const removeTeamMemberSchema = z.object({
+const removeTeamMemberParamSchema = z.object({
+  userId: z.string().uuid(),
   organizerId: z.string().uuid(),
+});
+const removeTeamMemberQuerySchema = z.object({
   eventId: z.string().uuid().optional(),
 });
 
 export const removeTeamMemberHandler = factory.createHandlers(
   getUserMiddleware,
   enforceAuthMiddleware,
-  customZValidator("param", z.object({ userId: z.string().uuid() })),
-  customZValidator("query", removeTeamMemberSchema),
+  customZValidator("param", removeTeamMemberParamSchema),
+  customZValidator("query", removeTeamMemberQuerySchema),
   async (c) => {
     try {
-      const { userId } = c.req.valid("param");
-      const { organizerId, eventId } = c.req.valid("query");
+      const { userId, organizerId } = c.req.valid("param");
+      const { eventId } = c.req.valid("query");
       const currentUser = c.get("user");
 
       // Prevent users from removing themselves to avoid deadlock
