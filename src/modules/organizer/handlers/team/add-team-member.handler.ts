@@ -30,9 +30,10 @@ export const addTeamMemberHandler = factory.createHandlers(
   customZValidator("param", addTeamMemberParamSchema),
   customZValidator("json", addTeamMemberSchema),
   async (c) => {
+    let phoneNumber, firstName, lastName, email, eventId, organizerId;
     try {
-      const { organizerId } = c.req.valid("param");
-      const { phoneNumber, firstName, lastName, email, eventId } = c.req.valid("json");
+      organizerId = c.req.valid("param").organizerId;
+      ({ phoneNumber, firstName, lastName, email, eventId } = c.req.valid("json"));
 
       const result = await TeamService.addTeamMemberByPhone({
         phoneNumber,
@@ -60,29 +61,16 @@ export const addTeamMemberHandler = factory.createHandlers(
         201,
       );
     } catch (err: any) {
-      if (err.message === "One or more roles not found or do not belong to this organizer") {
-        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-          res: c.json({
-            message: "One or more roles not found or do not belong to this organizer",
-          }),
-        });
-      }
-
-      if (err.message === "User not found. firstName is required to create a new user.") {
-        throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
-          res: c.json({
-            message: "User not found. Please provide firstName to create a new user.",
-          }),
-        });
-      }
-
       logger.error("Failed to add team member", {
         module: "organizer",
-        error: err.message || err,
+        error: err,
+        stack: err?.stack,
+        input: { phoneNumber, firstName, lastName, email, organizerId, eventId },
       });
-      throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
-        res: c.json({ message: "Internal server error" }),
-      });
+      if (err instanceof z.ZodError) {
+        return c.json({ error: "Validation error", details: err.issues }, 400);
+      }
+      return c.json({ error: err.message || JSON.stringify(err) || "Internal server error" }, 400);
     }
   },
 );
