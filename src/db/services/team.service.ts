@@ -186,7 +186,6 @@ export namespace TeamService {
    * @param firstName - The first name of the user (optional, only used for new users)
    * @param lastName - The last name of the user (optional, only used for new users)
    * @param organizerId - The organizer ID
-   * @param roleIds - Array of role IDs to assign
    * @param eventId - Optional event ID
    * @returns The created assignments
    */
@@ -195,15 +194,15 @@ export namespace TeamService {
     firstName,
     lastName,
     organizerId,
-    roleIds,
     eventId,
+    email,
   }: {
     phoneNumber: string;
     firstName?: string;
     lastName?: string;
     organizerId: string;
-    roleIds: string[];
     eventId?: string;
+    email?: string;
   }) {
     try {
       // Check if user exists by phone number
@@ -224,6 +223,7 @@ export namespace TeamService {
             phoneNumber,
             firstName,
             lastName: lastName || null,
+            email: email || null,
           })
           .returning();
         user = {
@@ -235,23 +235,10 @@ export namespace TeamService {
       }
       // Note: We don't update existing users as per requirement
 
-      // Check if roles exist and belong to the organizer using query engine
-      const roles = await db.query.organizerRolesTable.findMany({
-        where: and(
-          inArray(organizerRolesTable.id, roleIds),
-          eq(organizerRolesTable.organizerId, organizerId),
-        ),
-      });
-
-      if (roles.length !== roleIds.length) {
-        throw new Error("One or more roles not found or do not belong to this organizer");
-      }
-
       // Check for existing assignments to avoid duplicates using query engine
       const whereConditions = [
         eq(organizerMembersTable.userId, user.id),
         eq(organizerMembersTable.organizerId, organizerId),
-        inArray(organizerMembersTable.roleId, roleIds),
         eq(organizerMembersTable.isActive, true),
       ];
 
@@ -266,7 +253,7 @@ export namespace TeamService {
       });
 
       const existingRoleIds = existingAssignments.map((assignment) => assignment.roleId);
-      const newRoleIds = roleIds.filter((roleId) => !existingRoleIds.includes(roleId));
+      const newRoleIds = existingRoleIds.filter((roleId) => !existingRoleIds.includes(roleId));
 
       if (newRoleIds.length === 0) {
         return {
@@ -317,7 +304,6 @@ export namespace TeamService {
         action: "service:addTeamMemberByPhone",
         phoneNumber,
         organizerId,
-        roleIds,
         eventId,
         error: error,
       });
