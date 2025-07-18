@@ -1,30 +1,41 @@
 import { z } from "zod";
 import { db } from "@/db/connection";
-import { organizerRolesTable, organizerRolePermissionsTable } from "@/db/schema/organizer/organizer_roles.db";
+import {
+  organizerRolesTable,
+  organizerRolePermissionsTable,
+} from "@/db/schema/organizer/organizer_roles.db";
 import { permissionsTable } from "@/db/schema/common/permissions.db";
 import { eq, inArray, and } from "drizzle-orm";
 import logger from "@/lib/logger";
 import { enforceAuthMiddleware } from "@/middlewares/enforce-auth-middleware";
 import factory from "@/lib/factory";
-import { getUserMiddleware } from "@/middlewares";
+import { getUserMiddleware, customZValidator } from "@/middlewares";
+import { HTTPException } from "hono/http-exception";
+import StatusCodes from "@/config/status-codes";
+import { PermissionKey } from "@/constants/permissions";
 
 const updateRoleSchema = z.object({
   name: z.string().min(2).optional(),
   description: z.string().optional(),
-  permissionKeys: z.array(z.string().min(1)),
+  permissionKeys: z.array(z.nativeEnum(PermissionKey)),
 });
 
 export const updateRoleHandler = factory.createHandlers(
   getUserMiddleware,
   enforceAuthMiddleware,
+  customZValidator("json", updateRoleSchema),
   async (c) => {
     try {
       const roleId = c.req.param("roleId");
       if (!roleId) {
-        return c.json({ error: "Missing roleId in path" }, 400);
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          res: c.json({
+            message: "Missing roleId in path",
+            errors: { roleId: "Missing roleId in path" },
+          }),
+        });
       }
-      const body = await c.req.json();
-      const { name, description, permissionKeys } = updateRoleSchema.parse(body);
+      const { name, description, permissionKeys } = c.req.valid("json");
 
       // Validate role exists and is active
       const [role] = await db
@@ -32,7 +43,12 @@ export const updateRoleHandler = factory.createHandlers(
         .from(organizerRolesTable)
         .where(and(eq(organizerRolesTable.id, roleId), eq(organizerRolesTable.state, "active")));
       if (!role) {
-        return c.json({ error: "Role not found or deleted" }, 404);
+        throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
+          res: c.json({
+            message: "Role not found or deleted",
+            errors: { roleId: "Role not found or deleted" },
+          }),
+        });
       }
 
       // Validate all permissionKeys exist
@@ -44,7 +60,12 @@ export const updateRoleHandler = factory.createHandlers(
       const missing = permissionKeys.filter((k) => !foundKeys.includes(k));
       if (missing.length > 0) {
         logger.warn("Invalid permission keys in update role", { module: "organizer", missing });
-        return c.json({ error: "Invalid permission keys", missing }, 400);
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          res: c.json({
+            message: "Invalid permission keys",
+            errors: { permissionKeys: missing },
+          }),
+        });
       }
 
       // Update role
@@ -86,17 +107,37 @@ export const updateRoleHandler = factory.createHandlers(
         .where(eq(organizerRolesTable.id, roleId));
 
       logger.info("Role updated", { module: "organizer", roleId });
-      return c.json({ role: updatedRole, permissions: insertedPermissions });
+      return c.json(
+        {
+          message: "Role updated successfully",
+          payload: { role: updatedRole, permissions: insertedPermissions },
+        },
+        StatusCodes.HTTP_200_OK,
+      );
     } catch (err: any) {
+      if (err instanceof HTTPException) {
+        throw err;
+      }
+
       if (err instanceof z.ZodError) {
         logger.warn("Validation error in update-role", {
           module: "organizer",
           issues: err.issues,
         });
-        return c.json({ error: "Validation error", details: err.issues }, 400);
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          res: c.json({
+            message: "Validation error",
+            errors: err.issues,
+          }),
+        });
       }
+
       logger.error("Failed to update role", { module: "organizer", error: err });
-      return c.json({ error: "Internal server error" }, 500);
+      throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
+        res: c.json({
+          message: "Internal server error",
+        }),
+      });
     }
   },
 );

@@ -11,36 +11,31 @@ import { enforceAuthMiddleware } from "@/middlewares/enforce-auth-middleware";
 import factory from "@/lib/factory";
 import { customZValidator, getUserMiddleware } from "@/middlewares";
 import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
+import { HTTPException } from "hono/http-exception";
+import StatusCodes from "@/config/status-codes";
+import { PermissionKey } from "@/constants/permissions";
 
 const createRoleSchema = z.object({
   organizerId: z.string().uuid(),
   name: z.string().min(2),
   description: z.string().optional(),
-  permissionKeys: z.array(z.string().min(1)),
+  permissionKeys: z.array(z.nativeEnum(PermissionKey)),
   isDefault: z.boolean().optional(),
 });
 
 export const createRoleHandler = factory.createHandlers(
   getUserMiddleware,
   enforceAuthMiddleware,
-  customZValidator(
-    "json",
-    z.object({
-      organizerId: z.string().uuid(),
-      name: z.string().min(2),
-      description: z.string().optional(),
-      permissionKeys: z.array(z.string().min(1)),
-      isDefault: z.boolean().optional(),
-    }),
-  ),
+  customZValidator("json", createRoleSchema),
   PermissionGuards.team.manage({
-    getOrganizerId: (c: any) => c.req.valid("json").organizerId || c.req.query("organizerId"),
+    getOrganizerId: async (c) => {
+      const body = await c.req.json();
+      return body.organizerId;
+    },
   }),
   async (c) => {
     try {
-      const body = await c.req.json();
-      const { organizerId, name, description, permissionKeys, isDefault } =
-        createRoleSchema.parse(body);
+      const { organizerId, name, description, permissionKeys, isDefault } = c.req.valid("json");
 
       // Validate all permissionKeys exist
       const dbPermissions = await db
@@ -51,7 +46,12 @@ export const createRoleHandler = factory.createHandlers(
       const missing = permissionKeys.filter((k) => !foundKeys.includes(k));
       if (missing.length > 0) {
         logger.warn("Invalid permission keys in create role", { module: "organizer", missing });
-        return c.json({ error: "Invalid permission keys", missing }, 400);
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          res: c.json({
+            message: "Invalid permission keys",
+            errors: { permissionKeys: missing },
+          }),
+        });
       }
 
       // Prevent duplicate active role name for organizer
@@ -66,7 +66,12 @@ export const createRoleHandler = factory.createHandlers(
           ),
         );
       if (existingRole.length > 0) {
-        return c.json({ error: "Role with this name already exists for this organizer" }, 400);
+        throw new HTTPException(StatusCodes.HTTP_409_CONFLICT, {
+          res: c.json({
+            message: "Role with this name already exists for this organizer",
+            errors: { name: "Role with this name already exists for this organizer" },
+          }),
+        });
       }
 
       // Insert role
@@ -92,17 +97,37 @@ export const createRoleHandler = factory.createHandlers(
         .returning();
 
       logger.info("Role created", { module: "organizer", roleId: role.id });
-      return c.json({ role, permissions: insertedPermissions });
+      return c.json(
+        {
+          message: "Role created successfully",
+          payload: { role, permissions: insertedPermissions },
+        },
+        StatusCodes.HTTP_201_CREATED,
+      );
     } catch (err: any) {
+      if (err instanceof HTTPException) {
+        throw err;
+      }
+
       if (err instanceof z.ZodError) {
         logger.warn("Validation error in create-role", {
           module: "organizer",
           issues: err.issues,
         });
-        return c.json({ error: "Validation error", details: err.issues }, 400);
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          res: c.json({
+            message: "Validation error",
+            errors: err.issues,
+          }),
+        });
       }
+
       logger.error("Failed to create role", { module: "organizer", error: err });
-      return c.json({ error: "Internal server error" }, 500);
+      throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
+        res: c.json({
+          message: "Internal server error",
+        }),
+      });
     }
   },
 );
