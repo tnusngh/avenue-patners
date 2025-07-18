@@ -1,117 +1,78 @@
 import { z } from "zod";
-import { db } from "@/db/connection";
-import { organizerMembersTable } from "@/db/schema/organizer/organizer_members.db";
-import { organizerRolesTable } from "@/db/schema/organizer/organizer_roles.db";
-import { eq, inArray, and, isNull } from "drizzle-orm";
+import { HTTPException } from "hono/http-exception";
+import StatusCodes from "@/config/status-codes";
 import logger from "@/lib/logger";
 import { enforceAuthMiddleware } from "@/middlewares/enforce-auth-middleware";
 import factory from "@/lib/factory";
-import { getUserMiddleware } from "@/middlewares";
+import { getUserMiddleware, customZValidator } from "@/middlewares";
+import { TeamService } from "@/db/services/team.service";
 
 const assignRolesSchema = z.object({
-  userId: z.string().uuid(),
-  organizerId: z.string().uuid(),
-  roleIds: z.array(z.string().uuid()),
-  eventId: z.string().uuid().optional(),
+  userId: z.string().uuid("Invalid user ID format"),
+  roleIds: z
+    .array(z.string().uuid("Invalid role ID format"))
+    .min(1, "At least one role is required"),
+  eventId: z.string().uuid("Invalid event ID format").optional(),
+});
+
+const assignRolesParamSchema = z.object({
+  organizerId: z.string().uuid("Invalid organizer ID format"),
 });
 
 export const assignRolesHandler = factory.createHandlers(
   getUserMiddleware,
   enforceAuthMiddleware,
+  customZValidator("param", assignRolesParamSchema),
+  customZValidator("json", assignRolesSchema),
   async (c) => {
     try {
-      const body = await c.req.json();
-      const { userId, organizerId, roleIds, eventId } = assignRolesSchema.parse(body);
+      const { organizerId } = c.req.valid("param");
+      const { userId, roleIds, eventId } = c.req.valid("json");
 
-
-      // Validate user exists
-      const user = await db.query.userTable.findFirst({ where: (u, { eq }) => eq(u.id, userId) });
-      if (!user) {
-        logger.warn("User not found", { module: "user", userId });
-        return c.json({ error: "User not found" }, 404);
-      }
-
-      // Validate roles exist and belong to organizer and are active
-      const roles = await db
-        .select()
-        .from(organizerRolesTable)
-        .where(
-          and(
-            inArray(organizerRolesTable.id, roleIds),
-            eq(organizerRolesTable.organizerId, organizerId),
-            eq(organizerRolesTable.state, "active"),
-          ),
-        );
-      if (roles.length !== roleIds.length) {
-        logger.warn("One or more roles not found or not active for this organizer", {
-          module: "organizer",
-          organizerId,
-          roleIds,
-        });
-        return c.json(
-          { error: "One or more roles not found or not active for this organizer" },
-          400,
-        );
-      }
-
-      // Prevent duplicate assignments
-      const whereClauses = [
-        eq(organizerMembersTable.userId, userId),
-        eq(organizerMembersTable.organizerId, organizerId),
-        inArray(organizerMembersTable.roleId, roleIds),
-      ];
-      if (eventId) {
-        whereClauses.push(eq(organizerMembersTable.eventId, eventId));
-      } else {
-        whereClauses.push(isNull(organizerMembersTable.eventId));
-      }
-      const existing = await db
-        .select()
-        .from(organizerMembersTable)
-        .where(and(...whereClauses));
-      const existingRoleIds = new Set(existing.map((m) => m.roleId));
-      const toAssign = roleIds.filter((id) => !existingRoleIds.has(id));
-
-      if (toAssign.length === 0) {
-        logger.info("All roles already assigned", {
-          module: "organizer",
-          userId,
-          organizerId,
-          roleIds,
-        });
-        return c.json({ message: "All roles already assigned." });
-      }
-
-      const inserted = await db
-        .insert(organizerMembersTable)
-        .values(
-          toAssign.map((roleId) => ({
-            userId,
-            organizerId,
-            eventId: eventId || null,
-            roleId,
-            isActive: true,
-          })),
-        )
-        .returning();
-
-      logger.info("Roles assigned", {
-        module: "organizer",
+      const result = await TeamService.addTeamMember({
         userId,
         organizerId,
-        roleIds: toAssign,
+        roleIds,
+        eventId,
       });
-      return c.json({ message: "Roles assigned.", assignments: inserted });
-    } catch (err: any) {
-      if (err instanceof z.ZodError) {
-        logger.warn("Validation error in assign-roles", {
-          module: "organizer",
-          issues: err.issues,
+
+      if (result.assignments.length === 0) {
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          res: c.json({ message: result.message }),
         });
-        return c.json({ error: "Validation error", details: err.issues }, 400);
       }
-      logger.error("Failed to assign roles", { module: "organizer", error: err });
-      return c.json({ error: "Internal server error" }, 500);
+
+      return c.json(
+        {
+          message: "Roles assigned successfully",
+          assignedRoles: result.assignedRoles,
+          skippedRoles: result.skippedRoles,
+          assignments: result.assignments,
+        },
+        201,
+      );
+    } catch (err: any) {
+      if (err.message === "User not found") {
+        throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
+          res: c.json({ message: "User not found" }),
+        });
+      }
+
+      if (err.message === "One or more roles not found or do not belong to this organizer") {
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          res: c.json({
+            message: "One or more roles not found or do not belong to this organizer",
+          }),
+        });
+      }
+
+      logger.error("Failed to assign roles", {
+        module: "organizer",
+        error: err.message || err,
+      });
+      throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
+        res: c.json({ message: "Internal server error" }),
+      });
     }
   },
 );
