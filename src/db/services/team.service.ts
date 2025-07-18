@@ -47,9 +47,15 @@ export namespace TeamService {
 
         if (!membersMap.has(userId)) {
           membersMap.set(userId, {
-            user: row.user,
+            user: {
+              id: row.user.id,
+              firstName: row.user.firstName,
+              lastName: row.user.lastName,
+              email: row.user.email,
+              phoneNumber: row.user.phoneNumber,
+            },
             roles: [],
-            assignments: [],
+            events: [],
           });
         }
 
@@ -60,33 +66,44 @@ export namespace TeamService {
             (existingRole: any) => existingRole.id === row.role.id,
           );
           if (!roleExists) {
-            membersMap.get(userId).roles.push(row.role);
+            membersMap.get(userId).roles.push({
+              id: row.role.id,
+              name: row.role.name,
+              description: row.role.description,
+            });
           }
         }
 
         // Find or create assignment for this event
         let assignment = membersMap
           .get(userId)
-          .assignments.find((a: any) => a.event?.id === row.eventId);
+          .events.find((a: any) => a.eventData?.id === row.eventId);
 
         if (!assignment) {
           assignment = {
-            event: row.event,
+            eventData: row.event
+              ? {
+                  id: row.event.id,
+                  name: row.event.name,
+                }
+              : null,
             roles: [],
             isActive: row.isActive,
             createdAt: row.createdAt,
             updatedAt: row.updatedAt,
           };
-          membersMap.get(userId).assignments.push(assignment);
+          membersMap.get(userId).events.push(assignment);
         }
 
-        // Add role name to this event's roles if it's active
+        // Add role to this event's roles if it's active
         if (row.role && row.role.state === "active") {
-          const roleExists = assignment.roles.some(
-            (roleName: string) => roleName === row.role.name,
-          );
+          const roleExists = assignment.roles.some((role: any) => role.id === row.role.id);
           if (!roleExists) {
-            assignment.roles.push(row.role.name);
+            assignment.roles.push({
+              id: row.role.id,
+              name: row.role.name,
+              description: row.role.description,
+            });
           }
         }
       }
@@ -116,7 +133,12 @@ export namespace TeamService {
 
             if (!eventAssignmentsMap.has(eventKey)) {
               eventAssignmentsMap.set(eventKey, {
-                event: row.event,
+                eventData: row.event
+                  ? {
+                      id: row.event.id,
+                      name: row.event.name,
+                    }
+                  : null,
                 roles: [],
                 isActive: row.isActive,
                 createdAt: row.createdAt,
@@ -124,19 +146,23 @@ export namespace TeamService {
               });
             }
 
-            // Add role name to this event's roles if it's active
+            // Add role to this event's roles if it's active
             if (row.role && row.role.state === "active") {
               const roleExists = eventAssignmentsMap
                 .get(eventKey)
-                .roles.some((roleName: string) => roleName === row.role.name);
+                .roles.some((role: any) => role.id === row.role.id);
               if (!roleExists) {
-                eventAssignmentsMap.get(eventKey).roles.push(row.role.name);
+                eventAssignmentsMap.get(eventKey).roles.push({
+                  id: row.role.id,
+                  name: row.role.name,
+                  description: row.role.description,
+                });
               }
             }
           }
 
-          // Update assignments with all assignments for this user
-          member.assignments = Array.from(eventAssignmentsMap.values());
+          // Update events with all assignments for this user
+          member.events = Array.from(eventAssignmentsMap.values());
         }
       }
 
