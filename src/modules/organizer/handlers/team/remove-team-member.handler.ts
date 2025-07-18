@@ -8,7 +8,6 @@ import { enforceAuthMiddleware } from "@/middlewares/enforce-auth-middleware";
 import factory from "@/lib/factory";
 import { getUserMiddleware } from "@/middlewares";
 import { customZValidator } from "@/middlewares";
-import { TeamService } from "@/db/services/team.service";
 
 const removeTeamMemberParamSchema = z.object({
   userId: z.string().uuid(),
@@ -86,13 +85,44 @@ export const removeTeamMemberHandler = factory.createHandlers(
         }
       }
 
-      const result = await TeamService.removeTeamMember({
-        userId,
-        organizerId,
-        eventId,
-      });
+      // Build where clause to find active role assignments for the user
+      const whereClauses = [
+        eq(organizerMembersTable.userId, userId),
+        eq(organizerMembersTable.organizerId, organizerId),
+        eq(organizerMembersTable.isActive, true),
+      ];
 
-      if (result.removedCount === 0) {
+      let removedAssignments;
+      if (eventId) {
+        // Remove only the event-specific assignment
+        whereClauses.push(eq(organizerMembersTable.eventId, eventId));
+        removedAssignments = await db
+          .update(organizerMembersTable)
+          .set({
+            isActive: false,
+            updatedAt: new Date(),
+          })
+          .where(and(...whereClauses))
+          .returning();
+      } else {
+        // Remove all assignments for this user and organizer (organizer-level and all events)
+        removedAssignments = await db
+          .update(organizerMembersTable)
+          .set({
+            isActive: false,
+            updatedAt: new Date(),
+          })
+          .where(
+            and(
+              eq(organizerMembersTable.userId, userId),
+              eq(organizerMembersTable.organizerId, organizerId),
+              eq(organizerMembersTable.isActive, true),
+            ),
+          )
+          .returning();
+      }
+
+      if (removedAssignments.length === 0) {
         logger.warn("No active team member assignments found to remove", {
           module: "organizer",
           userId,
@@ -104,7 +134,7 @@ export const removeTeamMemberHandler = factory.createHandlers(
 
       return c.json({
         message: "Team member removed successfully",
-        removedAssignmentsCount: result.removedCount,
+        removedAssignmentsCount: removedAssignments.length,
         scope: {
           organizerId,
           eventId: eventId || null,
