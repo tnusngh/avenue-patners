@@ -16,9 +16,7 @@ const addTeamMemberSchema = z.object({
     .trim(),
   firstName: z.string().min(1, "First name is required for new users").optional(),
   lastName: z.string().optional(),
-  roleIds: z
-    .array(z.string().uuid("Invalid role ID format"))
-    .min(1, "At least one role is required"),
+  roleIds: z.array(z.string().uuid("Invalid role ID format")).optional(),
   eventId: z.string().uuid("Invalid event ID format").optional(),
 });
 
@@ -34,7 +32,7 @@ export const addTeamMemberHandler = factory.createHandlers(
   async (c) => {
     try {
       const { organizerId } = c.req.valid("param");
-      const { phoneNumber, firstName, lastName, roleIds, eventId } = c.req.valid("json");
+      const { phoneNumber, firstName, lastName, roleIds = [], eventId } = c.req.valid("json");
 
       const result = await TeamService.addTeamMemberByPhone({
         phoneNumber,
