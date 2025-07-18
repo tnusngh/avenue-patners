@@ -1,6 +1,7 @@
 import { uuid, text, boolean, timestamp, index } from "drizzle-orm/pg-core";
 import { organizerSchema } from ".";
 import { relations } from "drizzle-orm";
+import { organizerMembersTable } from "./organizer_members.db";
 
 export const organizerRolesTable = organizerSchema.table(
   "organizer_roles",
@@ -14,9 +15,7 @@ export const organizerRolesTable = organizerSchema.table(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (table: any) => [
-    index("organizer_roles_organizer_id_idx").on(table.organizerId),
-  ],
+  (table: any) => [index("organizer_roles_organizer_id_idx").on(table.organizerId)],
 );
 
 export const organizerRolePermissionsTable = organizerSchema.table(
@@ -38,6 +37,7 @@ export const organizerRolePermissionsTable = organizerSchema.table(
 
 export const organizerRolesTableRelations = relations(organizerRolesTable, ({ many }) => ({
   permissions: many(organizerRolePermissionsTable),
+  members: many(organizerMembersTable),
 }));
 
 export const organizerRolePermissionsTableRelations = relations(
@@ -47,7 +47,7 @@ export const organizerRolePermissionsTableRelations = relations(
       fields: [organizerRolePermissionsTable.roleId],
       references: [organizerRolesTable.id],
     }),
-  })
+  }),
 );
 
 export type OrganizerRole = typeof organizerRolesTable.$inferSelect;

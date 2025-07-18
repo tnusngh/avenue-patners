@@ -8,6 +8,7 @@ import { enforceAuthMiddleware } from "@/middlewares/enforce-auth-middleware";
 import factory from "@/lib/factory";
 import { getUserMiddleware } from "@/middlewares";
 import { customZValidator } from "@/middlewares";
+import { TeamService } from "@/db/services/team.service";
 
 const removeTeamMemberParamSchema = z.object({
   userId: z.string().uuid(),
@@ -43,19 +44,6 @@ export const removeTeamMemberHandler = factory.createHandlers(
           },
           400,
         );
-      }
-
-      // Build where clause to find active role assignments for the user
-      const whereClauses = [
-        eq(organizerMembersTable.userId, userId),
-        eq(organizerMembersTable.organizerId, organizerId),
-        eq(organizerMembersTable.isActive, true),
-      ];
-
-      if (eventId) {
-        whereClauses.push(eq(organizerMembersTable.eventId, eventId));
-      } else {
-        whereClauses.push(isNull(organizerMembersTable.eventId));
       }
 
       // Check if removing this user would leave no administrators
@@ -98,17 +86,13 @@ export const removeTeamMemberHandler = factory.createHandlers(
         }
       }
 
-      // Soft delete all role assignments for the user in the specified scope
-      const removedAssignments = await db
-        .update(organizerMembersTable)
-        .set({
-          isActive: false,
-          updatedAt: new Date(),
-        })
-        .where(and(...whereClauses))
-        .returning();
+      const result = await TeamService.removeTeamMember({
+        userId,
+        organizerId,
+        eventId,
+      });
 
-      if (removedAssignments.length === 0) {
+      if (result.removedCount === 0) {
         logger.warn("No active team member assignments found to remove", {
           module: "organizer",
           userId,
@@ -118,17 +102,9 @@ export const removeTeamMemberHandler = factory.createHandlers(
         return c.json({ message: "No active team member assignments found" }, 404);
       }
 
-      logger.info("Team member removed", {
-        module: "organizer",
-        userId,
-        organizerId,
-        eventId,
-        removedAssignmentsCount: removedAssignments.length,
-      });
-
       return c.json({
         message: "Team member removed successfully",
-        removedAssignmentsCount: removedAssignments.length,
+        removedAssignmentsCount: result.removedCount,
         scope: {
           organizerId,
           eventId: eventId || null,

@@ -1,14 +1,13 @@
 import { z } from "zod";
 import { db } from "@/db/connection";
-import { organizerMembersTable } from "@/db/schema/organizer/organizer_members.db";
-import { organizerRolesTable } from "@/db/schema/organizer/organizer_roles.db";
 import { userTable } from "@/db/schema/user/users.db";
-import { eq, and, isNull } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import logger from "@/lib/logger";
 import { enforceAuthMiddleware } from "@/middlewares/enforce-auth-middleware";
 import factory from "@/lib/factory";
 import { getUserMiddleware } from "@/middlewares";
 import { customZValidator } from "@/middlewares";
+import { TeamService } from "@/db/services/team.service";
 
 const getUserRolesSchema = z.object({
   userId: z.string().uuid(),
@@ -24,37 +23,23 @@ export const getUserRolesHandler = factory.createHandlers(
     try {
       const { userId, organizerId, eventId } = c.req.valid("query");
 
-      // Build where clause
-      const whereClauses = [
-        eq(organizerMembersTable.userId, userId),
-        eq(organizerMembersTable.organizerId, organizerId),
-        eq(organizerMembersTable.isActive, true),
-        eq(organizerRolesTable.state, "active"),
-      ];
+      const userRoles = await TeamService.getUserRoles({
+        userId,
+        organizerId,
+        eventId,
+      });
 
-      if (eventId) {
-        whereClauses.push(eq(organizerMembersTable.eventId, eventId));
-      } else {
-        whereClauses.push(isNull(organizerMembersTable.eventId));
-      }
-
-      // Fetch user roles with assignments
-      const userRoles = await db
-        .select({
-          assignment: organizerMembersTable,
-          role: organizerRolesTable,
-          user: {
-            id: userTable.id,
-            firstName: userTable.firstName,
-            lastName: userTable.lastName,
-            email: userTable.email,
-            phoneNumber: userTable.phoneNumber,
-          },
-        })
-        .from(organizerMembersTable)
-        .innerJoin(organizerRolesTable, eq(organizerMembersTable.roleId, organizerRolesTable.id))
-        .innerJoin(userTable, eq(organizerMembersTable.userId, userTable.id))
-        .where(and(...whereClauses));
+      // Get user details
+      const user = await db.query.userTable.findFirst({
+        where: eq(userTable.id, userId),
+        columns: {
+          id: true,
+          firstName: true,
+          lastName: true,
+          email: true,
+          phoneNumber: true,
+        },
+      });
 
       logger.info("User roles fetched", {
         module: "organizer",
@@ -65,11 +50,11 @@ export const getUserRolesHandler = factory.createHandlers(
       });
 
       return c.json({
-        user: userRoles.length > 0 ? userRoles[0].user : null,
+        user: user,
         roles: userRoles.map((ur) => ({
           ...ur.role,
-          assignmentId: ur.assignment.id,
-          assignedAt: ur.assignment.createdAt,
+          assignmentId: ur.id,
+          assignedAt: ur.createdAt,
         })),
         scope: {
           organizerId,

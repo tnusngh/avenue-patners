@@ -1,6 +1,8 @@
 import { uuid, text, boolean, timestamp, uniqueIndex, index } from "drizzle-orm/pg-core";
 import userSchema from ".";
 import { enumToPgEnum } from "@/lib";
+import { relations } from "drizzle-orm";
+import { organizerMembersTable } from "../organizer/organizer_members.db";
 
 export enum UserRole {
   SUPER_ADMIN = "super_admin",
@@ -38,6 +40,10 @@ export const userTable = userSchema.table(
     index("deleted_at_idx").on(table.deletedAt),
   ],
 );
+
+export const userTableRelations = relations(userTable, ({ many }) => ({
+  organizerMembers: many(organizerMembersTable),
+}));
 
 export type User = typeof userTable.$inferSelect;
 export type NewUser = typeof userTable.$inferInsert;

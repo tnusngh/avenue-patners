@@ -2,7 +2,14 @@ import type { PgTransaction } from "drizzle-orm/pg-core";
 import type { NodePgQueryResultHKT } from "drizzle-orm/node-postgres";
 import type { ExtractTablesWithRelations } from "drizzle-orm";
 
-export { userTable, UserRole, NewUser, User, userRoleEnum } from "./user/users.db";
+export {
+  userTable,
+  UserRole,
+  NewUser,
+  User,
+  userRoleEnum,
+  userTableRelations,
+} from "./user/users.db";
 export {
   eventAttachmentsTable,
   eventAttachmentsRelations,
@@ -34,7 +41,10 @@ export {
   UpdateEventCategory,
   NewEventCategory,
 } from "./event/event_category.db";
-export { organizerMembersTable } from "./organizer/organizer_members.db";
+export {
+  organizerMembersTable,
+  organizerMembersTableRelations,
+} from "./organizer/organizer_members.db";
 export {
   organizerRolesTable,
   NewOrganizerRole,

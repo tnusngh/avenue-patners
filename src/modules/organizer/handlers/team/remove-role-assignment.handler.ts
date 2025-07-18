@@ -1,11 +1,9 @@
 import { z } from "zod";
-import { db } from "@/db/connection";
-import { organizerMembersTable } from "@/db/schema/organizer/organizer_members.db";
-import { eq, and, inArray, isNull } from "drizzle-orm";
 import logger from "@/lib/logger";
 import { enforceAuthMiddleware } from "@/middlewares/enforce-auth-middleware";
 import factory from "@/lib/factory";
 import { getUserMiddleware } from "@/middlewares";
+import { TeamService } from "@/db/services/team.service";
 
 const removeRoleAssignmentSchema = z.object({
   userId: z.string().uuid(),
@@ -22,28 +20,14 @@ export const removeRoleAssignmentHandler = factory.createHandlers(
       const body = await c.req.json();
       const { userId, organizerId, roleIds, eventId } = removeRoleAssignmentSchema.parse(body);
 
-      // Build where clause for removing role assignments
-      const whereClauses = [
-        eq(organizerMembersTable.userId, userId),
-        eq(organizerMembersTable.organizerId, organizerId),
-        inArray(organizerMembersTable.roleId, roleIds),
-        eq(organizerMembersTable.isActive, true),
-      ];
+      const result = await TeamService.removeRoleAssignments({
+        userId,
+        organizerId,
+        roleIds,
+        eventId,
+      });
 
-      if (eventId) {
-        whereClauses.push(eq(organizerMembersTable.eventId, eventId));
-      } else {
-        whereClauses.push(isNull(organizerMembersTable.eventId));
-      }
-
-      // Soft delete the role assignments
-      const updatedAssignments = await db
-        .update(organizerMembersTable)
-        .set({ isActive: false, updatedAt: new Date() })
-        .where(and(...whereClauses))
-        .returning();
-
-      if (updatedAssignments.length === 0) {
+      if (result.removedCount === 0) {
         logger.warn("No active role assignments found to remove", {
           module: "organizer",
           userId,
@@ -54,18 +38,9 @@ export const removeRoleAssignmentHandler = factory.createHandlers(
         return c.json({ message: "No active role assignments found to remove" }, 404);
       }
 
-      logger.info("Role assignments removed", {
-        module: "organizer",
-        userId,
-        organizerId,
-        roleIds,
-        eventId,
-        removedCount: updatedAssignments.length,
-      });
-
       return c.json({
         message: "Role assignments removed successfully",
-        removedCount: updatedAssignments.length,
+        removedCount: result.removedCount,
       });
     } catch (err: any) {
       if (err instanceof z.ZodError) {

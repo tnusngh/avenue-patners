@@ -59,6 +59,7 @@ import { getOrganizerRevenueAnalyticsHandler } from "./handlers/analytics/get-or
 import { getOrganizerBankAccountUpdateLinkHandler } from "./handlers/profile/get-organizer-profile.handler";
 import { postOrganizerEventWalkinTicketHandler } from "./handlers/events/post-organizer-event-walkin-ticket.handler";
 import { createUserHandler } from "./handlers/team/create-user.handler";
+import { addTeamMemberHandler } from "./handlers/team/add-team-member.handler";
 
 const organizerRouter = new Hono();
 
@@ -298,6 +299,12 @@ organizerRouter.get(
   "/:organizerId/team/members",
   PermissionGuards.team.read(),
   ...getTeamMembersHandler,
+);
+
+organizerRouter.post(
+  "/:organizerId/team/add-member",
+  PermissionGuards.team.manage(),
+  ...addTeamMemberHandler,
 );
 
 organizerRouter.put(
