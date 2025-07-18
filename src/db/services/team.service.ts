@@ -40,10 +40,11 @@ export namespace TeamService {
         },
       });
 
-      // Group by user, aggregate roles and assignments
+      // Group by user and event, aggregate roles for each event
       const membersMap = new Map();
       for (const row of rows) {
         const userId = row.user.id;
+
         if (!membersMap.has(userId)) {
           membersMap.set(userId, {
             user: row.user,
@@ -52,30 +53,244 @@ export namespace TeamService {
           });
         }
 
-        // Add role if it's active
+        // Add role if it's active and not already added to user's roles
         if (row.role && row.role.state === "active") {
-          membersMap.get(userId).roles.push(row.role);
+          const existingRoles = membersMap.get(userId).roles;
+          const roleExists = existingRoles.some(
+            (existingRole: any) => existingRole.id === row.role.id,
+          );
+          if (!roleExists) {
+            membersMap.get(userId).roles.push(row.role);
+          }
         }
 
-        // Add assignment with event information
-        const assignment = {
-          id: row.id,
-          roleId: row.roleId,
-          eventId: row.eventId,
-          event: row.event,
-          isActive: row.isActive,
-          createdAt: row.createdAt,
-          updatedAt: row.updatedAt,
-        };
-        membersMap.get(userId).assignments.push(assignment);
+        // Find or create assignment for this event
+        let assignment = membersMap
+          .get(userId)
+          .assignments.find((a: any) => a.event?.id === row.eventId);
+
+        if (!assignment) {
+          assignment = {
+            event: row.event,
+            roles: [],
+            isActive: row.isActive,
+            createdAt: row.createdAt,
+            updatedAt: row.updatedAt,
+          };
+          membersMap.get(userId).assignments.push(assignment);
+        }
+
+        // Add role name to this event's roles if it's active
+        if (row.role && row.role.state === "active") {
+          const roleExists = assignment.roles.some(
+            (roleName: string) => roleName === row.role.name,
+          );
+          if (!roleExists) {
+            assignment.roles.push(row.role.name);
+          }
+        }
       }
 
-      return Array.from(membersMap.values());
+      // For each user, get all their assignments (not just the filtered ones)
+      const result = Array.from(membersMap.values());
+
+      // If we're not filtering by event, get all assignments for each user
+      if (!eventId) {
+        for (const member of result) {
+          const allAssignments = await db.query.organizerMembersTable.findMany({
+            where: and(
+              eq(organizerMembersTable.userId, member.user.id),
+              eq(organizerMembersTable.organizerId, organizerId),
+              eq(organizerMembersTable.isActive, true),
+            ),
+            with: {
+              role: true,
+              event: true,
+            },
+          });
+
+          // Group assignments by event
+          const eventAssignmentsMap = new Map();
+          for (const row of allAssignments) {
+            const eventKey = row.eventId || "organizer-level";
+
+            if (!eventAssignmentsMap.has(eventKey)) {
+              eventAssignmentsMap.set(eventKey, {
+                event: row.event,
+                roles: [],
+                isActive: row.isActive,
+                createdAt: row.createdAt,
+                updatedAt: row.updatedAt,
+              });
+            }
+
+            // Add role name to this event's roles if it's active
+            if (row.role && row.role.state === "active") {
+              const roleExists = eventAssignmentsMap
+                .get(eventKey)
+                .roles.some((roleName: string) => roleName === row.role.name);
+              if (!roleExists) {
+                eventAssignmentsMap.get(eventKey).roles.push(row.role.name);
+              }
+            }
+          }
+
+          // Update assignments with all assignments for this user
+          member.assignments = Array.from(eventAssignmentsMap.values());
+        }
+      }
+
+      return result;
     } catch (error) {
       logger.error("Error getting team members:", {
         module: "team",
         action: "service:getTeamMembers",
         organizerId,
+        eventId,
+        error: error,
+      });
+      throw error;
+    }
+  }
+
+  /**
+   * Add a team member to an organizer with specific roles by phone number
+   * @param phoneNumber - The phone number of the user
+   * @param firstName - The first name of the user (optional, only used for new users)
+   * @param lastName - The last name of the user (optional, only used for new users)
+   * @param organizerId - The organizer ID
+   * @param roleIds - Array of role IDs to assign
+   * @param eventId - Optional event ID
+   * @returns The created assignments
+   */
+  export async function addTeamMemberByPhone({
+    phoneNumber,
+    firstName,
+    lastName,
+    organizerId,
+    roleIds,
+    eventId,
+  }: {
+    phoneNumber: string;
+    firstName?: string;
+    lastName?: string;
+    organizerId: string;
+    roleIds: string[];
+    eventId?: string;
+  }) {
+    try {
+      // Check if user exists by phone number
+      let user = await db.query.userTable.findFirst({
+        where: eq(userTable.phoneNumber, phoneNumber),
+        columns: { id: true, firstName: true, lastName: true, email: true },
+      });
+
+      // If user doesn't exist, create a new user (firstName is required for new users)
+      if (!user) {
+        if (!firstName) {
+          throw new Error("User not found. firstName is required to create a new user.");
+        }
+
+        const [newUser] = await db
+          .insert(userTable)
+          .values({
+            phoneNumber,
+            firstName,
+            lastName: lastName || null,
+          })
+          .returning();
+        user = {
+          id: newUser.id,
+          firstName: newUser.firstName,
+          lastName: newUser.lastName,
+          email: newUser.email,
+        };
+      }
+      // Note: We don't update existing users as per requirement
+
+      // Check if roles exist and belong to the organizer using query engine
+      const roles = await db.query.organizerRolesTable.findMany({
+        where: and(
+          inArray(organizerRolesTable.id, roleIds),
+          eq(organizerRolesTable.organizerId, organizerId),
+        ),
+      });
+
+      if (roles.length !== roleIds.length) {
+        throw new Error("One or more roles not found or do not belong to this organizer");
+      }
+
+      // Check for existing assignments to avoid duplicates using query engine
+      const whereConditions = [
+        eq(organizerMembersTable.userId, user.id),
+        eq(organizerMembersTable.organizerId, organizerId),
+        inArray(organizerMembersTable.roleId, roleIds),
+        eq(organizerMembersTable.isActive, true),
+      ];
+
+      if (eventId) {
+        whereConditions.push(eq(organizerMembersTable.eventId, eventId));
+      } else {
+        whereConditions.push(isNull(organizerMembersTable.eventId));
+      }
+
+      const existingAssignments = await db.query.organizerMembersTable.findMany({
+        where: and(...whereConditions),
+      });
+
+      const existingRoleIds = existingAssignments.map((assignment) => assignment.roleId);
+      const newRoleIds = roleIds.filter((roleId) => !existingRoleIds.includes(roleId));
+
+      if (newRoleIds.length === 0) {
+        return {
+          assignments: [],
+          skippedRoles: existingRoleIds.length,
+          message: "User is already assigned to all specified roles",
+        };
+      }
+
+      // Create new team member assignments
+      const newAssignments = newRoleIds.map((roleId) => ({
+        userId: user.id,
+        organizerId,
+        roleId,
+        eventId: eventId || null,
+        isActive: true,
+      }));
+
+      const insertedAssignments = await db
+        .insert(organizerMembersTable)
+        .values(newAssignments)
+        .returning();
+
+      logger.info("Team member added successfully", {
+        module: "team",
+        action: "service:addTeamMemberByPhone",
+        userId: user.id,
+        organizerId,
+        roleIds: newRoleIds,
+        eventId,
+        assignedCount: insertedAssignments.length,
+      });
+
+      return {
+        assignments: insertedAssignments,
+        skippedRoles: existingRoleIds.length,
+        assignedRoles: newRoleIds.length,
+        user: {
+          id: user.id,
+          firstName: user.firstName,
+          lastName: user.lastName,
+          email: user.email,
+        },
+      };
+    } catch (error) {
+      logger.error("Error adding team member by phone:", {
+        module: "team",
+        action: "service:addTeamMemberByPhone",
+        phoneNumber,
+        organizerId,
+        roleIds,
         eventId,
         error: error,
       });

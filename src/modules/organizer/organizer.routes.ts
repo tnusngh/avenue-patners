@@ -58,7 +58,6 @@ import { postOrganizerCampaignUnsubscribeHandler } from "./handlers/marketing/po
 import { getOrganizerRevenueAnalyticsHandler } from "./handlers/analytics/get-organizer-revenue-analytics";
 import { getOrganizerBankAccountUpdateLinkHandler } from "./handlers/profile/get-organizer-profile.handler";
 import { postOrganizerEventWalkinTicketHandler } from "./handlers/events/post-organizer-event-walkin-ticket.handler";
-import { createUserHandler } from "./handlers/team/create-user.handler";
 import { addTeamMemberHandler } from "./handlers/team/add-team-member.handler";
 
 const organizerRouter = new Hono();
@@ -252,12 +251,6 @@ organizerRouter.post(
 // Team management routes - require team management permissions
 
 organizerRouter.post(
-  "/:organizerId/team/members",
-  PermissionGuards.team.manage(),
-  ...createUserHandler,
-);
-
-organizerRouter.post(
   "/:organizerId/team/assign-roles",
   PermissionGuards.team.manage(),
   ...assignRolesHandler,
@@ -302,7 +295,7 @@ organizerRouter.get(
 );
 
 organizerRouter.post(
-  "/:organizerId/team/add-member",
+  "/:organizerId/team/members",
   PermissionGuards.team.manage(),
   ...addTeamMemberHandler,
 );
@@ -311,12 +304,6 @@ organizerRouter.put(
   "/:organizerId/team/members/:userId",
   PermissionGuards.team.manage(),
   ...updateTeamMemberHandler,
-);
-
-organizerRouter.post(
-  "/:organizerId/team/members",
-  PermissionGuards.team.manage(),
-  ...createUserHandler,
 );
 
 // New RBAC endpoints
