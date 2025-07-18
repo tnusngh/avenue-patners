@@ -56,7 +56,8 @@ export const postOrganizerOnboardingHandler = factory.createHandlers(
         );
       }
 
-      if (organizerBySlug) {
+      // Only throw conflict if organizer exists AND is already onboarded
+      if (organizerBySlug && organizerBySlug.isStripeOnboarded === true) {
         throw new HTTPException(StatusCodes.HTTP_409_CONFLICT, {
           res: c.json({
             message: "Slug already taken",
