@@ -1,21 +1,14 @@
 import factory from "@/lib/factory";
-import {
-  customZValidator,
-  enforceAuthMiddleware,
-  enforceOrganizerMiddleware,
-  enforceSameOrganizer,
-  getUserMiddleware,
-} from "@/middlewares";
+import { customZValidator } from "@/middlewares";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import StatusCodes from "@/config/status-codes";
 import logger from "@/lib/logger";
 import { ContactListsService } from "@/db/services/contact-lists.service";
+import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 
 export const deleteOrganizerContactListContactsHandler = factory.createHandlers(
-  getUserMiddleware,
-  enforceAuthMiddleware,
-  enforceOrganizerMiddleware,
+  PermissionGuards.marketing.contactLists.delete(),
   customZValidator(
     "param",
     z.object({
@@ -23,7 +16,6 @@ export const deleteOrganizerContactListContactsHandler = factory.createHandlers(
       contactListId: z.string().uuid(),
     }),
   ),
-  enforceSameOrganizer("params", "organizerId"),
   customZValidator(
     "json",
     z.object({

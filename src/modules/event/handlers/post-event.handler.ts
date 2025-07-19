@@ -8,14 +8,12 @@ import logger from "@/lib/logger";
 import { PermissionGuards } from "@/middlewares";
 import { hash } from "bcrypt";
 import { OrganizerService } from "@/db/services/organizer.service";
-import { enforceSameOrganizer } from "@/middlewares/enforce-same-organizer.middleware";
 
 /**
  * Create a new event
  */
 export const postEventHandler = factory.createHandlers(
   PermissionGuards.events.create(),
-  enforceSameOrganizer("value", "organizerId"),
   customZValidator("json", postEventSchema),
   async (c) => {
     try {

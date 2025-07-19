@@ -1,14 +1,9 @@
 import factory from "@/lib/factory";
-import {
-  customZValidator,
-  enforceAuthMiddleware,
-  enforceOrganizerMiddleware,
-  getUserMiddleware,
-} from "@/middlewares";
+import { customZValidator } from "@/middlewares";
 import { z } from "zod";
 import { EventPromoService } from "@/db/services/event-promo.service";
 import StatusCodes from "@/config/status-codes";
-import { enforceSameOrganizer } from "@/middlewares/enforce-same-organizer.middleware";
+import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 
 const verifyPromoSchema = z.object({
   eventId: z.string().uuid(),
@@ -23,11 +18,8 @@ const paramsSchema = z.object({
 });
 
 export const postVerifyOrganizerEventPromoHandler = factory.createHandlers(
-  getUserMiddleware,
-  enforceAuthMiddleware,
-  enforceOrganizerMiddleware,
+  PermissionGuards.events.promos.read(),
   customZValidator("param", paramsSchema),
-  enforceSameOrganizer("params", "organizerId"),
   customZValidator("json", verifyPromoSchema),
   async (c) => {
     const { organizerId } = c.req.valid("param");

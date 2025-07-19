@@ -1,7 +1,6 @@
 import factory from "@/lib/factory";
 import { customZValidator, PermissionGuards } from "@/middlewares";
 import { z } from "zod";
-import { enforceSameOrganizer } from "@/middlewares/enforce-same-organizer.middleware";
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
 import logger from "@/lib/logger";
@@ -16,7 +15,6 @@ export const getOrganizerCustomerPurchaseHistory = factory.createHandlers(
       customerId: z.string().uuid(),
     }),
   ),
-  enforceSameOrganizer("params", "organizerId"),
   async (c) => {
     const { organizerId, customerId } = c.req.valid("param");
     try {

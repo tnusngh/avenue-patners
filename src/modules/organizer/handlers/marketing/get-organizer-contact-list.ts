@@ -1,21 +1,14 @@
 import factory from "@/lib/factory";
-import {
-  customZValidator,
-  enforceAuthMiddleware,
-  enforceOrganizerMiddleware,
-  enforceSameOrganizer,
-  getUserMiddleware,
-} from "../../../../middlewares";
+import { customZValidator } from "@/middlewares";
 import { z } from "zod";
 import { HTTPException } from "hono/http-exception";
-import logger from "../../../../lib/logger";
-import StatusCodes from "../../../../config/status-codes";
-import { ContactListsService } from "../../../../db/services/contact-lists.service";
+import logger from "@/lib/logger";
+import StatusCodes from "@/config/status-codes";
+import { ContactListsService } from "@/db/services/contact-lists.service";
+import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 
 export const getOrganizerContactList = factory.createHandlers(
-  getUserMiddleware,
-  enforceAuthMiddleware,
-  enforceOrganizerMiddleware,
+  PermissionGuards.marketing.contactLists.read(),
   customZValidator(
     "param",
     z.object({
@@ -23,7 +16,6 @@ export const getOrganizerContactList = factory.createHandlers(
       contactListId: z.string().uuid(),
     }),
   ),
-  enforceSameOrganizer("params", "organizerId"),
   async (c) => {
     const { organizerId, contactListId } = c.req.valid("param");
     try {
