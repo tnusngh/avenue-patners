@@ -35,6 +35,19 @@ export const addTeamMemberHandler = factory.createHandlers(
       organizerId = c.req.valid("param").organizerId;
       ({ phoneNumber, firstName, lastName, email, eventId } = c.req.valid("json"));
 
+      // Log the current user and check permissions
+      const currentUser = c.get("user");
+      logger.info("Adding team member - checking permissions", {
+        module: "organizer",
+        currentUserId: currentUser?.id,
+        organizerId,
+        phoneNumber,
+        firstName,
+        lastName,
+        email,
+        eventId,
+      });
+
       const result = await TeamService.addTeamMemberByPhone({
         phoneNumber,
         firstName,
@@ -42,6 +55,12 @@ export const addTeamMemberHandler = factory.createHandlers(
         email,
         organizerId,
         eventId,
+      });
+
+      logger.info("TeamService.addTeamMemberByPhone completed", {
+        module: "organizer",
+        result: result,
+        assignmentsCount: result.assignments?.length || 0,
       });
 
       if (result.assignments.length === 0) {
@@ -70,7 +89,13 @@ export const addTeamMemberHandler = factory.createHandlers(
       if (err instanceof z.ZodError) {
         return c.json({ error: "Validation error", details: err.issues }, 400);
       }
-      return c.json({ error: err.message || JSON.stringify(err) || "Internal server error" }, 400);
+      return c.json(
+        {
+          error: err.message || String(err) || "Internal server error",
+          details: err,
+        },
+        400,
+      );
     }
   },
 );
