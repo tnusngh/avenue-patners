@@ -132,16 +132,34 @@ export namespace UserService {
 
   /**
    * Create a new user
-   * @param phoneNumber - The phone number of the user
+   * @param phoneNumber - The phone number of the user (required)
+   * @param data - Optional user data including firstName, lastName, and email
    * @returns The user object
    */
-  export async function create(phoneNumber: string) {
+  export async function create(
+    phoneNumber: string,
+    data?: {
+      firstName?: string;
+      lastName?: string;
+      email?: string;
+    },
+  ) {
     try {
-      const user = await db.insert(userTable).values({ phoneNumber }).returning();
+      const user = await db
+        .insert(userTable)
+        .values({
+          phoneNumber,
+          firstName: data?.firstName || null,
+          lastName: data?.lastName || null,
+          email: data?.email || null,
+        })
+        .returning();
+
       logger.audit(`new user created: ${user[0].id}`, {
         module: "user",
         action: "service:create",
         userId: user[0].id,
+        phoneNumber: user[0].phoneNumber,
       });
       return user;
     } catch (error) {

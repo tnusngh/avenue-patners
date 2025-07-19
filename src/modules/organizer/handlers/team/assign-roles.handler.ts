@@ -69,6 +69,7 @@ export const assignRolesHandler = factory.createHandlers(
       logger.error("Failed to assign roles", {
         module: "organizer",
         error: err.message || err,
+        action: "handler:assignRolesHandler",
       });
       throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
         res: c.json({ message: "Internal server error" }),

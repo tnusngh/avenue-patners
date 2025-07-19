@@ -73,7 +73,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
     try {
       // Phone is now required, always get or create customer
       const customer =
-        (await UserService.getByPhoneNumber(phone)) ?? (await UserService.create(phone))[0];
+        (await UserService.getByPhoneNumber(phone)) ?? (await UserService.create(phone, {}))[0];
 
       const event = await EventService.getById(eventId);
       if (!event || event.deletedAt) {

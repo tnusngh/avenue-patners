@@ -1,5 +1,8 @@
 import { db } from "@/db/connection";
-import { organizerRolesTable, organizerRolePermissionsTable } from "@/db/schema/organizer/organizer_roles.db";
+import {
+  organizerRolesTable,
+  organizerRolePermissionsTable,
+} from "@/db/schema/organizer/organizer_roles.db";
 import { eq, and } from "drizzle-orm";
 import logger from "@/lib/logger";
 import { enforceAuthMiddleware } from "@/middlewares/enforce-auth-middleware";
@@ -35,7 +38,11 @@ export const getRoleDetailsHandler = factory.createHandlers(
         );
       return c.json({ role, permissions });
     } catch (err) {
-      logger.error("Failed to fetch role details", { module: "organizer", error: err });
+      logger.error("Failed to fetch role details", {
+        module: "organizer",
+        error: err,
+        action: "handler:getRoleDetailsHandler",
+      });
       return c.json({ error: "Internal server error" }, 500);
     }
   },

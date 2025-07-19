@@ -23,7 +23,11 @@ export const getTeamMembersHandler = factory.createHandlers(
 
       return c.json({ members });
     } catch (err) {
-      logger.error("Failed to fetch team members", { module: "organizer", error: err });
+      logger.error("Failed to fetch team members", {
+        module: "organizer",
+        error: err,
+        action: "handler:getTeamMembersHandler",
+      });
       return c.json({ error: "Internal server error" }, 500);
     }
   },

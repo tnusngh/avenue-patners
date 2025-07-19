@@ -96,6 +96,8 @@ export const postVerifyOtpHandler = factory.createHandlers(
         throw err;
       }
 
+      console.log(err);
+
       logger.error("Error in postVerifyOtpHandler", {
         module: "auth",
         action: "handler:postVerifyOtpHandler",

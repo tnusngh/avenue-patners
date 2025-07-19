@@ -25,7 +25,7 @@ export const postLoginHandler = factory.createHandlers(
       let user = await UserService.getByPhoneNumber(phoneNumber);
 
       if (!user) {
-        [user] = await UserService.create(phoneNumber);
+        [user] = await UserService.create(phoneNumber, {});
       }
 
       // set a default otp for development

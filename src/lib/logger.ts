@@ -33,7 +33,7 @@ type LogModule =
 
 interface LogMeta {
   module: LogModule;
-  action?: string;
+  action: string;
   userId?: string;
   [key: string]: any;
 }

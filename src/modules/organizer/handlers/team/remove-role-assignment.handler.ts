@@ -34,6 +34,7 @@ export const removeRoleAssignmentHandler = factory.createHandlers(
           organizerId,
           roleIds,
           eventId,
+          action: "handler:removeRoleAssignmentHandler",
         });
         return c.json({ message: "No active role assignments found to remove" }, 404);
       }
@@ -47,10 +48,15 @@ export const removeRoleAssignmentHandler = factory.createHandlers(
         logger.warn("Validation error in remove-role-assignment", {
           module: "organizer",
           issues: err.issues,
+          action: "handler:removeRoleAssignmentHandler",
         });
         return c.json({ error: "Validation error", details: err.issues }, 400);
       }
-      logger.error("Failed to remove role assignments", { module: "organizer", error: err });
+      logger.error("Failed to remove role assignments", {
+        module: "organizer",
+        error: err,
+        action: "handler:removeRoleAssignmentHandler",
+      });
       return c.json({ error: "Internal server error" }, 500);
     }
   },

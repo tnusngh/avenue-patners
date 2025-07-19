@@ -129,6 +129,7 @@ export const postVerifyEventPromoHandler = factory.createHandlers(
         code,
         ticketIds,
         module: "event",
+        action: "handler:postVerifyEventPromoHandler",
       });
 
       if (err instanceof HTTPException) {

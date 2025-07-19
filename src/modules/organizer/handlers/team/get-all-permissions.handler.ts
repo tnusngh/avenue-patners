@@ -13,7 +13,11 @@ export const getAllPermissionsHandler = factory.createHandlers(
       const permissions = await db.select().from(permissionsTable);
       return c.json({ permissions });
     } catch (err) {
-      logger.error("Failed to fetch permissions", { module: "organizer", error: err });
+      logger.error("Failed to fetch permissions", {
+        module: "organizer",
+        error: err,
+        action: "handler:getAllPermissionsHandler",
+      });
       return c.json({ error: "Internal server error" }, 500);
     }
   },

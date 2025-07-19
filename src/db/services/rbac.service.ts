@@ -48,7 +48,6 @@ export namespace RBACService {
     const whereClauses: any[] = [
       eq(organizerMembersTable.userId, userId),
       eq(organizerMembersTable.organizerId, organizerId),
-      eq(organizerMembersTable.isActive, true),
       eq(organizerRolesTable.state, "active"),
       eq(organizerRolePermissionsTable.state, "active"),
     ];
@@ -142,7 +141,6 @@ export namespace RBACService {
     const whereClauses: any[] = [
       eq(organizerMembersTable.userId, userId),
       eq(organizerMembersTable.organizerId, organizerId),
-      eq(organizerMembersTable.isActive, true),
       eq(organizerRolesTable.state, "active"),
     ];
 
@@ -182,7 +180,6 @@ export namespace RBACService {
       eq(organizerMembersTable.userId, userId),
       eq(organizerMembersTable.organizerId, organizerId),
       inArray(organizerMembersTable.roleId, roleIds),
-      eq(organizerMembersTable.isActive, true),
     ];
 
     if (eventId) {
@@ -199,7 +196,7 @@ export namespace RBACService {
     }
     const updatedAssignments = await db
       .update(organizerMembersTable)
-      .set({ isActive: false, updatedAt: new Date() })
+      .set({ updatedAt: new Date() })
       .where(and(...filteredWhereClauses))
       .returning();
 
@@ -210,6 +207,7 @@ export namespace RBACService {
       roleIds,
       eventId,
       removedCount: updatedAssignments.length,
+      action: "service:rbac:removeUserRoleAssignments",
     });
 
     return updatedAssignments;
@@ -222,7 +220,6 @@ export namespace RBACService {
     const whereClauses: any[] = [
       eq(organizerMembersTable.userId, userId),
       eq(organizerMembersTable.organizerId, organizerId),
-      eq(organizerMembersTable.isActive, true),
     ];
 
     if (eventId) {
@@ -239,7 +236,7 @@ export namespace RBACService {
     }
     const removedAssignments = await db
       .update(organizerMembersTable)
-      .set({ isActive: false, updatedAt: new Date() })
+      .set({ updatedAt: new Date() })
       .where(and(...filteredWhereClauses))
       .returning();
 
@@ -249,6 +246,7 @@ export namespace RBACService {
       organizerId,
       eventId,
       removedAssignmentsCount: removedAssignments.length,
+      action: "service:rbac:removeTeamMember",
     });
 
     return removedAssignments;

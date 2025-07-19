@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { db } from "@/db/connection";
-import { organizerRolesTable, organizerRolePermissionsTable } from "@/db/schema/organizer/organizer_roles.db";
+import {
+  organizerRolesTable,
+  organizerRolePermissionsTable,
+} from "@/db/schema/organizer/organizer_roles.db";
 import { defaultRoles } from "@/constants/default-roles";
 import { permissions } from "@/constants/permissions";
 import { eq, and } from "drizzle-orm";
@@ -62,6 +65,7 @@ export const seedDefaultRolesHandler = factory.createHandlers(
             module: "organizer",
             organizerId,
             roleName: roleData.name,
+            action: "handler:seedDefaultRolesHandler",
           });
           continue;
         }
@@ -98,6 +102,7 @@ export const seedDefaultRolesHandler = factory.createHandlers(
           organizerId,
           roleId: insertedRole.id,
           permissionsCount: insertedPermissions.length,
+          action: "handler:seedDefaultRolesHandler",
         });
       }
 
@@ -106,6 +111,7 @@ export const seedDefaultRolesHandler = factory.createHandlers(
         organizerId,
         seededRolesCount: seededRoles.length,
         skippedRolesCount: defaultRoles.length - seededRoles.length,
+        action: "handler:seedDefaultRolesHandler",
       });
 
       return c.json({
@@ -127,10 +133,15 @@ export const seedDefaultRolesHandler = factory.createHandlers(
         logger.warn("Validation error in seed-default-roles", {
           module: "organizer",
           issues: err.issues,
+          action: "handler:seedDefaultRolesHandler",
         });
         return c.json({ error: "Validation error", details: err.issues }, 400);
       }
-      logger.error("Failed to seed default roles", { module: "organizer", error: err });
+      logger.error("Failed to seed default roles", {
+        module: "organizer",
+        error: err,
+        action: "handler:seedDefaultRolesHandler",
+      });
       return c.json({ error: "Internal server error" }, 500);
     }
   },

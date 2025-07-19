@@ -20,10 +20,7 @@ export namespace TeamService {
   }) {
     try {
       // Build where clause
-      const whereClauses = [
-        eq(organizerMembersTable.organizerId, organizerId),
-        eq(organizerMembersTable.isActive, true),
-      ];
+      const whereClauses = [eq(organizerMembersTable.organizerId, organizerId)];
 
       // If eventId is provided, filter to that specific event
       // If eventId is not provided, show all members (both organizer-level and event-specific)
@@ -89,7 +86,6 @@ export namespace TeamService {
                 }
               : null,
             roles: [],
-            isActive: row.isActive,
             createdAt: row.createdAt,
             updatedAt: row.updatedAt,
           };
@@ -119,7 +115,6 @@ export namespace TeamService {
             where: and(
               eq(organizerMembersTable.userId, member.user.id),
               eq(organizerMembersTable.organizerId, organizerId),
-              eq(organizerMembersTable.isActive, true),
             ),
             with: {
               role: true,
@@ -141,7 +136,6 @@ export namespace TeamService {
                     }
                   : null,
                 roles: [],
-                isActive: row.isActive,
                 createdAt: row.createdAt,
                 updatedAt: row.updatedAt,
               });
@@ -239,7 +233,6 @@ export namespace TeamService {
       const whereConditions = [
         eq(organizerMembersTable.userId, user.id),
         eq(organizerMembersTable.organizerId, organizerId),
-        eq(organizerMembersTable.isActive, true),
       ];
 
       if (eventId) {
@@ -269,7 +262,6 @@ export namespace TeamService {
         organizerId,
         roleId,
         eventId: eventId || null,
-        isActive: true,
       }));
 
       const insertedAssignments = await db
@@ -358,7 +350,6 @@ export namespace TeamService {
         eq(organizerMembersTable.userId, userId),
         eq(organizerMembersTable.organizerId, organizerId),
         inArray(organizerMembersTable.roleId, roleIds),
-        eq(organizerMembersTable.isActive, true),
       ];
 
       if (eventId) {
@@ -388,7 +379,6 @@ export namespace TeamService {
         organizerId,
         roleId,
         eventId: eventId || null,
-        isActive: true,
       }));
 
       const insertedAssignments = await db
@@ -459,11 +449,10 @@ export namespace TeamService {
 
       // Begin transaction to update team member roles
       const result = await db.transaction(async (tx) => {
-        // First, deactivate all existing assignments for this user/organizer/event combination
+        // First, delete all existing assignments for this user/organizer/event combination
         const whereConditions = [
           eq(organizerMembersTable.userId, userId),
           eq(organizerMembersTable.organizerId, organizerId),
-          eq(organizerMembersTable.isActive, true),
         ];
 
         if (eventId) {
@@ -472,9 +461,8 @@ export namespace TeamService {
           whereConditions.push(isNull(organizerMembersTable.eventId));
         }
 
-        const deactivatedAssignments = await tx
-          .update(organizerMembersTable)
-          .set({ isActive: false, updatedAt: new Date() })
+        const deletedAssignments = await tx
+          .delete(organizerMembersTable)
           .where(and(...whereConditions))
           .returning();
 
@@ -484,7 +472,6 @@ export namespace TeamService {
           organizerId,
           roleId,
           eventId: eventId || null,
-          isActive: true,
         }));
 
         const insertedAssignments = await tx
@@ -493,7 +480,7 @@ export namespace TeamService {
           .returning();
 
         return {
-          deactivatedCount: deactivatedAssignments.length,
+          deletedCount: deletedAssignments.length,
           newAssignments: insertedAssignments,
         };
       });
@@ -505,7 +492,7 @@ export namespace TeamService {
         organizerId,
         roleIds,
         eventId,
-        deactivatedCount: result.deactivatedCount,
+        deletedCount: result.deletedCount,
         newAssignmentsCount: result.newAssignments.length,
       });
 
@@ -534,7 +521,6 @@ export namespace TeamService {
       const systemAdmins = await db.query.organizerMembersTable.findMany({
         where: and(
           eq(organizerMembersTable.organizerId, organizerId),
-          eq(organizerMembersTable.isActive, true),
           isNull(organizerMembersTable.eventId), // Only organizer-level roles
         ),
         with: {
@@ -587,7 +573,6 @@ export namespace TeamService {
       const whereConditions = [
         eq(organizerMembersTable.userId, userId),
         eq(organizerMembersTable.organizerId, organizerId),
-        eq(organizerMembersTable.isActive, true),
       ];
 
       if (eventId) {
@@ -597,8 +582,7 @@ export namespace TeamService {
       }
 
       const removedAssignments = await db
-        .update(organizerMembersTable)
-        .set({ isActive: false, updatedAt: new Date() })
+        .delete(organizerMembersTable)
         .where(and(...whereConditions))
         .returning();
 
@@ -648,7 +632,6 @@ export namespace TeamService {
       const whereConditions = [
         eq(organizerMembersTable.userId, userId),
         eq(organizerMembersTable.organizerId, organizerId),
-        eq(organizerMembersTable.isActive, true),
       ];
 
       if (eventId) {
@@ -704,7 +687,6 @@ export namespace TeamService {
         eq(organizerMembersTable.userId, userId),
         eq(organizerMembersTable.organizerId, organizerId),
         inArray(organizerMembersTable.roleId, roleIds),
-        eq(organizerMembersTable.isActive, true),
       ];
 
       if (eventId) {
@@ -714,8 +696,7 @@ export namespace TeamService {
       }
 
       const removedAssignments = await db
-        .update(organizerMembersTable)
-        .set({ isActive: false, updatedAt: new Date() })
+        .delete(organizerMembersTable)
         .where(and(...whereConditions))
         .returning();
 

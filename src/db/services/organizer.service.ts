@@ -322,7 +322,6 @@ export namespace OrganizerService {
               userId: payload.userId,
               organizerId: organizer[0].id,
               roleId: adminRoleId,
-              isActive: true,
             });
           }
         }
@@ -461,7 +460,6 @@ export namespace OrganizerService {
       .where(
         and(
           eq(organizerMembersTable.userId, userId),
-          eq(organizerMembersTable.isActive, true),
           // Only get general organizer memberships (not event-specific)
           isNull(organizerMembersTable.eventId),
         ),

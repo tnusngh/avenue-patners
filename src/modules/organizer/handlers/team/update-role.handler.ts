@@ -59,7 +59,11 @@ export const updateRoleHandler = factory.createHandlers(
       const foundKeys = dbPermissions.map((p) => p.key);
       const missing = permissionKeys.filter((k) => !foundKeys.includes(k));
       if (missing.length > 0) {
-        logger.warn("Invalid permission keys in update role", { module: "organizer", missing });
+        logger.warn("Invalid permission keys in update role", {
+          module: "organizer",
+          missing,
+          action: "handler:updateRoleHandler",
+        });
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           res: c.json({
             message: "Invalid permission keys",
@@ -106,7 +110,11 @@ export const updateRoleHandler = factory.createHandlers(
         .from(organizerRolesTable)
         .where(eq(organizerRolesTable.id, roleId));
 
-      logger.info("Role updated", { module: "organizer", roleId });
+      logger.info("Role updated", {
+        module: "organizer",
+        roleId,
+        action: "handler:updateRoleHandler",
+      });
       return c.json(
         {
           message: "Role updated successfully",
@@ -123,6 +131,7 @@ export const updateRoleHandler = factory.createHandlers(
         logger.warn("Validation error in update-role", {
           module: "organizer",
           issues: err.issues,
+          action: "handler:updateRoleHandler",
         });
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           res: c.json({
@@ -132,7 +141,11 @@ export const updateRoleHandler = factory.createHandlers(
         });
       }
 
-      logger.error("Failed to update role", { module: "organizer", error: err });
+      logger.error("Failed to update role", {
+        module: "organizer",
+        error: err,
+        action: "handler:updateRoleHandler",
+      });
       throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
         res: c.json({
           message: "Internal server error",

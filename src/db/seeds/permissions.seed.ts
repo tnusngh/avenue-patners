@@ -6,6 +6,7 @@ import { permissions } from "../../constants/permissions";
 export async function seedPermissions(db: ReturnType<typeof drizzle>) {
   logger.info("Seeding permissions", {
     module: "system",
+    action: "seedPermissions",
     count: permissions.length,
   });
 
@@ -17,11 +18,13 @@ export async function seedPermissions(db: ReturnType<typeof drizzle>) {
 
     logger.info("Successfully seeded permissions", {
       module: "system",
+      action: "seedPermissions",
       count: permissions.length,
     });
   } catch (error) {
     logger.error("Error seeding permissions", {
       module: "system",
+      action: "seedPermissions",
       error: error instanceof Error ? error.message : String(error),
     });
     throw error;

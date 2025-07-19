@@ -35,7 +35,6 @@ export const deleteRoleHandler = factory.createHandlers(
           where: and(
             eq(organizerMembersTable.roleId, roleId),
             eq(organizerMembersTable.userId, currentUser.id),
-            eq(organizerMembersTable.isActive, true),
             isNull(organizerMembersTable.eventId),
           ),
         });
@@ -59,10 +58,18 @@ export const deleteRoleHandler = factory.createHandlers(
         .update(organizerRolesTable)
         .set({ state: "deleted", updatedAt: new Date() })
         .where(eq(organizerRolesTable.id, roleId));
-      logger.info("Role and permissions soft-deleted", { module: "organizer", roleId });
+      logger.info("Role and permissions soft-deleted", {
+        module: "organizer",
+        roleId,
+        action: "handler:deleteRoleHandler",
+      });
       return c.json({ message: "Role deleted (soft)" });
     } catch (err) {
-      logger.error("Failed to delete role", { module: "organizer", error: err });
+      logger.error("Failed to delete role", {
+        module: "organizer",
+        error: err,
+        action: "handler:deleteRoleHandler",
+      });
       return c.json({ error: "Internal server error" }, 500);
     }
   },

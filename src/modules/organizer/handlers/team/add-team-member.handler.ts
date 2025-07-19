@@ -2,22 +2,20 @@ import { z } from "zod";
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
 import logger from "@/lib/logger";
-import { enforceAuthMiddleware } from "@/middlewares/enforce-auth-middleware";
 import factory from "@/lib/factory";
-import { getUserMiddleware, customZValidator } from "@/middlewares";
-import { TeamService } from "@/db/services/team.service";
-
-const E164_REGEX = /^\+[1-9]\d{1,14}$/;
+import { customZValidator } from "@/middlewares";
+import { UserService } from "@/db/services/user.service";
+import { REGEX_PATTERNS } from "@/constants/regex-patterns";
+import { PermissionGuards } from "../../../../middlewares/enforce-permission.middleware";
 
 const addTeamMemberSchema = z.object({
   phoneNumber: z
     .string()
-    .regex(E164_REGEX, "Phone number must be in E.164 format (e.g. +1234567890)")
+    .regex(REGEX_PATTERNS.PHONE, "Phone number must be in E.164 format (e.g. +1234567890)")
     .trim(),
   firstName: z.string().min(1, "First name is required for new users").optional(),
   lastName: z.string().optional(),
   email: z.string().email("Invalid email address").optional(),
-  eventId: z.string().uuid("Invalid event ID format").optional(),
 });
 
 const addTeamMemberParamSchema = z.object({
@@ -25,77 +23,82 @@ const addTeamMemberParamSchema = z.object({
 });
 
 export const addTeamMemberHandler = factory.createHandlers(
-  getUserMiddleware,
-  enforceAuthMiddleware,
+  PermissionGuards.team.manage(),
   customZValidator("param", addTeamMemberParamSchema),
   customZValidator("json", addTeamMemberSchema),
   async (c) => {
-    let phoneNumber, firstName, lastName, email, eventId, organizerId;
+    let phoneNumber, firstName, lastName, email, organizerId;
     try {
       organizerId = c.req.valid("param").organizerId;
-      ({ phoneNumber, firstName, lastName, email, eventId } = c.req.valid("json"));
+      ({ phoneNumber, firstName, lastName, email } = c.req.valid("json"));
 
-      // Log the current user and check permissions
-      const currentUser = c.get("user");
-      logger.info("Adding team member - checking permissions", {
-        module: "organizer",
-        currentUserId: currentUser?.id,
-        organizerId,
-        phoneNumber,
-        firstName,
-        lastName,
-        email,
-        eventId,
-      });
+      // Check if user exists by phone number using UserService
+      let user = await UserService.getByPhoneNumber(phoneNumber);
 
-      const result = await TeamService.addTeamMemberByPhone({
-        phoneNumber,
-        firstName,
-        lastName,
-        email,
-        organizerId,
-        eventId,
-      });
+      // If user doesn't exist, create a new user
+      if (!user) {
+        if (!firstName) {
+          throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+            res: c.json({
+              message: "firstName is required to create a new user",
+              errors: {
+                firstName: "firstName is required to create a new user",
+              },
+            }),
+          });
+        }
 
-      logger.info("TeamService.addTeamMemberByPhone completed", {
-        module: "organizer",
-        result: result,
-        assignmentsCount: result.assignments?.length || 0,
-      });
-
-      if (result.assignments.length === 0) {
-        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-          res: c.json({ message: result.message }),
+        const [newUser] = await UserService.create(phoneNumber, {
+          firstName,
+          lastName,
+          email,
         });
+
+        user = newUser;
+
+        return c.json(
+          {
+            message: "New user created successfully",
+            payload: {
+              id: user.id,
+              firstName: user.firstName,
+              lastName: user.lastName,
+              email: user.email,
+              phoneNumber: user.phoneNumber,
+            },
+          },
+          StatusCodes.HTTP_201_CREATED,
+        );
       }
 
       return c.json(
         {
-          message: "Team member added successfully",
-          user: result.user,
-          assignedRoles: result.assignedRoles,
-          skippedRoles: result.skippedRoles,
-          assignments: result.assignments,
+          message: "User already exists",
+          payload: {
+            id: user.id,
+            firstName: user.firstName,
+            lastName: user.lastName,
+            email: user.email,
+            phoneNumber: user.phoneNumber,
+          },
         },
-        201,
+        StatusCodes.HTTP_200_OK,
       );
     } catch (err: any) {
+      if (err instanceof HTTPException) {
+        throw err;
+      }
+
       logger.error("Failed to add team member", {
         module: "organizer",
+        action: "handler:addTeamMemberHandler",
         error: err,
-        stack: err?.stack,
-        input: { phoneNumber, firstName, lastName, email, organizerId, eventId },
+        input: { phoneNumber, firstName, lastName, email, organizerId },
       });
-      if (err instanceof z.ZodError) {
-        return c.json({ error: "Validation error", details: err.issues }, 400);
-      }
-      return c.json(
-        {
-          error: err.message || String(err) || "Internal server error",
-          details: err,
-        },
-        400,
-      );
+
+      throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
+        res: c.json({ message: "Internal server error" }),
+      });
     }
   },
 );

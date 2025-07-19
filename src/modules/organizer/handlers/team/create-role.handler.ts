@@ -45,7 +45,11 @@ export const createRoleHandler = factory.createHandlers(
       const foundKeys = dbPermissions.map((p) => p.key);
       const missing = permissionKeys.filter((k) => !foundKeys.includes(k));
       if (missing.length > 0) {
-        logger.warn("Invalid permission keys in create role", { module: "organizer", missing });
+        logger.warn("Invalid permission keys in create role", {
+          module: "organizer",
+          missing,
+          action: "handler:createRoleHandler",
+        });
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           res: c.json({
             message: "Invalid permission keys",
@@ -96,7 +100,11 @@ export const createRoleHandler = factory.createHandlers(
         )
         .returning();
 
-      logger.info("Role created", { module: "organizer", roleId: role.id });
+      logger.info("Role created", {
+        module: "organizer",
+        roleId: role.id,
+        action: "handler:createRoleHandler",
+      });
       return c.json(
         {
           message: "Role created successfully",
@@ -113,6 +121,7 @@ export const createRoleHandler = factory.createHandlers(
         logger.warn("Validation error in create-role", {
           module: "organizer",
           issues: err.issues,
+          action: "handler:createRoleHandler",
         });
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           res: c.json({
@@ -122,7 +131,11 @@ export const createRoleHandler = factory.createHandlers(
         });
       }
 
-      logger.error("Failed to create role", { module: "organizer", error: err });
+      logger.error("Failed to create role", {
+        module: "organizer",
+        error: err,
+        action: "handler:createRoleHandler",
+      });
       throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
         res: c.json({
           message: "Internal server error",

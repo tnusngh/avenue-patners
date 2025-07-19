@@ -1,0 +1,1 @@
+ALTER TABLE "organizer"."organizer_members" DROP COLUMN "is_active";

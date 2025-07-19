@@ -44,6 +44,7 @@ export const getOrganizerEventPromoHandler = factory.createHandlers(
         error: err,
         eventId,
         organizerId,
+        action: "handler:getOrganizerEventPromoHandler",
       });
 
       throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {

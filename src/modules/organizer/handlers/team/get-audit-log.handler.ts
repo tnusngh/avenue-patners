@@ -25,7 +25,6 @@ export const getAuditLogHandler = factory.createHandlers(
     try {
       const { organizerId, eventId, limit, offset } = c.req.valid("query");
 
-
       // Build where clause
       const whereClauses = [eq(organizerMembersTable.organizerId, organizerId)];
 
@@ -66,7 +65,7 @@ export const getAuditLogHandler = factory.createHandlers(
 
       const auditEntries = auditLog.map((entry) => ({
         id: entry.assignment.id,
-        action: entry.assignment.isActive ? "ROLE_ASSIGNED" : "ROLE_REMOVED",
+        action: "ROLE_ASSIGNED",
         userId: entry.user.id,
         userName:
           `${entry.user.firstName || ""} ${entry.user.lastName || ""}`.trim() || "Unknown User",
@@ -75,7 +74,6 @@ export const getAuditLogHandler = factory.createHandlers(
         roleId: entry.role.id,
         roleName: entry.role.name,
         roleDescription: entry.role.description,
-        isActive: entry.assignment.isActive,
         createdAt: entry.assignment.createdAt,
         updatedAt: entry.assignment.updatedAt,
         scope: {
@@ -90,6 +88,7 @@ export const getAuditLogHandler = factory.createHandlers(
         eventId,
         entriesCount: auditEntries.length,
         totalCount,
+        action: "handler:getAuditLogHandler",
       });
 
       return c.json({
@@ -110,10 +109,15 @@ export const getAuditLogHandler = factory.createHandlers(
         logger.warn("Validation error in get-audit-log", {
           module: "organizer",
           issues: err.issues,
+          action: "handler:getAuditLogHandler",
         });
         return c.json({ error: "Validation error", details: err.issues }, 400);
       }
-      logger.error("Failed to fetch audit log", { module: "organizer", error: err });
+      logger.error("Failed to fetch audit log", {
+        module: "organizer",
+        error: err,
+        action: "handler:getAuditLogHandler",
+      });
       return c.json({ error: "Internal server error" }, 500);
     }
   },

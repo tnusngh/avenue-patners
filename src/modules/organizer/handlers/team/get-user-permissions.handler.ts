@@ -1,7 +1,10 @@
 import { z } from "zod";
 import { db } from "@/db/connection";
 import { organizerMembersTable } from "@/db/schema/organizer/organizer_members.db";
-import { organizerRolesTable, organizerRolePermissionsTable } from "@/db/schema/organizer/organizer_roles.db";
+import {
+  organizerRolesTable,
+  organizerRolePermissionsTable,
+} from "@/db/schema/organizer/organizer_roles.db";
 import { eq, and, isNull } from "drizzle-orm";
 import logger from "@/lib/logger";
 import { enforceAuthMiddleware } from "@/middlewares/enforce-auth-middleware";
@@ -27,7 +30,6 @@ export const getUserPermissionsHandler = factory.createHandlers(
       const whereClauses = [
         eq(organizerMembersTable.userId, userId),
         eq(organizerMembersTable.organizerId, organizerId),
-        eq(organizerMembersTable.isActive, true),
         eq(organizerRolesTable.state, "active"),
         eq(organizerRolePermissionsTable.state, "active"),
       ];
@@ -80,6 +82,7 @@ export const getUserPermissionsHandler = factory.createHandlers(
         organizerId,
         eventId,
         permissionsCount: effectivePermissions.length,
+        action: "handler:getUserPermissionsHandler",
       });
 
       return c.json({
@@ -99,10 +102,15 @@ export const getUserPermissionsHandler = factory.createHandlers(
         logger.warn("Validation error in get-user-permissions", {
           module: "organizer",
           issues: err.issues,
+          action: "handler:getUserPermissionsHandler",
         });
         return c.json({ error: "Validation error", details: err.issues }, 400);
       }
-      logger.error("Failed to fetch user permissions", { module: "organizer", error: err });
+      logger.error("Failed to fetch user permissions", {
+        module: "organizer",
+        error: err,
+        action: "handler:getUserPermissionsHandler",
+      });
       return c.json({ error: "Internal server error" }, 500);
     }
   },

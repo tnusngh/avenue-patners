@@ -35,7 +35,7 @@ export const updateTeamMemberHandler = factory.createHandlers(
 
       return c.json({
         message: "Team member roles updated successfully",
-        deactivatedRoles: result.deactivatedCount,
+        deactivatedRoles: result.deletedCount,
         assignedRoles: result.newAssignments.length,
         assignments: result.newAssignments,
       });
@@ -44,6 +44,7 @@ export const updateTeamMemberHandler = factory.createHandlers(
         logger.warn("Validation error in update-team-member", {
           module: "organizer",
           issues: err.issues,
+          action: "handler:updateTeamMemberHandler",
         });
         return c.json({ error: "Validation error", details: err.issues }, 400);
       }
@@ -58,6 +59,7 @@ export const updateTeamMemberHandler = factory.createHandlers(
       logger.error("Failed to update team member", {
         module: "organizer",
         error: err.message || err,
+        action: "handler:updateTeamMemberHandler",
       });
       return c.json({ error: "Internal server error" }, 500);
     }

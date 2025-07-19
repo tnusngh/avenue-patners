@@ -103,12 +103,14 @@ export const updateDefaultRolesHandler = factory.createHandlers(
               roleId,
               addedPermissionsCount: insertedPermissions.length,
               missingPermissions,
+              action: "handler:updateDefaultRolesHandler",
             });
           } else {
             logger.info(`Role "${roleData.name}" already has all required permissions`, {
               module: "organizer",
               organizerId,
               roleName: roleData.name,
+              action: "handler:updateDefaultRolesHandler",
             });
           }
         } else {
@@ -144,6 +146,7 @@ export const updateDefaultRolesHandler = factory.createHandlers(
             organizerId,
             roleId: insertedRole.id,
             permissionsCount: insertedPermissions.length,
+            action: "handler:updateDefaultRolesHandler",
           });
         }
       }
@@ -154,6 +157,7 @@ export const updateDefaultRolesHandler = factory.createHandlers(
         seededRolesCount: seededRoles.length,
         updatedRolesCount: updatedRoles.length,
         totalDefaultRoles: defaultRoles.length,
+        action: "handler:updateDefaultRolesHandler",
       });
 
       return c.json({
@@ -182,10 +186,15 @@ export const updateDefaultRolesHandler = factory.createHandlers(
         logger.warn("Validation error in update-default-roles", {
           module: "organizer",
           issues: err.issues,
+          action: "handler:updateDefaultRolesHandler",
         });
         return c.json({ error: "Validation error", details: err.issues }, 400);
       }
-      logger.error("Failed to update default roles", { module: "organizer", error: err });
+      logger.error("Failed to update default roles", {
+        module: "organizer",
+        error: err,
+        action: "handler:updateDefaultRolesHandler",
+      });
       return c.json({ error: "Internal server error" }, 500);
     }
   },

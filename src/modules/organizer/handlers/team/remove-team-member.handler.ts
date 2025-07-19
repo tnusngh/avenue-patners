@@ -80,17 +80,15 @@ export const removeTeamMemberHandler = factory.createHandlers(
         },
       });
     } catch (err: any) {
-      if (err instanceof z.ZodError) {
-        logger.warn("Validation error in remove-team-member", {
-          module: "organizer",
-          issues: err.issues,
-        });
-        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-          res: c.json({ message: "Validation error" }),
-        });
+      if (err instanceof HTTPException) {
+        throw err;
       }
 
-      logger.error("Failed to remove team member", { module: "organizer", error: err });
+      logger.error("Failed to remove team member", {
+        module: "organizer",
+        action: "handler:removeTeamMemberHandler",
+        error: err,
+      });
       throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
         res: c.json({ message: "Internal server error" }),
       });

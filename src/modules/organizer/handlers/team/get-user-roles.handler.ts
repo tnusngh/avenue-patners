@@ -47,6 +47,7 @@ export const getUserRolesHandler = factory.createHandlers(
         organizerId,
         eventId,
         rolesCount: userRoles.length,
+        action: "handler:getUserRolesHandler",
       });
 
       return c.json({
@@ -66,10 +67,15 @@ export const getUserRolesHandler = factory.createHandlers(
         logger.warn("Validation error in get-user-roles", {
           module: "organizer",
           issues: err.issues,
+          action: "handler:getUserRolesHandler",
         });
         return c.json({ error: "Validation error", details: err.issues }, 400);
       }
-      logger.error("Failed to fetch user roles", { module: "organizer", error: err });
+      logger.error("Failed to fetch user roles", {
+        module: "organizer",
+        error: err,
+        action: "handler:getUserRolesHandler",
+      });
       return c.json({ error: "Internal server error" }, 500);
     }
   },

@@ -24,7 +24,11 @@ export namespace EventTicketTransactionService {
       tx?: DBTransaction;
     },
   ) {
-    logger.info("Creating event ticket transaction", { module: "ticket", payload });
+    logger.info("Creating event ticket transaction", {
+      module: "ticket",
+      action: "service:eventTicketTransaction:create",
+      payload,
+    });
     try {
       const queryBuilder = options?.tx ?? db;
 
@@ -64,6 +68,7 @@ export namespace EventTicketTransactionService {
       });
       logger.info("Event ticket transaction created successfully", {
         module: "ticket",
+        action: "service:eventTicketTransaction:create",
         id: eventTicketTransaction.id,
       });
       return eventTicketTransaction;
@@ -84,7 +89,11 @@ export namespace EventTicketTransactionService {
    * @returns event ticket transaction
    */
   export async function getByIntentId(intentId: string) {
-    logger.info("Getting event ticket transaction by intentId", { module: "ticket", intentId });
+    logger.info("Getting event ticket transaction by intentId", {
+      module: "ticket",
+      intentId,
+      action: "service:eventTicketTransaction:getByIntentId",
+    });
     try {
       const [eventTicketTransaction] = await db
         .select()
@@ -94,6 +103,7 @@ export namespace EventTicketTransactionService {
         module: "ticket",
         intentId,
         found: !!eventTicketTransaction,
+        action: "service:eventTicketTransaction:getByIntentId",
       });
       return eventTicketTransaction ?? null;
     } catch (err) {
@@ -111,6 +121,7 @@ export namespace EventTicketTransactionService {
     logger.info("Getting event ticket transactions by customerId", {
       module: "ticket",
       customerId,
+      action: "service:eventTicketTransaction:getByCustomerId",
     });
     try {
       const transactions = await db.query.eventTicketTransactionTable.findMany({
@@ -189,6 +200,7 @@ export namespace EventTicketTransactionService {
         module: "ticket",
         customerId,
         count: groupedTransactions.length,
+        action: "service:eventTicketTransaction:getByCustomerId",
       });
       return groupedTransactions;
     } catch (err) {
@@ -218,6 +230,7 @@ export namespace EventTicketTransactionService {
       limit: options.limit,
       fromDate: options.fromDate,
       toDate: options.toDate,
+      action: "service:eventTicketTransaction:getByOrganizerId",
     });
     try {
       const offset = (options.page - 1) * options.limit;
@@ -331,6 +344,7 @@ export namespace EventTicketTransactionService {
         module: "ticket",
         organizerId,
         count: transactions.length,
+        action: "service:eventTicketTransaction:getByOrganizerId",
       });
       return {
         transactions: groupedTransactions,
@@ -373,6 +387,7 @@ export namespace EventTicketTransactionService {
       limit: options?.limit,
       fromDate: options?.fromDate,
       toDate: options?.toDate,
+      action: "service:eventTicketTransaction:getByEventId",
     });
     try {
       // Build where condition with date filters
@@ -490,6 +505,7 @@ export namespace EventTicketTransactionService {
         module: "ticket",
         eventId,
         count: transactions.length,
+        action: "service:eventTicketTransaction:getByEventId",
       });
 
       if (options?.page !== undefined && options?.limit !== undefined) {
@@ -533,6 +549,7 @@ export namespace EventTicketTransactionService {
       module: "ticket",
       organizerId,
       customerId,
+      action: "service:eventTicketTransaction:getByOrganizerAndCustomerId",
     });
     try {
       const transactions = await db.query.eventTicketTransactionTable.findMany({
@@ -609,6 +626,7 @@ export namespace EventTicketTransactionService {
         organizerId,
         customerId,
         count: groupedTransactions.length,
+        action: "service:eventTicketTransaction:getByOrganizerAndCustomerId",
       });
       return groupedTransactions;
     } catch (err) {
@@ -629,7 +647,11 @@ export namespace EventTicketTransactionService {
    * @param options extra options to configure the query
    */
   export async function getById(id: string, options?: { withIntent?: boolean }) {
-    logger.info("Getting event ticket transaction by id", { module: "ticket", id });
+    logger.info("Getting event ticket transaction by id", {
+      module: "ticket",
+      id,
+      action: "service:eventTicketTransaction:getById",
+    });
     try {
       const transaction = await db.query.eventTicketTransactionTable.findFirst({
         where: eq(eventTicketTransactionTable.id, id),
@@ -646,6 +668,7 @@ export namespace EventTicketTransactionService {
         module: "ticket",
         id,
         found: !!transaction,
+        action: "service:eventTicketTransaction:getById",
       });
       return transaction ?? null;
     } catch (err) {
@@ -676,7 +699,12 @@ export namespace EventTicketTransactionService {
       tx?: DBTransaction;
     },
   ) {
-    logger.info("Updating event ticket transaction", { module: "ticket", transactionId, payload });
+    logger.info("Updating event ticket transaction", {
+      module: "ticket",
+      transactionId,
+      payload,
+      action: "service:eventTicketTransaction:update",
+    });
     try {
       const queryBuilder = options?.tx ?? db;
 

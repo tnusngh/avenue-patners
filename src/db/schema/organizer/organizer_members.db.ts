@@ -1,4 +1,4 @@
-import { uuid, boolean, timestamp, index } from "drizzle-orm/pg-core";
+import { uuid, timestamp, index } from "drizzle-orm/pg-core";
 import { organizerSchema } from ".";
 import { organizerRolesTable } from "./organizer_roles.db";
 import { eventsTable } from "../event/events.db";
@@ -15,7 +15,6 @@ export const organizerMembersTable = organizerSchema.table(
     roleId: uuid("role_id")
       .notNull()
       .references(() => organizerRolesTable.id),
-    isActive: boolean("is_active").default(true),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },

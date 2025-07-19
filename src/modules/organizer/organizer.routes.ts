@@ -294,11 +294,7 @@ organizerRouter.get(
   ...getTeamMembersHandler,
 );
 
-organizerRouter.post(
-  "/:organizerId/team/members",
-  PermissionGuards.team.manage(),
-  ...addTeamMemberHandler,
-);
+organizerRouter.post("/:organizerId/team/members", ...addTeamMemberHandler);
 
 organizerRouter.put(
   "/:organizerId/team/members/:userId",
