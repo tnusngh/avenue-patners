@@ -1,63 +1,52 @@
 import { z } from "zod";
+import { HTTPException } from "hono/http-exception";
+import StatusCodes from "@/config/status-codes";
 import logger from "@/lib/logger";
-import { enforceAuthMiddleware } from "@/middlewares/enforce-auth-middleware";
 import factory from "@/lib/factory";
-import { getUserMiddleware } from "@/middlewares";
+import { customZValidator, PermissionGuards } from "@/middlewares";
 import { TeamService } from "@/db/services/team.service";
 
 const removeRoleAssignmentSchema = z.object({
   userId: z.string().uuid(),
-  organizerId: z.string().uuid(),
-  roleIds: z.array(z.string().uuid()),
+  roleId: z.string().uuid().optional(),
   eventId: z.string().uuid().optional(),
 });
 
 export const removeRoleAssignmentHandler = factory.createHandlers(
-  getUserMiddleware,
-  enforceAuthMiddleware,
+  PermissionGuards.team.manage(),
+  customZValidator("json", removeRoleAssignmentSchema),
+  customZValidator("param", z.object({ organizerId: z.string().uuid() })),
   async (c) => {
+    let userId, roleId, eventId, organizerId;
     try {
-      const body = await c.req.json();
-      const { userId, organizerId, roleIds, eventId } = removeRoleAssignmentSchema.parse(body);
+      ({ organizerId } = c.req.valid("param"));
+      ({ userId, roleId, eventId } = c.req.valid("json"));
 
-      const result = await TeamService.removeRoleAssignments({
+      await TeamService.removeRoleAssignments({
         userId,
         organizerId,
-        roleIds,
+        roleId,
         eventId,
       });
 
-      if (result.removedCount === 0) {
-        logger.warn("No active role assignments found to remove", {
-          module: "organizer",
-          userId,
-          organizerId,
-          roleIds,
-          eventId,
-          action: "handler:removeRoleAssignmentHandler",
-        });
-        return c.json({ message: "No active role assignments found to remove" }, 404);
-      }
-
       return c.json({
         message: "Role assignments removed successfully",
-        removedCount: result.removedCount,
       });
     } catch (err: any) {
-      if (err instanceof z.ZodError) {
-        logger.warn("Validation error in remove-role-assignment", {
-          module: "organizer",
-          issues: err.issues,
-          action: "handler:removeRoleAssignmentHandler",
-        });
-        return c.json({ error: "Validation error", details: err.issues }, 400);
+      if (err instanceof HTTPException) {
+        throw err;
       }
+
       logger.error("Failed to remove role assignments", {
         module: "organizer",
-        error: err,
         action: "handler:removeRoleAssignmentHandler",
+        error: err,
+        input: { userId, roleId, eventId, organizerId },
       });
-      return c.json({ error: "Internal server error" }, 500);
+
+      throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
+        res: c.json({ message: "Internal server error" }),
+      });
     }
   },
 );

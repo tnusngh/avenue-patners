@@ -34,12 +34,6 @@ export const assignRolesHandler = factory.createHandlers(
         eventId,
       });
 
-      if (result.assignments.length === 0) {
-        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-          res: c.json({ message: result.message }),
-        });
-      }
-
       return c.json(
         {
           message: "Roles assigned successfully",
@@ -47,7 +41,7 @@ export const assignRolesHandler = factory.createHandlers(
           skippedRoles: result.skippedRoles,
           assignments: result.assignments,
         },
-        201,
+        StatusCodes.HTTP_201_CREATED,
       );
     } catch (err: any) {
       if (err.message === "User not found") {

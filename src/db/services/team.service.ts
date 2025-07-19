@@ -269,7 +269,7 @@ export namespace TeamService {
         .values(newAssignments)
         .returning();
 
-      logger.info("Team member added successfully", {
+      logger.audit("Team member added successfully", {
         module: "team",
         action: "service:addTeamMemberByPhone",
         userId: user.id,
@@ -365,14 +365,6 @@ export namespace TeamService {
       const existingRoleIds = existingAssignments.map((assignment) => assignment.roleId);
       const newRoleIds = roleIds.filter((roleId) => !existingRoleIds.includes(roleId));
 
-      if (newRoleIds.length === 0) {
-        return {
-          assignments: [],
-          skippedRoles: existingRoleIds.length,
-          message: "User is already assigned to all specified roles",
-        };
-      }
-
       // Create new team member assignments
       const newAssignments = newRoleIds.map((roleId) => ({
         userId,
@@ -386,7 +378,7 @@ export namespace TeamService {
         .values(newAssignments)
         .returning();
 
-      logger.info("Team member added successfully", {
+      logger.audit("Team member added successfully", {
         module: "team",
         action: "service:addTeamMember",
         userId,
@@ -485,7 +477,7 @@ export namespace TeamService {
         };
       });
 
-      logger.info("Team member updated successfully", {
+      logger.audit("Team member updated successfully", {
         module: "team",
         action: "service:updateTeamMember",
         userId,
@@ -586,7 +578,7 @@ export namespace TeamService {
         .where(and(...whereConditions))
         .returning();
 
-      logger.info("Team member removed successfully", {
+      logger.audit("Team member removed successfully", {
         module: "team",
         action: "service:removeTeamMember",
         userId,
@@ -664,50 +656,93 @@ export namespace TeamService {
   }
 
   /**
-   * Remove specific role assignments from a user
+   * Remove role assignments from a user
    * @param userId - The user ID
    * @param organizerId - The organizer ID
-   * @param roleIds - Array of role IDs to remove
-   * @param eventId - Optional event ID
+   * @param roleId - Optional role ID to remove. If not provided, removes all roles.
+   * @param eventId - Optional event ID. If provided, removes from that event. If not provided, removes from organizer level only.
    * @returns The removal result
    */
   export async function removeRoleAssignments({
     userId,
     organizerId,
-    roleIds,
+    roleId,
     eventId,
   }: {
     userId: string;
     organizerId: string;
-    roleIds: string[];
+    roleId?: string;
     eventId?: string;
   }) {
     try {
-      const whereConditions = [
-        eq(organizerMembersTable.userId, userId),
-        eq(organizerMembersTable.organizerId, organizerId),
-        inArray(organizerMembersTable.roleId, roleIds),
-      ];
+      let removedAssignments: any[] = [];
 
-      if (eventId) {
-        whereConditions.push(eq(organizerMembersTable.eventId, eventId));
-      } else {
-        whereConditions.push(isNull(organizerMembersTable.eventId));
+      // Case 1: roleId provided and eventId provided - remove specific role from specific event
+      if (roleId && eventId) {
+        removedAssignments = await db
+          .delete(organizerMembersTable)
+          .where(
+            and(
+              eq(organizerMembersTable.userId, userId),
+              eq(organizerMembersTable.organizerId, organizerId),
+              eq(organizerMembersTable.eventId, eventId),
+              eq(organizerMembersTable.roleId, roleId),
+            ),
+          )
+          .returning();
+      }
+      // Case 2: roleId provided but no eventId - remove specific role from organizer level only
+      else if (roleId && !eventId) {
+        removedAssignments = await db
+          .delete(organizerMembersTable)
+          .where(
+            and(
+              eq(organizerMembersTable.userId, userId),
+              eq(organizerMembersTable.organizerId, organizerId),
+              isNull(organizerMembersTable.eventId),
+              eq(organizerMembersTable.roleId, roleId),
+            ),
+          )
+          .returning();
+      }
+      // Case 3: no roleId but eventId provided - remove all roles from specific event
+      else if (!roleId && eventId) {
+        removedAssignments = await db
+          .delete(organizerMembersTable)
+          .where(
+            and(
+              eq(organizerMembersTable.userId, userId),
+              eq(organizerMembersTable.organizerId, organizerId),
+              eq(organizerMembersTable.eventId, eventId),
+            ),
+          )
+          .returning();
+      }
+      // Case 4: no roleId and no eventId - remove all roles from organizer level only
+      else if (!roleId && !eventId) {
+        removedAssignments = await db
+          .delete(organizerMembersTable)
+          .where(
+            and(
+              eq(organizerMembersTable.userId, userId),
+              eq(organizerMembersTable.organizerId, organizerId),
+              isNull(organizerMembersTable.eventId),
+            ),
+          )
+          .returning();
+      }
+      // Default case (shouldn't happen with proper validation)
+      else {
+        removedAssignments = [];
       }
 
-      const removedAssignments = await db
-        .delete(organizerMembersTable)
-        .where(and(...whereConditions))
-        .returning();
-
-      logger.info("Role assignments removed successfully", {
+      logger.audit("Role assignments removed successfully", {
         module: "team",
         action: "service:removeRoleAssignments",
         userId,
         organizerId,
-        roleIds,
+        roleId,
         eventId,
-        removedCount: removedAssignments.length,
       });
 
       return {
@@ -720,7 +755,7 @@ export namespace TeamService {
         action: "service:removeRoleAssignments",
         userId,
         organizerId,
-        roleIds,
+        roleId,
         eventId,
         error: error,
       });
