@@ -210,6 +210,12 @@ export namespace ContactListsService {
         .where(and(eq(contactListsTable.id, contactListId), isNull(contactListsTable.deletedAt)))
         .returning();
 
+      logger.audit("Contact list deleted", {
+        contactListId,
+        module: "marketing",
+        action: "service:contactLists:delete",
+      });
+
       return deletedContactList;
     } catch (err) {
       logger.error("Error deleting contact list", {
@@ -357,6 +363,59 @@ export namespace ContactListsService {
         contactIds,
         module: "marketing",
         action: "service:contactLists:removeContacts",
+      });
+
+      throw err;
+    }
+  }
+
+  /**
+   * Update a single contact in a contact list.
+   * @param contactId The ID of the contact to update.
+   * @param payload The fields to update.
+   */
+  export async function updateContact(
+    contactId: string,
+    payload: {
+      firstName?: string;
+      lastName?: string;
+      email?: string;
+      phone?: string;
+    },
+  ) {
+    try {
+      const [updatedContact] = await db
+        .update(contactListsContactsTable)
+        .set({
+          firstName: payload.firstName,
+          lastName: payload.lastName,
+          email: payload.email,
+          phone: payload.phone,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(contactListsContactsTable.id, contactId),
+            isNull(contactListsContactsTable.deletedAt),
+          ),
+        )
+        .returning();
+
+      logger.audit("Contact list contact updated", {
+        contactId,
+        payload,
+        module: "marketing",
+        action: "service:contactLists:updateContact",
+      });
+
+      return updatedContact;
+    } catch (err) {
+      logger.error("Error updating contact list contact", {
+        error: err,
+        contactId,
+        payload,
+        module: "marketing",
+        action: "service:contactLists:updateContact",
       });
 
       throw err;
