@@ -1,11 +1,11 @@
 import factory from "@/lib/factory";
-import { enforceAuthMiddleware, getUserMiddleware } from "@/middlewares";
 import S3, { S3Buckets } from "@/lib/s3";
 import logger from "@/lib/logger";
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
+import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 
 /**
  * @description Upload a file to S3
@@ -13,8 +13,7 @@ import { z } from "zod";
  * @returns A JSON response with the file URL
  */
 export const uploadFileHandler = factory.createHandlers(
-  getUserMiddleware,
-  enforceAuthMiddleware,
+  PermissionGuards.uploads.create(),
   zValidator("param", z.object({ type: z.nativeEnum(S3Buckets) })),
   async (c) => {
     try {

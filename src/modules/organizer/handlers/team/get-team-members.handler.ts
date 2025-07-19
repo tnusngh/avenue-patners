@@ -1,12 +1,10 @@
-import { enforceAuthMiddleware } from "@/middlewares/enforce-auth-middleware";
 import factory from "@/lib/factory";
-import { getUserMiddleware } from "@/middlewares";
 import { TeamService } from "@/db/services/team.service";
 import logger from "@/lib/logger";
+import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 
 export const getTeamMembersHandler = factory.createHandlers(
-  getUserMiddleware,
-  enforceAuthMiddleware,
+  PermissionGuards.team.read(),
   async (c) => {
     try {
       const organizerId = c.req.query("organizerId") || c.req.param("organizerId");

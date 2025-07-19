@@ -1,12 +1,6 @@
 import factory from "@/lib/factory";
-import {
-  customZValidator,
-  enforceAuthMiddleware,
-  enforceOrganizerMiddleware,
-  getUserMiddleware,
-} from "@/middlewares";
+import { customZValidator } from "@/middlewares";
 import { z } from "zod";
-import { enforceSameOrganizer } from "@/middlewares/enforce-same-organizer.middleware";
 import { REGEX_PATTERNS } from "@/constants/regex-patterns";
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
@@ -27,18 +21,16 @@ import { generateTicketPurchaseSuccessTemplate } from "@/constants/mail-template
 import { format } from "date-fns";
 import { getCurrencySignFromCode } from "@/lib/helpers";
 import { OrganizerService } from "@/db/services/organizer.service";
+import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 
 export const postOrganizerEventCompTicketHandler = factory.createHandlers(
-  getUserMiddleware,
-  enforceAuthMiddleware,
-  enforceOrganizerMiddleware,
+  PermissionGuards.events.tickets.comp(),
   customZValidator(
     "param",
     z.object({
       organizerId: z.string().uuid(),
     }),
   ),
-  enforceSameOrganizer("params", "organizerId"),
   customZValidator(
     "json",
     z.object({

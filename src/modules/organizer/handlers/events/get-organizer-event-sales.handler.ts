@@ -1,22 +1,15 @@
 import factory from "@/lib/factory";
-import {
-  customZValidator,
-  enforceAuthMiddleware,
-  enforceOrganizerMiddleware,
-  getUserMiddleware,
-} from "@/middlewares";
+import { customZValidator } from "@/middlewares";
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
 import logger from "@/lib/logger";
 import { z } from "zod";
 import { EventTicketTransactionService } from "@/db/services/event-ticket-transaction.service";
-import { enforceSameOrganizer } from "@/middlewares/enforce-same-organizer.middleware";
 import { REGEX_PATTERNS } from "@/constants/regex-patterns";
+import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 
 export const getOrganizerEventSalesHandler = factory.createHandlers(
-  getUserMiddleware,
-  enforceAuthMiddleware,
-  enforceOrganizerMiddleware,
+  PermissionGuards.sales.read(),
   customZValidator(
     "param",
     z.object({
@@ -24,7 +17,6 @@ export const getOrganizerEventSalesHandler = factory.createHandlers(
       eventId: z.string().uuid(),
     }),
   ),
-  enforceSameOrganizer("params", "organizerId"),
   customZValidator(
     "query",
     z.object({

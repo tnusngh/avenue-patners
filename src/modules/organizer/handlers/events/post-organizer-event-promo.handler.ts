@@ -1,10 +1,5 @@
 import factory from "@/lib/factory";
-import {
-  customZValidator,
-  enforceAuthMiddleware,
-  enforceOrganizerMiddleware,
-  getUserMiddleware,
-} from "@/middlewares";
+import { customZValidator } from "@/middlewares";
 import { z } from "zod";
 import { EventPromoService } from "@/db/services/event-promo.service";
 import StatusCodes from "@/config/status-codes";
@@ -12,6 +7,7 @@ import { db } from "@/db/connection";
 import { HTTPException } from "hono/http-exception";
 import logger from "@/lib/logger";
 import { EventPromoDiscountType } from "@/db/schema";
+import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 
 const bodySchema = z.object({
   code: z
@@ -48,9 +44,7 @@ const paramsSchema = z.object({
 });
 
 export const postOrganizerEventPromoHandler = factory.createHandlers(
-  getUserMiddleware,
-  enforceAuthMiddleware,
-  enforceOrganizerMiddleware,
+  PermissionGuards.events.promos.create(),
   customZValidator("param", paramsSchema),
   customZValidator("json", bodySchema),
   async (c) => {

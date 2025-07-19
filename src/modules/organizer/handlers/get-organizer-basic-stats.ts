@@ -1,24 +1,16 @@
 import factory from "@/lib/factory";
-import {
-  customZValidator,
-  enforceAuthMiddleware,
-  enforceOrganizerMiddleware,
-  getUserMiddleware,
-} from "@/middlewares";
+import { customZValidator } from "@/middlewares";
 import { HTTPException } from "hono/http-exception";
 import logger from "@/lib/logger";
 import { z } from "zod";
 import { OrganizerService } from "@/db/services/organizer.service";
 import StatusCodes from "@/config/status-codes";
 import { EventService } from "@/db/services/event.service";
-import { enforceSameOrganizer } from "@/middlewares/enforce-same-organizer.middleware";
+import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 
 export const getOrganizerBasicStats = factory.createHandlers(
-  getUserMiddleware,
-  enforceAuthMiddleware,
-  enforceOrganizerMiddleware,
+  PermissionGuards.organizer.statsRead(),
   customZValidator("param", z.object({ organizerId: z.string().uuid() })),
-  enforceSameOrganizer("params", "organizerId"),
   async (c) => {
     const { organizerId } = c.req.valid("param");
     try {

@@ -1,29 +1,21 @@
 import factory from "@/lib/factory";
-import {
-  customZValidator,
-  enforceAuthMiddleware,
-  enforceOrganizerMiddleware,
-  enforceSameOrganizer,
-  getUserMiddleware,
-} from "@/middlewares";
+import { customZValidator } from "@/middlewares";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import StatusCodes from "@/config/status-codes";
 import logger from "@/lib/logger";
 import { CampaignService } from "@/db/services/campaign.service";
 import { CampaignIntention, CampaignType } from "@/db/schema";
+import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 
 export const postOrganizerCampaignHandler = factory.createHandlers(
-  getUserMiddleware,
-  enforceAuthMiddleware,
-  enforceOrganizerMiddleware,
+  PermissionGuards.marketing.campaigns.create(),
   customZValidator(
     "param",
     z.object({
       organizerId: z.string().uuid(),
     }),
   ),
-  enforceSameOrganizer("params", "organizerId"),
   customZValidator(
     "json",
     z.object({

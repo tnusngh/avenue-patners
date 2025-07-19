@@ -13,14 +13,6 @@ import { postSaveEventHandler } from "./handlers/post-save-event.handler";
 import { getSavedEventHandler } from "./handlers/get-saved-event.handler";
 import { deleteSavedEventHandler } from "./handlers/delete-saved-event.handler";
 import { postVerifyEventPromoHandler } from "./handlers/post-verify-event-promo.handler";
-import {
-  PermissionGuards,
-  createOrganizerIdExtractor,
-  createOrganizerIdFromEventExtractor,
-  createEventIdExtractor,
-} from "@/middlewares/enforce-permission.middleware";
-import { enforceAuthMiddleware } from "@/middlewares/enforce-auth-middleware";
-import { getUserMiddleware } from "@/middlewares";
 
 const eventRoutes = new Hono();
 
@@ -40,31 +32,9 @@ eventRoutes.get("/save", ...getSavedEventHandler);
 eventRoutes.delete("/save/:slug", ...deleteSavedEventHandler);
 eventRoutes.get("/:slug", ...getEventBySlugHandler);
 
-eventRoutes.post(
-  "/",
-  getUserMiddleware,
-  enforceAuthMiddleware,
-  PermissionGuards.events.create({
-    getOrganizerId: createOrganizerIdExtractor("body"),
-  }),
-  ...postEventHandler,
-);
-eventRoutes.patch(
-  "/:slug",
-  PermissionGuards.events.update({
-    getOrganizerId: createOrganizerIdFromEventExtractor("slug"),
-    getEventId: createEventIdExtractor("params", "slug"),
-  }),
-  ...updateEventHandler,
-);
-eventRoutes.delete(
-  "/:slug",
-  PermissionGuards.events.delete({
-    getOrganizerId: createOrganizerIdFromEventExtractor("slug"),
-    getEventId: createEventIdExtractor("params", "slug"),
-  }),
-  ...deleteEventHandler,
-);
+eventRoutes.post("/", ...postEventHandler);
+eventRoutes.patch("/:slug", ...updateEventHandler);
+eventRoutes.delete("/:slug", ...deleteEventHandler);
 
 eventRoutes.post("/:slug/buy/:ticketId");
 eventRoutes.post("/promo/verify", ...postVerifyEventPromoHandler);

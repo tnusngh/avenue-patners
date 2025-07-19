@@ -1,10 +1,5 @@
 import factory from "@/lib/factory";
-import {
-  customZValidator,
-  enforceAuthMiddleware,
-  enforceOrganizerMiddleware,
-  getUserMiddleware,
-} from "@/middlewares";
+import { customZValidator, PermissionGuards } from "@/middlewares";
 import { z } from "zod";
 import { enforceSameOrganizer } from "@/middlewares/enforce-same-organizer.middleware";
 import { HTTPException } from "hono/http-exception";
@@ -14,9 +9,7 @@ import StatusCodes from "@/config/status-codes";
 import Stripe from "@/lib/stripe";
 
 export const getOrganizerWalletStats = factory.createHandlers(
-  getUserMiddleware,
-  enforceAuthMiddleware,
-  enforceOrganizerMiddleware,
+  PermissionGuards.payments.payouts.read(),
   customZValidator(
     "param",
     z.object({

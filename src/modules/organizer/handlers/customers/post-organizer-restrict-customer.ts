@@ -1,12 +1,6 @@
 import factory from "@/lib/factory";
-import {
-  customZValidator,
-  enforceAuthMiddleware,
-  enforceOrganizerMiddleware,
-  getUserMiddleware,
-} from "@/middlewares";
+import { customZValidator, PermissionGuards } from "@/middlewares";
 import { z } from "zod";
-import { enforceSameOrganizer } from "@/middlewares/enforce-same-organizer.middleware";
 import { postRestrictOrganizerCustomerSchema } from "@/modules/organizer/organizer.schema";
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
@@ -14,16 +8,13 @@ import logger from "@/lib/logger";
 import { OrganizerCustomersService } from "@/db/services/organizer-customers.service";
 
 export const postOrganizerRestrictCustomer = factory.createHandlers(
-  getUserMiddleware,
-  enforceAuthMiddleware,
-  enforceOrganizerMiddleware,
+  PermissionGuards.customers.restrict(),
   customZValidator(
     "param",
     z.object({
       organizerId: z.string().uuid(),
     }),
   ),
-  enforceSameOrganizer("params", "organizerId"),
   customZValidator("json", postRestrictOrganizerCustomerSchema),
   async (c) => {
     const { organizerId } = c.req.valid("param");

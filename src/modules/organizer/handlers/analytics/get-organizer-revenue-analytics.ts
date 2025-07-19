@@ -7,6 +7,7 @@ import { z } from "zod";
 import { REGEX_PATTERNS } from "@/constants/regex-patterns";
 import { EventTicketTransactionService } from "../../../../db/services/event-ticket-transaction.service";
 import { TransactionStatus } from "../../../../db/schema";
+import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 
 // Helper to group by period
 function groupKeyFn(date: Date, type: string) {
@@ -22,9 +23,13 @@ function groupKeyFn(date: Date, type: string) {
 }
 
 export const getOrganizerRevenueAnalyticsHandler = factory.createHandlers(
-  customZValidator("param", z.object({
-    organizerId: z.string().uuid("organizerId must be a valid UUID"),
-  })),
+  PermissionGuards.analytics.read(),
+  customZValidator(
+    "param",
+    z.object({
+      organizerId: z.string().uuid("organizerId must be a valid UUID"),
+    }),
+  ),
   customZValidator(
     "query",
     z.object({
@@ -51,7 +56,6 @@ export const getOrganizerRevenueAnalyticsHandler = factory.createHandlers(
       const { organizerId } = c.req.valid("param");
       const { fromDate, toDate, type } = c.req.valid("query");
 
-
       // Fetch all transactions for the organizer in the date range with correct statuses
       const allTransactions = await EventTicketTransactionService.getByOrganizerId(organizerId, {
         page: 1,
@@ -64,7 +68,7 @@ export const getOrganizerRevenueAnalyticsHandler = factory.createHandlers(
       const filtered = allTransactions.transactions.filter(
         (tx) =>
           tx.status === TransactionStatus.COMPLETED ||
-          tx.status === TransactionStatus.PARTIALLY_REFUNDED
+          tx.status === TransactionStatus.PARTIALLY_REFUNDED,
       );
 
       const revenueMap: Record<string, number> = {};

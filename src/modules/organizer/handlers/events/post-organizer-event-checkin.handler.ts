@@ -1,12 +1,6 @@
 import factory from "@/lib/factory";
-import {
-  customZValidator,
-  enforceAuthMiddleware,
-  enforceOrganizerMiddleware,
-  getUserMiddleware,
-} from "@/middlewares";
+import { customZValidator } from "@/middlewares";
 import { z } from "zod";
-import { enforceSameOrganizer } from "@/middlewares/enforce-same-organizer.middleware";
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
 import logger from "@/lib/logger";
@@ -15,18 +9,16 @@ import { EventCheckinItemService } from "@/db/services/event-checkin-item.servic
 import { db } from "@/db/connection";
 import { EventCheckinService } from "@/db/services/event-checkin.service";
 import { type NewEventCheckinsItem, TicketTransactionCheckinStatus } from "@/db/schema";
+import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 
 export const postOrganizerEventCheckinHandler = factory.createHandlers(
-  getUserMiddleware,
-  enforceAuthMiddleware,
-  enforceOrganizerMiddleware,
+  PermissionGuards.events.checkin(),
   customZValidator(
     "param",
     z.object({
       organizerId: z.string().uuid(),
     }),
   ),
-  enforceSameOrganizer("params", "organizerId"),
   customZValidator(
     "json",
     z.object({

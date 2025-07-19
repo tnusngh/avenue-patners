@@ -1,28 +1,20 @@
 import factory from "@/lib/factory";
-import {
-  customZValidator,
-  enforceAuthMiddleware,
-  enforceOrganizerMiddleware,
-  getUserMiddleware,
-} from "@/middlewares";
+import { customZValidator } from "@/middlewares";
 import { z } from "zod";
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
 import logger from "@/lib/logger";
-import { enforceSameOrganizer } from "@/middlewares/enforce-same-organizer.middleware";
 import { OrganizerCustomersService } from "@/db/services/organizer-customers.service";
+import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 
 export const getOrganizerCustomersHandler = factory.createHandlers(
-  getUserMiddleware,
-  enforceAuthMiddleware,
-  enforceOrganizerMiddleware,
+  PermissionGuards.customers.read(),
   customZValidator(
     "param",
     z.object({
       organizerId: z.string().uuid(),
     }),
   ),
-  enforceSameOrganizer("params", "organizerId"),
   customZValidator(
     "query",
     z.object({

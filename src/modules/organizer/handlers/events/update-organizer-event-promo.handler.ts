@@ -1,18 +1,13 @@
 import factory from "@/lib/factory";
-import {
-  customZValidator,
-  enforceAuthMiddleware,
-  enforceOrganizerMiddleware,
-  getUserMiddleware,
-} from "@/middlewares";
+import { customZValidator } from "@/middlewares";
 import { z } from "zod";
 import { EventPromoService } from "@/db/services/event-promo.service";
 import StatusCodes from "@/config/status-codes";
 import { db } from "@/db/connection";
 import { EventPromoDiscountType } from "@/db/schema";
-import { enforceSameOrganizer } from "@/middlewares/enforce-same-organizer.middleware";
 import { HTTPException } from "hono/http-exception";
 import logger from "@/lib/logger";
+import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 
 const editPromoSchema = z.object({
   code: z.string().min(2).optional(),
@@ -34,11 +29,8 @@ const paramsSchema = z.object({
 });
 
 export const updateOrganizerEventPromo = factory.createHandlers(
-  getUserMiddleware,
-  enforceAuthMiddleware,
-  enforceOrganizerMiddleware,
+  PermissionGuards.events.promos.update(),
   customZValidator("param", paramsSchema),
-  enforceSameOrganizer("params", "organizerId"),
   customZValidator("json", editPromoSchema),
   async (c) => {
     const { promoId, eventId, organizerId } = c.req.valid("param");

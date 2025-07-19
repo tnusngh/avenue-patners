@@ -3,7 +3,7 @@ import { uploadFileHandler } from "./handlers/upload.handler";
 
 const uploadRouter = new Hono();
 
-// File uploads require basic authenticated access
+// File uploads require upload permission
 uploadRouter.post("/:type", ...uploadFileHandler);
 
 export default uploadRouter;

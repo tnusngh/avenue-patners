@@ -5,11 +5,7 @@ import StatusCodes from "@/config/status-codes";
 import { customZValidator } from "@/middlewares/validate-request.middleware";
 import { postEventSchema } from "../event.schema";
 import logger from "@/lib/logger";
-import {
-  enforceAuthMiddleware,
-  enforceOrganizerMiddleware,
-  getUserMiddleware,
-} from "@/middlewares";
+import { PermissionGuards } from "@/middlewares";
 import { hash } from "bcrypt";
 import { OrganizerService } from "@/db/services/organizer.service";
 import { enforceSameOrganizer } from "@/middlewares/enforce-same-organizer.middleware";
@@ -18,9 +14,7 @@ import { enforceSameOrganizer } from "@/middlewares/enforce-same-organizer.middl
  * Create a new event
  */
 export const postEventHandler = factory.createHandlers(
-  getUserMiddleware,
-  enforceAuthMiddleware,
-  enforceOrganizerMiddleware,
+  PermissionGuards.events.create(),
   enforceSameOrganizer("value", "organizerId"),
   customZValidator("json", postEventSchema),
   async (c) => {

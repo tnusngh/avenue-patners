@@ -263,10 +263,34 @@ export const PermissionGuards = {
       requirePermission(PermissionKey.CUSTOMER_RESTRICT, options),
   },
   payments: {
-    payouts: (options?: Partial<PermissionMiddlewareOptions>) =>
-      requirePermission(PermissionKey.PAYMENTS_PAYOUTS, options),
-    refunds: (options?: Partial<PermissionMiddlewareOptions>) =>
-      requirePermission(PermissionKey.PAYMENTS_REFUNDS, options),
+    create: (options?: Partial<PermissionMiddlewareOptions>) =>
+      requirePermission(PermissionKey.PAYMENTS_CREATE, options),
+    read: (options?: Partial<PermissionMiddlewareOptions>) =>
+      requirePermission(PermissionKey.PAYMENTS_READ, options),
+    update: (options?: Partial<PermissionMiddlewareOptions>) =>
+      requirePermission(PermissionKey.PAYMENTS_UPDATE, options),
+    delete: (options?: Partial<PermissionMiddlewareOptions>) =>
+      requirePermission(PermissionKey.PAYMENTS_DELETE, options),
+    payouts: {
+      create: (options?: Partial<PermissionMiddlewareOptions>) =>
+        requirePermission(PermissionKey.PAYMENTS_PAYOUTS_CREATE, options),
+      read: (options?: Partial<PermissionMiddlewareOptions>) =>
+        requirePermission(PermissionKey.PAYMENTS_PAYOUTS_READ, options),
+      update: (options?: Partial<PermissionMiddlewareOptions>) =>
+        requirePermission(PermissionKey.PAYMENTS_PAYOUTS_UPDATE, options),
+      delete: (options?: Partial<PermissionMiddlewareOptions>) =>
+        requirePermission(PermissionKey.PAYMENTS_PAYOUTS_DELETE, options),
+    },
+    refunds: {
+      create: (options?: Partial<PermissionMiddlewareOptions>) =>
+        requirePermission(PermissionKey.PAYMENTS_REFUNDS_CREATE, options),
+      read: (options?: Partial<PermissionMiddlewareOptions>) =>
+        requirePermission(PermissionKey.PAYMENTS_REFUNDS_READ, options),
+      update: (options?: Partial<PermissionMiddlewareOptions>) =>
+        requirePermission(PermissionKey.PAYMENTS_REFUNDS_UPDATE, options),
+      delete: (options?: Partial<PermissionMiddlewareOptions>) =>
+        requirePermission(PermissionKey.PAYMENTS_REFUNDS_DELETE, options),
+    },
   },
   admin: {
     users: (options?: Partial<PermissionMiddlewareOptions>) =>
@@ -282,6 +306,8 @@ export const PermissionGuards = {
   },
   marketing: {
     campaigns: {
+      create: (options?: Partial<PermissionMiddlewareOptions>) =>
+        requirePermission(PermissionKey.MARKETING_CAMPAIGN_CREATE, options),
       trigger: (options?: Partial<PermissionMiddlewareOptions>) =>
         requirePermission(PermissionKey.MARKETING_CAMPAIGN_TRIGGER, options),
       read: (options?: Partial<PermissionMiddlewareOptions>) =>

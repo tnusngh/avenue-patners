@@ -1,16 +1,11 @@
 import factory from "@/lib/factory";
-import {
-  customZValidator,
-  enforceAuthMiddleware,
-  enforceOrganizerMiddleware,
-  getUserMiddleware,
-} from "@/middlewares";
+import { customZValidator } from "@/middlewares";
 import { z } from "zod";
-import { enforceSameOrganizer } from "@/middlewares/enforce-same-organizer.middleware";
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
 import logger from "@/lib/logger";
 import { EventService } from "@/db/services/event.service";
+import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 
 /**
  * Frontend will request the events with ids, and we'll send the stats which we have in our db.
@@ -19,16 +14,13 @@ import { EventService } from "@/db/services/event.service";
  * the response of this API with tiny bird's API
  */
 export const postOrganizerEventAnalytics = factory.createHandlers(
-  getUserMiddleware,
-  enforceAuthMiddleware,
-  enforceOrganizerMiddleware,
+  PermissionGuards.analytics.read(),
   customZValidator(
     "param",
     z.object({
       organizerId: z.string().uuid(),
     }),
   ),
-  enforceSameOrganizer("params", "organizerId"),
   customZValidator(
     "json",
     z.object({

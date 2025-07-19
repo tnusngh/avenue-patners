@@ -1,11 +1,5 @@
 import factory from "@/lib/factory";
-import {
-  customZValidator,
-  enforceAuthMiddleware,
-  enforceOrganizerMiddleware,
-  getUserMiddleware,
-  enforceSameOrganizer,
-} from "@/middlewares";
+import { customZValidator } from "@/middlewares";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import logger from "@/lib/logger";
@@ -14,6 +8,7 @@ import StatusCodes from "@/config/status-codes";
 import { TransactionStatus } from "@/db/schema";
 import { db } from "@/db/connection";
 import { triggerRefund } from "@/lib/utils/triggerRefundUtil";
+import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 
 const paramSchema = z.object({
   organizerId: z
@@ -35,11 +30,8 @@ const bodySchema = z.object({
 });
 
 export const postOrganizerEventTransactionRefundHandler = factory.createHandlers(
-  getUserMiddleware,
-  enforceAuthMiddleware,
-  enforceOrganizerMiddleware,
+  PermissionGuards.sales.refund(),
   customZValidator("param", paramSchema),
-  enforceSameOrganizer("params", "organizerId"),
   customZValidator("json", bodySchema),
   async (c) => {
     const { organizerId } = c.req.valid("param");

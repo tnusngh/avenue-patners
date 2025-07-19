@@ -1,24 +1,16 @@
 import factory from "@/lib/factory";
-import {
-  customZValidator,
-  enforceAuthMiddleware,
-  enforceOrganizerMiddleware,
-  getUserMiddleware,
-} from "@/middlewares";
+import { customZValidator } from "@/middlewares";
 import { z } from "zod";
-import { enforceSameOrganizer } from "@/middlewares/enforce-same-organizer.middleware";
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
 import logger from "@/lib/logger";
 import { OrganizerService } from "@/db/services/organizer.service";
 import StripeService from "@/lib/stripe";
+import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 
 export const getOrganizerProfileHandler = factory.createHandlers(
-  getUserMiddleware,
-  enforceAuthMiddleware,
-  enforceOrganizerMiddleware,
+  PermissionGuards.organizer.profileRead(),
   customZValidator("param", z.object({ organizerId: z.string().uuid() })),
-  enforceSameOrganizer("params", "organizerId"),
   async (c) => {
     const { organizerId } = c.req.valid("param");
     try {
@@ -61,11 +53,8 @@ export const getOrganizerProfileHandler = factory.createHandlers(
 );
 
 export const getOrganizerBankAccountUpdateLinkHandler = factory.createHandlers(
-  getUserMiddleware,
-  enforceAuthMiddleware,
-  enforceOrganizerMiddleware,
+  PermissionGuards.payments.payouts.read(),
   customZValidator("param", z.object({ organizerId: z.string().uuid() })),
-  enforceSameOrganizer("params", "organizerId"),
   async (c) => {
     const { organizerId } = c.req.valid("param");
     try {
@@ -82,8 +71,6 @@ export const getOrganizerBankAccountUpdateLinkHandler = factory.createHandlers(
       }
       // Only allow bank account update if onboarding is complete
       if (!organizer.isStripeOnboarded) {
-        // If in the future you want to allow onboarding + bank update in one flow,
-        // you can use 'account_onboarding' as the link type here instead of throwing an error.
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           res: c.json({
             message:
@@ -93,13 +80,11 @@ export const getOrganizerBankAccountUpdateLinkHandler = factory.createHandlers(
       }
       const stripeService = new StripeService();
       const stripeAccount = await stripeService.getAccount(organizer.stripeAccountId);
-
       if (
         !stripeAccount.details_submitted ||
         !stripeAccount.charges_enabled ||
         !stripeAccount.payouts_enabled
       ) {
-        // Comment: If you want to allow onboarding + bank update in one flow, use 'account_onboarding' here.
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           res: c.json({
             message:
@@ -107,7 +92,6 @@ export const getOrganizerBankAccountUpdateLinkHandler = factory.createHandlers(
           }),
         });
       }
-
       const accountLink = await stripeService.createAccountLink(
         organizer.stripeAccountId,
         "account_update",
@@ -117,27 +101,13 @@ export const getOrganizerBankAccountUpdateLinkHandler = factory.createHandlers(
         payload: { accountLink: accountLink.url },
       });
     } catch (err: any) {
-      // Check for Stripe error about account_update not allowed
       if (
         err?.raw?.type === "invalid_request_error" &&
         err?.raw?.message?.includes("You cannot create `account_update` type Account Links")
       ) {
-        // Option 1: Fallback to onboarding link (uncomment if you want this)
-        // const onboardingLink = await stripeService.createAccountLink(
-        //   organizer.stripeAccountId,
-        //   "account_onboarding"
-        // );
-        // return c.json({
-        //   message: "Stripe requires you to complete onboarding before you can update your bank account.",
-        //   payload: { accountLink: onboardingLink.url },
-        // });
-
-        // Option 2: Just return a clear error
         throw new HTTPException(StatusCodes.HTTP_412_PRECONDITION_FAILED, {
           res: c.json({
-            message:
-              // "Stripe does not allow updating bank account for this organizer. Please complete onboarding or contact support.",
-              "Something went wrong. Please try contacting support.",
+            message: "Something went wrong. Please try contacting support.",
           }),
         });
       }

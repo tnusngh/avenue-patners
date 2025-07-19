@@ -1,10 +1,5 @@
 import factory from "@/lib/factory";
-import {
-  customZValidator,
-  enforceAuthMiddleware,
-  enforceOrganizerMiddleware,
-  getUserMiddleware,
-} from "@/middlewares";
+import { customZValidator, PermissionGuards } from "@/middlewares";
 import { z } from "zod";
 import { enforceSameOrganizer } from "@/middlewares/enforce-same-organizer.middleware";
 import { HTTPException } from "hono/http-exception";
@@ -13,9 +8,7 @@ import logger from "@/lib/logger";
 import { EventTicketTransactionService } from "@/db/services/event-ticket-transaction.service";
 
 export const getOrganizerCustomerPurchaseHistory = factory.createHandlers(
-  getUserMiddleware,
-  enforceAuthMiddleware,
-  enforceOrganizerMiddleware,
+  PermissionGuards.customers.read(),
   customZValidator(
     "param",
     z.object({
