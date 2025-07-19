@@ -2,9 +2,8 @@ import { z } from "zod";
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
 import logger from "@/lib/logger";
-import { enforceAuthMiddleware } from "@/middlewares/enforce-auth-middleware";
 import factory from "@/lib/factory";
-import { getUserMiddleware, customZValidator } from "@/middlewares";
+import { customZValidator, PermissionGuards } from "@/middlewares";
 import { TeamService } from "@/db/services/team.service";
 
 const assignRolesSchema = z.object({
@@ -20,8 +19,7 @@ const assignRolesParamSchema = z.object({
 });
 
 export const assignRolesHandler = factory.createHandlers(
-  getUserMiddleware,
-  enforceAuthMiddleware,
+  PermissionGuards.team.manage(),
   customZValidator("param", assignRolesParamSchema),
   customZValidator("json", assignRolesSchema),
   async (c) => {

@@ -303,11 +303,7 @@ organizerRouter.put(
 );
 
 // New RBAC endpoints
-organizerRouter.delete(
-  "/:organizerId/team/assign-roles",
-  PermissionGuards.team.manage(),
-  ...removeRoleAssignmentHandler,
-);
+organizerRouter.delete("/:organizerId/team/assign-roles", ...removeRoleAssignmentHandler);
 
 organizerRouter.get(
   "/:organizerId/team/user-roles",
