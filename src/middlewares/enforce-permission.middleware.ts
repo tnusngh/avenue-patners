@@ -284,6 +284,22 @@ export const PermissionGuards = {
     campaigns: {
       trigger: (options?: Partial<PermissionMiddlewareOptions>) =>
         requirePermission(PermissionKey.MARKETING_CAMPAIGN_TRIGGER, options),
+      read: (options?: Partial<PermissionMiddlewareOptions>) =>
+        requirePermission(PermissionKey.MARKETING_CAMPAIGN_READ, options),
+      update: (options?: Partial<PermissionMiddlewareOptions>) =>
+        requirePermission(PermissionKey.MARKETING_CAMPAIGN_UPDATE, options),
+      delete: (options?: Partial<PermissionMiddlewareOptions>) =>
+        requirePermission(PermissionKey.MARKETING_CAMPAIGN_DELETE, options),
+    },
+    contactLists: {
+      read: (options?: Partial<PermissionMiddlewareOptions>) =>
+        requirePermission(PermissionKey.MARKETING_CONTACT_LIST_READ, options),
+      create: (options?: Partial<PermissionMiddlewareOptions>) =>
+        requirePermission(PermissionKey.MARKETING_CONTACT_LIST_CREATE, options),
+      update: (options?: Partial<PermissionMiddlewareOptions>) =>
+        requirePermission(PermissionKey.MARKETING_CONTACT_LIST_UPDATE, options),
+      delete: (options?: Partial<PermissionMiddlewareOptions>) =>
+        requirePermission(PermissionKey.MARKETING_CONTACT_LIST_DELETE, options),
     },
   },
   organizer: {

@@ -57,6 +57,15 @@ export enum PermissionKey {
 
   // Marketing
   MARKETING_CAMPAIGN_TRIGGER = "marketing.campaigns.trigger",
+  MARKETING_CAMPAIGN_READ = "marketing.campaigns.read",
+  MARKETING_CAMPAIGN_UPDATE = "marketing.campaigns.update",
+  MARKETING_CAMPAIGN_DELETE = "marketing.campaigns.delete",
+
+  // Contact Lists
+  MARKETING_CONTACT_LIST_READ = "marketing.contact.lists.read",
+  MARKETING_CONTACT_LIST_CREATE = "marketing.contact.lists.create",
+  MARKETING_CONTACT_LIST_UPDATE = "marketing.contact.lists.update",
+  MARKETING_CONTACT_LIST_DELETE = "marketing.contact.lists.delete",
 }
 
 export type Permission = {

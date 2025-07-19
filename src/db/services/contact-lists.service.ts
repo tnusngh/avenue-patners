@@ -196,6 +196,33 @@ export namespace ContactListsService {
   }
 
   /**
+   * Delete a contact list by its ID.
+   * @param contactListId The ID of the contact list to delete.
+   */
+  export async function deleteById(contactListId: string) {
+    try {
+      const [deletedContactList] = await db
+        .update(contactListsTable)
+        .set({
+          deletedAt: new Date(),
+        })
+        .where(and(eq(contactListsTable.id, contactListId), isNull(contactListsTable.deletedAt)))
+        .returning();
+
+      return deletedContactList;
+    } catch (err) {
+      logger.error("Error deleting contact list", {
+        error: err,
+        contactListId,
+        module: "marketing",
+        action: "service:contactLists:delete",
+      });
+
+      throw err;
+    }
+  }
+
+  /**
    * Add multiple contacts to a contact list in bulk.
    * @param contactListId The ID of the contact list.
    * @param contacts Array of contacts to add.
