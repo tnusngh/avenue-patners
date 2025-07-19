@@ -130,6 +130,7 @@ export namespace ContactListsService {
             ? {
                 columns: options?.serialize
                   ? {
+                      id: true,
                       firstName: true,
                       lastName: true,
                       email: true,

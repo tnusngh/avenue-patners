@@ -32,6 +32,14 @@ export const getOrganizerContactList = factory.createHandlers(
         withContacts: true,
       });
 
+      if (!contactList) {
+        throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
+          res: c.json({
+            message: "Contact list not found",
+          }),
+        });
+      }
+
       return c.json({
         message: "Successfully fetched organizer contact list",
         payload: contactList,
