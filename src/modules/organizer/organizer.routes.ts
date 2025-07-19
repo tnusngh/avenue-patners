@@ -35,7 +35,6 @@ import { getTeamMembersHandler } from "./handlers/team/get-team-members.handler"
 // New RBAC handlers
 import { removeRoleAssignmentHandler } from "./handlers/team/remove-role-assignment.handler";
 import { getUserRolesHandler } from "./handlers/team/get-user-roles.handler";
-import { removeTeamMemberHandler } from "./handlers/team/remove-team-member.handler";
 import { getUserPermissionsHandler } from "./handlers/team/get-user-permissions.handler";
 import { seedDefaultRolesHandler } from "./handlers/team/seed-default-roles.handler";
 import { updateDefaultRolesHandler } from "./handlers/team/update-default-roles.handler";
@@ -309,12 +308,6 @@ organizerRouter.get(
   "/:organizerId/team/user-roles",
   PermissionGuards.team.read(),
   ...getUserRolesHandler,
-);
-
-organizerRouter.delete(
-  "/:organizerId/team/members/:userId",
-  PermissionGuards.team.manage(),
-  ...removeTeamMemberHandler,
 );
 
 organizerRouter.get(
