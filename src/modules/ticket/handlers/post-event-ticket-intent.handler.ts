@@ -103,6 +103,15 @@ export const postEventTicketIntentHandler = factory.createHandlers(
           }),
         });
       }
+
+      if (cart.status === CartStatus.PURCHASED) {
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          res: c.json({
+            message: "Cart is already purchased",
+          }),
+        });
+      }
+
       if (cart.customerId !== user.id) {
         throw new HTTPException(StatusCodes.HTTP_403_FORBIDDEN, {
           res: c.json({

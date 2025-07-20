@@ -40,6 +40,7 @@ export namespace EventTicketTransactionService {
           customerId: payload.customerId,
           eventId: payload.eventId,
           transactionType: payload.transactionType,
+          paymentMethod: payload.paymentMethod,
           walkinSoldBy: payload.walkinSoldBy,
           intentId: payload.intentId,
           organizerId: payload.organizerId,
@@ -137,6 +138,7 @@ export namespace EventTicketTransactionService {
           customerFirstName: true,
           customerLastName: true,
           customerEmail: true,
+          paymentMethod: true,
         },
         with: {
           event: {
@@ -181,6 +183,7 @@ export namespace EventTicketTransactionService {
         cartId: transaction.cartId,
         event: transaction.event,
         createdAt: transaction.createdAt,
+        paymentMethod: transaction.paymentMethod,
         customer: {
           firstName: transaction.customerFirstName,
           lastName: transaction.customerLastName,
@@ -276,6 +279,7 @@ export namespace EventTicketTransactionService {
           checkinStatus: true,
           checkinQuantity: true,
           transactionType: true,
+          paymentMethod: true,
         },
         with: {
           event: {
@@ -325,6 +329,7 @@ export namespace EventTicketTransactionService {
         checkinQuantity: transaction.checkinQuantity,
         createdAt: transaction.createdAt,
         transactionType: transaction.transactionType,
+        paymentMethod: transaction.paymentMethod,
         tickets:
           transaction.cart?.items.map((item) => ({
             id: item.ticketId,
@@ -439,6 +444,7 @@ export namespace EventTicketTransactionService {
           checkinStatus: true,
           checkinQuantity: true,
           transactionType: true,
+          paymentMethod: true,
           customerId: true,
         },
         with: {
@@ -488,6 +494,7 @@ export namespace EventTicketTransactionService {
           checkinQuantity: transaction.checkinQuantity,
           createdAt: transaction.createdAt,
           transactionType: transaction.transactionType,
+          paymentMethod: transaction.paymentMethod,
           customerId: transaction.customerId,
           tickets:
             transaction.cart?.items.map((item: any) => ({
@@ -564,6 +571,7 @@ export namespace EventTicketTransactionService {
           cartId: true,
           createdAt: true,
           transactionType: true,
+          paymentMethod: true,
         },
         with: {
           event: {
@@ -611,6 +619,7 @@ export namespace EventTicketTransactionService {
         cartId: transaction.cartId,
         event: transaction.event,
         transactionType: transaction.transactionType,
+        paymentMethod: transaction.paymentMethod,
         tickets:
           transaction.cart?.items.map((item) => ({
             id: item.ticketId,

@@ -19,7 +19,6 @@ import { getOrganizerEventSalesStatsHandler } from "@/modules/organizer/handlers
 import { postOrganizerEventAnalytics } from "@/modules/organizer/handlers/analytics/post-organizer-event-analytics";
 import { updateEventTicketQuantityHandler } from "@/modules/organizer/handlers/events/update-event-ticket-quantity.handler";
 import { postOrganizerEventCheckinHandler } from "@/modules/organizer/handlers/events/post-organizer-event-checkin.handler";
-import { postOrganizerEventCompTicketHandler } from "@/modules/organizer/handlers/events/post-organizer-event-comp-ticket.handler";
 import { postOrganizerEventPromoHandler } from "@/modules/organizer/handlers/events/post-organizer-event-promo.handler";
 import { updateOrganizerEventPromo } from "@/modules/organizer/handlers/events/update-organizer-event-promo.handler";
 import { getOrganizerEventPromoHandler } from "./handlers/events/get-organizer-event-promo";
@@ -86,8 +85,6 @@ organizerRouter.post(
   "/:organizerId/events/walkin-ticket",
   ...postOrganizerEventWalkinTicketHandler,
 );
-
-organizerRouter.post("/:organizerId/events/comp-ticket", ...postOrganizerEventCompTicketHandler);
 
 organizerRouter.get("/:organizerId/events/:eventId", ...getOrganizerEventHandler);
 // Promo code management

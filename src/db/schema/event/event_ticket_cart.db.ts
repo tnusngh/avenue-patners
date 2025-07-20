@@ -18,9 +18,7 @@ export const eventTicketCartTable = eventSchema.table(
   "event_ticket_cart",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    customerId: uuid("customer_id")
-      .notNull()
-      .references(() => userTable.id),
+    customerId: uuid("customer_id").references(() => userTable.id),
     eventId: uuid("event_id")
       .notNull()
       .references(() => eventsTable.id),

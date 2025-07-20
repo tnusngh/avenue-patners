@@ -162,4 +162,24 @@ export namespace EventTicketIntentService {
       throw err;
     }
   }
+
+  export async function getById(id: string) {
+    try {
+      const [eventTicketIntent] = await db
+        .select()
+        .from(eventTicketIntentTable)
+        .where(eq(eventTicketIntentTable.id, id))
+        .limit(1);
+
+      return eventTicketIntent;
+    } catch (err) {
+      logger.error("Error getting event ticket intent by id", {
+        module: "payments",
+        action: "service:eventTicketIntent:getById",
+        error: err,
+      });
+
+      throw err;
+    }
+  }
 }

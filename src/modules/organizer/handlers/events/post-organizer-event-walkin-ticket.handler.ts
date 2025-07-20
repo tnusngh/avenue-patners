@@ -5,7 +5,6 @@ import {
 } from "@/middlewares/enforce-permission.middleware";
 import { customZValidator } from "@/middlewares";
 import { z } from "zod";
-import { REGEX_PATTERNS } from "@/constants/regex-patterns";
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
 import logger from "@/lib/logger";
@@ -17,13 +16,27 @@ import { db } from "@/db/connection";
 import { EventCounterService } from "@/db/services/event-counter.service";
 import { EventTicketIntentService } from "@/db/services/event-ticket-intent.service";
 import { EventTicketTransactionService } from "@/db/services/event-ticket-transaction.service";
-import { CartStatus, TicketTransactionType, TransactionStatus } from "@/db/schema";
+import {
+  CartStatus,
+  TicketTransactionType,
+  TransactionStatus,
+  TicketTransactionPaymentMethod,
+} from "@/db/schema";
 import { OrganizerCustomersService } from "@/db/services/organizer-customers.service";
 import { Mailer } from "@/lib/mailer";
 import { generateTicketPurchaseSuccessTemplate } from "@/constants/mail-templates";
 import { format } from "date-fns";
 import { getCurrencySignFromCode } from "@/lib/helpers";
 import { OrganizerService } from "@/db/services/organizer.service";
+import { compare } from "bcrypt";
+import StripeService from "@/lib/stripe";
+
+// Payment method enum for the API
+enum PaymentMethod {
+  COMP = "comp",
+  CASH = "cash",
+  CARD = "card",
+}
 
 export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
   PermissionGuards.events.tickets.walkin({
@@ -45,35 +58,30 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
           price: z.number().optional(),
         })
         .array()
-        .optional(),
+        .min(1, "At least one ticket is required"),
       firstName: z.string({ message: "Please enter first name" }).trim(),
       lastName: z.string().trim().optional(),
       email: z.string().email().trim().optional(),
-      phone: z
-        .string({ message: "Please enter phone number" })
-        .regex(REGEX_PATTERNS.PHONE, {
-          message: "Please enter a valid phone number",
-        })
-        .trim(),
+      phone: z.string().trim().optional(),
+      paymentMethod: z.nativeEnum(PaymentMethod, {
+        message: "Please select a valid payment method",
+      }),
     }),
   ),
   async (c) => {
-    const { firstName, phone, eventId, tickets, lastName, email } = c.req.valid("json");
-    // Defensive: eventId and tickets must be present for logic to work
-    if (!eventId) {
-      throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-        res: c.json({ message: "Event id is required" }),
-      });
-    }
-    if (!tickets || !Array.isArray(tickets) || tickets.length === 0) {
-      throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-        res: c.json({ message: "At least one ticket is required" }),
-      });
-    }
+    const { firstName, phone, eventId, tickets, lastName, email, paymentMethod } =
+      c.req.valid("json");
+
     try {
-      // Phone is now required, always get or create customer
-      const customer =
-        (await UserService.getByPhoneNumber(phone)) ?? (await UserService.create(phone, {}))[0];
+      // Get or create customer (phone is optional for comp tickets)
+      let customer = null;
+      if (phone) {
+        customer = await UserService.getByPhoneNumber(phone);
+        if (!customer) {
+          // Create customer if not found for any payment method
+          customer = (await UserService.create(phone, {}))[0];
+        }
+      }
 
       const event = await EventService.getById(eventId);
       if (!event || event.deletedAt) {
@@ -97,6 +105,17 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
         throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
           res: c.json({ message: "Organizer not found" }),
         });
+      }
+
+      // For card payments, check if organizer is stripe onboarded
+      if (paymentMethod === PaymentMethod.CARD) {
+        if (!organizer.stripeAccountId || !organizer.isStripeOnboarded) {
+          throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+            res: c.json({
+              message: "Organizer is not onboarded on stripe for card payments",
+            }),
+          });
+        }
       }
 
       // Validate all tickets and resolve price
@@ -141,8 +160,9 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
                 }),
               });
             }
-            const isPasswordValid = await import("bcrypt").then(({ compare }) =>
-              compare(String(ticketItem.password), String(ticket.password)),
+            const isPasswordValid = await compare(
+              String(ticketItem.password),
+              String(ticket.password),
             );
             if (!isPasswordValid) {
               throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
@@ -153,9 +173,16 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
               });
             }
           }
-          // Use provided price or fallback to ticket price
+
+          // For comp tickets, price is always 0
+          // For other payment methods, use provided price or fallback to ticket price
           const resolvedPrice =
-            typeof ticketItem.price === "number" ? ticketItem.price : ticket.price;
+            paymentMethod === PaymentMethod.COMP
+              ? 0
+              : typeof ticketItem.price === "number"
+                ? ticketItem.price
+                : ticket.price;
+
           return {
             ticket,
             quantity: ticketItem.quantity,
@@ -164,6 +191,107 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
         }),
       );
 
+      // Calculate total amount
+      const totalAmount = ticketDetails.reduce((acc, t) => acc + t.price * t.quantity, 0);
+
+      // For card payments, create Stripe payment intent
+      if (paymentMethod === PaymentMethod.CARD) {
+        const stripeService = new StripeService();
+
+        // Create or get customer for Stripe
+        let stripeCustomerId = customer?.stripeCustomerId;
+        if (!stripeCustomerId && customer) {
+          const newStripeCustomer = await stripeService.createCustomerId(customer.id, {
+            email: customer.email || email || "",
+            name: `${customer.firstName || firstName} ${customer.lastName || lastName || ""}`,
+            phoneNumber: customer.phoneNumber,
+          });
+          if (newStripeCustomer) {
+            stripeCustomerId = newStripeCustomer;
+            await UserService.update(customer.id, {
+              stripeCustomerId: newStripeCustomer,
+            });
+          }
+        }
+
+        // Build description for Stripe
+        const ticketDescription = ticketDetails
+          .map(({ ticket, quantity }) => `${ticket.name} X ${quantity}`)
+          .join(", ");
+        const description = `${ticketDescription} for event ${event.name}`;
+
+        // Calculate application fees for walkin card payments
+        const platformFee = Math.floor(totalAmount * 0.09); // 9% platform fee
+        const transactionFee = totalAmount > 0 ? 89 : 0; // $0.89 transaction fee
+        const applicationFeesAmount = platformFee + transactionFee;
+
+        // Create a cart for the walkin card payment
+        const cart = await EventTicketCartService.create({
+          customerId: customer?.id || null,
+          eventId: event.id,
+          organizerId: event.organizerId,
+          totalAmount,
+          status: CartStatus.PURCHASED,
+          currency: organizer.currency ?? "usd",
+          tickets: ticketDetails.map(({ ticket, quantity, price }) => ({
+            ticketId: ticket.id,
+            quantity,
+            price,
+            name: ticket.name,
+          })),
+        });
+
+        // Create Stripe payment intent first
+        const paymentIntent = await stripeService.createConnectedAccountPaymentIntent({
+          amount: totalAmount,
+          currency: organizer.currency ?? "usd",
+          applicationFeesAmount: applicationFeesAmount,
+          connectedAccountId: organizer.stripeAccountId,
+          customerAccountId: stripeCustomerId || undefined,
+          email: email || customer?.email || undefined,
+          description,
+          meta: {
+            customerName: `${firstName} ${lastName || ""}`,
+            customerEmail: email || customer?.email || "",
+            customerPhoneNumber: (customer?.phoneNumber || phone || "").toString(),
+            eventName: event.name,
+            customerId: customer?.id || "",
+            eventId: event.id,
+            eventSlug: event.slug,
+            organizerId: event.organizerId,
+            paymentMethod: "walkin_card",
+            walkinSoldBy: c.var.user?.id || "",
+          },
+        });
+
+        // Create intent in database with the Stripe intent ID
+        await EventTicketIntentService.create({
+          customerId: customer?.id || null,
+          eventId: event.id,
+          organizerId: event.organizerId,
+          stripeIntentId: paymentIntent.id,
+          totalAmount,
+          currency: organizer.currency ?? "usd",
+          stripeCustomerId: customer?.stripeCustomerId ?? null,
+          cartId: cart.id,
+          customerFirstName: firstName,
+          customerLastName: lastName ?? null,
+          customerEmail: email ?? null,
+        });
+
+        return c.json(
+          {
+            message: "Payment intent created successfully",
+            payload: {
+              clientSecret: paymentIntent.client_secret,
+              paymentIntentId: paymentIntent.id,
+            },
+          },
+          StatusCodes.HTTP_201_CREATED,
+        );
+      }
+
+      // For comp and cash payments, create transaction immediately
       await db.transaction(async (tx) => {
         let organizerCustomer = null;
         if (customer) {
@@ -171,33 +299,30 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
             customer.id,
             event.organizerId,
           );
-          if (organizerCustomer && organizerCustomer.isRestricted) {
-            throw new HTTPException(StatusCodes.HTTP_403_FORBIDDEN, {
-              res: c.json({ message: "You are not allowed to buy this ticket" }),
-            });
-          }
           if (!organizerCustomer) {
-            organizerCustomer = await OrganizerCustomersService.create({
-              organizerId: event.organizerId,
-              customerId: customer.id,
-              ticketsBought: 0,
-              totalTicketAmountSpent: 0,
-            });
+            organizerCustomer = await OrganizerCustomersService.create(
+              {
+                organizerId: event.organizerId,
+                customerId: customer.id,
+                ticketsBought: 0,
+                totalTicketAmountSpent: 0,
+              },
+              {
+                tx,
+              },
+            );
           }
         }
-
-        // Calculate total amount
-        const totalAmount = ticketDetails.reduce((acc, t) => acc + t.price * t.quantity, 0);
 
         // Create a cart
         const cart = await EventTicketCartService.create(
           {
-            customerId: customer.id,
+            customerId: customer?.id || null,
             eventId: event.id,
             organizerId: event.organizerId,
             totalAmount,
             status: CartStatus.PURCHASED,
-            currency: "usd", // TODO: Make dynamic
+            currency: organizer.currency || "usd",
             tickets: ticketDetails.map(({ ticket, quantity, price }) => ({
               ticketId: ticket.id,
               quantity,
@@ -211,12 +336,12 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
         // Create payment intent
         const paymentIntent = await EventTicketIntentService.create(
           {
-            customerId: customer.id,
+            customerId: customer?.id || null,
             eventId: event.id,
             organizerId: event.organizerId,
             totalAmount,
-            currency: "usd", // TODO: Make dynamic
-            stripeCustomerId: customer.stripeCustomerId ?? null,
+            currency: organizer.currency || "usd",
+            stripeCustomerId: customer?.stripeCustomerId ?? null,
             cartId: cart.id,
             customerFirstName: firstName,
             customerLastName: lastName ?? null,
@@ -230,11 +355,25 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
           paymentIntent.eventId,
         );
 
+        // Determine transaction type and payment method
+        const transactionType =
+          paymentMethod === PaymentMethod.COMP
+            ? TicketTransactionType.COMP
+            : TicketTransactionType.WALKIN;
+
+        const dbPaymentMethod =
+          paymentMethod === PaymentMethod.COMP
+            ? TicketTransactionPaymentMethod.CASH // Use CASH for comp
+            : paymentMethod === PaymentMethod.CASH
+              ? TicketTransactionPaymentMethod.CASH
+              : TicketTransactionPaymentMethod.CARD;
+
         const newTransaction = await EventTicketTransactionService.create(
           {
             saleReference,
             currency: paymentIntent.currency,
-            transactionType: TicketTransactionType.WALKIN,
+            transactionType,
+            paymentMethod: dbPaymentMethod,
             walkinSoldBy: c.var.user?.id ?? null,
             customerId: paymentIntent.customerId,
             eventId: paymentIntent.eventId,
@@ -341,15 +480,24 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
         }
       });
 
-      return c.json({ message: "Walk-in tickets sold successfully" }, StatusCodes.HTTP_201_CREATED);
+      const successMessage =
+        paymentMethod === PaymentMethod.COMP
+          ? "Comp tickets issued successfully"
+          : paymentMethod === PaymentMethod.CASH
+            ? "Cash tickets sold successfully"
+            : "Tickets processed successfully";
+
+      return c.json({ message: successMessage }, StatusCodes.HTTP_201_CREATED);
     } catch (err) {
       if (err instanceof HTTPException) {
         throw err;
       }
-      logger.error("Error creating walk-in ticket", {
+
+      logger.error("Error creating walkin ticket", {
         module: "organizer",
         action: "handler:postOrganizerEventWalkinTicket",
         userId: c.var.user?.id,
+        paymentMethod,
       });
       throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
         res: c.json({ message: "Internal server error" }),

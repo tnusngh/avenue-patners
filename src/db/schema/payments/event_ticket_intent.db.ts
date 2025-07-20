@@ -22,9 +22,7 @@ export const eventTicketIntentTable = paymentsSchema.table(
   "event_ticket_intent",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    customerId: uuid("customer_id")
-      .notNull()
-      .references(() => userTable.id),
+    customerId: uuid("customer_id").references(() => userTable.id),
     eventId: uuid("event_id")
       .notNull()
       .references(() => eventsTable.id),

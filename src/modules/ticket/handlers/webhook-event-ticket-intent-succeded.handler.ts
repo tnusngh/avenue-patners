@@ -7,7 +7,11 @@ import StripeService from "@/lib/stripe";
 import { EventTicketIntentService } from "@/db/services/event-ticket-intent.service";
 import { EventTicketIntentStatus } from "@/db/schema/payments/event_ticket_intent.db";
 import { EventTicketTransactionService } from "@/db/services/event-ticket-transaction.service";
-import { TransactionStatus } from "@/db/schema/event/event_tickets_transactions.db";
+import {
+  TransactionStatus,
+  TicketTransactionType,
+  TicketTransactionPaymentMethod,
+} from "@/db/schema/event/event_tickets_transactions.db";
 import { EventTicketService } from "@/db/services/event-ticket.service";
 import { EventCounterService } from "@/db/services/event-counter.service";
 import { EventTicketCartService } from "@/db/services/event-ticket-cart.service";
@@ -83,6 +87,10 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
       });
     }
 
+    // Check if this is a walkin card payment
+    const isWalkinCardPayment = metaData.paymentMethod === "walkin_card";
+
+    // Get the intent from database using the Stripe intent ID
     const intentFromDb = await EventTicketIntentService.getByStripIntentId(stripeIntentId);
 
     if (!intentFromDb) {
@@ -96,7 +104,43 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
       });
     }
 
-    // check if transaction already exists for this payment intent
+    // Get the cart for this intent
+    const cart = await EventTicketCartService.getById(intentFromDb.cartId);
+
+    if (!cart) {
+      // Issue refund for this payment intent
+      await triggerAutomaticRefund(stripeIntentId, "cart_not_found");
+
+      throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
+        res: c.json({
+          message: "Cart not found",
+        }),
+      });
+    }
+
+    // For walkin card payments, check if transaction already exists
+    if (isWalkinCardPayment) {
+      const existingTransaction = await EventTicketTransactionService.getByIntentId(
+        intentFromDb.id,
+      );
+
+      if (existingTransaction) {
+        logger.info("Duplicate webhook event received for walkin card payment, ignoring it.", {
+          module: "ticket",
+          action: "webhook:handleEventTicketIntentSucceeded",
+          transactionId: existingTransaction.id,
+          intentId: intentFromDb.id,
+          stripeIntentId,
+        });
+
+        return c.json(
+          { message: "Transaction with same intent already exists", payload: event.data.object },
+          StatusCodes.HTTP_200_OK,
+        );
+      }
+    }
+
+    // For regular online payments, check if transaction already exists
     const existingTransaction = await EventTicketTransactionService.getByIntentId(intentFromDb.id);
 
     // TODO: we need to add a queue to handle this case
@@ -113,20 +157,6 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
         { message: "Transaction with same intent already exists", payload: event.data.object },
         StatusCodes.HTTP_200_OK,
       );
-    }
-
-    // Get the cart for this intent
-    const cart = await EventTicketCartService.getById(intentFromDb.cartId);
-
-    if (!cart) {
-      // Issue refund for this payment intent
-      await triggerAutomaticRefund(stripeIntentId, "cart_not_found");
-
-      throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
-        res: c.json({
-          message: "Cart not found",
-        }),
-      });
     }
 
     // Calculate amounts for the entire cart
@@ -220,7 +250,8 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
         {
           saleReference: saleReference,
           currency: intentFromAPI.currency,
-          customerId: metaData.customerId,
+          customerId:
+            metaData.customerId && metaData.customerId.trim() !== "" ? metaData.customerId : null,
           eventId: metaData.eventId,
           intentId: intentFromDb.id,
           organizerId: metaData.organizerId,
@@ -238,6 +269,12 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
           customerEmail: intentFromDb.customerEmail,
           promoId: intentFromDb.promoId,
           promoCode: intentFromDb.promoCode,
+          // For walkin card payments, set transaction type and payment method
+          ...(isWalkinCardPayment && {
+            transactionType: TicketTransactionType.WALKIN,
+            paymentMethod: TicketTransactionPaymentMethod.CARD,
+            walkinSoldBy: metaData.walkinSoldBy || null,
+          }),
         },
         {
           tx,
@@ -345,33 +382,35 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
       );
 
       // update organizer customer
-      const existingCustomer = await OrganizerCustomersService.getByCustomerAndOrganizerId(
-        metaData.customerId,
-        organizer.id,
-      );
-
-      if (existingCustomer) {
-        await OrganizerCustomersService.update(
+      if (metaData.customerId && metaData.customerId.trim() !== "") {
+        const existingCustomer = await OrganizerCustomersService.getByCustomerAndOrganizerId(
           metaData.customerId,
           organizer.id,
-          {
-            ticketsBought: existingCustomer.ticketsBought + totalTickets,
-            totalTicketAmountSpent: existingCustomer.totalTicketAmountSpent + organizerShare,
-            lastBoughtAt: new Date(),
-          },
-          {
-            tx,
-          },
         );
-      } else {
-        // Create a new customer if it doesn't exist
-        await OrganizerCustomersService.create({
-          customerId: metaData.customerId,
-          organizerId: organizer.id,
-          ticketsBought: totalTickets,
-          totalTicketAmountSpent: cart.totalAmount - platformFee,
-          lastBoughtAt: new Date(),
-        });
+
+        if (existingCustomer) {
+          await OrganizerCustomersService.update(
+            metaData.customerId,
+            organizer.id,
+            {
+              ticketsBought: existingCustomer.ticketsBought + totalTickets,
+              totalTicketAmountSpent: existingCustomer.totalTicketAmountSpent + organizerShare,
+              lastBoughtAt: new Date(),
+            },
+            {
+              tx,
+            },
+          );
+        } else {
+          // Create a new customer if it doesn't exist
+          await OrganizerCustomersService.create({
+            customerId: metaData.customerId,
+            organizerId: organizer.id,
+            ticketsBought: totalTickets,
+            totalTicketAmountSpent: cart.totalAmount - platformFee,
+            lastBoughtAt: new Date(),
+          });
+        }
       }
 
       // add sale ref in stripe
@@ -387,7 +426,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
           organizerId: organizer.id,
           eventId: eventFromDb.id,
           eventSlug: eventFromDb.slug,
-          customerId: intentFromDb.customerId,
+          customerId: intentFromDb.customerId || "",
           customerEmail: intentFromDb.customerEmail,
           customerFirstName: intentFromDb.customerFirstName,
           customerLastName: intentFromDb.customerLastName ?? undefined,
