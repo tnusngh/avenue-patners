@@ -18,9 +18,7 @@ export const eventCheckinsTable = eventSchema.table(
     transactionId: uuid("transaction_id")
       .references(() => eventTicketTransactionTable.id)
       .notNull(),
-    customerId: uuid("customer_id")
-      .references(() => userTable.id)
-      .notNull(),
+    customerId: uuid("customer_id").references(() => userTable.id),
     checkedInBy: uuid("checked_in_by")
       .references(() => userTable.id)
       .notNull(),

@@ -34,14 +34,25 @@ export const ticketTransactionStatusEnum = eventSchema.enum(
 );
 
 export enum TicketTransactionType {
-  PAID = "paid",
-  COMP = "comp",
-  WALKIN = "walk_in",
+  ONLINE = "online", // when user buys ticket themselves
+  COMP = "comp", // when organizer gives free ticket to customer
+  WALKIN = "walk_in", // when customer buys ticket in person
+}
+
+export enum TicketTransactionPaymentMethod {
+  CASH = "cash",
+  TAP_TO_PAY = "tap_to_pay",
+  CARD = "card",
 }
 
 export const ticketTransactionTypeEnum = eventSchema.enum(
   "event_ticket_transaction_type",
   enumToPgEnum(TicketTransactionType),
+);
+
+export const ticketTransactionPaymentMethodEnum = eventSchema.enum(
+  "event_ticket_transaction_payment_method",
+  enumToPgEnum(TicketTransactionPaymentMethod),
 );
 
 export const eventTicketTransactionTable = eventSchema.table(
@@ -54,17 +65,18 @@ export const eventTicketTransactionTable = eventSchema.table(
     cartId: uuid("cart_id")
       .notNull()
       .references(() => eventTicketCartTable.id),
-    customerId: uuid("customer_id")
-      .notNull()
-      .references(() => userTable.id),
+    customerId: uuid("customer_id").references(() => userTable.id),
     organizerId: uuid("organizer_id")
       .notNull()
       .references(() => organizersTable.id),
     intentId: uuid("intent_id").references(() => eventTicketIntentTable.id),
     transactionType: ticketTransactionTypeEnum("transaction_type")
       .notNull()
-      .default(TicketTransactionType.PAID),
-    compGivenBy: uuid("comp_given_by").references(() => userTable.id),
+      .default(TicketTransactionType.ONLINE),
+    paymentMethod: ticketTransactionPaymentMethodEnum("payment_method")
+      .notNull()
+      .default(TicketTransactionPaymentMethod.CARD),
+    walkinSoldBy: uuid("walkin_sold_by").references(() => userTable.id),
     customerFirstName: text("customer_first_name").notNull(),
     customerLastName: text("customer_last_name"),
     customerEmail: text("customer_email"),

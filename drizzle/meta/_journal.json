@@ -127,6 +127,20 @@
       "when": 1752948620238,
       "tag": "0017_yellow_katie_power",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1753007545113,
+      "tag": "0018_smooth_pestilence",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1753008043145,
+      "tag": "0019_confused_sinister_six",
+      "breakpoints": true
     }
   ]
 }

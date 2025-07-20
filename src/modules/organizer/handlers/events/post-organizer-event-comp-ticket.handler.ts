@@ -261,7 +261,7 @@ export const postOrganizerEventCompTicketHandler = factory.createHandlers(
             saleReference: saleReference,
             currency: paymentIntent.currency,
             transactionType: TicketTransactionType.COMP,
-            compGivenBy: c.var.user.id,
+            walkinSoldBy: c.var.user.id,
             customerId: paymentIntent.customerId,
             eventId: paymentIntent.eventId,
             intentId: paymentIntent.id,

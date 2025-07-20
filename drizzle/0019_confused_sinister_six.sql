@@ -1,0 +1,1 @@
+ALTER TABLE "event"."event_ticket_transactions" ALTER COLUMN "customer_id" DROP NOT NULL;

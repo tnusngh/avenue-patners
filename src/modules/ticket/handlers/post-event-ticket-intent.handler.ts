@@ -15,9 +15,9 @@ import { OrganizerService } from "@/db/services/organizer.service";
 import { db } from "@/db/connection";
 import { EventCounterService } from "@/db/services/event-counter.service";
 import { EventTicketTransactionService } from "@/db/services/event-ticket-transaction.service";
-import { TransactionStatus, CartStatus } from "@/db/schema";
+import { TransactionStatus, CartStatus, TicketTransactionType } from "@/db/schema";
 import { EventPromoService } from "@/db/services/event-promo.service";
-import { EventPromoDiscountType } from "@/db/schema";
+import { EventPromoDiscountType, TicketTransactionPaymentMethod } from "@/db/schema";
 import { Mailer } from "@/lib/mailer";
 import { generateTicketPurchaseSuccessTemplate } from "@/constants/mail-templates";
 import { format } from "date-fns";
@@ -386,6 +386,8 @@ export const postEventTicketIntentHandler = factory.createHandlers(
               eventId: paymentIntent.eventId,
               intentId: paymentIntent.id,
               organizerId: paymentIntent.organizerId,
+              transactionType: TicketTransactionType.ONLINE,
+              paymentMethod: TicketTransactionPaymentMethod.CARD,
               platformFee: 0,
               organizerShare: 0,
               status: TransactionStatus.COMPLETED,

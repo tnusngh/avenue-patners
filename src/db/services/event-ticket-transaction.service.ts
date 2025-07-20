@@ -40,7 +40,7 @@ export namespace EventTicketTransactionService {
           customerId: payload.customerId,
           eventId: payload.eventId,
           transactionType: payload.transactionType,
-          compGivenBy: payload.compGivenBy,
+          walkinSoldBy: payload.walkinSoldBy,
           intentId: payload.intentId,
           organizerId: payload.organizerId,
           platformFee: payload.platformFee,

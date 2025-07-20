@@ -91,6 +91,8 @@ export {
   TicketTransactionCheckinStatus,
   TicketTransactionType,
   ticketTransactionTypeEnum,
+  TicketTransactionPaymentMethod,
+  ticketTransactionPaymentMethodEnum,
 } from "./event/event_tickets_transactions.db";
 export { countryTable } from "./common/country.db";
 export {
