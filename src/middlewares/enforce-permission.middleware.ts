@@ -185,9 +185,34 @@ export function requirePermission(
   options?: Partial<PermissionMiddlewareOptions>,
 ): MiddlewareHandler<Env> {
   const defaultOptions: PermissionMiddlewareOptions = {
-    getOrganizerId: (c: Context) =>
-      Promise.resolve(c.req.param("organizerId") || c.req.query("organizerId")),
-    getEventId: (c: Context) => Promise.resolve(c.req.param("eventId") || c.req.query("eventId")),
+    getOrganizerId: async (c: Context) => {
+      // Check URL params first
+      const paramId = c.req.param("organizerId") || c.req.query("organizerId");
+      if (paramId) return paramId;
+
+      // Check request body
+      try {
+        const clonedRequest = c.req.raw.clone();
+        const body = await clonedRequest.json();
+        return body.organizerId;
+      } catch (error) {
+        return undefined;
+      }
+    },
+    getEventId: async (c: Context) => {
+      // Check URL params first
+      const paramId = c.req.param("eventId") || c.req.query("eventId");
+      if (paramId) return paramId;
+
+      // Check request body
+      try {
+        const clonedRequest = c.req.raw.clone();
+        const body = await clonedRequest.json();
+        return body.eventId;
+      } catch (error) {
+        return undefined;
+      }
+    },
     ...options,
   };
   return enforcePermissionMiddleware(permissionKey, defaultOptions);
