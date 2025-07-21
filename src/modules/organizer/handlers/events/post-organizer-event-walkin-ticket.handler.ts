@@ -36,6 +36,7 @@ enum PaymentMethod {
   COMP = "comp",
   CASH = "cash",
   CARD = "card",
+  TAP_TO_PAY = "tap_to_pay",
 }
 
 export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
@@ -64,7 +65,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
       email: z.string().email().trim().optional(),
       phone: z.string().trim().optional(),
       paymentMethod: z.nativeEnum(PaymentMethod, {
-        message: "Please select a valid payment method",
+        message: "Valid payment methods are: comp, cash, card, tap_to_pay",
       }),
     }),
   ),
@@ -195,7 +196,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
       const totalAmount = ticketDetails.reduce((acc, t) => acc + t.price * t.quantity, 0);
 
       // For card payments, create Stripe payment intent
-      if (paymentMethod === PaymentMethod.CARD) {
+      if (paymentMethod === PaymentMethod.CARD || paymentMethod === PaymentMethod.TAP_TO_PAY) {
         const stripeService = new StripeService();
 
         // Create or get customer for Stripe
@@ -249,6 +250,8 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
           connectedAccountId: organizer.stripeAccountId,
           customerAccountId: stripeCustomerId || undefined,
           email: email || customer?.email || undefined,
+          paymentMethodTypes:
+            paymentMethod === PaymentMethod.TAP_TO_PAY ? ["card_present"] : undefined,
           description,
           meta: {
             customerName: `${firstName} ${lastName || ""}`,
@@ -263,6 +266,12 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
             walkinSoldBy: c.var.user?.id || "",
           },
         });
+
+        let terminalConnectionToken: string | null = null;
+
+        if (paymentMethod === PaymentMethod.TAP_TO_PAY) {
+          terminalConnectionToken = (await stripeService.createTerminalConnectionToken()).secret;
+        }
 
         // Create intent in database with the Stripe intent ID
         await EventTicketIntentService.create({
@@ -285,6 +294,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
             payload: {
               clientSecret: paymentIntent.client_secret,
               paymentIntentId: paymentIntent.id,
+              terminalConnectionToken,
             },
           },
           StatusCodes.HTTP_201_CREATED,

@@ -162,6 +162,7 @@ class StripeService {
     customerAccountId?: string;
     description?: string;
     email?: string;
+    paymentMethodTypes?: string[];
     meta?: {
       [key: string]: string;
     };
@@ -173,12 +174,12 @@ class StripeService {
         application_fee_amount: options.applicationFeesAmount,
         customer: options?.customerAccountId,
         description: options.description,
+        payment_method_types: options.paymentMethodTypes,
         transfer_data: {
           destination: options.connectedAccountId,
         },
         receipt_email: options?.email,
         on_behalf_of: options.connectedAccountId,
-        payment_method_types: ["card"],
         setup_future_usage: "off_session",
         metadata: options.meta,
         capture_method: "automatic",
@@ -538,6 +539,10 @@ class StripeService {
    */
   public async getAccount(accountId: string) {
     return this.stripe.accounts.retrieve(accountId);
+  }
+
+  public async createTerminalConnectionToken() {
+    return this.stripe.terminal.connectionTokens.create();
   }
 }
 
