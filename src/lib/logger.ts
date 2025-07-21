@@ -29,7 +29,8 @@ type LogModule =
   | "mailer"
   | "marketing"
   | "analytics"
-  | "team";
+  | "team"
+  | "sockets";
 
 interface LogMeta {
   module: LogModule;

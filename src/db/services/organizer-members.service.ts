@@ -23,7 +23,12 @@ export namespace OrganizerMemberService {
     const roles = await db
       .select()
       .from(organizerRolesTable)
-      .where(and(inArray(organizerRolesTable.id, roleIds), eq(organizerRolesTable.organizerId, organizerId)));
+      .where(
+        and(
+          inArray(organizerRolesTable.id, roleIds),
+          eq(organizerRolesTable.organizerId, organizerId),
+        ),
+      );
     if (roles.length !== roleIds.length)
       throw new Error("One or more roles not found for this organizer");
 
@@ -35,9 +40,11 @@ export namespace OrganizerMemberService {
         and(
           eq(organizerMembersTable.userId, userId),
           eq(organizerMembersTable.organizerId, organizerId),
-          eventId ? eq(organizerMembersTable.eventId, eventId) : isNull(organizerMembersTable.eventId),
-          inArray(organizerMembersTable.roleId, roleIds)
-        )
+          eventId
+            ? eq(organizerMembersTable.eventId, eventId)
+            : isNull(organizerMembersTable.eventId),
+          inArray(organizerMembersTable.roleId, roleIds),
+        ),
       );
     const existingRoleIds = new Set(existing.map((m) => m.roleId));
     const toAssign = roleIds.filter((id) => !existingRoleIds.has(id));
@@ -52,11 +59,19 @@ export namespace OrganizerMemberService {
           organizerId,
           eventId: eventId || null,
           roleId,
-          isActive: true,
-        }))
+        })),
       )
       .returning();
 
     return inserted;
+  }
+
+  export async function getUserIdsByOrganizerId(organizerId: string): Promise<string[]> {
+    const members = await db
+      .select({ userId: organizerMembersTable.userId })
+      .from(organizerMembersTable)
+      .where(eq(organizerMembersTable.organizerId, organizerId));
+
+    return members.map((m) => m.userId);
   }
 }

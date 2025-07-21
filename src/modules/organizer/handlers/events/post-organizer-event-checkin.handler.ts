@@ -10,6 +10,8 @@ import { db } from "@/db/connection";
 import { EventCheckinService } from "@/db/services/event-checkin.service";
 import { type NewEventCheckinsItem, TicketTransactionCheckinStatus } from "@/db/schema";
 import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
+import { OrganizerMemberService } from "@/db/services/organizer-members.service";
+import { io } from "@/index";
 
 export const postOrganizerEventCheckinHandler = factory.createHandlers(
   PermissionGuards.events.checkin(),
@@ -159,6 +161,53 @@ export const postOrganizerEventCheckinHandler = factory.createHandlers(
             tx,
           },
         );
+
+        // Emit socket event to organizer and all team members
+        try {
+          const teamUserIds = await OrganizerMemberService.getUserIdsByOrganizerId(organizerId);
+          io.to(`organizer:${organizerId}`).emit("checkin:updated", {
+            organizerId,
+            eventId: transaction.eventId,
+            transactionId: transaction.id,
+            checkedInBy: c.var.user.id,
+            checkinQuantity,
+            tickets,
+          });
+
+          logger.info("Emitting checkin event to organizer", {
+            module: "sockets",
+            action: "emit:checkin:updated",
+            organizerId,
+            eventId: transaction.eventId,
+            transactionId: transaction.id,
+          });
+
+          for (const userId of teamUserIds) {
+            io.to(`user:${userId}`).emit("checkin:updated", {
+              organizerId,
+              eventId: transaction.eventId,
+              transactionId: transaction.id,
+              checkedInBy: c.var.user.id,
+              checkinQuantity,
+              tickets,
+            });
+
+            logger.info("Emitting checkin event to team member", {
+              module: "sockets",
+              action: "emit:checkin:updated",
+              organizerId,
+              eventId: transaction.eventId,
+              transactionId: transaction.id,
+            });
+          }
+        } catch (emitErr) {
+          logger.error("Failed to emit checkin event via socket", {
+            module: "sockets",
+            action: "emit:checkin:updated",
+            error: emitErr,
+            organizerId,
+          });
+        }
       });
 
       return c.json({
