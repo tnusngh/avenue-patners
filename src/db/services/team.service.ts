@@ -246,13 +246,20 @@ export namespace TeamService {
       });
 
       const existingRoleIds = existingAssignments.map((assignment) => assignment.roleId);
-      const newRoleIds = existingRoleIds.filter((roleId) => !existingRoleIds.includes(roleId));
+
+      // Get all available roles for this organizer
+      const availableRoles = await db.query.organizerRolesTable.findMany({
+        where: eq(organizerRolesTable.organizerId, organizerId),
+      });
+
+      const availableRoleIds = availableRoles.map((role) => role.id);
+      const newRoleIds = availableRoleIds.filter((roleId) => !existingRoleIds.includes(roleId));
 
       if (newRoleIds.length === 0) {
         return {
           assignments: [],
           skippedRoles: existingRoleIds.length,
-          message: "User is already assigned to all specified roles",
+          message: "User is already assigned to all available roles",
         };
       }
 
@@ -364,6 +371,15 @@ export namespace TeamService {
 
       const existingRoleIds = existingAssignments.map((assignment) => assignment.roleId);
       const newRoleIds = roleIds.filter((roleId) => !existingRoleIds.includes(roleId));
+
+      // If no new roles to assign, return early
+      if (newRoleIds.length === 0) {
+        return {
+          assignments: [],
+          skippedRoles: existingRoleIds.length,
+          assignedRoles: 0,
+        };
+      }
 
       // Create new team member assignments
       const newAssignments = newRoleIds.map((roleId) => ({
