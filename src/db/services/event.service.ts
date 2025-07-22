@@ -737,19 +737,35 @@ export namespace EventService {
           },
         },
         where: whereClause,
-        orderBy: desc(eventsTable.createdAt),
+        orderBy: desc(eventsTable.startDate),
         offset: offset,
         limit: limit,
       });
 
-      const transformedEvents = events.map((event) => ({
-        ...event,
-        totalOrganizerEarnings: event?.stats?.totalOrganizerEarnings || 0,
-        totalSoldTickets: event?.stats?.totalTicketsSold || 0,
-        totalTickets: event?.stats?.totalTicketsAmount || 0,
-        stats: undefined, // Remove stats
-        tickets: undefined, // Remove the ticket array since we only needed it for calculation
-      }));
+      const transformedEvents = events.map((event) => {
+        // Determine event status based on the same logic used for filtering
+        let status: "upcoming" | "current" | "deactivated" | "past";
+
+        if (!event.isActive) {
+          status = "deactivated";
+        } else if (event.startDate >= now) {
+          status = "upcoming";
+        } else if (event.startDate <= now && event.endDate >= now) {
+          status = "current";
+        } else {
+          status = "past";
+        }
+
+        return {
+          ...event,
+          status,
+          totalOrganizerEarnings: event?.stats?.totalOrganizerEarnings || 0,
+          totalSoldTickets: event?.stats?.totalTicketsSold || 0,
+          totalTickets: event?.stats?.totalTicketsAmount || 0,
+          stats: undefined, // Remove stats
+          tickets: undefined, // Remove the ticket array since we only needed it for calculation
+        };
+      });
 
       return {
         events: transformedEvents || [],
