@@ -301,6 +301,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
           connectedAccountId: event.organizer.stripeAccountId,
           customerAccountId: user?.stripeCustomerId ?? undefined,
           email: email ?? user.email ?? "",
+          paymentMethodTypes: ["card"],
           description,
           meta: {
             customerName: `${user.firstName ?? firstName} ${user.lastName ?? lastName ?? ""}`,
