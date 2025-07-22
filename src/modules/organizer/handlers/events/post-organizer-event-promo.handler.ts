@@ -40,6 +40,7 @@ const bodySchema = z.object({
 });
 
 const paramsSchema = z.object({
+  organizerId: z.string().uuid(),
   eventId: z.string().uuid(),
 });
 
@@ -59,7 +60,7 @@ export const postOrganizerEventPromoHandler = factory.createHandlers(
       maxRedeemAmount,
       ticketIds,
     } = c.req.valid("json");
-    const organizerId = c.var.user.id;
+    const { organizerId } = c.req.valid("param");
 
     try {
       await db.transaction(async (tx) => {
