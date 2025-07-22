@@ -23,9 +23,11 @@ export const postLoginHandler = factory.createHandlers(
       const { phoneNumber } = c.req.valid("json");
 
       let user = await UserService.getByPhoneNumber(phoneNumber);
+      let isNewUser = false;
 
       if (!user) {
         [user] = await UserService.create(phoneNumber, {});
+        isNewUser = true;
       }
 
       // set a default otp for development
@@ -50,11 +52,15 @@ export const postLoginHandler = factory.createHandlers(
         action: "handler:postLoginHandler",
         userId: user.id,
         phoneNumber: user.phoneNumber,
+        isNewUser,
       });
 
       return c.json(
         {
           message: "OTP sent to user",
+          payload: {
+            isNewUser,
+          },
         },
         StatusCodes.HTTP_200_OK,
       );
