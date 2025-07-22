@@ -53,7 +53,9 @@ export const postOrganizerEventCheckinHandler = factory.createHandlers(
        * 2. Create a record in checkins table
        * 3. Update checkin status in transaction
        */
-      const transaction = await EventTicketTransactionService.getById(transactionId);
+      const transaction = await EventTicketTransactionService.getById(transactionId, {
+        serialize: true,
+      });
 
       if (!transaction) {
         throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
@@ -67,7 +69,9 @@ export const postOrganizerEventCheckinHandler = factory.createHandlers(
 
       await Promise.all(
         tickets.map(async (ticket) => {
-          const cartTicketItem = transaction.cart.items.find((item) => ticket.id === item.ticketId);
+          const cartTicketItem = transaction.cart?.items.find(
+            (item) => ticket.id === item.ticketId,
+          );
           if (!cartTicketItem) {
             throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
               res: c.json({
@@ -135,10 +139,8 @@ export const postOrganizerEventCheckinHandler = factory.createHandlers(
         await EventCheckinItemService.create(transformedCheckinItems, { tx });
 
         // Calculate total purchased quantity across all cart items
-        const totalPurchasedQuantity = transaction.cart.items.reduce(
-          (acc, item) => acc + item.quantity,
-          0,
-        );
+        const totalPurchasedQuantity =
+          transaction.cart?.items.reduce((acc, item) => acc + item.quantity, 0) || 0;
 
         // Calculate total checked-in quantity (existing + current checkin)
         const newTotalCheckinQuantity = transaction.checkinQuantity + checkinQuantity;

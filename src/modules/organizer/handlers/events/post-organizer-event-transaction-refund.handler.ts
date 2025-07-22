@@ -40,6 +40,7 @@ export const postOrganizerEventTransactionRefundHandler = factory.createHandlers
     try {
       const transaction = await EventTicketTransactionService.getById(transactionId, {
         withIntent: true,
+        serialize: true,
       });
 
       if (
