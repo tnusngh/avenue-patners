@@ -59,6 +59,7 @@ import { postOrganizerEventWalkinTicketHandler } from "./handlers/events/post-or
 import { addTeamMemberHandler } from "./handlers/team/add-team-member.handler";
 import { deleteOrganizerContactListHandler } from "./handlers/marketing/delete-organizer-contact-list.handler";
 import { updateOrganizerContactListContactHandler } from "./handlers/marketing/update-organizer-contact-list-contact.handler";
+import { getOrganizerEventSaleHandler } from "./handlers/events/get-organizer-event-sale.handler";
 
 const organizerRouter = new Hono();
 
@@ -95,6 +96,10 @@ organizerRouter.patch(
   ...updateOrganizerEventPromo,
 );
 organizerRouter.get("/:organizerId/events/:eventId/sales", ...getOrganizerEventSalesHandler);
+organizerRouter.get(
+  "/:organizerId/events/:eventId/sales/:transactionId",
+  ...getOrganizerEventSaleHandler,
+);
 organizerRouter.post(
   "/:organizerId/events/:eventId/refund",
   ...postOrganizerEventTransactionRefundHandler,

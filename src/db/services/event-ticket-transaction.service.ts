@@ -655,31 +655,155 @@ export namespace EventTicketTransactionService {
    * @param id of the transaction
    * @param options extra options to configure the query
    */
-  export async function getById(id: string, options?: { withIntent?: boolean }) {
+  export async function getById(
+    id: string,
+    options?: {
+      withIntent?: boolean;
+      withEvent?: boolean;
+      withCart?: boolean;
+      withCheckins?: boolean;
+    },
+  ) {
     logger.info("Getting event ticket transaction by id", {
       module: "ticket",
       id,
+      options,
       action: "service:eventTicketTransaction:getById",
     });
     try {
       const transaction = await db.query.eventTicketTransactionTable.findFirst({
         where: eq(eventTicketTransactionTable.id, id),
         with: {
-          cart: {
-            with: {
-              items: true,
-            },
-          },
+          event: options?.withEvent
+            ? {
+                columns: {
+                  name: true,
+                  flyer: true,
+                },
+              }
+            : undefined,
+          cart: options?.withCart
+            ? {
+                with: {
+                  items: {
+                    columns: {
+                      id: true,
+                      name: true,
+                      quantity: true,
+                      price: true,
+                      description: true,
+                      ticketId: true,
+                    },
+                  },
+                },
+              }
+            : {
+                with: {
+                  items: true,
+                },
+              },
+          checkins: options?.withCheckins
+            ? {
+                columns: {
+                  id: true,
+                  checkinQuantity: true,
+                  createdAt: true,
+                },
+                with: {
+                  items: {
+                    columns: {
+                      id: true,
+                      cartItemId: true,
+                      checkinQuantity: true,
+                      createdAt: true,
+                    },
+                  },
+                },
+              }
+            : undefined,
           intent: options?.withIntent || undefined,
         },
       });
-      logger.info("Fetched event ticket transaction by id", {
-        module: "ticket",
-        id,
-        found: !!transaction,
-        action: "service:eventTicketTransaction:getById",
-      });
-      return transaction ?? null;
+
+      if (!transaction) {
+        return null;
+      }
+
+      // Transform the data if detailed information is requested
+      if (options?.withEvent || options?.withCheckins) {
+        const detailedTransaction = {
+          id: transaction.id,
+          saleReference: transaction.saleReference,
+          transactionAmount: transaction.transactionAmount,
+          currency: transaction.currency,
+          status: transaction.status,
+          receiptUrl: transaction.receiptUrl,
+          createdAt: transaction.createdAt,
+          customerFirstName: transaction.customerFirstName,
+          customerLastName: transaction.customerLastName,
+          customerEmail: transaction.customerEmail,
+          checkinStatus: transaction.checkinStatus,
+          checkinQuantity: transaction.checkinQuantity,
+          transactionType: transaction.transactionType,
+          paymentMethod: transaction.paymentMethod,
+          ...(options?.withEvent && transaction.event
+            ? {
+                event: {
+                  name: transaction.event.name,
+                  flyer: transaction.event.flyer,
+                },
+              }
+            : {}),
+          ...(options?.withCart && transaction.cart
+            ? {
+                tickets: transaction.cart.items.map((item) => {
+                  // Find check-in information for this cart item if checkins are requested
+                  let checkinItems: any[] = [];
+                  let totalCheckinQuantity = 0;
+                  let checkinTimes: any[] = [];
+
+                  if (options?.withCheckins && transaction.checkins) {
+                    checkinItems =
+                      transaction.checkins.flatMap(
+                        (checkin) =>
+                          (checkin as any).items?.filter(
+                            (checkinItem: any) => checkinItem.cartItemId === item.id,
+                          ) || [],
+                      ) || [];
+
+                    totalCheckinQuantity = checkinItems.reduce(
+                      (sum, checkinItem) => sum + checkinItem.checkinQuantity,
+                      0,
+                    );
+
+                    checkinTimes = checkinItems.map((checkinItem) => ({
+                      checkinTime: checkinItem.createdAt,
+                      quantity: checkinItem.checkinQuantity,
+                    }));
+                  }
+
+                  return {
+                    id: item.ticketId,
+                    name: item.name,
+                    quantity: item.quantity,
+                    cost: item.price,
+                    description: item.description,
+                    ...(options?.withCheckins
+                      ? {
+                          checkinQuantity: totalCheckinQuantity,
+                          checkinTimes: checkinTimes,
+                        }
+                      : {}),
+                  };
+                }),
+              }
+            : {}),
+        };
+
+        return detailedTransaction;
+      } else {
+        return transaction;
+      }
     } catch (err) {
       logger.error("Error getting event ticket transaction", {
         module: "ticket",
