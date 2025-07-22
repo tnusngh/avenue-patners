@@ -1,5 +1,10 @@
 import { db } from "@/db/connection";
-import { eventCheckinsTable, type NewEventCheckin, type DBTransaction } from "@/db/schema";
+import {
+  eventCheckinsTable,
+  type NewEventCheckin,
+  type UpdateEventCheckin,
+  type DBTransaction,
+} from "@/db/schema";
 import logger from "@/lib/logger";
 import { eq } from "drizzle-orm";
 
@@ -52,6 +57,54 @@ export namespace EventCheckinService {
   }
 
   /**
+   * Updates an event checkin in the database.
+   *
+   * @param id - The unique identifier of the checkin to update.
+   * @param payload - The data to update.
+   * @param options - Additional options for the update process.
+   */
+  export async function update(
+    id: string,
+    payload: UpdateEventCheckin,
+    options?: {
+      /**
+       * DB transaction instance
+       */
+      tx?: DBTransaction;
+    },
+  ) {
+    try {
+      const queryBuilder = options?.tx ?? db;
+
+      const [updatedCheckin] = await queryBuilder
+        .update(eventCheckinsTable)
+        .set({
+          ...payload,
+          updatedAt: new Date(),
+        })
+        .where(eq(eventCheckinsTable.id, id))
+        .returning();
+
+      logger.audit("Event checkin updated", {
+        module: "organizer",
+        action: "service:eventCheckinService:update",
+        updatedCheckin,
+      });
+
+      return updatedCheckin;
+    } catch (err) {
+      logger.error("Error updating event checkin", {
+        module: "organizer",
+        action: "service:eventCheckinService:update",
+        error: err,
+        id,
+      });
+
+      throw err;
+    }
+  }
+
+  /**
    * Get checkins by transaction id
    *
    * @param transactionId The unique identifier of the transaction.
@@ -61,10 +114,16 @@ export namespace EventCheckinService {
     transactionId: string,
     options?: {
       withItems?: boolean;
+      /**
+       * DB transaction instance
+       */
+      tx?: DBTransaction;
     },
   ) {
     try {
-      return await db.query.eventCheckinsTable.findMany({
+      const queryBuilder = options?.tx ?? db;
+
+      return await queryBuilder.query.eventCheckinsTable.findMany({
         where: eq(eventCheckinsTable.transactionId, transactionId),
         with: {
           items: !!options?.withItems || undefined,

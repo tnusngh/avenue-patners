@@ -171,12 +171,13 @@ export const postOrganizerEventCheckinHandler = factory.createHandlers(
             organizerId,
             eventId: transaction.eventId,
             transactionId: transaction.id,
-            checkedInBy: c.var.user.id,
-            checkinQuantity,
+            actionBy: c.var.user.id,
+            quantity: checkinQuantity,
             tickets,
+            action: "checked_in",
           });
 
-          logger.info("Emitting checkin event to organizer", {
+          logger.info("Emitting checkin updated event to organizer", {
             module: "sockets",
             action: "emit:checkin:updated",
             organizerId,
@@ -189,12 +190,13 @@ export const postOrganizerEventCheckinHandler = factory.createHandlers(
               organizerId,
               eventId: transaction.eventId,
               transactionId: transaction.id,
-              checkedInBy: c.var.user.id,
-              checkinQuantity,
+              actionBy: c.var.user.id,
+              quantity: checkinQuantity,
               tickets,
+              action: "checked_in",
             });
 
-            logger.info("Emitting checkin event to team member", {
+            logger.info("Emitting checkin updated event to team member", {
               module: "sockets",
               action: "emit:checkin:updated",
               organizerId,

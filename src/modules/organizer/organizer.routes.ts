@@ -19,6 +19,7 @@ import { getOrganizerEventSalesStatsHandler } from "@/modules/organizer/handlers
 import { postOrganizerEventAnalytics } from "@/modules/organizer/handlers/analytics/post-organizer-event-analytics";
 import { updateEventTicketQuantityHandler } from "@/modules/organizer/handlers/events/update-event-ticket-quantity.handler";
 import { postOrganizerEventCheckinHandler } from "@/modules/organizer/handlers/events/post-organizer-event-checkin.handler";
+import { postOrganizerEventUndoCheckinHandler } from "@/modules/organizer/handlers/events/post-organizer-event-undo-checkin.handler";
 import { postOrganizerEventPromoHandler } from "@/modules/organizer/handlers/events/post-organizer-event-promo.handler";
 import { updateOrganizerEventPromo } from "@/modules/organizer/handlers/events/update-organizer-event-promo.handler";
 import { getOrganizerEventPromoHandler } from "./handlers/events/get-organizer-event-promo";
@@ -81,6 +82,8 @@ organizerRouter.get("/:organizerId/basic-stats", ...getOrganizerBasicStats);
 organizerRouter.get("/:organizerId/events", ...getAllOrganizerEventsHandler);
 
 organizerRouter.post("/:organizerId/events/checkin", ...postOrganizerEventCheckinHandler);
+
+organizerRouter.post("/:organizerId/events/undo-checkin", ...postOrganizerEventUndoCheckinHandler);
 
 organizerRouter.post(
   "/:organizerId/events/walkin-ticket",
