@@ -267,12 +267,6 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
           },
         });
 
-        let terminalConnectionToken: string | null = null;
-
-        if (paymentMethod === PaymentMethod.TAP_TO_PAY) {
-          terminalConnectionToken = (await stripeService.createTerminalConnectionToken()).secret;
-        }
-
         // Create intent in database with the Stripe intent ID
         await EventTicketIntentService.create({
           customerId: customer?.id || null,
@@ -294,7 +288,6 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
             payload: {
               clientSecret: paymentIntent.client_secret,
               paymentIntentId: paymentIntent.id,
-              terminalConnectionToken,
             },
           },
           StatusCodes.HTTP_201_CREATED,
