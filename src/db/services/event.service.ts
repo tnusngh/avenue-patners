@@ -627,7 +627,7 @@ export namespace EventService {
         gte(eventsTable.endDate, now),
       );
       const deactivatedFilterClause = eq(eventsTable.isActive, false);
-      const pastFilterClause = lte(eventsTable.startDate, now);
+      const pastFilterClause = lte(eventsTable.endDate, now);
 
       // Build the where clause based on a filter
       let filterClause;
