@@ -37,7 +37,10 @@ export const getOrganizerEventCustomersHandler = factory.createHandlers(
           return true;
         });
 
-      return c.json({ customers });
+      return c.json({
+        message: "Organizer event customers fetched successfully",
+        payload: { customers },
+      });
     } catch (err) {
       if (err instanceof HTTPException) {
         throw err;
