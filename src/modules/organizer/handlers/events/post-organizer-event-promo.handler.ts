@@ -121,6 +121,7 @@ export const postOrganizerEventPromoHandler = factory.createHandlers(
         action: "handler:postEventPromoHandler",
         payload: c.req.valid("json"),
         organizerId,
+        error: err,
       });
 
       throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
