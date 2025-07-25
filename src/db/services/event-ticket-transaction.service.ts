@@ -280,6 +280,7 @@ export namespace EventTicketTransactionService {
           checkinQuantity: true,
           transactionType: true,
           paymentMethod: true,
+          eventId: true,
         },
         with: {
           event: {
@@ -325,6 +326,7 @@ export namespace EventTicketTransactionService {
         receiptUrl: transaction.receiptUrl,
         cartId: transaction.cartId,
         event: transaction.event,
+        eventId: transaction.eventId,
         checkinStatus: transaction.checkinStatus,
         checkinQuantity: transaction.checkinQuantity,
         createdAt: transaction.createdAt,
@@ -446,6 +448,7 @@ export namespace EventTicketTransactionService {
           transactionType: true,
           paymentMethod: true,
           customerId: true,
+          eventId: true,
         },
         with: {
           ...(options?.withUsers
@@ -496,6 +499,7 @@ export namespace EventTicketTransactionService {
           transactionType: transaction.transactionType,
           paymentMethod: transaction.paymentMethod,
           customerId: transaction.customerId,
+          eventId: transaction.eventId,
           tickets:
             transaction.cart?.items.map((item: any) => ({
               id: item.ticketId,
@@ -572,6 +576,7 @@ export namespace EventTicketTransactionService {
           createdAt: true,
           transactionType: true,
           paymentMethod: true,
+          eventId: true,
         },
         with: {
           event: {
@@ -618,6 +623,7 @@ export namespace EventTicketTransactionService {
         receiptUrl: transaction.receiptUrl,
         cartId: transaction.cartId,
         event: transaction.event,
+        eventId: transaction.eventId,
         transactionType: transaction.transactionType,
         paymentMethod: transaction.paymentMethod,
         tickets:
