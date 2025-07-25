@@ -529,7 +529,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
               })),
               totalQty: totalTickets,
               platformFee: `${getCurrencySignFromCode(newTransaction.currency)}${platformFee / 100}`,
-              totalPrice: `${getCurrencySignFromCode(newTransaction.currency)}${totalPrice / 100}`,
+              totalPrice: `${getCurrencySignFromCode(newTransaction.currency)}${(totalPrice + platformFee) / 100}`,
               organizer: {
                 phone: organizer.phone,
                 email: organizer.email || undefined,

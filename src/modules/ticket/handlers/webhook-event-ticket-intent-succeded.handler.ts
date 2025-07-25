@@ -459,7 +459,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
           })),
           totalQty: totalTickets,
           platformFee: `${getCurrencySignFromCode(newTransaction.currency)}${platformFee / 100}`,
-          totalPrice: `${getCurrencySignFromCode(newTransaction.currency)}${totalAmount / 100}`,
+          totalPrice: `${getCurrencySignFromCode(newTransaction.currency)}${(totalAmount + platformFee) / 100}`,
           organizer: {
             phone: organizer.phone,
             email: organizer.email || undefined,
