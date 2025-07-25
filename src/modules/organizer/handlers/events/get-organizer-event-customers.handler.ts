@@ -10,7 +10,7 @@ import { EventTicketTransactionService } from "@/db/services/event-ticket-transa
 
 export const getOrganizerEventCustomersHandler = factory.createHandlers(
   PermissionGuards.events.read({
-    getEventId: (c: any) => Promise.resolve(c.req.valid("param").eventId),
+    getEventId: (c: any) => Promise.resolve(c.req.param("eventId")),
   }),
   customZValidator(
     "param",
