@@ -89,6 +89,7 @@ export async function triggerRefund(
 
     // Update database records
     let dbRefundRecord: any = null;
+
     await db.transaction(async (tx) => {
       // Update intent status to refunded
       const intentFromDb = await EventTicketIntentService.getByStripIntentId(stripeIntentId);
@@ -122,6 +123,39 @@ export async function triggerRefund(
             },
             { tx },
           );
+        }
+
+        // Update event stats with refund amount
+        if (intentFromDb.eventId) {
+          const event = await EventService.getById(intentFromDb.eventId, { serialize: false });
+          if (event) {
+            // Update event stats with the refund amount
+            await EventService.updateBySlug(
+              event.slug,
+              {
+                stats: {
+                  totalRefundAmount: (event.stats?.totalRefundAmount || 0) + refundAmount,
+                },
+              },
+              { tx },
+            );
+
+            // Update organizer stats with the refund amount
+            if (event.organizerId) {
+              const organizer = await OrganizerService.getById(event.organizerId);
+              if (organizer) {
+                await OrganizerService.updateById(
+                  organizer.id,
+                  {
+                    stats: {
+                      totalRefundAmount: (organizer.stats?.totalRefundAmount || 0) + refundAmount,
+                    },
+                  },
+                  { tx },
+                );
+              }
+            }
+          }
         }
       }
     });
