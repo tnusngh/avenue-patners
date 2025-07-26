@@ -21,6 +21,8 @@ import {
   TicketTransactionType,
   TransactionStatus,
   TicketTransactionPaymentMethod,
+  type NewEventCheckinsItem,
+  TicketTransactionCheckinStatus,
 } from "@/db/schema";
 import { OrganizerCustomersService } from "@/db/services/organizer-customers.service";
 import { Mailer } from "@/lib/mailer";
@@ -30,6 +32,10 @@ import { getCurrencySignFromCode } from "@/lib/helpers";
 import { OrganizerService } from "@/db/services/organizer.service";
 import { compare } from "bcrypt";
 import StripeService from "@/lib/stripe";
+import { EventCheckinService } from "@/db/services/event-checkin.service";
+import { EventCheckinItemService } from "@/db/services/event-checkin-item.service";
+import { OrganizerMemberService } from "@/db/services/organizer-members.service";
+import { io } from "@/index";
 
 // Payment method enum for the API
 enum PaymentMethod {
@@ -43,6 +49,12 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
   PermissionGuards.events.tickets.walkin({
     getEventId: createEventIdExtractor("body"),
   }),
+  customZValidator(
+    "param",
+    z.object({
+      organizerId: z.string().uuid(),
+    }),
+  ),
   customZValidator(
     "json",
     z.object({
@@ -67,10 +79,12 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
       paymentMethod: z.nativeEnum(PaymentMethod, {
         message: "Valid payment methods are: comp, cash, card, tap_to_pay",
       }),
+      autoCheckin: z.boolean().optional(),
     }),
   ),
   async (c) => {
-    const { firstName, phone, eventId, tickets, lastName, email, paymentMethod } =
+    const { organizerId } = c.req.valid("param");
+    const { firstName, phone, eventId, tickets, lastName, email, paymentMethod, autoCheckin } =
       c.req.valid("json");
 
     try {
@@ -108,12 +122,12 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
         });
       }
 
-      // For card payments, check if organizer is stripe onboarded
-      if (paymentMethod === PaymentMethod.CARD) {
+      // For card and tap to pay payments, check if organizer is stripe onboarded
+      if (paymentMethod === PaymentMethod.CARD || paymentMethod === PaymentMethod.TAP_TO_PAY) {
         if (!organizer.stripeAccountId || !organizer.isStripeOnboarded) {
           throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
             res: c.json({
-              message: "Organizer is not onboarded on stripe for card payments",
+              message: "Organizer is not onboarded on stripe for card and tap to pay payments",
             }),
           });
         }
@@ -195,7 +209,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
       // Calculate total amount
       const totalAmount = ticketDetails.reduce((acc, t) => acc + t.price * t.quantity, 0);
 
-      // For card payments, create Stripe payment intent
+      // For card and tap to pay payments, create Stripe payment intent
       if (paymentMethod === PaymentMethod.CARD || paymentMethod === PaymentMethod.TAP_TO_PAY) {
         const stripeService = new StripeService();
 
@@ -221,12 +235,12 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
           .join(", ");
         const description = `${ticketDescription} for event ${event.name}`;
 
-        // Calculate application fees for walkin card payments
+        // Calculate application fees for walkin card and tap to pay payments
         const platformFee = Math.floor(totalAmount * 0.09); // 9% platform fee
         const transactionFee = totalAmount > 0 ? 89 : 0; // $0.89 transaction fee
         const applicationFeesAmount = platformFee + transactionFee;
 
-        // Create a cart for the walkin card payment
+        // Create a cart for the walkin card or tap to pay payment
         const cart = await EventTicketCartService.create({
           customerId: customer?.id || null,
           eventId: event.id,
@@ -262,8 +276,10 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
             eventId: event.id,
             eventSlug: event.slug,
             organizerId: event.organizerId,
-            paymentMethod: "walkin_card",
+            paymentMethod:
+              paymentMethod === PaymentMethod.TAP_TO_PAY ? "walkin_tap_to_pay" : "walkin_card",
             walkinSoldBy: c.var.user?.id || "",
+            autoCheckin: String(autoCheckin),
           },
         });
 
@@ -397,6 +413,8 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
           { tx },
         );
 
+        const checkinItems: Omit<NewEventCheckinsItem, "checkinId">[] = [];
+
         // Update ticket quantities
         await Promise.all(
           tickets.map(async (ticket) => {
@@ -410,6 +428,20 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
               },
               { tx },
             );
+
+            if (autoCheckin) {
+              const cartTicketItem = cart?.tickets.find(
+                (item) => ticketDetails.id === item.ticketId,
+              );
+
+              if (cartTicketItem && cartTicketItem?.id) {
+                checkinItems.push({
+                  cartItemId: cartTicketItem?.id,
+                  checkinQuantity: ticket.quantity,
+                  ticketId: ticketDetails.id,
+                });
+              }
+            }
           }),
         );
 
@@ -429,9 +461,10 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
           });
         }
 
+        const totalTickets = tickets.reduce((acc, ticket) => acc + ticket.quantity, 0);
+
         // Update organizer customer stats
         if (organizerCustomer) {
-          const totalTickets = tickets.reduce((acc, ticket) => acc + ticket.quantity, 0);
           await OrganizerCustomersService.update(
             organizerCustomer.customerId,
             event.organizerId,
@@ -442,6 +475,89 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
             },
             { tx },
           );
+        }
+
+        // auto checkin if enabled
+        if (autoCheckin) {
+          const checkin = await EventCheckinService.create(
+            {
+              eventId: newTransaction.eventId,
+              transactionId: newTransaction.id,
+              customerId: newTransaction.customerId,
+              checkedInBy: c.var.user.id,
+              checkinQuantity: totalTickets,
+            },
+            {
+              tx,
+            },
+          );
+
+          const transformedCheckinItems = checkinItems.map((item) => ({
+            ...item,
+            checkinId: checkin.id,
+          }));
+
+          await EventCheckinItemService.create(transformedCheckinItems, { tx });
+
+          await EventTicketTransactionService.update(
+            newTransaction.id,
+            {
+              checkinStatus: TicketTransactionCheckinStatus.COMPLETE,
+              checkinQuantity: totalTickets,
+            },
+            {
+              tx,
+            },
+          );
+
+          // Emit socket event to organizer and all team members
+          try {
+            const teamUserIds = await OrganizerMemberService.getUserIdsByOrganizerId(organizerId);
+            io.to(`organizer:${organizerId}`).emit("checkin:updated", {
+              organizerId,
+              eventId: newTransaction.eventId,
+              transactionId: newTransaction.id,
+              actionBy: c.var.user.id,
+              quantity: totalTickets,
+              tickets,
+              action: "checked_in",
+            });
+
+            logger.info("Emitting checkin updated event to organizer", {
+              module: "sockets",
+              action: "emit:checkin:updated",
+              organizerId,
+              eventId: newTransaction.eventId,
+              transactionId: newTransaction.id,
+            });
+
+            for (const userId of teamUserIds) {
+              io.to(`user:${userId}`).emit("checkin:updated", {
+                organizerId,
+                eventId: newTransaction.eventId,
+                transactionId: newTransaction.id,
+                actionBy: c.var.user.id,
+                quantity: totalTickets,
+                tickets,
+                action: "checked_in",
+              });
+
+              logger.info("Emitting checkin updated event to team member", {
+                module: "sockets",
+                action: "emit:checkin:updated",
+                organizerId,
+                eventId: newTransaction.eventId,
+                transactionId: newTransaction.id,
+              });
+            }
+          } catch (emitErr) {
+            logger.error("Failed to emit checkin event via socket", {
+              module: "sockets",
+              action: "emit:checkin:updated",
+              error: emitErr,
+              organizerId,
+            });
+          }
         }
 
         // Send confirmation email if email is provided

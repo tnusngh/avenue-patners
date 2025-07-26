@@ -11,7 +11,9 @@ import {
   TransactionStatus,
   TicketTransactionType,
   TicketTransactionPaymentMethod,
-} from "@/db/schema/event/event_tickets_transactions.db";
+  TicketTransactionCheckinStatus,
+  type NewEventCheckinsItem,
+} from "@/db/schema";
 import { EventTicketService } from "@/db/services/event-ticket.service";
 import { EventCounterService } from "@/db/services/event-counter.service";
 import { EventTicketCartService } from "@/db/services/event-ticket-cart.service";
@@ -26,6 +28,10 @@ import { generateTicketPurchaseSuccessTemplate } from "@/constants/mail-template
 import { format } from "date-fns";
 import { getCurrencySignFromCode } from "@/lib/helpers";
 import { triggerAutomaticRefund } from "@/lib/utils/triggerRefundUtil";
+import { EventCheckinService } from "@/db/services/event-checkin.service";
+import { EventCheckinItemService } from "@/db/services/event-checkin-item.service";
+import { OrganizerMemberService } from "@/db/services/organizer-members.service";
+import { io } from "@/index";
 
 // WARNING: 🚨 If you are editing the logic, make sure it's in sync with free ticket logic in post-event-ticket-intent.handler.ts
 
@@ -87,8 +93,10 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
       });
     }
 
-    // Check if this is a walkin card payment
+    // Check if this is a walkin card or tap to pay payment
     const isWalkinCardPayment = metaData.paymentMethod === "walkin_card";
+    const isWalkinTapToPayPayment = metaData.paymentMethod === "walkin_tap_to_pay";
+    const isWalkinStripePayment = isWalkinCardPayment || isWalkinTapToPayPayment;
 
     // Get the intent from database using the Stripe intent ID
     const intentFromDb = await EventTicketIntentService.getByStripIntentId(stripeIntentId);
@@ -118,14 +126,14 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
       });
     }
 
-    // For walkin card payments, check if transaction already exists
-    if (isWalkinCardPayment) {
+    // For walkin card or tap to pay payments, check if transaction already exists
+    if (isWalkinStripePayment) {
       const existingTransaction = await EventTicketTransactionService.getByIntentId(
         intentFromDb.id,
       );
 
       if (existingTransaction) {
-        logger.info("Duplicate webhook event received for walkin card payment, ignoring it.", {
+        logger.info("Duplicate webhook event received for walkin stripe payment, ignoring it.", {
           module: "ticket",
           action: "webhook:handleEventTicketIntentSucceeded",
           transactionId: existingTransaction.id,
@@ -269,8 +277,8 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
           customerEmail: intentFromDb.customerEmail,
           promoId: intentFromDb.promoId,
           promoCode: intentFromDb.promoCode,
-          // For walkin card payments, set transaction type and payment method
-          ...(isWalkinCardPayment && {
+          // For walkin card or tap to pay payments, set transaction type and payment method
+          ...(isWalkinStripePayment && {
             transactionType: TicketTransactionType.WALKIN,
             paymentMethod: TicketTransactionPaymentMethod.CARD,
             walkinSoldBy: metaData.walkinSoldBy || null,
@@ -410,6 +418,121 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
             totalTicketAmountSpent: cart.totalAmount - platformFee,
             lastBoughtAt: new Date(),
           });
+        }
+      }
+
+      // Auto checkin if enabled in metadata (for walkin card or tap to pay payments)
+      const shouldAutoCheckin = metaData.autoCheckin === "true";
+      if (shouldAutoCheckin && isWalkinStripePayment && metaData.walkinSoldBy) {
+        const checkinItems: Omit<NewEventCheckinsItem, "checkinId">[] = [];
+
+        // Prepare checkin items for each ticket
+        for (const ticket of cart.tickets) {
+          const ticketDetails = await EventTicketService.getById(ticket.ticketId);
+          if (!ticketDetails) continue;
+
+          const cartTicketItem = cart.tickets.find((item) => ticketDetails.id === item.ticketId);
+
+          if (cartTicketItem && cartTicketItem?.id) {
+            checkinItems.push({
+              cartItemId: cartTicketItem.id,
+              checkinQuantity: ticket.quantity,
+              ticketId: ticketDetails.id,
+            });
+          }
+        }
+
+        if (checkinItems.length > 0) {
+          // Create checkin record
+          const checkin = await EventCheckinService.create(
+            {
+              eventId: newTransaction.eventId,
+              transactionId: newTransaction.id,
+              customerId: newTransaction.customerId,
+              checkedInBy: metaData.walkinSoldBy,
+              checkinQuantity: totalTickets,
+            },
+            {
+              tx,
+            },
+          );
+
+          // Create checkin items
+          const transformedCheckinItems = checkinItems.map((item) => ({
+            ...item,
+            checkinId: checkin.id,
+          }));
+
+          await EventCheckinItemService.create(transformedCheckinItems, { tx });
+
+          // Update transaction checkin status
+          await EventTicketTransactionService.update(
+            newTransaction.id,
+            {
+              checkinStatus: TicketTransactionCheckinStatus.COMPLETE,
+              checkinQuantity: totalTickets,
+            },
+            {
+              tx,
+            },
+          );
+
+          // Emit socket event to organizer and all team members
+          try {
+            const teamUserIds = await OrganizerMemberService.getUserIdsByOrganizerId(
+              metaData.organizerId,
+            );
+            io.to(`organizer:${metaData.organizerId}`).emit("checkin:updated", {
+              organizerId: metaData.organizerId,
+              eventId: newTransaction.eventId,
+              transactionId: newTransaction.id,
+              actionBy: metaData.walkinSoldBy,
+              quantity: totalTickets,
+              tickets: cart.tickets.map((ticket) => ({
+                id: ticket.ticketId,
+                quantity: ticket.quantity,
+              })),
+              action: "checked_in",
+            });
+
+            logger.info("Emitting checkin updated event to organizer", {
+              module: "sockets",
+              action: "emit:checkin:updated",
+              organizerId: metaData.organizerId,
+              eventId: newTransaction.eventId,
+              transactionId: newTransaction.id,
+            });
+
+            for (const userId of teamUserIds) {
+              io.to(`user:${userId}`).emit("checkin:updated", {
+                organizerId: metaData.organizerId,
+                eventId: newTransaction.eventId,
+                transactionId: newTransaction.id,
+                actionBy: metaData.walkinSoldBy,
+                quantity: totalTickets,
+                tickets: cart.tickets.map((ticket) => ({
+                  id: ticket.ticketId,
+                  quantity: ticket.quantity,
+                })),
+                action: "checked_in",
+              });
+
+              logger.info("Emitting checkin updated event to team member", {
+                module: "sockets",
+                action: "emit:checkin:updated",
+                organizerId: metaData.organizerId,
+                eventId: newTransaction.eventId,
+                transactionId: newTransaction.id,
+              });
+            }
+          } catch (emitErr) {
+            logger.error("Failed to emit checkin event via socket", {
+              module: "sockets",
+              action: "emit:checkin:updated",
+              error: emitErr,
+              organizerId: metaData.organizerId,
+            });
+          }
         }
       }
 
