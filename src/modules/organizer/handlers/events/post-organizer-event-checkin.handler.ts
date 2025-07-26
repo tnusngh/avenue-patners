@@ -8,11 +8,7 @@ import { EventTicketTransactionService } from "@/db/services/event-ticket-transa
 import { EventCheckinItemService } from "@/db/services/event-checkin-item.service";
 import { db } from "@/db/connection";
 import { EventCheckinService } from "@/db/services/event-checkin.service";
-import {
-  type NewEventCheckinsItem,
-  TicketTransactionCheckinStatus,
-  TransactionStatus,
-} from "@/db/schema";
+import { type NewEventCheckinsItem, TicketTransactionCheckinStatus } from "@/db/schema";
 import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 import { OrganizerMemberService } from "@/db/services/organizer-members.service";
 import { io } from "@/index";
