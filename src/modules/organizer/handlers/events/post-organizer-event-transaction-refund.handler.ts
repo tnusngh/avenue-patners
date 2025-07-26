@@ -27,6 +27,7 @@ const bodySchema = z.object({
   amount: z
     .number({ required_error: "Please provide an amount for the refund" })
     .min(1, "Amount must be greater than 0"),
+  isCheckinAllowed: z.boolean().optional(),
 });
 
 export const postOrganizerEventTransactionRefundHandler = factory.createHandlers(
@@ -35,7 +36,7 @@ export const postOrganizerEventTransactionRefundHandler = factory.createHandlers
   customZValidator("json", bodySchema),
   async (c) => {
     const { organizerId } = c.req.valid("param");
-    const { transactionId, reason, amount } = c.req.valid("json");
+    const { transactionId, reason, amount, isCheckinAllowed } = c.req.valid("json");
 
     try {
       const transaction = await EventTicketTransactionService.getById(transactionId, {
@@ -43,15 +44,18 @@ export const postOrganizerEventTransactionRefundHandler = factory.createHandlers
         serialize: true,
       });
 
-      if (
-        !transaction ||
-        !transaction.intent ||
-        !transaction?.intent?.stripeIntentId ||
-        transaction.organizerId !== organizerId
-      ) {
+      if (!transaction || transaction.organizerId !== organizerId) {
         throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
           res: c.json({
             message: "Transaction not found",
+          }),
+        });
+      }
+
+      if (!transaction.intent || !transaction?.intent?.stripeIntentId) {
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          res: c.json({
+            message: "This transaction is not refundable",
           }),
         });
       }
@@ -90,6 +94,7 @@ export const postOrganizerEventTransactionRefundHandler = factory.createHandlers
           transaction.id,
           {
             refundAmount: newRefundAmount,
+            isCheckinAllowed: isCheckinAllowed,
             status:
               newRefundAmount >= transaction.organizerShare
                 ? TransactionStatus.REFUNDED

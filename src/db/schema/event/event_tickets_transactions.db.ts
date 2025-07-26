@@ -1,4 +1,13 @@
-import { index, integer, serial, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import {
+  boolean,
+  index,
+  integer,
+  serial,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 import { eventSchema } from ".";
 import { eventsTable } from "./events.db";
 import { eventTicketIntentTable } from "../payments/event_ticket_intent.db";
@@ -98,6 +107,7 @@ export const eventTicketTransactionTable = eventSchema.table(
       .notNull()
       .default(TicketTransactionCheckinStatus.PENDING),
     checkinQuantity: integer("checkin_quantity").default(0).notNull(), // How many people have checked in
+    isCheckinAllowed: boolean("is_checkin_allowed").default(true).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),

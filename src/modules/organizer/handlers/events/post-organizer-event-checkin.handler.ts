@@ -8,7 +8,11 @@ import { EventTicketTransactionService } from "@/db/services/event-ticket-transa
 import { EventCheckinItemService } from "@/db/services/event-checkin-item.service";
 import { db } from "@/db/connection";
 import { EventCheckinService } from "@/db/services/event-checkin.service";
-import { type NewEventCheckinsItem, TicketTransactionCheckinStatus } from "@/db/schema";
+import {
+  type NewEventCheckinsItem,
+  TicketTransactionCheckinStatus,
+  TransactionStatus,
+} from "@/db/schema";
 import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 import { OrganizerMemberService } from "@/db/services/organizer-members.service";
 import { io } from "@/index";
@@ -61,6 +65,15 @@ export const postOrganizerEventCheckinHandler = factory.createHandlers(
         throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
           res: c.json({
             message: "Transaction not found",
+          }),
+        });
+      }
+
+      // If the transaction is refunded, throw an error
+      if (!transaction.isCheckinAllowed) {
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          res: c.json({
+            message: "Checkin not allowed",
           }),
         });
       }

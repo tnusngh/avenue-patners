@@ -768,6 +768,7 @@ export namespace EventTicketTransactionService {
         transactionNumber: transaction.transactionNumber,
         refundAmount: transaction.refundAmount,
         organizerShare: transaction.organizerShare,
+        isCheckinAllowed: transaction.isCheckinAllowed,
         ...(options?.withEvent && transaction.event
           ? {
               event: {

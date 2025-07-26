@@ -1,0 +1,1 @@
+ALTER TABLE "event"."event_ticket_transactions" ADD COLUMN "is_checkin_allowed" boolean DEFAULT true NOT NULL;
