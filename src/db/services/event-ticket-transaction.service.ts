@@ -502,6 +502,9 @@ export namespace EventTicketTransactionService {
           paymentMethod: transaction.paymentMethod,
           customerId: transaction.customerId,
           eventId: transaction.eventId,
+          customerFirstName: transaction.customerFirstName,
+          customerLastName: transaction.customerLastName,
+          customerEmail: transaction.customerEmail,
           tickets:
             transaction.cart?.items.map((item: any) => ({
               id: item.ticketId,
