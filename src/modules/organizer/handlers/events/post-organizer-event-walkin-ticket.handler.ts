@@ -265,7 +265,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
           customerAccountId: stripeCustomerId || undefined,
           email: email || customer?.email || undefined,
           paymentMethodTypes:
-            paymentMethod === PaymentMethod.TAP_TO_PAY ? ["card_present"] : undefined,
+            paymentMethod === PaymentMethod.TAP_TO_PAY ? ["card_present"] : ["card"],
           description,
           meta: {
             customerName: `${firstName} ${lastName || ""}`,

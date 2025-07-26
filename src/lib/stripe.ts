@@ -183,10 +183,6 @@ class StripeService {
         setup_future_usage: "off_session",
         metadata: options.meta,
         capture_method: "automatic",
-        automatic_payment_methods: {
-          enabled: true,
-          allow_redirects: "never",
-        },
       });
 
       logger.audit("Payment intent created:", {

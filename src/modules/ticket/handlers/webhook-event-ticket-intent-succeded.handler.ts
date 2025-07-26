@@ -268,7 +268,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
           status: TransactionStatus.COMPLETED,
           stripeChargeId: intentFromAPI.latest_charge.id,
           cartId: cart.id,
-          transactionAmount: totalAmount,
+          transactionAmount: intentFromAPI.amount,
           stripeFee: stripeFee,
           receiptUrl: intentFromAPI.latest_charge.receipt_url,
           netTransactionAmount: netAmount,
