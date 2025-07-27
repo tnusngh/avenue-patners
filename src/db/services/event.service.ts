@@ -1,7 +1,7 @@
 import logger from "@/lib/logger";
 import { db, redis, deleteRedisKeysByPattern } from "../connection";
 import { eventsTable, type NewEvent, type UpdateEvent } from "../schema/event/events.db";
-import { and, count, desc, eq, gte, isNull, like, lte, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, isNull, like, lt, sql } from "drizzle-orm";
 import StatusCodes from "@/config/status-codes";
 import { eventsLineUpTable, type NewEventLineUp, type UpdateEventLineUp } from "@/db/schema";
 import { eventTicketsTable, type NewEventTicket, type UpdateEventTicket } from "@/db/schema";
@@ -631,7 +631,11 @@ export namespace EventService {
         gte(eventsTable.endDate, now),
       );
       const deactivatedFilterClause = eq(eventsTable.isActive, false);
-      const pastFilterClause = and(lte(eventsTable.endDate, now), eq(eventsTable.isActive, true));
+      const pastFilterClause = and(
+        eq(eventsTable.isActive, true),
+        lt(eventsTable.startDate, now),
+        lt(eventsTable.endDate, now),
+      );
 
       // Build the where clause based on a filter
       let filterClause;
