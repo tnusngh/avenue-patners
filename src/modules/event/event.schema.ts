@@ -28,9 +28,7 @@ export const postEventSchema = z
     openTime: z
       .string({ required_error: "Open time is required" })
       .regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, "Time must be in HH:mm format"),
-    categoryId: z
-      .string({ required_error: "categoryId is required" })
-      .uuid("Please enter a valid category"),
+    categoryId: z.string().uuid("Please enter a valid category").optional().nullable(),
     venueName: z.string({ required_error: "Venue name is required" }).min(1).max(100).trim(),
     venueAddress: z.string({ required_error: "Venue address is required" }).min(1).max(200).trim(),
     description: z

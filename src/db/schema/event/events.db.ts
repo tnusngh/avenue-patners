@@ -48,11 +48,7 @@ export const eventsTable = eventSchema.table(
     startDate: timestamp("start_date", { withTimezone: true }).notNull(),
     endDate: timestamp("end_date", { withTimezone: true }).notNull(),
     openTime: text("open_time").notNull(),
-    categoryId: uuid("category_id")
-      .notNull()
-      .references(() => eventCategoryTable.id, {
-        onDelete: "cascade",
-      }),
+    categoryId: uuid("category_id").references(() => eventCategoryTable.id),
     venueName: text("venue_name").notNull(),
     venueAddress: text("venue_address").notNull(),
     description: text("description"),

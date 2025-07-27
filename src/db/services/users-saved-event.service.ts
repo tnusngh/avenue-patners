@@ -83,7 +83,7 @@ export namespace UserSavedEventsService {
       return events.map((event) => {
         return {
           ...event.event,
-          category: event.event.category.title,
+          category: event?.event?.category?.title,
         };
       });
     } catch (err) {
