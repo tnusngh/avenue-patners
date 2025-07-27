@@ -25,9 +25,9 @@ export const postOrganizerContactListHandler = factory.createHandlers(
           userId: z.string().uuid().optional(),
           organizerCustomerId: z.string().uuid().optional(),
           firstName: z.string().min(1, "First name is required"),
-          lastName: z.string().optional(),
-          email: z.string().email("Invalid email format").optional(),
-          phone: z.string().optional(),
+          lastName: z.string().optional().nullable(),
+          email: z.string().email("Invalid email format").optional().nullable(),
+          phone: z.string().optional().nullable(),
         })
         .array()
         .min(1, "At least one contact is required"),
