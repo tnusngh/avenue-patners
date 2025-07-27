@@ -443,7 +443,11 @@ export namespace EventService {
         });
       }
 
-      const whereClause = and(eq(eventsTable.slug, slug), isNull(eventsTable.deletedAt));
+      let whereClause = and(eq(eventsTable.slug, slug), isNull(eventsTable.deletedAt));
+      if (options && (options as any).liveOnly) {
+        // Only show upcoming and current events: endDate >= now
+        whereClause = and(whereClause, gte(eventsTable.endDate, new Date()));
+      }
 
       const event = await db.query.eventsTable.findFirst({
         columns: options.serialize

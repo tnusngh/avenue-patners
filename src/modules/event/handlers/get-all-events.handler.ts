@@ -39,7 +39,7 @@ export const getAllEventsHandler = factory.createHandlers(getUserMiddleware, asy
       searchQuery,
       serialize: true,
       activeOnly: true,
-      liveOnly: false,
+      liveOnly: true,
       publicOnly: true,
     });
 
