@@ -169,7 +169,7 @@ export const updateEventSchema = z
       .string()
       .regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, "Time must be in HH:mm format")
       .optional(),
-    categoryId: z.string().uuid("Please enter a valid category").optional(),
+    categoryId: z.string().uuid("Please enter a valid category").optional().nullable(),
     venueName: z.string().min(1).max(100).trim().optional(),
     venueAddress: z.string().min(1).max(200).trim().optional(),
     description: z
