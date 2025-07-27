@@ -627,9 +627,8 @@ export namespace EventService {
         eq(eventsTable.isActive, true),
       );
       const currentFilterClause = and(
-        lte(eventsTable.startDate, now),
-        gte(eventsTable.endDate, now),
         eq(eventsTable.isActive, true),
+        gte(eventsTable.endDate, now),
       );
       const deactivatedFilterClause = eq(eventsTable.isActive, false);
       const pastFilterClause = and(lte(eventsTable.endDate, now), eq(eventsTable.isActive, true));
