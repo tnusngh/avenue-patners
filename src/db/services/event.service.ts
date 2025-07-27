@@ -821,6 +821,8 @@ export namespace EventService {
               description: true,
               openTime: true,
               startDate: true,
+              endDate: true,
+              timezone: true,
               isActive: true,
             }
           : undefined,

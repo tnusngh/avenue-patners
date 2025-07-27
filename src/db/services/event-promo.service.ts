@@ -81,14 +81,23 @@ export namespace EventPromoService {
             createdAt: true,
           }
         : undefined,
+      with: {
+        event: {
+          columns: {
+            timezone: true,
+          },
+        },
+      },
       where: and(eq(eventPromosTable.eventId, eventId), isNull(eventPromosTable.deletedAt)),
     });
 
     return promos.map((promo) => ({
       ...promo,
+      eventTimezone: promo.event?.timezone,
       totalRedeemed: promo.stats?.totalRedeemed || 0,
       timesUsed: promo.stats?.timesUsed || 0,
       stats: undefined,
+      event: undefined, // Remove the event object since we only need timezone
     }));
   }
 

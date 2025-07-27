@@ -43,6 +43,7 @@ export const postOrganizerEventAnalytics = factory.createHandlers(
             id: event?.id ?? eventId,
             name: event?.name ?? null,
             flyer: event?.flyer ?? null,
+            timezone: event?.timezone ?? null,
             ticketsSold: event?.stats.totalTicketsSold ?? null,
             totalRevenue: event?.stats.totalOrganizerEarnings ?? null,
             totalTicketsAmount: event?.stats.totalTicketsAmount ?? null,

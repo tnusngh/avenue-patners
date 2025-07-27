@@ -288,6 +288,7 @@ export namespace EventTicketTransactionService {
               name: true,
               slug: true,
               type: true,
+              timezone: true,
               flyer: true,
               venueName: true,
               startDate: true,
