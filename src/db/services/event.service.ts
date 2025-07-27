@@ -342,6 +342,7 @@ export namespace EventService {
         options.activeOnly ? eq(eventsTable.isActive, true) : undefined,
         options.searchQuery ? like(eventsTable.name, `%${options.searchQuery}%`) : undefined,
         options.organizerId ? eq(eventsTable.organizerId, options.organizerId) : undefined,
+        options.liveOnly ? gte(eventsTable.endDate, new Date()) : undefined,
         isNull(eventsTable.deletedAt),
       );
 
@@ -443,11 +444,7 @@ export namespace EventService {
         });
       }
 
-      let whereClause = and(eq(eventsTable.slug, slug), isNull(eventsTable.deletedAt));
-      if (options && (options as any).liveOnly) {
-        // Only show upcoming and current events: endDate >= now
-        whereClause = and(whereClause, gte(eventsTable.endDate, new Date()));
-      }
+      const whereClause = and(eq(eventsTable.slug, slug), isNull(eventsTable.deletedAt));
 
       const event = await db.query.eventsTable.findFirst({
         columns: options.serialize
