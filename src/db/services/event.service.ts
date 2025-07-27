@@ -622,13 +622,17 @@ export namespace EventService {
       const offset = page * limit;
       const now = new Date();
 
-      const upcomingFilterClause = gte(eventsTable.startDate, now);
+      const upcomingFilterClause = and(
+        gte(eventsTable.startDate, now),
+        eq(eventsTable.isActive, true),
+      );
       const currentFilterClause = and(
         lte(eventsTable.startDate, now),
         gte(eventsTable.endDate, now),
+        eq(eventsTable.isActive, true),
       );
       const deactivatedFilterClause = eq(eventsTable.isActive, false);
-      const pastFilterClause = lte(eventsTable.endDate, now);
+      const pastFilterClause = and(lte(eventsTable.endDate, now), eq(eventsTable.isActive, true));
 
       // Build the where clause based on a filter
       let filterClause;
