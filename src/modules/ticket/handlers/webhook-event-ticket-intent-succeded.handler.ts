@@ -365,7 +365,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
         {
           stats: {
             totalRevenueAmount: (organizer?.stats?.totalRevenueAmount ?? 0) + organizerShare,
-            totalSaleAmount: (organizer?.stats?.totalSaleAmount ?? 0) + totalAmount,
+            totalSaleAmount: (organizer?.stats?.totalSaleAmount ?? 0) + intentFromDb.totalAmount,
           },
         },
         {
