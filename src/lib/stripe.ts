@@ -418,6 +418,149 @@ class StripeService {
   }
 
   /**
+   * Get bank accounts for a connected account
+   * @param stripeConnectAccountId - The ID of the connected account
+   */
+  public async getConnectAccountBankAccounts(stripeConnectAccountId: string) {
+    try {
+      const bankAccounts = await this.stripe.accounts.listExternalAccounts(stripeConnectAccountId, {
+        object: "bank_account",
+        limit: 100,
+      });
+
+      logger.audit("Bank accounts retrieved:", {
+        module: "stripe",
+        action: "stripe:getConnectAccountBankAccounts",
+        stripeConnectAccountId,
+        count: bankAccounts.data.length,
+      });
+
+      return bankAccounts.data;
+    } catch (err) {
+      logger.error("Error retrieving bank accounts:", {
+        module: "stripe",
+        action: "stripe:getConnectAccountBankAccounts",
+        error: err,
+        stripeConnectAccountId,
+      });
+
+      throw err;
+    }
+  }
+
+  /**
+   * Get the next scheduled payout for a connected account
+   * @param stripeConnectAccountId - The ID of the connected account
+   * @returns The next scheduled payout or null if none found
+   */
+  private async getNextScheduledPayout(stripeConnectAccountId: string) {
+    try {
+      const payouts = await this.getConnectAccountPayouts(stripeConnectAccountId, {
+        limit: 10,
+        status: "pending",
+      });
+
+      // Find the next payout (earliest arrival_date)
+      const nextPayout = payouts
+        .filter((payout) => payout.arrival_date)
+        .sort((a, b) => (a.arrival_date || 0) - (b.arrival_date || 0))[0];
+
+      if (nextPayout) {
+        logger.audit("Next scheduled payout found:", {
+          module: "stripe",
+          action: "stripe:getNextScheduledPayout",
+          stripeConnectAccountId,
+          payoutId: nextPayout.id,
+          amount: nextPayout.amount,
+          arrivalDate: nextPayout.arrival_date,
+        });
+      }
+
+      return nextPayout || null;
+    } catch (err) {
+      logger.error("Error retrieving next scheduled payout:", {
+        module: "stripe",
+        action: "stripe:getNextScheduledPayout",
+        error: err,
+        stripeConnectAccountId,
+      });
+
+      return null;
+    }
+  }
+
+  /**
+   * Get payout schedule information for a connected account
+   * @param stripeConnectAccountId - The ID of the connected account
+   * @returns Payout schedule information
+   */
+  public async getConnectAccountPayoutSchedule(stripeConnectAccountId: string) {
+    try {
+      const account = await this.stripe.accounts.retrieve(stripeConnectAccountId);
+      const nextPayout = await this.getNextScheduledPayout(stripeConnectAccountId);
+
+      return {
+        payoutSchedule: (account as any).payout_schedule,
+        payoutDelay: (account as any).payout_delay,
+        nextPayoutAmount: nextPayout?.amount || null,
+      };
+    } catch (err) {
+      logger.error("Error retrieving payout schedule:", {
+        module: "stripe",
+        action: "stripe:getConnectAccountPayoutSchedule",
+        error: err,
+        stripeConnectAccountId,
+      });
+
+      throw err;
+    }
+  }
+
+  /**
+   * Get all payouts for a connected account
+   * @param stripeConnectAccountId - The ID of the connected account
+   * @param options - Options for listing payouts
+   * @returns List of payouts
+   */
+  public async getConnectAccountPayouts(
+    stripeConnectAccountId: string,
+    options: {
+      limit?: number;
+      status?: string;
+    } = {},
+  ) {
+    try {
+      const payouts = await this.stripe.payouts.list(
+        {
+          limit: options.limit || 100,
+          ...(options.status && { status: options.status }),
+        },
+        {
+          stripeAccount: stripeConnectAccountId,
+        },
+      );
+
+      logger.audit("Payouts retrieved:", {
+        module: "stripe",
+        action: "stripe:getConnectAccountPayouts",
+        stripeConnectAccountId,
+        count: payouts.data.length,
+      });
+
+      return payouts.data;
+    } catch (err) {
+      logger.error("Error retrieving payouts:", {
+        module: "stripe",
+        action: "stripe:getConnectAccountPayouts",
+        error: err,
+        stripeConnectAccountId,
+      });
+
+      throw err;
+    }
+  }
+
+  /**
    * @description
    * Updates a customer's details in Stripe
    * Stripe docs: https://stripe.com/docs/api/customers/update

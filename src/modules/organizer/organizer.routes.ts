@@ -9,6 +9,7 @@ import { getOrganizerEventTicketsHandler } from "@/modules/organizer/handlers/ev
 import { getOrganizerBasicStats } from "@/modules/organizer/handlers/get-organizer-basic-stats";
 import { getOrganizerPayoutsHandler } from "@/modules/organizer/handlers/wallet/get-organizer-payouts-handler";
 import { getOrganizerWalletStats } from "@/modules/organizer/handlers/wallet/get-organizer-wallet-stats";
+import { getOrganizerPayoutSchedules } from "@/modules/organizer/handlers/wallet/get-organizer-payout-schedules";
 import { getOrganizerCustomersHandler } from "@/modules/organizer/handlers/customers/get-organizer-customers.handler";
 import { postOrganizerRestrictCustomer } from "@/modules/organizer/handlers/customers/post-organizer-restrict-customer";
 import { getOrganizerCustomerPurchaseHistory } from "@/modules/organizer/handlers/customers/get-organizer-customer-purchase-history";
@@ -123,6 +124,7 @@ organizerRouter.get("/:organizerId/sales", ...getOrganizerSalesHandler);
 // Wallet and payout information - highly sensitive
 organizerRouter.get("/:organizerId/wallet/payouts", ...getOrganizerPayoutsHandler);
 organizerRouter.get("/:organizerId/wallet/basic-stats", ...getOrganizerWalletStats);
+organizerRouter.get("/:organizerId/wallet/payout-schedules", ...getOrganizerPayoutSchedules);
 // Customer management
 organizerRouter.get("/:organizerId/customers", ...getOrganizerCustomersHandler);
 organizerRouter.post("/:organizerId/customers/restrict", ...postOrganizerRestrictCustomer);

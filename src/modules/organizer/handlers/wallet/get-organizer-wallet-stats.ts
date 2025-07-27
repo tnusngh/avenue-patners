@@ -28,7 +28,22 @@ export const getOrganizerWalletStats = factory.createHandlers(
 
       const stripe = new Stripe();
       const stripeBalance = await stripe.getConnectAccountBalance(organizer.stripeAccountId);
-      const balance = stripeBalance?.available[0].amount || 0; // There is an array in balance for multiple currencies. We are taking the first one
+      const balance = stripeBalance?.pending[0].amount || 0; // There is an array in balance for multiple currencies. We are taking the first one
+
+      // Get bank accounts and payout schedule
+      const bankAccounts = await stripe.getConnectAccountBankAccounts(organizer.stripeAccountId);
+      const payoutSchedule = await stripe.getConnectAccountPayoutSchedule(
+        organizer.stripeAccountId,
+      );
+
+      // Get first bank account
+      const bankAccount = bankAccounts.find((account) => account.object === "bank_account");
+      const bankAccountData = bankAccount
+        ? {
+            bankName: (bankAccount as any).bank_name,
+            last4: bankAccount.last4,
+          }
+        : null;
 
       return c.json({
         message: "Organizer wallet basic details fetched successfully",
@@ -36,6 +51,12 @@ export const getOrganizerWalletStats = factory.createHandlers(
           totalRevenue: organizer?.stats?.totalRevenueAmount,
           totalRefundAmount: organizer?.stats?.totalRefundAmount,
           balance,
+          bankAccount: bankAccountData,
+          payoutSchedule: {
+            schedule: payoutSchedule.payoutSchedule,
+            delay: payoutSchedule.payoutDelay,
+            nextPayoutAmount: payoutSchedule.nextPayoutAmount,
+          },
         },
       });
     } catch (err) {
