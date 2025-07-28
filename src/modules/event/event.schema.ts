@@ -176,7 +176,8 @@ export const updateEventSchema = z
       .string()
       .max(2000, { message: "Description must be less than 2000 characters" })
       .trim()
-      .optional(),
+      .optional()
+      .nullable(),
     refundPolicy: z
       .string()
       .max(1000, { message: "Refund policy must be less than 1000 characters" })
@@ -251,7 +252,8 @@ export const updateEventSchema = z
           .string()
           .min(6, "Password must be at least 6 characters")
           .max(50, "Password must be less than 50 characters")
-          .optional(),
+          .optional()
+          .nullable(),
       })
       .refine(
         (ev) => {
