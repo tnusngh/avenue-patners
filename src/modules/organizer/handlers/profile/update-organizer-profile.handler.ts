@@ -122,9 +122,25 @@ export const updateOrganizerProfileHandler = factory.createHandlers(
       return c.json({
         message: "Organizer profile updated successfully",
       });
-    } catch (err) {
+    } catch (err: any) {
       if (err instanceof HTTPException) {
         throw err;
+      }
+
+      if (
+        err?.cause?.code === StatusCodes.DB_UNIQUE_VIOLATION ||
+        err?.code === StatusCodes.DB_UNIQUE_VIOLATION
+      ) {
+        if (err.cause.constraint === "organizers_email_unique") {
+          throw new HTTPException(StatusCodes.HTTP_409_CONFLICT, {
+            res: c.json({
+              message: "Email already taken",
+              errors: {
+                email: "Email already taken",
+              },
+            }),
+          });
+        }
       }
 
       logger.error("Error updating organizer profile", {
