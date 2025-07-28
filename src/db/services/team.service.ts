@@ -678,6 +678,12 @@ export namespace TeamService {
    * @param roleId - Optional role ID to remove. If not provided, removes all roles.
    * @param eventId - Optional event ID. If provided, removes from that event. If not provided, removes from organizer level only.
    * @returns The removal result
+   *
+   * Behavior:
+   * - If only userId is provided: removes ALL role assignments for that user in that organizer (both organizer-level and event-specific)
+   * - If userId + roleId: removes that specific role from organizer level only
+   * - If userId + eventId: removes all roles from that specific event
+   * - If userId + roleId + eventId: removes that specific role from that specific event
    */
   export async function removeRoleAssignments({
     userId,
@@ -734,7 +740,7 @@ export namespace TeamService {
           )
           .returning();
       }
-      // Case 4: no roleId and no eventId - remove all roles from organizer level only
+      // Case 4: no roleId and no eventId - remove all roles from organizer (both organizer-level and event-specific)
       else if (!roleId && !eventId) {
         removedAssignments = await db
           .delete(organizerMembersTable)
@@ -742,7 +748,6 @@ export namespace TeamService {
             and(
               eq(organizerMembersTable.userId, userId),
               eq(organizerMembersTable.organizerId, organizerId),
-              isNull(organizerMembersTable.eventId),
             ),
           )
           .returning();
