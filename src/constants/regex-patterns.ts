@@ -10,7 +10,7 @@ export const REGEX_PATTERNS = {
   SLUG: /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
 
   /**
-   * Validates URLs from avenueticketing.com assets or AWS S3 buckets (event flyers, user avatars, organizer covers)
+   * Validates URLs from avenueticketing.com assets or AWS S3 buckets (event flyers, user avatars, organizer covers, backend images)
    * Examples:
    * - https://assets.avenueticketing.com/image.jpg
    * - https://assets.avenueticketing.com/folder/image.jpg
@@ -18,9 +18,10 @@ export const REGEX_PATTERNS = {
    * - https://avenue-event-flyers-development.s3.eu-north-1.amazonaws.com/image.webp
    * - https://avenue-user-avatars-alpha.s3.eu-north-1.amazonaws.com/folder/image.webp
    * - https://avenue-organizer-covers-production.s3.eu-north-1.amazonaws.com/folder/subfolder/image.webp
+   * - https://ash-backend-images.s3.amazonaws.com/1749115307597-1749115211242.webp
    */
   ASSET_URL:
-    /^https:\/\/(?:assets\.avenueticketing\.com|avenue-(?:event-flyers|user-avatars|organizer-covers)-(?:alpha|development|production)\.s3\.eu-north-1\.amazonaws\.com)\/(?:[a-zA-Z0-9\-_.]+\/)*[a-zA-Z0-9\-_.]+$/,
+    /^https:\/\/(?:assets\.avenueticketing\.com|avenue-(?:event-flyers|user-avatars|organizer-covers)-(?:alpha|development|production)\.s3\.eu-north-1\.amazonaws\.com|ash-backend-images\.s3\.amazonaws\.com)\/(?:[a-zA-Z0-9\-_.]+\/)*[a-zA-Z0-9\-_.]+$/,
   /**
    * Validate if the phone number is in correct format eg: +12345678901
    */

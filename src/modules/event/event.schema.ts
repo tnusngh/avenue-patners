@@ -54,8 +54,8 @@ export const postEventSchema = z
       )
       .min(3, { message: "Slug must be at least 3 characters" })
       .max(50, { message: "Slug must be less than 50 characters" }),
-    latitude: z.string().optional(),
-    longitude: z.string().optional(),
+    latitude: z.string().optional().nullable(),
+    longitude: z.string().optional().nullable(),
 
     lineUps: z
       .object({
@@ -187,8 +187,8 @@ export const updateEventSchema = z
     isPublic: z.boolean().optional(),
     isActive: z.boolean().optional(),
     flyer: z.string().regex(REGEX_PATTERNS.ASSET_URL, "Please enter a valid url").optional(),
-    latitude: z.string().optional(),
-    longitude: z.string().optional(),
+    latitude: z.string().optional().nullable(),
+    longitude: z.string().optional().nullable(),
 
     lineUps: z
       .object({
