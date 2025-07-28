@@ -26,8 +26,8 @@ export const postOrganizerContactListHandler = factory.createHandlers(
           organizerCustomerId: z.string().uuid().optional(),
           firstName: z.string().min(1, "First name is required"),
           lastName: z.string().optional().nullable(),
-          email: z.string().email("Invalid email format").optional().nullable(),
-          phone: z.string().optional().nullable(),
+          email: z.string().email("Invalid email format").optional().nullable().or(z.literal("")),
+          phone: z.string().optional().nullable().or(z.literal("")),
         })
         .array()
         .min(1, "At least one contact is required"),
@@ -37,11 +37,18 @@ export const postOrganizerContactListHandler = factory.createHandlers(
     const { organizerId } = c.req.valid("param");
     const { title, description, contacts } = c.req.valid("json");
 
+    // Convert empty strings to null for email and phone fields
+    const processedContacts = contacts.map((contact) => ({
+      ...contact,
+      email: contact.email === "" ? null : contact.email,
+      phone: contact.phone === "" ? null : contact.phone,
+    }));
+
     try {
       await ContactListsService.create({
         title,
         description,
-        contacts,
+        contacts: processedContacts,
         organizerId,
       });
 
