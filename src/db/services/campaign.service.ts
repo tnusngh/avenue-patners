@@ -6,7 +6,8 @@ import {
   type NewCampaign,
 } from "../schema/marketing/campaign.db";
 import { campaignContactListsTable } from "../schema/marketing/campaign_contact_lists.db";
-import { eq, desc, count, and, isNull, sql } from "drizzle-orm";
+import { contactListsTable } from "../schema/marketing/contact_lists.db";
+import { eq, desc, count, and, isNull, sql, inArray } from "drizzle-orm";
 import { type DBTransaction } from "../schema";
 
 type CreateCampaignPayload = NewCampaign & {
@@ -21,6 +22,31 @@ export namespace CampaignService {
   export async function create(payload: CreateCampaignPayload) {
     try {
       const newCampaign = await db.transaction(async (tx) => {
+        // Calculate stats from contact lists
+        let totalContacts = 0;
+        let totalSubscribed = 0;
+
+        if (payload.contactListIds.length > 0) {
+          const contactLists = await tx.query.contactListsTable.findMany({
+            where: inArray(contactListsTable.id, payload.contactListIds),
+            columns: { stats: true },
+          });
+
+          // Aggregate stats from all contact lists
+          contactLists.forEach((contactList) => {
+            totalContacts += contactList.stats?.totalContacts || 0;
+            totalSubscribed += contactList.stats?.totalSubscribed || 0;
+          });
+        }
+
+        // Determine initial stats based on campaign type
+        const initialStats = {
+          emailsSent: 0,
+          smsSent: 0,
+          totalContacts,
+          totalSubscribed,
+        };
+
         const [createdCampaign] = await tx
           .insert(campaignTable)
           .values({
@@ -31,6 +57,7 @@ export namespace CampaignService {
             type: payload.type,
             subject: payload.subject,
             intention: payload.intention,
+            stats: initialStats,
           })
           .returning();
 
