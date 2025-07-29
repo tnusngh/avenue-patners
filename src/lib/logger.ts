@@ -59,10 +59,9 @@ class Logger {
       awsAccessKeyId: env.AWS_ACCESS_KEY_ID,
       awsSecretKey: env.AWS_SECRET_ACCESS_KEY,
       jsonMessage: true,
-      retentionInDays: 30,
     };
 
-    // Info Logger (for general application logs)
+    // Info Logger (for general application logs) - 3 days retention
     this.infoLogger = winston.createLogger({
       level: isProduction ? "info" : "debug",
       defaultMeta: { module: "system", type: "info" },
@@ -76,6 +75,7 @@ class Logger {
           ? [
               new WinstonCloudWatch({
                 ...baseCloudwatchConfig,
+                retentionInDays: 3,
                 logGroupName: `/avenue/${environment}/api`,
                 logStreamName: `info-${new Date().toISOString().split("T")[0]}`,
               }),
@@ -87,7 +87,7 @@ class Logger {
       ],
     });
 
-    // Error Logger (for errors and warnings)
+    // Error Logger (for errors) - 7 days retention
     this.errorLogger = winston.createLogger({
       level: "error",
       defaultMeta: { module: "system", type: "error" },
@@ -101,6 +101,7 @@ class Logger {
           ? [
               new WinstonCloudWatch({
                 ...baseCloudwatchConfig,
+                retentionInDays: 7,
                 logGroupName: `/avenue/${environment}/api`,
                 logStreamName: `error-${new Date().toISOString().split("T")[0]}`,
               }),
@@ -112,6 +113,7 @@ class Logger {
       ],
     });
 
+    // Warn Logger - 7 days retention
     this.warnLogger = winston.createLogger({
       level: "warn",
       defaultMeta: { module: "system", type: "warn" },
@@ -125,6 +127,7 @@ class Logger {
           ? [
               new WinstonCloudWatch({
                 ...baseCloudwatchConfig,
+                retentionInDays: 7,
                 logGroupName: `/avenue/${environment}/api`,
                 logStreamName: `warn-${new Date().toISOString().split("T")[0]}`,
               }),
@@ -136,7 +139,7 @@ class Logger {
       ],
     });
 
-    // Audit Logger (for audit logs)
+    // Audit Logger (for audit logs) - 1 year retention
     this.auditLogger = winston.createLogger({
       level: "info",
       defaultMeta: { module: "system", type: "audit" },
@@ -150,6 +153,7 @@ class Logger {
           ? [
               new WinstonCloudWatch({
                 ...baseCloudwatchConfig,
+                retentionInDays: 365,
                 logGroupName: `/avenue/${environment}/api`,
                 logStreamName: `audit-${new Date().toISOString().split("T")[0]}`,
               }),
