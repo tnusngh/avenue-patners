@@ -382,7 +382,7 @@ export namespace EventService {
 
       // set the redis cache (1-day TTL)
       try {
-        await redis.set(cacheKey, JSON.stringify(result), { EX: 60 * 60 * 24 }); // 24 hours
+        await redis.set(cacheKey, JSON.stringify(result), "EX", 60 * 60 * 24); // 24 hours
       } catch (err) {
         logger.error("Redis SET failed, proceeding without cache", {
           module: "event",
@@ -571,9 +571,7 @@ export namespace EventService {
 
       // Set event to redis cache with 24-hour TTL
       try {
-        await redis.set(cacheKey, JSON.stringify(transformedEvent), {
-          EX: 60 * 60 * 24,
-        });
+        await redis.set(cacheKey, JSON.stringify(transformedEvent), "EX", 60 * 60 * 24);
       } catch (err) {
         logger.error("Error setting event to cache", {
           module: "event",

@@ -42,9 +42,7 @@ export namespace SessionService {
       await db.update(sessionTable).set({ refreshToken }).where(eq(sessionTable.id, session.id));
 
       // Store the current session in Redis
-      await redis.set(`session:${userId}`, JSON.stringify(session), {
-        EX: 6 * 60 * 60, // 6 hours in seconds
-      });
+      await redis.set(`session:${userId}`, JSON.stringify(session), "EX", 6 * 60 * 60); // 6 hours in seconds
 
       logger.audit(`Session created for user ${userId}`, {
         module: "session",
@@ -167,9 +165,7 @@ export namespace SessionService {
       }
 
       // Cache the valid session in Redis
-      await redis.set(`session:${userId}`, JSON.stringify(session), {
-        EX: 6 * 60 * 60, // 6 hours in seconds
-      });
+      await redis.set(`session:${userId}`, JSON.stringify(session), "EX", 6 * 60 * 60); // 6 hours in seconds
 
       return session;
     } catch (error) {

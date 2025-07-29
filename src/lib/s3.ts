@@ -14,21 +14,23 @@ class S3 {
   private readonly client: S3Client;
   private readonly bucket: string;
   private readonly bucketRegion: string;
-  private readonly type: S3Buckets;
+  private readonly folder: string;
 
   /**
-   * @param bucketName — the S3 bucket you want to use for uploads
+   * @param bucketName — the S3 bucket folder you want to use for uploads
    * @throws Error if bucketName is falsy or an empty string
    */
   constructor(bucketName: S3Buckets) {
     if (!bucketName || bucketName.trim() === "") {
-      throw new Error("The S3 bucket name must be provided when initializing S3");
+      throw new Error("The S3 bucket folder name must be provided when initializing S3");
     }
-    this.bucketRegion = "eu-north-1";
 
-    if (env.NODE_ENV === "production") this.bucket = "avenue-" + bucketName + "-production";
-    else this.bucket = "avenue-" + bucketName + "-development";
-    this.type = bucketName;
+    // Use environment variables for bucket and region
+    this.bucketRegion = env.AWS_REGION;
+    this.bucket = env.AWS_S3_BUCKET;
+
+    // Use the bucket name as the folder name
+    this.folder = bucketName;
 
     this.client = new S3Client({
       region: this.bucketRegion,
@@ -40,7 +42,7 @@ class S3 {
   }
 
   /**
-   * Uploads a file to the pre-configured bucket
+   * Uploads a file to the pre-configured bucket folder
    * If a file is an image, it will be converted to WebP format
    * Other file types will be uploaded as-is
    *
@@ -84,9 +86,12 @@ class S3 {
       fileName = `${file.name}-${uniqueId}`;
     }
 
+    // Create the full key with folder structure
+    const fileKey = `${this.folder}/${fileName}`;
+
     const params: PutObjectCommandInput = {
       Bucket: this.bucket,
-      Key: fileName,
+      Key: fileKey,
       Body: fileBuffer,
       ContentType: contentType,
     };
@@ -94,13 +99,10 @@ class S3 {
     try {
       const command = new PutObjectCommand(params);
       const response = await this.client.send(command);
-      const fileKey = params.Key;
       const bucketFileURL = `https://${this.bucket}.s3.${this.bucketRegion}.amazonaws.com/${fileKey}`;
 
       const cdnFileURL =
-        env.NODE_ENV === "production"
-          ? `https://assets.avenueticketing.com/${this.type}/${fileKey}`
-          : null;
+        env.NODE_ENV === "production" ? `https://assets.avenueticketing.com/${fileKey}` : null;
 
       return { response, fileName: fileKey, bucketFileURL, cdnFileURL };
     } catch (error) {

@@ -3,11 +3,11 @@ import { Pool } from "pg";
 import { env } from "@/config/env";
 import logger from "@/lib/logger";
 import * as schema from "./schema";
-import { createClient } from "redis";
+import Redis from "ioredis";
 
 const pool = new Pool({
   connectionString: env.DATABASE_URL,
-  ssl: env.NODE_ENV === "development" ? false : { rejectUnauthorized: false },
+  ssl: { rejectUnauthorized: false },
 });
 
 export const db = drizzle(pool, {
@@ -32,7 +32,10 @@ export async function connectDB() {
   }
 }
 
-export const redis = createClient({ url: env.REDIS_URL });
+export const redis = new Redis(env.REDIS_URL, {
+  lazyConnect: true,
+  maxRetriesPerRequest: null,
+});
 
 /**
  * Utility function to scan Redis keys matching a pattern
@@ -45,12 +48,9 @@ export async function scanRedisKeys(pattern: string): Promise<string[]> {
   const SCAN_BATCH_SIZE = 100;
 
   do {
-    const result = await redis.scan(cursor, {
-      MATCH: pattern,
-      COUNT: SCAN_BATCH_SIZE,
-    });
-    cursor = result.cursor;
-    keys.push(...result.keys);
+    const result = await redis.scan(cursor, "MATCH", pattern, "COUNT", SCAN_BATCH_SIZE);
+    cursor = parseInt(result[0]);
+    keys.push(...result[1]);
   } while (cursor !== 0);
 
   return keys;
@@ -66,17 +66,14 @@ export async function deleteRedisKeysByPattern(pattern: string): Promise<void> {
   const DELETE_BATCH_SIZE = 50; // Reduced delete batch size
 
   do {
-    const result = await redis.scan(cursor, {
-      MATCH: pattern,
-      COUNT: SCAN_BATCH_SIZE,
-    });
-    cursor = result.cursor;
+    const result = await redis.scan(cursor, "MATCH", pattern, "COUNT", SCAN_BATCH_SIZE);
+    cursor = parseInt(result[0]);
 
     // Delete keys in smaller batches to avoid memory issues
-    if (result.keys.length > 0) {
-      for (let i = 0; i < result.keys.length; i += DELETE_BATCH_SIZE) {
-        const batch = result.keys.slice(i, i + DELETE_BATCH_SIZE);
-        await redis.del(batch);
+    if (result[1].length > 0) {
+      for (let i = 0; i < result[1].length; i += DELETE_BATCH_SIZE) {
+        const batch = result[1].slice(i, i + DELETE_BATCH_SIZE);
+        await redis.del(...batch);
       }
     }
   } while (cursor !== 0);
@@ -84,7 +81,8 @@ export async function deleteRedisKeysByPattern(pattern: string): Promise<void> {
 
 export async function connectRedis() {
   try {
-    await redis.connect();
+    // ioredis connects automatically, but we can check the connection
+    await redis.ping();
     logger.info("Redis connected successfully", {
       module: "db",
       action: "connection:connect",

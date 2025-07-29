@@ -84,7 +84,7 @@ export namespace CommonService {
         where: whereClause,
       });
 
-      await redis.set(cacheKey, JSON.stringify(countries), { EX: 60 * 60 * 24 * 30 }); // Cache for 30 days as this won't change much
+      await redis.set(cacheKey, JSON.stringify(countries), "EX", 60 * 60 * 24 * 30); // Cache for 30 days as this won't change much
       return countries;
     } catch (err) {
       logger.error("Failed to get all countries", {

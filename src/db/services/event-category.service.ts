@@ -95,7 +95,7 @@ export namespace EventCategoryService {
 
     // set categories to cache
     try {
-      await redis.set(cacheKey, JSON.stringify(result), { EX: 60 * 60 * 24 });
+      await redis.set(cacheKey, JSON.stringify(result), "EX", 60 * 60 * 24);
     } catch (err) {
       logger.error("Error setting categories to cache", {
         module: "event",

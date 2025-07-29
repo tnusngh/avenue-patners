@@ -110,7 +110,7 @@ export namespace UserService {
 
       // set user to cache
       try {
-        await redis.set(cacheKey, JSON.stringify(user), { EX: 60 * 60 * 24 });
+        await redis.set(cacheKey, JSON.stringify(user), "EX", 60 * 60 * 24);
       } catch (err) {
         logger.error("Error setting user to redis cache", {
           module: "user",
@@ -206,7 +206,7 @@ export namespace UserService {
       // update cache
       const cacheKey = `user:${userId}`;
       try {
-        await redis.set(cacheKey, JSON.stringify(user), { EX: 60 * 60 * 24 });
+        await redis.set(cacheKey, JSON.stringify(user), "EX", 60 * 60 * 24);
       } catch (err) {
         logger.error("Error resetting user cache", {
           module: "user",

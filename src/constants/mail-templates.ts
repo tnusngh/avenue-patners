@@ -591,7 +591,7 @@ export function generateAutomaticRefundTemplate(data: RefundEmailData): { html: 
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #f9f9f9; padding: 20px;">
       <!-- Header -->
       <div style="text-align: center; margin-bottom: 30px;">
-        <img src="https://avenue-ticketing.s3.eu-north-1.amazonaws.com/favicon.png" alt="Avenue" style="height: 50px;">
+        <img src="https://avenue-assets-production.s3.us-east-1.amazonaws.com/favicon.png" alt="Avenue" style="height: 50px;">
       </div>
 
       <!-- Main Content -->

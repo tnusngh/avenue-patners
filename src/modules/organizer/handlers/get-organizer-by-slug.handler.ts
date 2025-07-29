@@ -76,9 +76,7 @@ export const getOrganizerBySlugHandler = factory.createHandlers(
         },
       };
 
-      await redis.set(`organizer:${organizer.slug}`, JSON.stringify(response), {
-        EX: 60 * 60 * 6, // 6 hours
-      });
+      await redis.set(`organizer:${organizer.slug}`, JSON.stringify(response), "EX", 60 * 60 * 6); // 6 hours
 
       return c.json(response, StatusCodes.HTTP_200_OK);
     } catch (err) {

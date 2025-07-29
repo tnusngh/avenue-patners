@@ -35,7 +35,7 @@ export const postLoginHandler = factory.createHandlers(
         env.NODE_ENV === "production" || env.NODE_ENV === "alpha" ? generateOTP(6) : "100001";
 
       // set otp in redis
-      await redis.set(`otp:${user.id}`, otp, { EX: 60 * 5 });
+      await redis.set(`otp:${user.id}`, otp, "EX", 60 * 5);
 
       // only send otp in production
       if (env.NODE_ENV === "production" || env.NODE_ENV === "alpha") {

@@ -17,6 +17,14 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["src/**/*", "drizzle.config.ts"],
+  "include": [
+    "src/**/*",
+    "drizzle.config.ts",
+    "infra/**/*",
+    ".sst/**/*",
+    "sst.config.ts",
+    "sst-env.d.ts",
+    "lambdas/**/*"
+  ],
   "exclude": ["node_modules", "dist"]
 }
