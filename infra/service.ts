@@ -18,7 +18,7 @@ export const apiGateway = new sst.aws.Service("ApiGateway", {
       { listen: "80/http", forward: "8000/http" },
       { listen: "443/https", forward: "8000/http" },
     ],
-    domain: "stage.api.avenueticket.com",
+    domain: $app.stage === "production" ? "api.avenueticket.com" : undefined,
   },
   image: { dockerfile: "Dockerfile" },
   link: [bucket, postgres, cache, ses],

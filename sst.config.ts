@@ -1,10 +1,12 @@
+// eslint-disable-next-line @typescript-eslint/triple-slash-reference
 /// <reference path="./.sst/platform/config.d.ts" />
+
 export default $config({
   app() {
     return {
       name: "avenue-ticketing-server",
-      // removal: "retain",
-      // protect: true,
+      removal: $app.stage === "production" ? "retain" : "remove",
+      protect: $app.stage === "production",
       home: "aws",
       providers: { aws: { region: "us-east-1" } },
     };
