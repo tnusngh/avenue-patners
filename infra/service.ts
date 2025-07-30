@@ -13,6 +13,8 @@ export const apiGateway = new sst.aws.Service("ApiGateway", {
     cpuUtilization: 80,
     memoryUtilization: 70,
   },
+  cpu: "0.5 vCPU",
+  memory: "2 GB",
   loadBalancer: {
     rules: [
       { listen: "80/http", forward: "8000/http" },
