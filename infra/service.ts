@@ -9,18 +9,18 @@ export const apiGateway = new sst.aws.Service("ApiGateway", {
   architecture: "arm64",
   scaling: {
     max: 10,
-    min: 1,
+    min: 2,
     cpuUtilization: 80,
     memoryUtilization: 70,
   },
-  cpu: "0.5 vCPU",
+  cpu: "1 vCPU",
   memory: "2 GB",
   loadBalancer: {
     rules: [
       { listen: "80/http", forward: "8000/http" },
       { listen: "443/https", forward: "8000/http" },
     ],
-    domain: $app.stage === "production" ? "api.avenueticket.com" : undefined,
+    domain: "api.avenueticket.com",
   },
   image: { dockerfile: "Dockerfile" },
   link: [bucket, postgres, cache, ses],

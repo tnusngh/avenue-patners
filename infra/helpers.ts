@@ -9,7 +9,7 @@ export function buildAndRunMigrator(vpc: sst.aws.Vpc, rds: sst.aws.Postgres) {
       handler: "lambdas/migrator.handler",
       timeout: "300 seconds",
       link: [rds],
-      vpc: ["production", "dev"].includes($app.stage) ? vpc : undefined,
+      vpc: vpc,
       copyFiles: [{ from: "drizzle", to: "migrations" }],
       environment: { DATABASE_URL },
       runtime: "nodejs22.x",

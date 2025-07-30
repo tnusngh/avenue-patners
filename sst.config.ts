@@ -5,8 +5,8 @@ export default $config({
   app() {
     return {
       name: "avenue-ticketing-server",
-      removal: $app.stage === "production" ? "retain" : "remove",
-      protect: $app.stage === "production",
+      removal: "retain",
+      protect: true,
       home: "aws",
       providers: { aws: { region: "us-east-1" } },
     };

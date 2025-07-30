@@ -35,6 +35,7 @@ export async function connectDB() {
 export const redis = new Redis(env.REDIS_URL, {
   lazyConnect: true,
   maxRetriesPerRequest: null,
+  tls: { rejectUnauthorized: false },
 });
 
 /**
@@ -61,22 +62,81 @@ export async function scanRedisKeys(pattern: string): Promise<string[]> {
  * @param pattern The pattern to match keys against
  */
 export async function deleteRedisKeysByPattern(pattern: string): Promise<void> {
-  let cursor = 0;
-  const SCAN_BATCH_SIZE = 100; // Reduced scan batch size
-  const DELETE_BATCH_SIZE = 50; // Reduced delete batch size
+  try {
+    // Use a smaller batch size for ValKey
+    const allKeys = await scanRedisKeys(pattern);
 
-  do {
-    const result = await redis.scan(cursor, "MATCH", pattern, "COUNT", SCAN_BATCH_SIZE);
-    cursor = parseInt(result[0]);
+    if (allKeys.length === 0) {
+      logger.info(`No keys found matching pattern "${pattern}"`, {
+        module: "db",
+        action: "redis:delete_keys",
+        pattern,
+      });
+      return;
+    }
 
-    // Delete keys in smaller batches to avoid memory issues
-    if (result[1].length > 0) {
-      for (let i = 0; i < result[1].length; i += DELETE_BATCH_SIZE) {
-        const batch = result[1].slice(i, i + DELETE_BATCH_SIZE);
-        await redis.del(...batch);
+    logger.info(`Found ${allKeys.length} keys to delete for pattern "${pattern}"`, {
+      module: "db",
+      action: "redis:delete_keys",
+      pattern,
+      totalKeys: allKeys.length,
+    });
+
+    // Use smaller batch size for ValKey
+    const DELETE_BATCH_SIZE = 10; // Reduced from 50
+    let totalDeleted = 0;
+
+    for (let i = 0; i < allKeys.length; i += DELETE_BATCH_SIZE) {
+      const batch = allKeys.slice(i, i + DELETE_BATCH_SIZE);
+      if (batch.length > 0) {
+        try {
+          // Add timeout protection
+          const deletedCount = (await Promise.race([
+            redis.del(...batch),
+            new Promise((_, reject) => setTimeout(() => reject(new Error("Delete timeout")), 5000)),
+          ])) as number;
+
+          totalDeleted += deletedCount;
+
+          logger.info(
+            `Deleted ${deletedCount} keys from batch ${Math.floor(i / DELETE_BATCH_SIZE) + 1}`,
+            {
+              module: "db",
+              action: "redis:delete_keys",
+              pattern,
+              batchSize: batch.length,
+              deletedCount,
+              batchNumber: Math.floor(i / DELETE_BATCH_SIZE) + 1,
+            },
+          );
+        } catch (batchError) {
+          logger.error(`Error deleting batch ${Math.floor(i / DELETE_BATCH_SIZE) + 1}`, {
+            module: "db",
+            action: "redis:delete_keys_batch_error",
+            pattern,
+            batchError,
+          });
+          // Continue with next batch instead of failing completely
+        }
       }
     }
-  } while (cursor !== 0);
+
+    logger.info(`Total keys deleted for pattern "${pattern}": ${totalDeleted}`, {
+      module: "db",
+      action: "redis:delete_keys_complete",
+      pattern,
+      totalDeleted,
+      expectedTotal: allKeys.length,
+    });
+  } catch (error) {
+    logger.error("Error deleting Redis keys by pattern", {
+      module: "db",
+      action: "redis:delete_keys",
+      pattern,
+      error: error,
+    });
+    throw error;
+  }
 }
 
 export async function connectRedis() {

@@ -16,11 +16,10 @@ const app = new Hono();
 app.use(cors({ origin: "*" }));
 app.use(httpLoggerMiddleware);
 
+app.get("/", (c) => c.json({ status: "ok" }));
+
 // Routes
 app.route("/api/v1", v1Router);
-
-// Health check
-app.get("/health", (c) => c.json({ status: "ok" }));
 
 // Start server
 async function start() {
