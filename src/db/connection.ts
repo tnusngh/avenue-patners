@@ -35,7 +35,10 @@ export async function connectDB() {
 export const redis = new Redis(env.REDIS_URL, {
   lazyConnect: true,
   maxRetriesPerRequest: null,
-  tls: { rejectUnauthorized: false },
+  // Only use TLS for production Redis URLs (rediss://)
+  ...(env.REDIS_URL.startsWith("rediss://") && {
+    tls: { rejectUnauthorized: false },
+  }),
 });
 
 /**
