@@ -33,7 +33,8 @@ export const getOrganizerEventSalesHandler = factory.createHandlers(
         .regex(REGEX_PATTERNS.MM_DD_YYYY_DATE, "fromDate must be in MM-DD-YYYY format")
         .transform((val) => {
           const [month, day, year] = val.split("-");
-          return new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
+          // Create date in UTC to avoid timezone issues
+          return new Date(Date.UTC(parseInt(year), parseInt(month) - 1, parseInt(day)));
         })
         .optional(),
       toDate: z
@@ -41,7 +42,8 @@ export const getOrganizerEventSalesHandler = factory.createHandlers(
         .regex(REGEX_PATTERNS.MM_DD_YYYY_DATE, "toDate must be in MM-DD-YYYY format")
         .transform((val) => {
           const [month, day, year] = val.split("-");
-          return new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
+          // Create date in UTC to avoid timezone issues
+          return new Date(Date.UTC(parseInt(year), parseInt(month) - 1, parseInt(day)));
         })
         .optional(),
     }),
