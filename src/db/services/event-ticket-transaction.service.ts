@@ -398,7 +398,12 @@ export namespace EventTicketTransactionService {
                 totalPages: Math.ceil(totalItems / options.limit),
                 totalItems,
               }
-            : null,
+            : {
+                page: 1,
+                limit: totalItems,
+                totalPages: 1,
+                totalItems,
+              },
       };
     } catch (err) {
       logger.error("Error getting event ticket transaction", {
