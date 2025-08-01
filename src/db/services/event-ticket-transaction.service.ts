@@ -5,7 +5,7 @@ import {
   type UpdateEventTicketTransaction,
 } from "@/db/schema";
 import { db } from "../connection";
-import { and, count, eq, gte, lte, ilike, or } from "drizzle-orm";
+import { and, count, eq, gte, lte, ilike, or, sql } from "drizzle-orm";
 import { type DBTransaction } from "@/db/schema";
 
 export namespace EventTicketTransactionService {
@@ -245,12 +245,17 @@ export namespace EventTicketTransactionService {
 
       // Add search conditions for all searchable fields
       if (options.searchQuery?.trim()) {
-        const searchQuery = options.searchQuery.trim();
+        const searchQuery = decodeURIComponent(options.searchQuery.trim());
 
         // Search across all relevant fields
         const searchConditions = [
           ilike(eventTicketTransactionTable.customerFirstName as any, `%${searchQuery}%`),
           ilike(eventTicketTransactionTable.customerLastName as any, `%${searchQuery}%`),
+          // Search combined full name
+          ilike(
+            sql`${eventTicketTransactionTable.customerFirstName} || ' ' || COALESCE(${eventTicketTransactionTable.customerLastName}, '')`,
+            `%${searchQuery}%`,
+          ),
         ];
 
         // Add transaction number search if query is numeric or starts with #
