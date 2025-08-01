@@ -49,14 +49,14 @@ export const getOrganizerSalesHandler = factory.createHandlers(
   async (c) => {
     const { organizerId } = c.req.valid("param");
     try {
-      const { page = 1, limit = 10, searchQuery, fromDate, toDate } = c.req.valid("query");
+      const { page, limit, searchQuery, fromDate, toDate } = c.req.valid("query");
 
       const sales = await EventTicketTransactionService.getByOrganizerId(organizerId, {
-        limit,
-        page,
-        searchQuery,
-        fromDate,
-        toDate,
+        ...(page && { page }),
+        ...(limit && { limit }),
+        ...(searchQuery && { searchQuery }),
+        ...(fromDate && { fromDate }),
+        ...(toDate && { toDate }),
       });
 
       return c.json({

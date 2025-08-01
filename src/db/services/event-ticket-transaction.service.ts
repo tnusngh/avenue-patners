@@ -220,8 +220,8 @@ export namespace EventTicketTransactionService {
   export async function getByOrganizerId(
     organizerId: string,
     options: {
-      page: number;
-      limit: number;
+      page?: number;
+      limit?: number;
       fromDate?: Date;
       toDate?: Date;
       searchQuery?: string;
@@ -238,8 +238,6 @@ export namespace EventTicketTransactionService {
       action: "service:eventTicketTransaction:getByOrganizerId",
     });
     try {
-      const offset = (options.page - 1) * options.limit;
-
       // Build where condition with date filters and search
       const whereConditions = [eq(eventTicketTransactionTable.organizerId, organizerId)];
 
@@ -284,11 +282,13 @@ export namespace EventTicketTransactionService {
 
       const whereClause = whereConditions.length > 1 ? and(...whereConditions) : whereConditions[0];
 
+      // Get total count for pagination
       const [{ count: totalItems }] = await db
         .select({ count: count() })
         .from(eventTicketTransactionTable)
         .where(whereClause);
 
+      // Execute query with conditional pagination
       const transactions = await db.query.eventTicketTransactionTable.findMany({
         columns: {
           id: true,
@@ -339,8 +339,11 @@ export namespace EventTicketTransactionService {
           },
         },
         where: whereClause,
-        offset,
-        limit: options.limit,
+        ...(options.page &&
+          options.limit && {
+            offset: (options.page - 1) * options.limit,
+            limit: options.limit,
+          }),
         orderBy: (transactions, { desc }) => [desc(transactions.createdAt)],
       });
 
@@ -384,14 +387,18 @@ export namespace EventTicketTransactionService {
         count: transactions.length,
         action: "service:eventTicketTransaction:getByOrganizerId",
       });
+
       return {
         transactions: groupedTransactions,
-        pagination: {
-          page: options.page,
-          limit: options.limit,
-          totalPages: Math.ceil(totalItems / options.limit),
-          totalItems,
-        },
+        pagination:
+          options.page && options.limit
+            ? {
+                page: options.page,
+                limit: options.limit,
+                totalPages: Math.ceil(totalItems / options.limit),
+                totalItems,
+              }
+            : null,
       };
     } catch (err) {
       logger.error("Error getting event ticket transaction", {
