@@ -3,17 +3,14 @@ import { Pool } from "pg";
 import { env } from "@/config/env";
 import logger from "@/lib/logger";
 import * as schema from "./schema";
-import Redis from "ioredis";
+import Redis, { Cluster } from "ioredis";
 
 const pool = new Pool({
   connectionString: env.DATABASE_URL,
   ssl: { rejectUnauthorized: false },
 });
 
-export const db = drizzle(pool, {
-  schema,
-  casing: "snake_case",
-});
+export const db = drizzle(pool, { schema, casing: "snake_case" });
 
 export async function connectDB() {
   try {
@@ -32,14 +29,21 @@ export async function connectDB() {
   }
 }
 
-export const redis = new Redis(env.REDIS_URL, {
-  lazyConnect: true,
-  maxRetriesPerRequest: null,
-  // Only use TLS for production Redis URLs (rediss://)
-  ...(env.REDIS_URL.startsWith("rediss://") && {
-    tls: { rejectUnauthorized: false },
-  }),
-});
+export const redis = env.REDIS_CLUSTER
+  ? new Cluster([{ host: env.REDIS_HOST, port: env.REDIS_PORT }], {
+      redisOptions: {
+        enableAutoPipelining: true,
+        tls: { checkServerIdentity: () => undefined },
+        username: env.REDIS_USERNAME,
+        password: env.REDIS_PASSWORD,
+      },
+    })
+  : new Redis({
+      host: env.REDIS_HOST,
+      port: env.REDIS_PORT,
+      username: env.REDIS_USERNAME,
+      password: env.REDIS_PASSWORD,
+    });
 
 /**
  * Utility function to scan Redis keys matching a pattern

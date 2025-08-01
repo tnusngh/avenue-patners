@@ -6,4 +6,3 @@ export const cache = new sst.aws.Redis("ElasticCache", {
   engine: "valkey",
   nodes: 1,
 });
-export const REDIS_URL = $interpolate`rediss://${cache.username}:${cache.password}@${cache.host}:${cache.port}`;
