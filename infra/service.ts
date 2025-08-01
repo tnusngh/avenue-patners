@@ -7,16 +7,21 @@ import { ses } from "./ses";
 export const apiGateway = new sst.aws.Service("ApiGateway", {
   cluster,
   architecture: "arm64",
-  scaling: { max: 10, min: 2, cpuUtilization: 80, memoryUtilization: 70 },
+  scaling:
+    $app.stage === "production"
+      ? { max: 10, min: 2, cpuUtilization: 80, memoryUtilization: 70 }
+      : { max: 1, min: 1 },
   cpu: "1 vCPU",
   memory: "2 GB",
-  loadBalancer: {
-    rules: [
-      { listen: "80/http", forward: "8000/http" },
-      { listen: "443/https", forward: "8000/http" },
-    ],
-    domain: "api.avenueticket.com",
-  },
+  loadBalancer: ["production", "dev"].includes($app.stage)
+    ? {
+        rules: [
+          { listen: "80/http", forward: "8000/http" },
+          { listen: "443/https", forward: "8000/http" },
+        ],
+        domain: $app.stage === "production" ? "api" : "alpha.api" + ".avenueticket.com",
+      }
+    : undefined,
   image: { dockerfile: "Dockerfile" },
   link: [bucket, postgres, cache, ses],
   environment: {

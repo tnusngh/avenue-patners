@@ -2,11 +2,11 @@
 /// <reference path="./.sst/platform/config.d.ts" />
 
 export default $config({
-  app() {
+  app(input) {
     return {
       name: "avenue-ticketing-server",
-      removal: "retain",
-      protect: true,
+      removal: input?.stage === "production" ? "retain" : "remove",
+      protect: ["production"].includes(input?.stage),
       home: "aws",
       providers: { aws: { region: "us-east-1" } },
     };

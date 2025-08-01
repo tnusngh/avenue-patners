@@ -2,7 +2,7 @@ import { vpc } from "./vpc";
 
 export const cache = new sst.aws.Redis("ElasticCache", {
   vpc,
-  instance: "t3.medium",
   engine: "valkey",
-  nodes: 1,
+  instance: $app.stage === "production" ? "t3.medium" : "t4g.micro",
+  nodes: $app.stage === "production" ? 3 : 1,
 });
