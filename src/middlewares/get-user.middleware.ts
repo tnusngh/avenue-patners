@@ -28,6 +28,10 @@ export const getUserMiddleware = createMiddleware<Env>(async (c: Context, next: 
 
     const payload = JWT.verifyAccessToken(token) as JWTPayload;
 
+    if (!payload) {
+      return await next();
+    }
+
     // We'll check if the current session is valid by checking the user id
     const user = await UserService.getById(payload.userId);
     if (!user) {

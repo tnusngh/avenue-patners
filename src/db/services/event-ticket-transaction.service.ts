@@ -5,7 +5,7 @@ import {
   type UpdateEventTicketTransaction,
 } from "@/db/schema";
 import { db } from "../connection";
-import { and, count, eq, gte, lte } from "drizzle-orm";
+import { and, count, eq, gte, lte, ilike, or } from "drizzle-orm";
 import { type DBTransaction } from "@/db/schema";
 
 export namespace EventTicketTransactionService {
@@ -224,6 +224,7 @@ export namespace EventTicketTransactionService {
       limit: number;
       fromDate?: Date;
       toDate?: Date;
+      searchQuery?: string;
     },
   ) {
     logger.info("Getting event ticket transactions by organizerId", {
@@ -233,13 +234,37 @@ export namespace EventTicketTransactionService {
       limit: options.limit,
       fromDate: options.fromDate,
       toDate: options.toDate,
+      searchQuery: options.searchQuery,
       action: "service:eventTicketTransaction:getByOrganizerId",
     });
     try {
       const offset = (options.page - 1) * options.limit;
 
-      // Build where condition with date filters
+      // Build where condition with date filters and search
       const whereConditions = [eq(eventTicketTransactionTable.organizerId, organizerId)];
+
+      // Add search conditions for all searchable fields
+      if (options.searchQuery?.trim()) {
+        const searchQuery = options.searchQuery.trim();
+
+        // Search across all relevant fields
+        const searchConditions = [
+          ilike(eventTicketTransactionTable.customerFirstName as any, `%${searchQuery}%`),
+          ilike(eventTicketTransactionTable.customerLastName as any, `%${searchQuery}%`),
+        ];
+
+        // Add transaction number search if query is numeric or starts with #
+        if (/^\d+$/.test(searchQuery) || /^#\d+$/.test(searchQuery)) {
+          const transactionNumber = searchQuery.startsWith("#")
+            ? parseInt(searchQuery.substring(1))
+            : parseInt(searchQuery);
+          searchConditions.push(
+            eq(eventTicketTransactionTable.transactionNumber, transactionNumber),
+          );
+        }
+
+        whereConditions.push(or(...searchConditions)!);
+      }
 
       if (options.fromDate) {
         whereConditions.push(gte(eventTicketTransactionTable.createdAt, options.fromDate));
@@ -373,6 +398,7 @@ export namespace EventTicketTransactionService {
         limit: options.limit,
         fromDate: options.fromDate,
         toDate: options.toDate,
+        searchQuery: options.searchQuery,
       });
       throw err;
     }
