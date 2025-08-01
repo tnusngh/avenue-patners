@@ -829,6 +829,8 @@ export namespace EventService {
               endDate: true,
               timezone: true,
               isActive: true,
+              flyer: true,
+              refundPolicy: true,
             }
           : undefined,
         with: {

@@ -22,6 +22,7 @@ export const getOrganizerEventHandler = factory.createHandlers(
 
       const event = await EventService.getById(eventId, {
         withTickets: true,
+        serialize: true,
       });
 
       if (!event) {
