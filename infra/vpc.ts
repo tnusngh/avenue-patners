@@ -1,1 +1,1 @@
-export const vpc = new sst.aws.Vpc("Vpc", { nat: "ec2" });
+export const vpc = new sst.aws.Vpc("Vpc", { nat: "ec2", bastion: true });

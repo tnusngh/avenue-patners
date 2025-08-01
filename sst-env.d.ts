@@ -39,6 +39,7 @@ declare module "sst" {
       "type": "sst.aws.Email"
     }
     "Vpc": {
+      "bastion": string
       "type": "sst.aws.Vpc"
     }
   }
