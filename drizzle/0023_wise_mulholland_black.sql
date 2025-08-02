@@ -1,0 +1,1 @@
+ALTER TABLE "organizer"."organizers" ALTER COLUMN "phone" DROP NOT NULL;

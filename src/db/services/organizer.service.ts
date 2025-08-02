@@ -353,7 +353,11 @@ export namespace OrganizerService {
       /**
        * Transaction instance
        */
-      tx: DBTransaction;
+      tx?: DBTransaction;
+      /**
+       * If the slug is changed, we need to invalidate the old slug cache
+       */
+      oldSlug?: string;
     },
   ) {
     try {
@@ -392,6 +396,9 @@ export namespace OrganizerService {
 
       // invalidate organizer cache
       try {
+        if (options?.oldSlug) {
+          await deleteRedisKeysByPattern(`organizer:${options.oldSlug}`);
+        }
         await deleteRedisKeysByPattern(`organizer:${updatedOrganizer.slug}`);
       } catch (err) {
         logger.error("Error invalidating organizer cache", {

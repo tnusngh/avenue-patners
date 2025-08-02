@@ -162,6 +162,13 @@
       "when": 1753612689752,
       "tag": "0022_striped_wraith",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1754147697886,
+      "tag": "0023_wise_mulholland_black",
+      "breakpoints": true
     }
   ]
 }

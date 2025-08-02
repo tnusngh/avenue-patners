@@ -17,10 +17,13 @@ export const updateOrganizerProfileHandler = factory.createHandlers(
     const { slug, email, name, phone, bio, profileImage, socials, coverImage, website } =
       c.req.valid("json");
 
+    let oldSlug: string | undefined;
+
     try {
       if (slug) {
         // check if slug already exists
         const existingOrgBySlug = await OrganizerService.getBySlug(slug);
+        oldSlug = existingOrgBySlug?.slug;
 
         // If org with slug already exists, and they are different organizers, send an error
         if (existingOrgBySlug && existingOrgBySlug.id !== organizerId) {
@@ -100,16 +103,20 @@ export const updateOrganizerProfileHandler = factory.createHandlers(
       }
 
       // Check if organizer exists before updating socials
-      const updatedOrganizer = await OrganizerService.updateById(organizerId, {
-        slug,
-        name,
-        profileImage,
-        email,
-        phone,
-        bio,
-        coverImage,
-        website,
-      });
+      const updatedOrganizer = await OrganizerService.updateById(
+        organizerId,
+        {
+          slug,
+          name,
+          profileImage,
+          email,
+          phone,
+          bio,
+          coverImage,
+          website,
+        },
+        { oldSlug },
+      );
 
       if (!updatedOrganizer) {
         throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
