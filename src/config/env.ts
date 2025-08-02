@@ -28,6 +28,11 @@ const envSchema = z.object({
   FRONTEND_BASE_URL: z.string().min(1),
 });
 
+// Helper function to process PEM keys
+function processPemKey(key: string): string {
+  return key.replace(/\\n/g, "\n");
+}
+
 export const env = envSchema.parse({
   PORT: process.env.PORT,
   DATABASE_URL: process.env.DATABASE_URL,
@@ -39,10 +44,18 @@ export const env = envSchema.parse({
   REDIS_PASSWORD: process.env.REDIS_PASSWORD,
 
   NODE_ENV: process.env.NODE_ENV,
-  ACCESS_TOKEN_PRIVATE_KEY: process.env.ACCESS_TOKEN_PRIVATE_KEY,
-  ACCESS_TOKEN_PUBLIC_KEY: process.env.ACCESS_TOKEN_PUBLIC_KEY,
-  REFRESH_TOKEN_PRIVATE_KEY: process.env.REFRESH_TOKEN_PRIVATE_KEY,
-  REFRESH_TOKEN_PUBLIC_KEY: process.env.REFRESH_TOKEN_PUBLIC_KEY,
+  ACCESS_TOKEN_PRIVATE_KEY: process.env.ACCESS_TOKEN_PRIVATE_KEY
+    ? processPemKey(process.env.ACCESS_TOKEN_PRIVATE_KEY)
+    : "",
+  ACCESS_TOKEN_PUBLIC_KEY: process.env.ACCESS_TOKEN_PUBLIC_KEY
+    ? processPemKey(process.env.ACCESS_TOKEN_PUBLIC_KEY)
+    : "",
+  REFRESH_TOKEN_PRIVATE_KEY: process.env.REFRESH_TOKEN_PRIVATE_KEY
+    ? processPemKey(process.env.REFRESH_TOKEN_PRIVATE_KEY)
+    : "",
+  REFRESH_TOKEN_PUBLIC_KEY: process.env.REFRESH_TOKEN_PUBLIC_KEY
+    ? processPemKey(process.env.REFRESH_TOKEN_PUBLIC_KEY)
+    : "",
   OPENPHONE_API_KEY: process.env.OPENPHONE_API_KEY,
   OPENPHONE_FROM_NUMBER: process.env.OPENPHONE_FROM_NUMBER,
   OPENPHONE_USER_ID: process.env.OPENPHONE_USER_ID,
