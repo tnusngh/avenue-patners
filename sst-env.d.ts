@@ -5,33 +5,9 @@
 
 declare module "sst" {
   export interface Resource {
-    "ApiGateway": {
-      "service": string
-      "type": "sst.aws.Service"
-      "url": string
-    }
     "Bucket": {
       "name": string
       "type": "sst.aws.Bucket"
-    }
-    "ElasticCache": {
-      "host": string
-      "password": string
-      "port": number
-      "type": "sst.aws.Redis"
-      "username": string
-    }
-    "MigratorPostgres": {
-      "name": string
-      "type": "sst.aws.Function"
-    }
-    "Postgres": {
-      "database": string
-      "host": string
-      "password": string
-      "port": number
-      "type": "sst.aws.Postgres"
-      "username": string
     }
     "Ses": {
       "configSet": string
@@ -39,7 +15,6 @@ declare module "sst" {
       "type": "sst.aws.Email"
     }
     "Vpc": {
-      "bastion": string
       "type": "sst.aws.Vpc"
     }
   }
