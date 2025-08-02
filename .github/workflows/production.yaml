@@ -36,8 +36,8 @@ jobs:
           # Fetch secrets from AWS Secrets Manager
           SECRET_STRING=$(aws secretsmanager get-secret-value --secret-id avenue-production-server-secrets --query SecretString --output text)
 
-          # Parse and export all secrets as environment variables
-          echo "$SECRET_STRING" | jq -r 'to_entries | .[] | "\(.key)=\(.value)"' >> $GITHUB_ENV
+          # Export secrets as environment variables, handling multiline values properly
+          echo "$SECRET_STRING" | jq -r 'to_entries[] | "echo \"\(.key)=\(.value | @json)\" >> $GITHUB_ENV"' | bash
 
       - name: Deploy with SST
         env:
