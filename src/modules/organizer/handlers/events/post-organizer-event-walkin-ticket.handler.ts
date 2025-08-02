@@ -258,7 +258,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
 
         // Create Stripe payment intent first
         const paymentIntent = await stripeService.createConnectedAccountPaymentIntent({
-          amount: totalAmount,
+          amount: totalAmount + applicationFeesAmount,
           currency: organizer.currency ?? "usd",
           applicationFeesAmount: applicationFeesAmount,
           connectedAccountId: organizer.stripeAccountId,

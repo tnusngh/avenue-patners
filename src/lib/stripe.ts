@@ -173,7 +173,7 @@ class StripeService {
         currency: options.currency,
         application_fee_amount: options.applicationFeesAmount,
         customer: options?.customerAccountId,
-        description: options.description,
+        description: options.description + "*AVENUE",
         payment_method_types: options.paymentMethodTypes,
         transfer_data: {
           destination: options.connectedAccountId,
