@@ -444,6 +444,7 @@ export namespace OrganizerService {
             createdAt: true,
             country: true,
             currency: true,
+            stripeAccountId: true,
           }
         : undefined,
       with: {
