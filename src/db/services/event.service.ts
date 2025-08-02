@@ -815,7 +815,7 @@ export namespace EventService {
     options?: { serialize?: boolean; withTickets?: boolean },
   ) {
     try {
-      return await db.query.eventsTable.findFirst({
+      const event = await db.query.eventsTable.findFirst({
         columns: options?.serialize
           ? {
               id: true,
@@ -831,6 +831,7 @@ export namespace EventService {
               isActive: true,
               flyer: true,
               refundPolicy: true,
+              stats: true,
             }
           : undefined,
         with: {
@@ -861,6 +862,16 @@ export namespace EventService {
         },
         where: and(eq(eventsTable.id, id), isNull(eventsTable.deletedAt)),
       });
+
+      return {
+        ...event,
+        stats: options?.serialize
+          ? {
+              ...event?.stats,
+              totalPlatformEarnings: undefined,
+            }
+          : { ...event?.stats },
+      };
     } catch (err) {
       logger.error("Error getting event by id:", {
         module: "event",
