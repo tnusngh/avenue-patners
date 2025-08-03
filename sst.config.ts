@@ -18,7 +18,7 @@ export default $config({
     const [{ postgres }] = await Promise.all([
       import("./infra/rds"),
       import("./infra/s3"),
-      import("./infra/cache"),
+      // import("./infra/cache"),
       import("./infra/ses"),
     ]);
 

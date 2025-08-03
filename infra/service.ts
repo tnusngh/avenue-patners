@@ -1,4 +1,4 @@
-import { cache } from "./cache";
+// import { cache } from "./cache";
 import { cluster } from "./cluster";
 import { DATABASE_URL, postgres } from "./rds";
 import { bucket, BUCKET_NAME } from "./s3";
@@ -23,17 +23,18 @@ export const apiGateway = new sst.aws.Service("ApiGateway", {
       }
     : undefined,
   image: { dockerfile: "Dockerfile" },
-  link: [bucket, postgres, cache, ses],
+  // link: [bucket, postgres, cache, ses],
+  link: [bucket, postgres, ses],
   environment: {
     PORT: process.env.PORT!,
     NODE_ENV: process.env.NODE_ENV!,
     DATABASE_URL,
 
-    REDIS_CLUSTER: String(["production", "dev"].includes($app.stage)),
-    REDIS_HOST: $interpolate`${cache.host}`,
-    REDIS_PORT: $interpolate`${cache.port}`,
-    REDIS_USERNAME: $interpolate`${cache.username}`,
-    REDIS_PASSWORD: $interpolate`${cache.password}`,
+    // REDIS_CLUSTER: String(["production", "dev"].includes($app.stage)),
+    // REDIS_HOST: $interpolate`${cache.host}`,
+    // REDIS_PORT: $interpolate`${cache.port}`,
+    // REDIS_USERNAME: $interpolate`${cache.username}`,
+    // REDIS_PASSWORD: $interpolate`${cache.password}`,
 
     OPENPHONE_API_KEY: process.env.OPENPHONE_API_KEY!,
     OPENPHONE_FROM_NUMBER: process.env.OPENPHONE_FROM_NUMBER!,
