@@ -752,7 +752,8 @@ export namespace EventService {
               // Validate required fields for new ticket
               if (
                 !ticket.name ||
-                !ticket.price ||
+                ticket.price === undefined ||
+                ticket.price === null ||
                 !ticket.quantity ||
                 !ticket.startDate ||
                 !ticket.endDate ||
@@ -774,6 +775,7 @@ export namespace EventService {
                 maxPurchasePower: ticket.maxPurchasePower,
                 description: ticket.description,
                 isActive: ticket.isActive ?? true,
+                soldQuantity: 0,
               };
               return tx.insert(eventTicketsTable).values(newTicket).returning();
             }
