@@ -47,7 +47,7 @@ export const getAllEventsHandler = factory.createHandlers(getUserMiddleware, asy
       const savedEvents = await UserSavedEventsService.getSavedEventsByUserId(userId);
       const savedEventSlugs = savedEvents.map((event) => event.slug);
 
-      result.events = result.events.map((event: { slug: string }) => ({
+      result.events = result.events.map((event) => ({
         ...event,
         isSavedByUser: savedEventSlugs.includes(event.slug),
       }));

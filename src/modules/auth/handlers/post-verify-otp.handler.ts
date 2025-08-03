@@ -3,12 +3,12 @@ import { customZValidator } from "@/middlewares/validate-request.middleware";
 import { postVerifyOtpSchema } from "../auth.schema";
 import { UserService } from "@/db/services/user.service";
 import { OrganizerService } from "@/db/services/organizer.service";
-import { redis } from "@/db/connection";
 import { SessionService } from "@/db/services/session.service";
 import { JWT } from "@/lib/jwt";
 import logger from "@/lib/logger";
 import StatusCodes from "../../../config/status-codes";
 import { HTTPException } from "hono/http-exception";
+import { OTPService } from "../../../db/services/otp.service";
 
 /**
  * Verify OTP handler
@@ -47,16 +47,16 @@ export const postVerifyOtpHandler = factory.createHandlers(
       });
 
       // Check if OTP is valid
-      const otpFromRedis = await redis.get(`otp:${user.id}`);
+      const otpFromDB = await OTPService.getByUserId(user.id);
 
-      if (otpFromRedis !== otp) {
+      if (otpFromDB?.otp !== otp) {
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           res: c.json({ message: "Invalid OTP" }),
         });
       }
 
-      // Delete OTP from Redis
-      await redis.del(`otp:${user.id}`);
+      // Delete OTP from DB
+      await OTPService.deleteByUserId(user.id);
 
       // mark user as verified
       await UserService.update(user.id, { isVerified: true });

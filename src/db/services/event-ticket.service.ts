@@ -1,6 +1,6 @@
 import logger from "@/lib/logger";
-import { db, deleteRedisKeysByPattern } from "@/db/connection";
-import { eventTicketsTable, type DBTransaction, eventsTable } from "@/db/schema";
+import { db } from "@/db/connection";
+import { eventTicketsTable, type DBTransaction } from "@/db/schema";
 import { and, eq, sql } from "drizzle-orm";
 import { type UpdateEventTicket } from "@/db/schema";
 
@@ -116,17 +116,6 @@ export namespace EventTicketService {
           .where(eq(eventTicketsTable.id, id))
           .returning();
 
-        const event = await tx.query.eventsTable.findFirst({
-          where: eq(eventsTable.id, ticket.eventId),
-          columns: {
-            slug: true,
-          },
-        });
-
-        if (event?.slug) {
-          await invalidateEventCache(event.slug);
-        }
-
         return ticket;
       });
 
@@ -144,30 +133,6 @@ export namespace EventTicketService {
       });
 
       throw err;
-    }
-  }
-
-  /**
-   * Invalidate Redis cache for an event
-   * @param eventSlug the slug of the event to invalidate cache for
-   */
-  export async function invalidateEventCache(eventSlug: string) {
-    if (!eventSlug) return;
-
-    try {
-      await deleteRedisKeysByPattern(`event:slug=${eventSlug}:*`);
-      logger.info("Event cache invalidated", {
-        module: "event",
-        action: "service:eventTicketService:invalidateEventCache",
-        eventSlug,
-      });
-    } catch (err) {
-      logger.error("Error invalidating event cache", {
-        module: "event",
-        action: "service:eventTicketService:invalidateEventCache",
-        error: err,
-      });
-      // Don't throw the error, just log it to prevent transaction failure
     }
   }
 }

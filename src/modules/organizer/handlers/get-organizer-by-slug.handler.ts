@@ -6,7 +6,6 @@ import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
 import { OrganizerService } from "@/db/services/organizer.service";
 import { EventService } from "@/db/services/event.service";
-import { redis } from "@/db/connection";
 
 /**
  * @description Get an organizer by slug
@@ -38,16 +37,6 @@ export const getOrganizerBySlugHandler = factory.createHandlers(
         });
       }
 
-      const cachedOrganizer = await redis.get(`organizer:${slug}`);
-      if (cachedOrganizer) {
-        logger.info("Fetched organizer info from cache", {
-          module: "organizer",
-          action: "handler:getOrganizerBySlugHandler",
-          organizerSlug: slug,
-        });
-        return c.json(JSON.parse(cachedOrganizer), StatusCodes.HTTP_200_OK);
-      }
-
       const organizer = await OrganizerService.getBySlug(slug, {
         serialize: true,
         withSocials: true,
@@ -75,8 +64,6 @@ export const getOrganizerBySlugHandler = factory.createHandlers(
           }),
         },
       };
-
-      await redis.set(`organizer:${organizer.slug}`, JSON.stringify(response), "EX", 60 * 60 * 6); // 6 hours
 
       return c.json(response, StatusCodes.HTTP_200_OK);
     } catch (err) {

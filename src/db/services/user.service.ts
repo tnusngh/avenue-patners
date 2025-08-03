@@ -1,8 +1,7 @@
 // This is to handle db logic for user
-
 import { eq, isNull, and } from "drizzle-orm";
 import { type DBTransaction, type User } from "../schema";
-import { db, redis } from "../connection";
+import { db } from "../connection";
 import { userTable } from "@/db/schema";
 import logger from "@/lib/logger";
 
@@ -87,37 +86,9 @@ export namespace UserService {
    */
   export async function getById(userId: string) {
     try {
-      // check redis cache first
-      const cacheKey = `user:${userId}`;
-
-      try {
-        const cachedUser = await redis.get(cacheKey);
-
-        if (cachedUser) {
-          return JSON.parse(cachedUser);
-        }
-      } catch (err) {
-        logger.error("Error getting user from redis cache", {
-          module: "user",
-          action: "service:getById",
-          error: err,
-        });
-      }
-
       const user = await db.query.userTable.findFirst({
         where: eq(userTable.id, userId),
       });
-
-      // set user to cache
-      try {
-        await redis.set(cacheKey, JSON.stringify(user), "EX", 60 * 60 * 24);
-      } catch (err) {
-        logger.error("Error setting user to redis cache", {
-          module: "user",
-          action: "service:getById",
-          error: err,
-        });
-      }
 
       return user ?? null;
     } catch (error) {
@@ -202,18 +173,6 @@ export namespace UserService {
         action: "service:update",
         userId: user.id,
       });
-
-      // update cache
-      const cacheKey = `user:${userId}`;
-      try {
-        await redis.set(cacheKey, JSON.stringify(user), "EX", 60 * 60 * 24);
-      } catch (err) {
-        logger.error("Error resetting user cache", {
-          module: "user",
-          action: "service:update",
-          error: err,
-        });
-      }
 
       return user;
     } catch (error) {

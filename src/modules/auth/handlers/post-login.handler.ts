@@ -3,12 +3,13 @@ import { postLoginSchema } from "../auth.schema";
 import { UserService } from "@/db/services/user.service";
 import { env } from "@/config/env";
 import { generateOTP } from "@/lib";
-import { redis } from "@/db/connection";
 import OpenPhone from "@/lib/open-phone";
 import logger from "@/lib/logger";
 import StatusCodes from "@/config/status-codes";
 import { customZValidator } from "../../../middlewares/validate-request.middleware";
 import { HTTPException } from "hono/http-exception";
+import { OTPService } from "../../../db/services/otp.service";
+import { OTPReason } from "../../../db/schema";
 
 /**
  * Handle login logic
@@ -35,7 +36,7 @@ export const postLoginHandler = factory.createHandlers(
         env.NODE_ENV === "production" || env.NODE_ENV === "alpha" ? generateOTP(6) : "100001";
 
       // set otp in redis
-      await redis.set(`otp:${user.id}`, otp, "EX", 60 * 5);
+      await OTPService.create({ otp, reason: OTPReason.LOGIN, userId: user.id });
 
       // only send otp in production
       if (env.NODE_ENV === "production" || env.NODE_ENV === "alpha") {

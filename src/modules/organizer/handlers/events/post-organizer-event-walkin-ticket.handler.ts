@@ -445,22 +445,6 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
           }),
         );
 
-        // Invalidate event cache
-        try {
-          await EventTicketService.invalidateEventCache(event.slug);
-          await EventService.invalidateEventCaches({
-            eventSlug: event.slug,
-            organizerId: paymentIntent.organizerId,
-          });
-        } catch (err) {
-          logger.warn("Failed to invalidate caches, but tickets were updated successfully", {
-            module: "ticket",
-            action: "webhook:handleEventTicketIntentSucceeded",
-            eventSlug: event.slug,
-            error: err,
-          });
-        }
-
         const totalTickets = tickets.reduce((acc, ticket) => acc + ticket.quantity, 0);
 
         // Update organizer customer stats

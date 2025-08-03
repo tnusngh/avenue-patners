@@ -30,7 +30,8 @@ type LogModule =
   | "marketing"
   | "analytics"
   | "team"
-  | "sockets";
+  | "sockets"
+  | "otp";
 
 interface LogMeta {
   module: LogModule;

@@ -2,7 +2,7 @@ import "reflect-metadata"; // used for typegoose
 import "dotenv/config";
 import { Hono } from "hono";
 import { env } from "@/config/env";
-import { connectDB, connectRedis } from "@/db/connection";
+import { connectDB } from "@/db/connection";
 import v1Router from "./api/v1";
 import logger from "@/lib/logger";
 import { serve } from "@hono/node-server";
@@ -25,7 +25,6 @@ app.route("/api/v1", v1Router);
 async function start() {
   try {
     await connectDB();
-    await connectRedis();
     const port = env.PORT;
     logger.info(`Server running on port ${port}`, {
       module: "system",

@@ -4,12 +4,10 @@ import {
   type UpdateEventCategory,
 } from "@/db/schema/event/event_category.db";
 import logger from "@/lib/logger";
-import { db, redis } from "@/db/connection";
+import { db } from "@/db/connection";
 import { eq, isNotNull, isNull } from "drizzle-orm";
 import statusCodes from "@/config/status-codes";
 import { DatabaseError } from "pg";
-
-const cacheKey = "event-categories";
 
 export namespace EventCategoryService {
   /**
@@ -33,17 +31,6 @@ export namespace EventCategoryService {
           setWhere: eq(eventCategoryTable.title, eventCategory.title),
         })
         .returning();
-
-      // invalidate cache
-      try {
-        await redis.del(cacheKey);
-      } catch (err) {
-        logger.error("Error invalidating cache", {
-          module: "event",
-          action: "service:createEventCategory",
-          error: err,
-        });
-      }
 
       return [newCategory];
     } catch (err) {
@@ -69,20 +56,6 @@ export namespace EventCategoryService {
    * @param options serialize - if true, only return id and title
    */
   export async function getAll(options?: { serialize?: boolean }) {
-    // check if categories exist in the cache
-    try {
-      const cachedCategories = await redis.get(cacheKey);
-      if (cachedCategories) {
-        return JSON.parse(cachedCategories);
-      }
-    } catch (err) {
-      logger.error("Error getting categories from cache", {
-        module: "event",
-        action: "service:getAllEventCategories",
-        error: err,
-      });
-    }
-
     const result = await db.query.eventCategoryTable.findMany({
       columns: options?.serialize
         ? {
@@ -92,17 +65,6 @@ export namespace EventCategoryService {
         : undefined,
       where: isNull(eventCategoryTable.deletedAt),
     });
-
-    // set categories to cache
-    try {
-      await redis.set(cacheKey, JSON.stringify(result), "EX", 60 * 60 * 24);
-    } catch (err) {
-      logger.error("Error setting categories to cache", {
-        module: "event",
-        action: "service:getAllEventCategories",
-        error: err,
-      });
-    }
 
     return result;
   }
@@ -119,17 +81,6 @@ export namespace EventCategoryService {
         .set({ ...eventCategory, updatedAt: new Date() })
         .where(eq(eventCategoryTable.id, id))
         .returning();
-
-      // invalidate cache
-      try {
-        await redis.del(cacheKey);
-      } catch (err) {
-        logger.error("Error invalidating cache", {
-          module: "event",
-          action: "service:updateById",
-          error: err,
-        });
-      }
 
       return updatedCategory;
     } catch (err) {
@@ -156,17 +107,6 @@ export namespace EventCategoryService {
         })
         .where(eq(eventCategoryTable.id, id))
         .returning();
-
-      // invalidate cache
-      try {
-        await redis.del(cacheKey);
-      } catch (err) {
-        logger.error("Error invalidating cache", {
-          module: "event",
-          action: "service:deleteById",
-          error: err,
-        });
-      }
 
       return deletedCategory;
     } catch (err) {

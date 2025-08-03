@@ -1,5 +1,5 @@
 import logger from "@/lib/logger";
-import { db, redis, deleteRedisKeysByPattern } from "../connection";
+import { db } from "../connection";
 import { eventsTable, type NewEvent, type UpdateEvent } from "../schema/event/events.db";
 import { and, count, desc, eq, gte, isNull, like, lt, sql } from "drizzle-orm";
 import StatusCodes from "@/config/status-codes";
@@ -24,133 +24,7 @@ type UpdateEventServicePayload = UpdateEvent & { lineUps?: UpdateEventLineUp[] }
   attachments?: UpdateEventAttachment[];
 };
 
-/**
- * Generates a cache key for get all service
- * @param options
- */
-function generateGetAllCacheKey(options: {
-  page?: number;
-  limit?: number;
-  searchQuery?: string;
-  liveOnly?: boolean;
-  publicOnly?: boolean;
-  activeOnly?: boolean;
-  organizerId?: string;
-}) {
-  const parts: string[] = ["events"];
-
-  // Add a search query or "all" as default
-  parts.push(`q=${options.searchQuery || "all"}`);
-
-  // Add pagination parameters
-  parts.push(`p=${options.page || 1}`);
-  parts.push(`l=${options.limit || 10}`);
-
-  // Only include filter flags if they're true
-  if (options.liveOnly) parts.push("live=1");
-  if (options.publicOnly) parts.push("public=1");
-  if (options.activeOnly) parts.push("active=1");
-  if (options.organizerId) parts.push(`orgId=${options.organizerId}`);
-
-  return parts.join(":");
-}
-
-/**
- * Generates a cache key for getBySlug service
- * @param slug Event slug
- * @param options Query options
- */
-function generateEventBySlugCacheKey(
-  slug: string,
-  options: {
-    serialize?: boolean;
-    withOrganizer?: boolean;
-    withLineUps?: boolean;
-    withTickets?: boolean;
-  },
-) {
-  const parts: string[] = ["event", `slug=${slug}`];
-
-  // Add option flags
-  if (options.serialize) parts.push("serialize=1");
-  if (options.withOrganizer) parts.push("org=1");
-  if (options.withLineUps) parts.push("lineup=1");
-  if (options.withTickets) parts.push("ticket=1");
-
-  return parts.join(":");
-}
-
 export namespace EventService {
-  /**
-   * Invalidate Redis caches related to events
-   * @param options Options for invalidating specific caches
-   */
-  export async function invalidateEventCaches(options?: {
-    eventSlug?: string;
-    organizerId?: string;
-  }) {
-    try {
-      const tasks: Promise<any>[] = [];
-
-      // Invalidate all events cache
-      tasks.push(
-        deleteRedisKeysByPattern("events:*").catch((err) => {
-          logger.error("Error invalidating events cache", {
-            module: "event",
-            action: "service:invalidateEventCaches",
-            error: err,
-          });
-        }),
-      );
-
-      // Invalidate specific event cache if slug provided
-      if (options?.eventSlug) {
-        tasks.push(
-          deleteRedisKeysByPattern(`event:slug=${options.eventSlug}:*`).catch((err) => {
-            logger.error("Error invalidating event by slug cache", {
-              module: "event",
-              action: "service:invalidateEventCaches",
-              eventSlug: options.eventSlug,
-              error: err,
-            });
-          }),
-        );
-      }
-
-      // Invalidate organizer's total events count cache
-      if (options?.organizerId) {
-        const organizerEventsCacheKey = `organizer:${options.organizerId}:total_public_events`;
-        tasks.push(
-          redis.del(organizerEventsCacheKey).catch((err) => {
-            logger.error("Error invalidating organizer events count cache", {
-              module: "event",
-              action: "service:invalidateEventCaches",
-              organizerId: options.organizerId,
-              error: err,
-            });
-          }),
-        );
-      }
-
-      // Execute all cache invalidation tasks
-      await Promise.allSettled(tasks);
-
-      logger.info("Event caches invalidated successfully", {
-        module: "event",
-        action: "service:invalidateEventCaches",
-        eventSlug: options?.eventSlug,
-        organizerId: options?.organizerId,
-      });
-    } catch (err) {
-      logger.error("Error in cache invalidation", {
-        module: "event",
-        action: "service:invalidateEventCaches",
-        error: err,
-      });
-      // Don't rethrow to prevent operation failure
-    }
-  }
-
   /**
    * Code Snippet to convert latitude and longitude to text
    * function dmsToDecimal(dms) {
@@ -247,26 +121,6 @@ export namespace EventService {
         return newEvent;
       });
 
-      // After transaction is complete, invalidate caches
-      try {
-        await invalidateEventCaches({
-          organizerId: createdEvent.organizerId,
-        });
-
-        logger.audit(`Event created: ${createdEvent.id}`, {
-          module: "event",
-          action: "service:create",
-          organizerId: createdEvent.organizerId,
-        });
-      } catch (err) {
-        logger.error("Error invalidating caches", {
-          module: "event",
-          action: "service:create",
-          error: err,
-          organizerId: createdEvent.organizerId,
-        });
-      }
-
       return createdEvent;
     } catch (error) {
       logger.error("Error creating event:", {
@@ -305,37 +159,6 @@ export namespace EventService {
   ) {
     try {
       const offset = (options.page - 1) * options.limit;
-
-      const cacheKey = generateGetAllCacheKey({
-        page: options.page,
-        limit: options.limit,
-        searchQuery: options.searchQuery ?? "",
-        liveOnly: options.liveOnly,
-        publicOnly: options.publicOnly,
-        activeOnly: options.activeOnly,
-        organizerId: options.organizerId,
-      });
-
-      // Check if records exist in the redis cache
-      try {
-        const cachedEvents = await redis.get(cacheKey);
-
-        if (cachedEvents) {
-          logger.info("Fetched events from cache", {
-            module: "event",
-            action: "service:getAll",
-            cacheKey,
-          });
-
-          return JSON.parse(cachedEvents);
-        }
-      } catch (err) {
-        logger.warn("Error fetching events from cache, Falling back to DB", {
-          module: "event",
-          action: "service:getAll",
-          error: err,
-        });
-      }
 
       const whereClause = and(
         options.publicOnly ? eq(eventsTable.isPublic, true) : undefined,
@@ -380,18 +203,6 @@ export namespace EventService {
         },
       };
 
-      // set the redis cache (1-day TTL)
-      try {
-        await redis.set(cacheKey, JSON.stringify(result), "EX", 60 * 60 * 24); // 24 hours
-      } catch (err) {
-        logger.error("Redis SET failed, proceeding without cache", {
-          module: "event",
-          action: "service:getAll",
-          error: err,
-          cacheKey,
-        });
-      }
-
       return result;
     } catch (error) {
       logger.error("Error getting all events:", {
@@ -424,26 +235,7 @@ export namespace EventService {
       serialize: false,
     },
   ) {
-    const cacheKey = generateEventBySlugCacheKey(slug, { ...options });
-
     try {
-      // Try to get from the cache first
-      try {
-        const cachedEvent = await redis.get(cacheKey);
-
-        if (cachedEvent) {
-          return JSON.parse(cachedEvent);
-        }
-      } catch (err) {
-        logger.warn("Error fetching event from cache, Falling back to DB", {
-          module: "event",
-          action: "service:getBySlug",
-          error: err,
-          slug,
-          cacheKey,
-        });
-      }
-
       const whereClause = and(eq(eventsTable.slug, slug), isNull(eventsTable.deletedAt));
 
       const event = await db.query.eventsTable.findFirst({
@@ -568,19 +360,6 @@ export namespace EventService {
           totalEvents: organizerTotalEvents ?? 0,
         },
       };
-
-      // Set event to redis cache with 24-hour TTL
-      try {
-        await redis.set(cacheKey, JSON.stringify(transformedEvent), "EX", 60 * 60 * 24);
-      } catch (err) {
-        logger.error("Error setting event to cache", {
-          module: "event",
-          action: "service:getBySlug",
-          error: err,
-          slug,
-          cacheKey,
-        });
-      }
 
       return transformedEvent;
     } catch (error) {
@@ -1039,19 +818,6 @@ export namespace EventService {
         });
       }
 
-      try {
-        await invalidateEventCaches({
-          eventSlug: updatedEvent.slug,
-          organizerId: event.organizerId,
-        });
-      } catch (error) {
-        logger.error("Error updating event:", {
-          module: "event",
-          action: "service:update",
-          error: error,
-        });
-      }
-
       logger.audit(`Event updated: ${updatedEvent.id}`, {
         module: "event",
         action: "service:update",
@@ -1089,10 +855,6 @@ export namespace EventService {
           message: "Event not found",
         });
       }
-
-      await invalidateEventCaches({
-        organizerId: deletedEvent[0].organizerId,
-      });
 
       logger.audit(`Event soft deleted: ${deletedEvent[0].id}`, {
         module: "event",

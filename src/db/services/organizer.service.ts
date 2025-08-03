@@ -1,4 +1,4 @@
-import { db, deleteRedisKeysByPattern } from "../connection";
+import { db } from "../connection";
 import {
   type NewOrganizer,
   organizersTable,
@@ -393,20 +393,6 @@ export namespace OrganizerService {
         organizerId: organizerId,
         payload: payload,
       });
-
-      // invalidate organizer cache
-      try {
-        if (options?.oldSlug) {
-          await deleteRedisKeysByPattern(`organizer:${options.oldSlug}`);
-        }
-        await deleteRedisKeysByPattern(`organizer:${updatedOrganizer.slug}`);
-      } catch (err) {
-        logger.error("Error invalidating organizer cache", {
-          module: "organizer",
-          action: "service:updateById",
-          error: err,
-        });
-      }
 
       return updatedOrganizer || null;
     } catch (err) {

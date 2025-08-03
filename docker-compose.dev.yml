@@ -1,12 +1,12 @@
 services:
-  avenue-valkey-service:
-    image: valkey/valkey:7-alpine
-    container_name: avenue-valkey
-    restart: always
-    ports:
-      - "6379:6379"
-    volumes:
-      - avenue-valkey-data:/data
+  # avenue-valkey-service:
+  #   image: valkey/valkey:7-alpine
+  #   container_name: avenue-valkey
+  #   restart: always
+  #   ports:
+  #     - "6379:6379"
+  #   volumes:
+  #     - avenue-valkey-data:/data
 
   avenue-postgres-service:
     image: postgres

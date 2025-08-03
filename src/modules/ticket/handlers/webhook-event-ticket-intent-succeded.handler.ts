@@ -340,22 +340,6 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
         }),
       );
 
-      // Invalidate the event cache once after all tickets are updated
-      try {
-        await EventTicketService.invalidateEventCache(eventFromDb.slug);
-        await EventService.invalidateEventCaches({
-          eventSlug: eventFromDb.slug,
-          organizerId: metaData.organizerId,
-        });
-      } catch (err) {
-        logger.warn("Failed to invalidate caches, but tickets were updated successfully", {
-          module: "ticket",
-          action: "webhook:handleEventTicketIntentSucceeded",
-          eventSlug: eventFromDb.slug,
-          error: err,
-        });
-      }
-
       // Mark cart as purchased
       await EventTicketCartService.update(cart.id, { status: CartStatus.PURCHASED }, { tx });
 

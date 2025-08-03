@@ -213,6 +213,8 @@ export {
   campaignUnsubscribesTable as campaignUnsubscribesTable,
 } from "./marketing/unsubscribes.db";
 
+export { OTPReason, otpReasonEnum, otpTable, otpTableRelations } from "./user/otp.db";
+
 export type DBTransaction = PgTransaction<
   NodePgQueryResultHKT,
   // eslint-disable-next-line @typescript-eslint/consistent-type-imports
