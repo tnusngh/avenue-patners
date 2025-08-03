@@ -51,7 +51,9 @@ export const patchUpdateOrganizerProfileSchema = z.object({
       title: z.string({ required_error: "Please enter the title of the social" }),
       link: z
         .string({ required_error: "Please enter the url of the social" })
-        .url("Please enter a valid url"),
+        .refine((val) => val === "" || z.string().url().safeParse(val).success, {
+          message: "Please enter a valid url",
+        }),
     })
     .array()
     .max(10, "You can only have a maximum of 10 socials")

@@ -829,6 +829,7 @@ export namespace EventService {
               endDate: true,
               timezone: true,
               isActive: true,
+              isPublic: true,
               flyer: true,
               refundPolicy: true,
               stats: true,
