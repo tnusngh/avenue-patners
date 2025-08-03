@@ -97,11 +97,41 @@ export async function deleteRedisKeysByPattern(pattern: string): Promise<void> {
       const batch = allKeys.slice(i, i + DELETE_BATCH_SIZE);
       if (batch.length > 0) {
         try {
-          // Add timeout protection
-          const deletedCount = (await Promise.race([
-            redis.del(...batch),
-            new Promise((_, reject) => setTimeout(() => reject(new Error("Delete timeout")), 5000)),
-          ])) as number;
+          let deletedCount = 0;
+
+          // For Redis Cluster, delete keys one by one to avoid CROSSSLOT errors
+          if (env.REDIS_CLUSTER) {
+            for (const key of batch) {
+              try {
+                const result = await Promise.race([
+                  redis.del(key),
+                  new Promise((_, reject) =>
+                    setTimeout(() => reject(new Error("Delete timeout")), 5000),
+                  ),
+                ]);
+                if (result === 1) {
+                  deletedCount++;
+                }
+              } catch (keyError) {
+                logger.error(`Error deleting key ${key}`, {
+                  module: "db",
+                  action: "redis:delete_keys_single_key_error",
+                  pattern,
+                  key,
+                  keyError,
+                });
+                // Continue with next key
+              }
+            }
+          } else {
+            // For non-cluster Redis, use batch delete
+            deletedCount = (await Promise.race([
+              redis.del(...batch),
+              new Promise((_, reject) =>
+                setTimeout(() => reject(new Error("Delete timeout")), 5000),
+              ),
+            ])) as number;
+          }
 
           totalDeleted += deletedCount;
 
@@ -114,6 +144,7 @@ export async function deleteRedisKeysByPattern(pattern: string): Promise<void> {
               batchSize: batch.length,
               deletedCount,
               batchNumber: Math.floor(i / DELETE_BATCH_SIZE) + 1,
+              isCluster: env.REDIS_CLUSTER,
             },
           );
         } catch (batchError) {
