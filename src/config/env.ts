@@ -4,11 +4,11 @@ const envSchema = z.object({
   PORT: z.coerce.number().optional().default(8000),
   DATABASE_URL: z.string().url(),
 
-  REDIS_CLUSTER: z.coerce.boolean(),
-  REDIS_HOST: z.string(),
-  REDIS_PORT: z.coerce.number(),
-  REDIS_USERNAME: z.string(),
-  REDIS_PASSWORD: z.string(),
+  // REDIS_CLUSTER: z.coerce.boolean(),
+  // REDIS_HOST: z.string(),
+  // REDIS_PORT: z.coerce.number(),
+  // REDIS_USERNAME: z.string(),
+  // REDIS_PASSWORD: z.string(),
 
   NODE_ENV: z.enum(["development", "production", "alpha"]),
   ACCESS_TOKEN_PRIVATE_KEY: z.string().min(1),
@@ -37,11 +37,11 @@ export const env = envSchema.parse({
   PORT: process.env.PORT,
   DATABASE_URL: process.env.DATABASE_URL,
 
-  REDIS_CLUSTER: process.env.REDIS_CLUSTER,
-  REDIS_HOST: process.env.REDIS_HOST,
-  REDIS_PORT: process.env.REDIS_PORT,
-  REDIS_USERNAME: process.env.REDIS_USERNAME,
-  REDIS_PASSWORD: process.env.REDIS_PASSWORD,
+  // REDIS_CLUSTER: process.env.REDIS_CLUSTER,
+  // REDIS_HOST: process.env.REDIS_HOST,
+  // REDIS_PORT: process.env.REDIS_PORT,
+  // REDIS_USERNAME: process.env.REDIS_USERNAME,
+  // REDIS_PASSWORD: process.env.REDIS_PASSWORD,
 
   NODE_ENV: process.env.NODE_ENV,
   ACCESS_TOKEN_PRIVATE_KEY: process.env.ACCESS_TOKEN_PRIVATE_KEY
