@@ -13,6 +13,7 @@ import { OrganizerMemberService } from "@/db/services/organizer-members.service"
 import { io } from "@/index";
 import { eq } from "drizzle-orm";
 import { eventCheckinsTable } from "@/db/schema";
+import { EventService } from "../../../../db/services/event.service";
 
 export const postOrganizerEventUndoCheckinHandler = factory.createHandlers(
   PermissionGuards.events.checkin(),
@@ -222,6 +223,24 @@ export const postOrganizerEventUndoCheckinHandler = factory.createHandlers(
             tx,
           },
         );
+
+        // Update event checkin stats (subtract the undone quantity)
+        const event = await EventService.getById(transaction.eventId);
+        if (!event) {
+          throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
+            res: c.json({
+              message: "Event not found",
+            }),
+          });
+        }
+
+        const newCheckedIn = (event.stats.totalCheckedIn || 0) - undoQuantity;
+
+        await EventService.updateBySlug(event.slug, {
+          stats: {
+            totalCheckedIn: newCheckedIn,
+          },
+        });
 
         // Emit socket event to organizer and all team members
         try {

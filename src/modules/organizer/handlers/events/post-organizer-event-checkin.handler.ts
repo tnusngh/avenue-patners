@@ -12,6 +12,7 @@ import { type NewEventCheckinsItem, TicketTransactionCheckinStatus } from "@/db/
 import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 import { OrganizerMemberService } from "@/db/services/organizer-members.service";
 import { io } from "@/index";
+import { EventService } from "@/db/services/event.service";
 
 export const postOrganizerEventCheckinHandler = factory.createHandlers(
   PermissionGuards.events.checkin(),
@@ -172,6 +173,25 @@ export const postOrganizerEventCheckinHandler = factory.createHandlers(
             tx,
           },
         );
+
+        // Update event checkin stats
+        const event = await EventService.getById(transaction.eventId);
+
+        if (!event) {
+          throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
+            res: c.json({
+              message: "Event not found",
+            }),
+          });
+        }
+
+        const newCheckedIn = (event.stats.totalCheckedIn || 0) + checkinQuantity;
+
+        await EventService.updateBySlug(event.slug, {
+          stats: {
+            totalCheckedIn: newCheckedIn,
+          },
+        });
 
         // Emit socket event to organizer and all team members
         try {

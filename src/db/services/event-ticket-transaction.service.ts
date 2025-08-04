@@ -3,7 +3,6 @@ import {
   eventTicketTransactionTable,
   type NewEventTicketTransaction,
   type UpdateEventTicketTransaction,
-  TicketTransactionCheckinStatus,
   eventsTable,
 } from "@/db/schema";
 import { db } from "../connection";
@@ -477,50 +476,16 @@ export namespace EventTicketTransactionService {
         totalItems = countResult;
       }
 
-      // Get checkin status counts
-      const [pendingCountResult, checkedInCountResult, partialCountResult] = await Promise.all([
-        db
-          .select({ count: count() })
-          .from(eventTicketTransactionTable)
-          .where(
-            and(
-              whereClause,
-              eq(eventTicketTransactionTable.checkinStatus, TicketTransactionCheckinStatus.PENDING),
-            ),
-          ),
-        db
-          .select({ count: count() })
-          .from(eventTicketTransactionTable)
-          .where(
-            and(
-              whereClause,
-              eq(
-                eventTicketTransactionTable.checkinStatus,
-                TicketTransactionCheckinStatus.COMPLETE,
-              ),
-            ),
-          ),
-        db
-          .select({ count: count() })
-          .from(eventTicketTransactionTable)
-          .where(
-            and(
-              whereClause,
-              eq(eventTicketTransactionTable.checkinStatus, TicketTransactionCheckinStatus.PARTIAL),
-            ),
-          ),
-      ]);
-
-      const totalPending = pendingCountResult[0]?.count || 0;
-      const totalComplete = checkedInCountResult[0]?.count || 0;
-      const totalPartial = partialCountResult[0]?.count || 0;
-
+      // Get event stats (includes checkin stats)
       const eventStats = await db.query.eventsTable.findFirst({
         where: eq(eventsTable.id, eventId),
         columns: {
           stats: true,
         },
       });
+
+      const totalCheckedIn = eventStats?.stats.totalCheckedIn || 0;
+      const totalPending = (eventStats?.stats.totalTicketsSold || 0) - totalCheckedIn;
 
       const transactions = await db.query.eventTicketTransactionTable.findMany({
         columns: {
@@ -626,8 +591,7 @@ export namespace EventTicketTransactionService {
           },
           checkinStats: {
             totalPending,
-            totalComplete,
-            totalPartial,
+            totalCheckedIn,
           },
           ticketStats: {
             totalSold: eventStats?.stats.totalTicketsSold,
@@ -639,8 +603,7 @@ export namespace EventTicketTransactionService {
           transactions: groupedTransactions,
           checkinStats: {
             totalPending,
-            totalComplete,
-            totalPartial,
+            totalCheckedIn,
           },
         };
       }
