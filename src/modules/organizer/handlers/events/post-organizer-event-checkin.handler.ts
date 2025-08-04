@@ -225,6 +225,11 @@ export const postOrganizerEventCheckinHandler = factory.createHandlers(
 
       return c.json({
         message: "Successfully checked in users",
+        payload: {
+          firstName: transaction.customerFirstName,
+          lastName: transaction.customerLastName,
+          email: transaction.customerEmail,
+        },
       });
     } catch (err) {
       if (err instanceof HTTPException) {
