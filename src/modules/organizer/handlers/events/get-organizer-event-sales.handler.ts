@@ -67,6 +67,8 @@ export const getOrganizerEventSalesHandler = factory.createHandlers(
           sales: sales.transactions,
           meta: {
             pagination: sales.pagination,
+            checkinStats: sales.checkinStats,
+            ticketStats: sales.ticketStats,
           },
         },
       });

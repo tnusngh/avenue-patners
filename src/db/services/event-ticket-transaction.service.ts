@@ -3,6 +3,8 @@ import {
   eventTicketTransactionTable,
   type NewEventTicketTransaction,
   type UpdateEventTicketTransaction,
+  TicketTransactionCheckinStatus,
+  eventsTable,
 } from "@/db/schema";
 import { db } from "../connection";
 import { and, count, eq, gte, lte, ilike, or, sql } from "drizzle-orm";
@@ -475,6 +477,51 @@ export namespace EventTicketTransactionService {
         totalItems = countResult;
       }
 
+      // Get checkin status counts
+      const [pendingCountResult, checkedInCountResult, partialCountResult] = await Promise.all([
+        db
+          .select({ count: count() })
+          .from(eventTicketTransactionTable)
+          .where(
+            and(
+              whereClause,
+              eq(eventTicketTransactionTable.checkinStatus, TicketTransactionCheckinStatus.PENDING),
+            ),
+          ),
+        db
+          .select({ count: count() })
+          .from(eventTicketTransactionTable)
+          .where(
+            and(
+              whereClause,
+              eq(
+                eventTicketTransactionTable.checkinStatus,
+                TicketTransactionCheckinStatus.COMPLETE,
+              ),
+            ),
+          ),
+        db
+          .select({ count: count() })
+          .from(eventTicketTransactionTable)
+          .where(
+            and(
+              whereClause,
+              eq(eventTicketTransactionTable.checkinStatus, TicketTransactionCheckinStatus.PARTIAL),
+            ),
+          ),
+      ]);
+
+      const totalPending = pendingCountResult[0]?.count || 0;
+      const totalComplete = checkedInCountResult[0]?.count || 0;
+      const totalPartial = partialCountResult[0]?.count || 0;
+
+      const eventStats = await db.query.eventsTable.findFirst({
+        where: eq(eventsTable.id, eventId),
+        columns: {
+          stats: true,
+        },
+      });
+
       const transactions = await db.query.eventTicketTransactionTable.findMany({
         columns: {
           id: true,
@@ -577,10 +624,24 @@ export namespace EventTicketTransactionService {
             totalPages: Math.ceil(totalItems / options.limit),
             totalItems,
           },
+          checkinStats: {
+            totalPending,
+            totalComplete,
+            totalPartial,
+          },
+          ticketStats: {
+            totalSold: eventStats?.stats.totalTicketsSold,
+            totalTickets: eventStats?.stats.totalTicketsAmount,
+          },
         };
       } else {
         return {
           transactions: groupedTransactions,
+          checkinStats: {
+            totalPending,
+            totalComplete,
+            totalPartial,
+          },
         };
       }
     } catch (err) {
