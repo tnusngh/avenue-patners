@@ -7,6 +7,12 @@ export const postgres = new sst.aws.Postgres("Postgres", {
     instance(args) {
       args.publiclyAccessible = true;
     },
+    subnetGroup(args) {
+      // Use public subnets only for dev stage
+      if ($app.stage === "dev") {
+        args.subnetIds = vpc.publicSubnets;
+      }
+    },
   },
 });
 

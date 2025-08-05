@@ -31,13 +31,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Retrieve and export secrets from AWS Secrets Manager
-        run: |
-          # Fetch secrets from AWS Secrets Manager
-          SECRET_STRING=$(aws secretsmanager get-secret-value --secret-id avenue-dev-server-secrets --query SecretString --output text)
-
-          # Export secrets as environment variables, handling multiline values properly
-          echo "$SECRET_STRING" | jq -r 'to_entries[] | "echo \"\(.key)=\(.value | @json)\" >> $GITHUB_ENV"' | bash
+      - name: Get secrets from AWS Secrets Manager
+        uses: aws-actions/aws-secretsmanager-get-secrets@v2
+        with:
+          secret-ids: |
+            ${{ secrets.AWS_SECRETS_MANAGER_DEV_SECRET_ID }}
+          parse-json-secrets: true
 
       - name: Deploy with SST
         env:

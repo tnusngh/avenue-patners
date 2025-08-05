@@ -30,7 +30,15 @@ const envSchema = z.object({
 
 // Helper function to process PEM keys
 function processPemKey(key: string): string {
-  return key.replace(/\\n/g, "\n");
+  if (!key) return "";
+
+  // Handle various newline formats that can come from AWS Secrets Manager
+  return key
+    .replace(/\\n/g, "\n") // Handle double backslash newlines
+    .replace(/\\r\\n/g, "\n") // Handle Windows-style line endings
+    .replace(/\\r/g, "\n") // Handle carriage returns
+    .replace(/\r\n/g, "\n") // Handle actual Windows line endings
+    .replace(/\r/g, "\n"); // Handle actual carriage returns
 }
 
 export const env = envSchema.parse({
