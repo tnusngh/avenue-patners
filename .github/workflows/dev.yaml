@@ -37,6 +37,7 @@ jobs:
           secret-ids: |
             ,${{ secrets.AWS_SECRETS_MANAGER_DEV_SECRET_ID }}
           parse-json-secrets: true
+          name-transformation: uppercase
 
       - name: Deploy with SST
         env:
