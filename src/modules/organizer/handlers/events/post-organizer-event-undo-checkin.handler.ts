@@ -14,6 +14,21 @@ import { io } from "@/index";
 import { eq } from "drizzle-orm";
 import { eventCheckinsTable } from "@/db/schema";
 import { EventService } from "../../../../db/services/event.service";
+import { EventTicketService } from "@/db/services/event-ticket.service";
+
+// Helper function to get ticket details
+async function getTicketDetails(tickets: Array<{ id: string; quantity: number }>) {
+  return await Promise.all(
+    tickets.map(async (ticket) => {
+      const ticketInfo = await EventTicketService.getById(ticket.id);
+      return {
+        id: ticket.id,
+        name: ticketInfo?.name || "Unknown Ticket",
+        quantity: ticket.quantity,
+      };
+    }),
+  );
+}
 
 export const postOrganizerEventUndoCheckinHandler = factory.createHandlers(
   PermissionGuards.events.checkin(),
@@ -60,9 +75,13 @@ export const postOrganizerEventUndoCheckinHandler = factory.createHandlers(
       });
 
       if (!transaction) {
+        const ticketDetails = await getTicketDetails(tickets);
         throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
           res: c.json({
             message: "Transaction not found",
+            payload: {
+              tickets: ticketDetails,
+            },
           }),
         });
       }
@@ -75,9 +94,16 @@ export const postOrganizerEventUndoCheckinHandler = factory.createHandlers(
             (item) => ticket.id === item.ticketId,
           );
           if (!cartTicketItem) {
+            const ticketDetails = await getTicketDetails(tickets);
             throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
               res: c.json({
                 message: `Ticket with ID ${ticket.id} was not purchased in this transaction`,
+                payload: {
+                  firstName: transaction.customerFirstName,
+                  lastName: transaction.customerLastName,
+                  email: transaction.customerEmail,
+                  tickets: ticketDetails,
+                },
               }),
             });
           }
@@ -93,17 +119,31 @@ export const postOrganizerEventUndoCheckinHandler = factory.createHandlers(
           );
 
           if (ticket.quantity > totalCheckedInQuantity) {
+            const ticketDetails = await getTicketDetails(tickets);
             throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
               res: c.json({
                 message: `Cannot undo checkin for ${ticket.quantity} tickets. Only ${totalCheckedInQuantity} tickets are checked in for this ticket type.`,
+                payload: {
+                  firstName: transaction.customerFirstName,
+                  lastName: transaction.customerLastName,
+                  email: transaction.customerEmail,
+                  tickets: ticketDetails,
+                },
               }),
             });
           }
 
           if (totalCheckedInQuantity <= 0) {
+            const ticketDetails = await getTicketDetails(tickets);
             throw new HTTPException(StatusCodes.HTTP_409_CONFLICT, {
               res: c.json({
                 message: `No tickets for ticket ID ${ticket.id} are currently checked in`,
+                payload: {
+                  firstName: transaction.customerFirstName,
+                  lastName: transaction.customerLastName,
+                  email: transaction.customerEmail,
+                  tickets: ticketDetails,
+                },
               }),
             });
           }
@@ -118,9 +158,16 @@ export const postOrganizerEventUndoCheckinHandler = factory.createHandlers(
           );
 
           if (!cartTicketItem) {
+            const ticketDetails = await getTicketDetails(tickets);
             throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
               res: c.json({
                 message: `Ticket with ID ${ticket.id} was not purchased in this transaction`,
+                payload: {
+                  firstName: transaction.customerFirstName,
+                  lastName: transaction.customerLastName,
+                  email: transaction.customerEmail,
+                  tickets: ticketDetails,
+                },
               }),
             });
           }
@@ -227,9 +274,16 @@ export const postOrganizerEventUndoCheckinHandler = factory.createHandlers(
         // Update event checkin stats (subtract the undone quantity)
         const event = await EventService.getById(transaction.eventId);
         if (!event) {
+          const ticketDetails = await getTicketDetails(tickets);
           throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
             res: c.json({
               message: "Event not found",
+              payload: {
+                firstName: transaction.customerFirstName,
+                lastName: transaction.customerLastName,
+                email: transaction.customerEmail,
+                tickets: ticketDetails,
+              },
             }),
           });
         }
@@ -292,12 +346,16 @@ export const postOrganizerEventUndoCheckinHandler = factory.createHandlers(
         }
       });
 
+      // Get ticket details for the response
+      const ticketDetails = await getTicketDetails(tickets);
+
       return c.json({
         message: "Successfully undone checkin for users",
         payload: {
           firstName: transaction.customerFirstName,
           lastName: transaction.customerLastName,
           email: transaction.customerEmail,
+          tickets: ticketDetails,
         },
       });
     } catch (err) {

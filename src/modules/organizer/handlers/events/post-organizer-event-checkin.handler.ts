@@ -13,6 +13,21 @@ import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 import { OrganizerMemberService } from "@/db/services/organizer-members.service";
 import { io } from "@/index";
 import { EventService } from "@/db/services/event.service";
+import { EventTicketService } from "@/db/services/event-ticket.service";
+
+// Helper function to get ticket details
+async function getTicketDetails(tickets: Array<{ id: string; quantity: number }>) {
+  return await Promise.all(
+    tickets.map(async (ticket) => {
+      const ticketInfo = await EventTicketService.getById(ticket.id);
+      return {
+        id: ticket.id,
+        name: ticketInfo?.name || "Unknown Ticket",
+        quantity: ticket.quantity,
+      };
+    }),
+  );
+}
 
 export const postOrganizerEventCheckinHandler = factory.createHandlers(
   PermissionGuards.events.checkin(),
@@ -59,18 +74,29 @@ export const postOrganizerEventCheckinHandler = factory.createHandlers(
       });
 
       if (!transaction) {
+        const ticketDetails = await getTicketDetails(tickets);
         throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
           res: c.json({
             message: "Transaction not found",
+            payload: {
+              tickets: ticketDetails,
+            },
           }),
         });
       }
 
       // If the transaction is refunded, throw an error
       if (!transaction.isCheckinAllowed) {
+        const ticketDetails = await getTicketDetails(tickets);
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           res: c.json({
             message: "Checkin not allowed",
+            payload: {
+              firstName: transaction.customerFirstName,
+              lastName: transaction.customerLastName,
+              email: transaction.customerEmail,
+              tickets: ticketDetails,
+            },
           }),
         });
       }
@@ -83,9 +109,16 @@ export const postOrganizerEventCheckinHandler = factory.createHandlers(
             (item) => ticket.id === item.ticketId,
           );
           if (!cartTicketItem) {
+            const ticketDetails = await getTicketDetails(tickets);
             throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
               res: c.json({
                 message: `Ticket with ID ${ticket.id} was not purchased in this transaction`,
+                payload: {
+                  firstName: transaction.customerFirstName,
+                  lastName: transaction.customerLastName,
+                  email: transaction.customerEmail,
+                  tickets: ticketDetails,
+                },
               }),
             });
           }
@@ -102,17 +135,31 @@ export const postOrganizerEventCheckinHandler = factory.createHandlers(
           const availableQuantity = cartTicketItem.quantity - alreadyCheckinTicketsQuantity;
 
           if (ticket.quantity > availableQuantity) {
+            const ticketDetails = await getTicketDetails(tickets);
             throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
               res: c.json({
                 message: `Cannot check in ${ticket.quantity} tickets. Only ${availableQuantity} tickets are available for checkin.`,
+                payload: {
+                  firstName: transaction.customerFirstName,
+                  lastName: transaction.customerLastName,
+                  email: transaction.customerEmail,
+                  tickets: ticketDetails,
+                },
               }),
             });
           }
 
           if (availableQuantity <= 0) {
+            const ticketDetails = await getTicketDetails(tickets);
             throw new HTTPException(StatusCodes.HTTP_409_CONFLICT, {
               res: c.json({
                 message: `All tickets for ticket ID ${ticket.id} are already checked in`,
+                payload: {
+                  firstName: transaction.customerFirstName,
+                  lastName: transaction.customerLastName,
+                  email: transaction.customerEmail,
+                  tickets: ticketDetails,
+                },
               }),
             });
           }
@@ -178,9 +225,16 @@ export const postOrganizerEventCheckinHandler = factory.createHandlers(
         const event = await EventService.getById(transaction.eventId);
 
         if (!event) {
+          const ticketDetails = await getTicketDetails(tickets);
           throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
             res: c.json({
               message: "Event not found",
+              payload: {
+                firstName: transaction.customerFirstName,
+                lastName: transaction.customerLastName,
+                email: transaction.customerEmail,
+                tickets: ticketDetails,
+              },
             }),
           });
         }
@@ -243,12 +297,16 @@ export const postOrganizerEventCheckinHandler = factory.createHandlers(
         }
       });
 
+      // Get ticket details for the response
+      const ticketDetails = await getTicketDetails(tickets);
+
       return c.json({
         message: "Successfully checked in users",
         payload: {
           firstName: transaction.customerFirstName,
           lastName: transaction.customerLastName,
           email: transaction.customerEmail,
+          tickets: ticketDetails,
         },
       });
     } catch (err) {
