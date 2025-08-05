@@ -35,7 +35,7 @@ jobs:
         uses: aws-actions/aws-secretsmanager-get-secrets@v2
         with:
           secret-ids: |
-            ${{ secrets.AWS_SECRETS_MANAGER_PROD_SECRET_ID }}
+            ,${{ secrets.AWS_SECRETS_MANAGER_PROD_SECRET_ID }}
           parse-json-secrets: true
 
       - name: Deploy with SST
