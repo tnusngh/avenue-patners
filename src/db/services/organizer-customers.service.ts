@@ -3,10 +3,11 @@ import {
   organizerCustomersTable,
   type DBTransaction,
   type UpdateOrganizerCustomer,
+  userTable,
 } from "@/db/schema";
 import logger from "@/lib/logger";
 import { db } from "@/db/connection";
-import { and, count, eq } from "drizzle-orm";
+import { and, count, eq, sql } from "drizzle-orm";
 import { undefined } from "zod";
 
 export namespace OrganizerCustomersService {
@@ -92,28 +93,34 @@ export namespace OrganizerCustomersService {
         .from(organizerCustomersTable)
         .where(whereClause);
 
-      const customers = await db.query.organizerCustomersTable.findMany({
-        ...(options.serialize
-          ? {
-              columns: {
-                customerId: true,
-                ticketsBought: true,
-                isRestricted: true,
-                lastBoughtAt: true,
-              },
-            }
-          : undefined),
-        with: {
+      // Use raw SQL query for better control over ordering with relations
+      const customers = await db
+        .select({
+          id: organizerCustomersTable.id,
+          customerId: organizerCustomersTable.customerId,
+          organizerId: organizerCustomersTable.organizerId,
+          isRestricted: organizerCustomersTable.isRestricted,
+          ticketsBought: organizerCustomersTable.ticketsBought,
+          totalTicketAmountSpent: organizerCustomersTable.totalTicketAmountSpent,
+          lastBoughtAt: organizerCustomersTable.lastBoughtAt,
+          createdAt: organizerCustomersTable.createdAt,
+          updatedAt: organizerCustomersTable.updatedAt,
           customer: {
-            ...(options.serialize
-              ? { columns: { firstName: true, lastName: true, phoneNumber: true, email: true } }
-              : undefined),
+            id: userTable.id,
+            firstName: userTable.firstName,
+            lastName: userTable.lastName,
+            phoneNumber: userTable.phoneNumber,
+            email: userTable.email,
           },
-        },
-        where: whereClause,
-        offset: offset,
-        limit: options.limit,
-      });
+        })
+        .from(organizerCustomersTable)
+        .leftJoin(userTable, eq(organizerCustomersTable.customerId, userTable.id))
+        .where(whereClause)
+        .orderBy(
+          sql`COALESCE(${userTable.firstName}, '') || ' ' || COALESCE(${userTable.lastName}, '')`,
+        )
+        .offset(offset)
+        .limit(options.limit);
 
       const transformedCustomers = customers.map((customer) => ({
         ...customer,
