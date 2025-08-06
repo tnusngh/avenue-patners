@@ -461,6 +461,35 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
           );
         }
 
+        // Update organizer revenue and sales stats
+        await OrganizerService.updateById(
+          organizer.id,
+          {
+            stats: {
+              totalRevenueAmount: (organizer?.stats?.totalRevenueAmount ?? 0) + totalAmount,
+              totalSaleAmount: (organizer?.stats?.totalSaleAmount ?? 0) + totalAmount,
+            },
+          },
+          {
+            tx,
+          },
+        );
+
+        // Update event total earnings and tickets sold stats
+        await EventService.updateBySlug(
+          event.slug,
+          {
+            stats: {
+              totalOrganizerEarnings: (event?.stats?.totalOrganizerEarnings || 0) + totalAmount,
+              totalPlatformEarnings: (event?.stats?.totalPlatformEarnings || 0) + 0, // No platform fee for cash/comp
+              totalTicketsSold: (event?.stats?.totalTicketsSold || 0) + totalTickets,
+            },
+          },
+          {
+            tx,
+          },
+        );
+
         // auto checkin if enabled
         if (autoCheckin) {
           const checkin = await EventCheckinService.create(
