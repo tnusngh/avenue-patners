@@ -62,7 +62,8 @@ import { addTeamMemberHandler } from "./handlers/team/add-team-member.handler";
 import { deleteOrganizerContactListHandler } from "./handlers/marketing/delete-organizer-contact-list.handler";
 import { updateOrganizerContactListContactHandler } from "./handlers/marketing/update-organizer-contact-list-contact.handler";
 import { getOrganizerEventSaleHandler } from "./handlers/events/get-organizer-event-sale.handler";
-import { postOrganizerEventTrackingLinkHandler } from "./handlers/marketing/post-organizer-event-tracking-link.handler";
+import { postOrganizerEventTrackingLinkHandler } from "./handlers/events/post-organizer-event-tracking-link.handler";
+import { getAllOrganizerEventTrackingLinksHandler } from "./handlers/events/get-all-organizer-event-tracking-links";
 
 const organizerRouter = new Hono();
 
@@ -123,6 +124,11 @@ organizerRouter.patch(
 organizerRouter.post(
   "/:organizerId/events/:eventId/tracking-links",
   ...postOrganizerEventTrackingLinkHandler,
+);
+
+organizerRouter.get(
+  "/:organizerId/events/:eventId/tracking-links",
+  ...getAllOrganizerEventTrackingLinksHandler,
 );
 
 // Global organizer sales and financial data

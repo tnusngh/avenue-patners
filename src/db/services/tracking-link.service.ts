@@ -30,4 +30,29 @@ export namespace TrackingLinksService {
       where: and(eq(trackingLinksTable.eventId, eventId), eq(trackingLinksTable.link, link)),
     });
   }
+
+  export async function getAllByOrganizerIdAndEventId(
+    organizerId: string,
+    eventId: string,
+    options?: {
+      serialize?: boolean;
+    },
+  ) {
+    return db.query.trackingLinksTable.findMany({
+      columns: options?.serialize
+        ? {
+            id: true,
+            title: true,
+            stats: true,
+            link: true,
+            eventId: true,
+            createdAt: true,
+          }
+        : undefined,
+      where: and(
+        eq(trackingLinksTable.organizerId, organizerId),
+        eq(trackingLinksTable.eventId, eventId),
+      ),
+    });
+  }
 }
