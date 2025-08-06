@@ -5,7 +5,7 @@ import { env } from "../config/env";
 
 const isProduction = env.NODE_ENV === "production";
 const environment = env.NODE_ENV || (isProduction ? "production" : "development");
-const isCloudwatchEnabled = env.NODE_ENV === "production" || env.NODE_ENV === "alpha";
+const isCloudwatchEnabled = env.NODE_ENV === "production" || env.NODE_ENV === "stage";
 
 type LogModule =
   | "system"

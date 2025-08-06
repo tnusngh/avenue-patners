@@ -12,7 +12,7 @@ import Stripe from "@/lib/stripe";
  * Simulate a payout for an organizer
  */
 export const postSimulatePayout = factory.createHandlers(
-  enforceEnvironmentMiddleware(["development", "alpha"]),
+  enforceEnvironmentMiddleware(["development", "stage"]),
   customZValidator("json", postSimulatePayoutSchema),
   async (c) => {
     const { organizerId, amount } = c.req.valid("json");

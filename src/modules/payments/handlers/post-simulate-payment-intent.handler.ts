@@ -9,7 +9,7 @@ import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
 
 export const postSimulatePaymentIntent = factory.createHandlers(
-  enforceEnvironmentMiddleware(["development", "alpha"]),
+  enforceEnvironmentMiddleware(["development", "stage"]),
   getUserMiddleware,
   enforceAuthMiddleware,
   customZValidator(

@@ -33,13 +33,13 @@ export const postLoginHandler = factory.createHandlers(
 
       // set a default otp for development
       const otp =
-        env.NODE_ENV === "production" || env.NODE_ENV === "alpha" ? generateOTP(6) : "100001";
+        env.NODE_ENV === "production" || env.NODE_ENV === "stage" ? generateOTP(6) : "100001";
 
       // set otp in redis
       await OTPService.create({ otp, reason: OTPReason.LOGIN, userId: user.id });
 
       // only send otp in production
-      if (env.NODE_ENV === "production" || env.NODE_ENV === "alpha") {
+      if (env.NODE_ENV === "production" || env.NODE_ENV === "stage") {
         const openPhone = new OpenPhone(env.OPENPHONE_FROM_NUMBER, env.OPENPHONE_USER_ID);
 
         await openPhone.sendTextMessage(phoneNumber, {

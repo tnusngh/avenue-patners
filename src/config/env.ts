@@ -10,7 +10,7 @@ const envSchema = z.object({
   // REDIS_USERNAME: z.string(),
   // REDIS_PASSWORD: z.string(),
 
-  NODE_ENV: z.enum(["development", "production", "alpha"]),
+  NODE_ENV: z.enum(["development", "production", "stage"]),
   ACCESS_TOKEN_PRIVATE_KEY: z.string().min(1),
   ACCESS_TOKEN_PUBLIC_KEY: z.string().min(1),
   REFRESH_TOKEN_PRIVATE_KEY: z.string().min(1),
