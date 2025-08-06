@@ -153,7 +153,7 @@ export const postOrganizerEventCheckinHandler = factory.createHandlers(
             const ticketDetails = await getTicketDetails(tickets);
             throw new HTTPException(StatusCodes.HTTP_409_CONFLICT, {
               res: c.json({
-                message: `All tickets for ticket ID ${ticket.id} are already checked in`,
+                message: `Already checked-in`,
                 payload: {
                   firstName: transaction.customerFirstName,
                   lastName: transaction.customerLastName,
