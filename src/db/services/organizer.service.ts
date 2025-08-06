@@ -6,13 +6,14 @@ import {
 } from "../schema/organizer/organizers.db";
 import logger from "@/lib/logger";
 import { generateSlug } from "@/lib";
-import { eq, sql, inArray, and, isNull } from "drizzle-orm";
+import { eq, sql, inArray, and, isNull, gte, lt, count } from "drizzle-orm";
 import { type DBTransaction } from "@/db/schema";
 import {
   organizerRolesTable,
   organizerRolePermissionsTable,
 } from "@/db/schema/organizer/organizer_roles.db";
 import { organizerMembersTable } from "@/db/schema/organizer/organizer_members.db";
+import { eventsTable } from "@/db/schema/event/events.db";
 import { defaultRoles } from "@/constants/default-roles";
 
 export namespace OrganizerService {
@@ -27,9 +28,10 @@ export namespace OrganizerService {
     options?: {
       serialize?: boolean;
       withSocials?: boolean;
+      withEventStats?: boolean;
     },
   ) {
-    return await db.query.organizersTable.findFirst({
+    const organizer = await db.query.organizersTable.findFirst({
       columns: options?.serialize
         ? {
             id: true,
@@ -62,6 +64,60 @@ export namespace OrganizerService {
         : undefined,
       where: eq(organizersTable.id, id),
     });
+
+    // If withEventStats is true, calculate event counts using SQL
+    if (options?.withEventStats && organizer) {
+      const now = new Date();
+
+      const upcomingFilterClause = and(
+        gte(eventsTable.startDate, now),
+        eq(eventsTable.isActive, true),
+      );
+      const currentFilterClause = and(
+        eq(eventsTable.isActive, true),
+        gte(eventsTable.endDate, now),
+      );
+      const pastFilterClause = and(
+        eq(eventsTable.isActive, true),
+        lt(eventsTable.startDate, now),
+        lt(eventsTable.endDate, now),
+      );
+
+      // Get upcoming events count
+      const [{ count: upcomingEventsCount }] = await db
+        .select({ count: count() })
+        .from(eventsTable)
+        .where(
+          and(upcomingFilterClause, eq(eventsTable.organizerId, id), isNull(eventsTable.deletedAt)),
+        );
+
+      // Get current/live events count
+      const [{ count: currentEventsCount }] = await db
+        .select({ count: count() })
+        .from(eventsTable)
+        .where(
+          and(currentFilterClause, eq(eventsTable.organizerId, id), isNull(eventsTable.deletedAt)),
+        );
+
+      // Get past events count
+      const [{ count: pastEventsCount }] = await db
+        .select({ count: count() })
+        .from(eventsTable)
+        .where(
+          and(pastFilterClause, eq(eventsTable.organizerId, id), isNull(eventsTable.deletedAt)),
+        );
+
+      return {
+        ...organizer,
+        eventStats: {
+          upcomingCount: upcomingEventsCount,
+          liveCount: currentEventsCount,
+          pastCount: pastEventsCount,
+        },
+      };
+    }
+
+    return organizer;
   }
 
   /**
