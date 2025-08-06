@@ -178,7 +178,8 @@ class StripeService {
         transfer_data: {
           destination: options.connectedAccountId,
         },
-        receipt_email: options?.email,
+        // this property sends an email to the customer
+        // receipt_email: options?.email,
         on_behalf_of: options.connectedAccountId,
         setup_future_usage: "off_session",
         metadata: options.meta,

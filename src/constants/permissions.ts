@@ -118,6 +118,12 @@ export enum PermissionKey {
   MARKETING_CONTACT_LIST_READ = "marketing.contact.lists.read",
   MARKETING_CONTACT_LIST_UPDATE = "marketing.contact.lists.update",
   MARKETING_CONTACT_LIST_DELETE = "marketing.contact.lists.delete",
+
+  // Tracking Links
+  EVENT_TRACKING_LINK_CREATE = "marketing.tracking.links.create",
+  EVENT_TRACKING_LINK_READ = "marketing.tracking.links.read",
+  EVENT_TRACKING_LINK_UPDATE = "marketing.tracking.links.update",
+  EVENT_TRACKING_LINK_DELETE = "marketing.tracking.links.delete",
 }
 
 export type Permission = {
@@ -136,6 +142,12 @@ export const permissions: Permission[] = [
   { key: PermissionKey.EVENT_UPDATE, label: "Update Events" },
   { key: PermissionKey.EVENT_DELETE, label: "Delete Events" },
   { key: PermissionKey.EVENT_CHECKIN, label: "Check-in Tickets" },
+
+  // Event Tracking Links
+  { key: PermissionKey.EVENT_TRACKING_LINK_CREATE, label: "Create Tracking Links" },
+  { key: PermissionKey.EVENT_TRACKING_LINK_READ, label: "View Tracking Links" },
+  { key: PermissionKey.EVENT_TRACKING_LINK_UPDATE, label: "Update Tracking Links" },
+  { key: PermissionKey.EVENT_TRACKING_LINK_DELETE, label: "Delete Tracking Links" },
 
   // Event Categories
   { key: PermissionKey.EVENT_CATEGORY_CREATE, label: "Create Event Categories" },

@@ -215,6 +215,14 @@ export {
 
 export { OTPReason, otpReasonEnum, otpTable, otpTableRelations } from "./user/otp.db";
 
+export {
+  eventTrackingLinksTable as trackingLinksTable,
+  trackingLinksTableRelations,
+  TrackingLink,
+  NewTrackingLink,
+  UpdateTrackingLink,
+} from "./event/event_tracking_links.db";
+
 export type DBTransaction = PgTransaction<
   NodePgQueryResultHKT,
   // eslint-disable-next-line @typescript-eslint/consistent-type-imports

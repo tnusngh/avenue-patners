@@ -183,6 +183,20 @@
       "when": 1754316204026,
       "tag": "0025_dusty_random",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1754507740605,
+      "tag": "0026_careless_killraven",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1754507940306,
+      "tag": "0027_glamorous_bushwacker",
+      "breakpoints": true
     }
   ]
 }
