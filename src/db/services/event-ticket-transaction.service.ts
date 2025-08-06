@@ -701,6 +701,7 @@ export namespace EventTicketTransactionService {
         eventId: transaction.eventId,
         transactionType: transaction.transactionType,
         paymentMethod: transaction.paymentMethod,
+        createdAt: transaction.createdAt,
         tickets:
           transaction.cart?.items.map((item) => ({
             id: item.ticketId,
