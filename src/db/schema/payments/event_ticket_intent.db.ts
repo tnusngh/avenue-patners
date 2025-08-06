@@ -6,6 +6,7 @@ import { organizersTable } from "../organizer/organizers.db";
 import { enumToPgEnum } from "../../../lib";
 import { eventTicketCartTable } from "../event/event_ticket_cart.db";
 import { eventPromosTable } from "@/db/schema/event/event_promos.db";
+import { eventTrackingLinksTable } from "../event/event_tracking_links.db";
 
 export enum EventTicketIntentStatus {
   PENDING = "pending",
@@ -50,6 +51,7 @@ export const eventTicketIntentTable = paymentsSchema.table(
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     promoId: uuid("promo_id").references(() => eventPromosTable.id),
     promoCode: text("promo_code"),
+    trackingLinkId: uuid("tracking_link_id").references(() => eventTrackingLinksTable.id),
   },
   (table) => [
     index("event_ticket_intent_customer_id_idx").on(table.customerId),

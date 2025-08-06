@@ -44,6 +44,7 @@ export namespace EventTicketIntentService {
           succeededAt: payload.succeededAt,
           promoCode: payload.promoCode,
           promoId: payload.promoId,
+          trackingLinkId: payload.trackingLinkId,
         })
         .returning();
 

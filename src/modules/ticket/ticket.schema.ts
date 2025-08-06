@@ -14,6 +14,7 @@ export const postEventTicketIntentSchema = z.object({
   lastName: z.string().optional(),
   promoCode: z.string().optional(),
   passwords: z.record(z.string().uuid(), z.string()).optional(), // Map of ticketId -> password
+  trackingLink: z.string().optional(),
 });
 
 export const postEventTicketIntentPaymentBreakdownSchema = z.object({

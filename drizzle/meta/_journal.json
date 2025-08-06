@@ -197,6 +197,20 @@
       "when": 1754507940306,
       "tag": "0027_glamorous_bushwacker",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1754511014589,
+      "tag": "0028_nosy_tarot",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1754511145919,
+      "tag": "0029_condemned_romulus",
+      "breakpoints": true
     }
   ]
 }

@@ -31,6 +31,7 @@ import { triggerAutomaticRefund } from "@/lib/utils/triggerRefundUtil";
 import { EventCheckinService } from "@/db/services/event-checkin.service";
 import { EventCheckinItemService } from "@/db/services/event-checkin-item.service";
 import { OrganizerMemberService } from "@/db/services/organizer-members.service";
+import { TrackingLinksService } from "@/db/services/tracking-link.service";
 import { io } from "@/index";
 
 // WARNING: 🚨 If you are editing the logic, make sure it's in sync with free ticket logic in post-event-ticket-intent.handler.ts
@@ -277,6 +278,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
           customerEmail: intentFromDb.customerEmail,
           promoId: intentFromDb.promoId,
           promoCode: intentFromDb.promoCode,
+          trackingLinkId: intentFromDb.trackingLinkId,
           // For walkin card or tap to pay payments, set transaction type and payment method
           ...(isWalkinStripePayment && {
             transactionType: TicketTransactionType.WALKIN,
@@ -372,6 +374,25 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
           tx,
         },
       );
+
+      // Update tracking link stats if tracking link was used
+      if (intentFromDb.trackingLinkId) {
+        const trackingLink = await TrackingLinksService.getById(intentFromDb.trackingLinkId);
+
+        if (trackingLink) {
+          await TrackingLinksService.updateByEventIdAndLink(
+            eventFromDb.id,
+            trackingLink.link,
+            {
+              stats: {
+                totalTicketsSold: (trackingLink.stats?.totalTicketsSold || 0) + totalTickets,
+                totalRevenueAmount: (trackingLink.stats?.totalRevenueAmount || 0) + organizerShare,
+              },
+            },
+            { tx },
+          );
+        }
+      }
 
       // update organizer customer
       if (metaData.customerId && metaData.customerId.trim() !== "") {

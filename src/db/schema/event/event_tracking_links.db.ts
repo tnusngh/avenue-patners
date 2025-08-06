@@ -10,7 +10,7 @@ export interface EventTrackingLinkStats {
 }
 
 export const eventTrackingLinksTable = eventSchema.table(
-  "tracking_links",
+  "event_tracking_links",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     link: text("link").notNull(),

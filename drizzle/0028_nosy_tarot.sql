@@ -1,0 +1,5 @@
+ALTER TABLE "event"."event_ticket_transactions" ADD COLUMN "tracking_link_id" uuid;--> statement-breakpoint
+ALTER TABLE "payments"."event_ticket_intent" ADD COLUMN "tracking_link_id" uuid;--> statement-breakpoint
+ALTER TABLE "event"."event_ticket_transactions" ADD CONSTRAINT "event_ticket_transactions_tracking_link_id_tracking_links_id_fk" FOREIGN KEY ("tracking_link_id") REFERENCES "event"."tracking_links"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "payments"."event_ticket_intent" ADD CONSTRAINT "event_ticket_intent_tracking_link_id_tracking_links_id_fk" FOREIGN KEY ("tracking_link_id") REFERENCES "event"."tracking_links"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "event_ticket_transaction_tracking_link_id_idx" ON "event"."event_ticket_transactions" USING btree ("tracking_link_id");

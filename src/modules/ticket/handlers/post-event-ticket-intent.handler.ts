@@ -15,13 +15,19 @@ import { OrganizerService } from "@/db/services/organizer.service";
 import { db } from "@/db/connection";
 import { EventCounterService } from "@/db/services/event-counter.service";
 import { EventTicketTransactionService } from "@/db/services/event-ticket-transaction.service";
-import { TransactionStatus, CartStatus, TicketTransactionType } from "@/db/schema";
+import {
+  TransactionStatus,
+  CartStatus,
+  TicketTransactionType,
+  type TrackingLink,
+} from "@/db/schema";
 import { EventPromoService } from "@/db/services/event-promo.service";
 import { EventPromoDiscountType, TicketTransactionPaymentMethod } from "@/db/schema";
 import { Mailer } from "@/lib/mailer";
 import { generateTicketPurchaseSuccessTemplate } from "@/constants/mail-templates";
 import { format } from "date-fns";
 import { getCurrencySignFromCode } from "@/lib/helpers";
+import { TrackingLinksService } from "../../../db/services/tracking-link.service";
 
 /**
  * Create payment intent
@@ -35,7 +41,8 @@ export const postEventTicketIntentHandler = factory.createHandlers(
   customZValidator("json", postEventTicketIntentSchema),
   async (c) => {
     try {
-      const { cartId, eventSlug, email, firstName, lastName, promoCode } = c.req.valid("json");
+      const { cartId, eventSlug, email, firstName, lastName, promoCode, trackingLink } =
+        c.req.valid("json");
       const user = c.var.user;
 
       const event = await EventService.getBySlug(eventSlug, {
@@ -200,6 +207,14 @@ export const postEventTicketIntentHandler = factory.createHandlers(
         });
       }
 
+      let existingTrackingLink: TrackingLink | null = null;
+      if (trackingLink) {
+        const existingLink = await TrackingLinksService.getByEventIdAndLink(event.id, trackingLink);
+        if (existingLink) {
+          existingTrackingLink = existingLink;
+        }
+      }
+
       // Calculate total price
       let totalBasePrice = 0;
       ticketDetails.forEach(({ ticket, quantity }) => {
@@ -333,6 +348,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
           customerEmail: email,
           promoId: promoId ?? null,
           promoCode: promoCode ?? null,
+          trackingLinkId: existingTrackingLink?.id ?? null,
         });
 
         logger.info("Payment intent created successfully", {
@@ -378,6 +394,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
               promoId: promoId ?? null,
               promoCode: promoCode ?? null,
               succeededAt: new Date(),
+              trackingLinkId: existingTrackingLink?.id ?? null,
             },
             {
               tx,
@@ -411,6 +428,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
               customerEmail: paymentIntent.customerEmail,
               promoId: paymentIntent.promoId,
               promoCode: paymentIntent.promoCode,
+              trackingLinkId: existingTrackingLink?.id ?? null,
             },
             {
               tx,
@@ -476,6 +494,21 @@ export const postEventTicketIntentHandler = factory.createHandlers(
               tx,
             },
           );
+
+          if (trackingLink && existingTrackingLink) {
+            await TrackingLinksService.updateByEventIdAndLink(
+              event.id,
+              trackingLink,
+              {
+                stats: {
+                  totalTicketsSold:
+                    (existingTrackingLink?.stats?.totalTicketsSold || 0) + totalTickets,
+                  totalRevenueAmount: (existingTrackingLink?.stats?.totalRevenueAmount || 0) + 0, // Free tickets have 0 revenue
+                },
+              },
+              { tx },
+            );
+          }
 
           if (existingCustomer) {
             await OrganizerCustomersService.update(

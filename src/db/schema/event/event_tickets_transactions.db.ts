@@ -19,6 +19,7 @@ import { relations } from "drizzle-orm";
 import { eventCheckinsTable } from "@/db/schema/event/event_checkins.db";
 import { eventPromosTable } from "@/db/schema/event/event_promos.db";
 import { eventTicketTransactionRefundTable } from "../payments/event_ticket_transaction_refund.db";
+import { eventTrackingLinksTable } from "./event_tracking_links.db";
 
 export enum TransactionStatus {
   COMPLETED = "completed",
@@ -108,6 +109,7 @@ export const eventTicketTransactionTable = eventSchema.table(
       .default(TicketTransactionCheckinStatus.PENDING),
     checkinQuantity: integer("checkin_quantity").default(0).notNull(), // How many people have checked in
     isCheckinAllowed: boolean("is_checkin_allowed").default(true).notNull(),
+    trackingLinkId: uuid("tracking_link_id").references(() => eventTrackingLinksTable.id),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
@@ -118,6 +120,7 @@ export const eventTicketTransactionTable = eventSchema.table(
     index("event_ticket_transaction_customer_id_idx").on(table.customerId),
     index("event_ticket_transaction_organizer_id_idx").on(table.organizerId),
     index("event_ticket_transaction_status_idx").on(table.status),
+    index("event_ticket_transaction_tracking_link_id_idx").on(table.trackingLinkId),
     uniqueIndex("event_ticket_transaction_number_idx").on(table.transactionNumber),
     uniqueIndex("event_ticket_transaction_intent_id_idx").on(table.intentId),
   ],

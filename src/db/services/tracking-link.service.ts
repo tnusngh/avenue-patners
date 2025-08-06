@@ -1,7 +1,12 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import logger from "../../lib/logger";
 import { db } from "../connection";
-import { type NewTrackingLink, trackingLinksTable } from "../schema";
+import {
+  type DBTransaction,
+  type NewTrackingLink,
+  trackingLinksTable,
+  type UpdateTrackingLink,
+} from "../schema";
 
 export namespace TrackingLinksService {
   export async function create(payload: NewTrackingLink) {
@@ -31,6 +36,12 @@ export namespace TrackingLinksService {
     });
   }
 
+  export async function getById(id: string) {
+    return db.query.trackingLinksTable.findFirst({
+      where: eq(trackingLinksTable.id, id),
+    });
+  }
+
   export async function getAllByOrganizerIdAndEventId(
     organizerId: string,
     eventId: string,
@@ -54,5 +65,42 @@ export namespace TrackingLinksService {
         eq(trackingLinksTable.eventId, eventId),
       ),
     });
+  }
+
+  export async function updateByEventIdAndLink(
+    eventId: string,
+    link: string,
+    payload: UpdateTrackingLink,
+    options?: {
+      tx?: DBTransaction;
+    },
+  ) {
+    const queryBuilder = options?.tx ?? db;
+
+    try {
+      const [updatedTrackingLink] = await queryBuilder
+        .update(trackingLinksTable)
+        .set({
+          ...payload,
+          stats: sql`COALESCE(${trackingLinksTable.stats}, '{}'::jsonb) || ${JSON.stringify(payload.stats)}::jsonb`,
+        })
+        .where(and(eq(trackingLinksTable.eventId, eventId), eq(trackingLinksTable.link, link)))
+        .returning();
+
+      logger.audit("Tracking link updated", {
+        module: "trackingLink",
+        action: "updateByEventIdAndLink",
+        trackingLink: updatedTrackingLink,
+      });
+
+      return updatedTrackingLink;
+    } catch (err) {
+      logger.error("Error updating tracking link", {
+        module: "trackingLink",
+        action: "updateByEventIdAndLink",
+        error: err,
+      });
+      throw err;
+    }
   }
 }
