@@ -4,6 +4,7 @@ import {
   type NewEventTicketTransaction,
   type UpdateEventTicketTransaction,
   eventsTable,
+  TicketTransactionCheckinStatus,
 } from "@/db/schema";
 import { db } from "../connection";
 import { and, count, eq, gte, lte, ilike, or, sql } from "drizzle-orm";
@@ -429,6 +430,8 @@ export namespace EventTicketTransactionService {
       limit?: number;
       fromDate?: Date;
       toDate?: Date;
+      searchQuery?: string;
+      filter?: "checkedin" | "all" | "pending";
       withUsers?: boolean;
     },
   ) {
@@ -439,11 +442,64 @@ export namespace EventTicketTransactionService {
       limit: options?.limit,
       fromDate: options?.fromDate,
       toDate: options?.toDate,
+      searchQuery: options?.searchQuery,
+      filter: options?.filter,
       action: "service:eventTicketTransaction:getByEventId",
     });
     try {
-      // Build where condition with date filters
+      // Build where condition with date filters and search
       const whereConditions = [eq(eventTicketTransactionTable.eventId, eventId)];
+
+      // Add search conditions for all searchable fields
+      if (options?.searchQuery?.trim()) {
+        const searchQuery = decodeURIComponent(options.searchQuery.trim());
+
+        // Search across all relevant fields
+        const searchConditions = [
+          ilike(eventTicketTransactionTable.customerFirstName as any, `%${searchQuery}%`),
+          ilike(eventTicketTransactionTable.customerLastName as any, `%${searchQuery}%`),
+          // Search combined full name
+          ilike(
+            sql`${eventTicketTransactionTable.customerFirstName} || ' ' || COALESCE(${eventTicketTransactionTable.customerLastName}, '')`,
+            `%${searchQuery}%`,
+          ),
+        ];
+
+        // Add transaction number search if query is numeric or starts with #
+        if (/^\d+$/.test(searchQuery) || /^#\d+$/.test(searchQuery)) {
+          const transactionNumber = searchQuery.startsWith("#")
+            ? parseInt(searchQuery.substring(1))
+            : parseInt(searchQuery);
+          searchConditions.push(
+            eq(eventTicketTransactionTable.transactionNumber, transactionNumber),
+          );
+        }
+
+        whereConditions.push(or(...searchConditions)!);
+      }
+
+      // Add filter conditions
+      if (options?.filter) {
+        switch (options.filter) {
+          case "checkedin":
+            whereConditions.push(
+              eq(
+                eventTicketTransactionTable.checkinStatus,
+                TicketTransactionCheckinStatus.COMPLETE,
+              ),
+            );
+            break;
+          case "pending":
+            whereConditions.push(
+              eq(eventTicketTransactionTable.checkinStatus, TicketTransactionCheckinStatus.PENDING),
+            );
+            break;
+          case "all":
+          default:
+            // No additional filter needed for "all"
+            break;
+        }
+      }
 
       if (options?.fromDate) {
         whereConditions.push(gte(eventTicketTransactionTable.createdAt, options.fromDate));
@@ -617,6 +673,8 @@ export namespace EventTicketTransactionService {
         limit: options?.limit,
         fromDate: options?.fromDate,
         toDate: options?.toDate,
+        searchQuery: options?.searchQuery,
+        filter: options?.filter,
       });
       throw err;
     }

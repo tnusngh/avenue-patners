@@ -7,7 +7,7 @@ import {
 } from "@/db/schema";
 import logger from "@/lib/logger";
 import { db } from "@/db/connection";
-import { and, count, eq, sql } from "drizzle-orm";
+import { and, count, eq, sql, ilike, or } from "drizzle-orm";
 import { undefined } from "zod";
 
 export namespace OrganizerCustomersService {
@@ -86,11 +86,35 @@ export namespace OrganizerCustomersService {
     try {
       const offset = (options?.page - 1) * options?.limit;
 
-      const whereClause = and(eq(organizerCustomersTable.organizerId, organizerId));
+      // Build where conditions
+      const whereConditions = [eq(organizerCustomersTable.organizerId, organizerId)];
+
+      // Add search conditions if searchQuery is provided
+      if (options?.searchQuery?.trim()) {
+        const searchQuery = decodeURIComponent(options.searchQuery.trim());
+
+        // Search across customer fields
+        const searchConditions = [
+          ilike(userTable.firstName, `%${searchQuery}%`),
+          ilike(userTable.lastName, `%${searchQuery}%`),
+          ilike(userTable.email, `%${searchQuery}%`),
+          ilike(userTable.phoneNumber, `%${searchQuery}%`),
+          // Search combined full name
+          ilike(
+            sql`COALESCE(${userTable.firstName}, '') || ' ' || COALESCE(${userTable.lastName}, '')`,
+            `%${searchQuery}%`,
+          ),
+        ];
+
+        whereConditions.push(or(...searchConditions)!);
+      }
+
+      const whereClause = whereConditions.length > 1 ? and(...whereConditions) : whereConditions[0];
 
       const [{ count: totalCustomers }] = await db
         .select({ count: count() })
         .from(organizerCustomersTable)
+        .leftJoin(userTable, eq(organizerCustomersTable.customerId, userTable.id))
         .where(whereClause);
 
       // Use raw SQL query for better control over ordering with relations
@@ -147,6 +171,7 @@ export namespace OrganizerCustomersService {
         action: "service:organizerCustomersService:getByOrganizerId",
         error: err,
         organizerId: organizerId,
+        searchQuery: options?.searchQuery,
       });
 
       throw err;

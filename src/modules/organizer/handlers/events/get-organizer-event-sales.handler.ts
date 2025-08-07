@@ -28,6 +28,8 @@ export const getOrganizerEventSalesHandler = factory.createHandlers(
         .string()
         .transform((val) => parseInt(val))
         .optional(),
+      searchQuery: z.string().optional(),
+      filter: z.enum(["checkedin", "all", "pending"]).optional(),
       fromDate: z
         .string()
         .regex(REGEX_PATTERNS.MM_DD_YYYY_DATE, "fromDate must be in MM-DD-YYYY format")
@@ -50,12 +52,14 @@ export const getOrganizerEventSalesHandler = factory.createHandlers(
   ),
   async (c) => {
     const { organizerId, eventId } = c.req.valid("param");
-    const { page = 1, limit = 10, fromDate, toDate } = c.req.valid("query");
+    const { page = 1, limit = 10, searchQuery, filter, fromDate, toDate } = c.req.valid("query");
 
     try {
       const sales = await EventTicketTransactionService.getByEventId(eventId, {
         page,
         limit,
+        ...(searchQuery && { searchQuery }),
+        ...(filter && { filter }),
         fromDate,
         toDate,
         withUsers: true,

@@ -400,13 +400,10 @@ export namespace EventService {
       const now = new Date();
 
       const upcomingFilterClause = and(
-        gte(eventsTable.startDate, now),
-        eq(eventsTable.isActive, true),
-      );
-      const currentFilterClause = and(
-        eq(eventsTable.isActive, true),
         gte(eventsTable.endDate, now),
+        eq(eventsTable.isActive, true),
       );
+
       const deactivatedFilterClause = eq(eventsTable.isActive, false);
       const pastFilterClause = and(
         eq(eventsTable.isActive, true),
@@ -419,9 +416,6 @@ export namespace EventService {
       switch (options.filter) {
         case "upcoming":
           filterClause = upcomingFilterClause;
-          break;
-        case "current":
-          filterClause = currentFilterClause;
           break;
         case "deactivated":
           filterClause = deactivatedFilterClause;
@@ -453,18 +447,6 @@ export namespace EventService {
         .where(
           and(
             upcomingFilterClause,
-            eq(eventsTable.organizerId, organizerId),
-            isNull(eventsTable.deletedAt),
-          ),
-        );
-
-      // current events count
-      const [{ count: currentEventsCount }] = await db
-        .select({ count: count() })
-        .from(eventsTable)
-        .where(
-          and(
-            currentFilterClause,
             eq(eventsTable.organizerId, organizerId),
             isNull(eventsTable.deletedAt),
           ),
@@ -557,7 +539,7 @@ export namespace EventService {
         events: transformedEvents || [],
         counts: {
           upcomingEventsCount,
-          currentEventsCount,
+          currentEventsCount: upcomingEventsCount,
           deactivatedEventsCount,
           pastEventsCount,
           draftEventsCount: 0,
