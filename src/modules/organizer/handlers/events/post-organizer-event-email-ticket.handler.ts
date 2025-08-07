@@ -148,8 +148,6 @@ export const postOrganizerEventEmailTicketHandler = factory.createHandlers(
 
       return c.json({
         message: "Ticket email sent successfully",
-        transactionId,
-        email,
       });
     } catch (err) {
       if (err instanceof HTTPException) {
