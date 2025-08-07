@@ -515,10 +515,8 @@ export namespace EventService {
 
         if (!event.isActive) {
           status = "deactivated";
-        } else if (event.startDate >= now) {
+        } else if (event.endDate >= now) {
           status = "upcoming";
-        } else if (event.startDate <= now && event.endDate >= now) {
-          status = "current";
         } else {
           status = "past";
         }
@@ -539,7 +537,6 @@ export namespace EventService {
         events: transformedEvents || [],
         counts: {
           upcomingEventsCount,
-          currentEventsCount: upcomingEventsCount,
           deactivatedEventsCount,
           pastEventsCount,
           draftEventsCount: 0,
