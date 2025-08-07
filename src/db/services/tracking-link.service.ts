@@ -57,6 +57,7 @@ export namespace TrackingLinksService {
             stats: true,
             link: true,
             eventId: true,
+            description: true,
             createdAt: true,
           }
         : undefined,

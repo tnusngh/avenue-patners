@@ -1,0 +1,1 @@
+ALTER TABLE "event"."event_tracking_links" ADD COLUMN "description" text;

@@ -136,6 +136,21 @@ export const postOrganizerEventCheckinHandler = factory.createHandlers(
 
           if (ticket.quantity > availableQuantity) {
             const ticketDetails = await getTicketDetails(tickets);
+
+            if (availableQuantity <= 0) {
+              throw new HTTPException(StatusCodes.HTTP_409_CONFLICT, {
+                res: c.json({
+                  message: `All tickets for this event have been checked-in`,
+                  payload: {
+                    firstName: transaction.customerFirstName,
+                    lastName: transaction.customerLastName,
+                    email: transaction.customerEmail,
+                    tickets: ticketDetails,
+                  },
+                }),
+              });
+            }
+
             throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
               res: c.json({
                 message: `Cannot check in ${ticket.quantity} tickets. Only ${availableQuantity} tickets are available for checkin.`,

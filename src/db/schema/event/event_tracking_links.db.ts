@@ -14,6 +14,7 @@ export const eventTrackingLinksTable = eventSchema.table(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     link: text("link").notNull(),
+    description: text("description"),
     title: text("title").notNull(),
     eventId: uuid("event_id").references(() => eventsTable.id),
     organizerId: uuid("organizer_id").references(() => organizersTable.id),

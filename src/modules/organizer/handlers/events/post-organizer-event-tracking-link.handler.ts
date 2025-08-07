@@ -24,11 +24,12 @@ export const postOrganizerEventTrackingLinkHandler = factory.createHandlers(
     z.object({
       link: z.string().optional(),
       title: z.string({ required_error: "Title is required" }),
+      description: z.string().optional(),
     }),
   ),
   async (c) => {
     try {
-      const { link, title } = c.req.valid("json");
+      const { link, title, description } = c.req.valid("json");
       const { organizerId, eventId } = c.req.valid("param");
 
       // Generate link from title if not provided
@@ -51,6 +52,7 @@ export const postOrganizerEventTrackingLinkHandler = factory.createHandlers(
         link: finalLink,
         title,
         organizerId,
+        description,
       });
 
       return c.json({
