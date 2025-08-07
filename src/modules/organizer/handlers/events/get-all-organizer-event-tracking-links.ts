@@ -22,17 +22,24 @@ export const getAllOrganizerEventTrackingLinksHandler = factory.createHandlers(
   async (c) => {
     const { organizerId, eventId } = c.req.valid("param");
     try {
-      const trackingLinks = await TrackingLinksService.getAllByOrganizerIdAndEventId(
+      const result = await TrackingLinksService.getAllByOrganizerIdAndEventId(
         organizerId,
         eventId,
         {
           serialize: true,
+          withStats: true,
         },
       );
 
+      // Fallback for when withStats is false (shouldn't happen here)
       return c.json({
         message: "Tracking links fetched successfully",
-        payload: trackingLinks,
+        payload: {
+          trackingLinks: result.trackingLinks,
+          meta: {
+            stats: result.stats,
+          },
+        },
       });
     } catch (err) {
       if (err instanceof HTTPException) {

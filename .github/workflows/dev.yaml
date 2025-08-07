@@ -41,7 +41,7 @@ jobs:
 
       - name: Deploy with SST
         env:
-          NODE_ENV: dev
+          NODE_ENV: stage
           # All secrets from AWS Secrets Manager are automatically available here
 
         run: npx sst@3.17.10 deploy --stage dev

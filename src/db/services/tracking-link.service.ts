@@ -47,9 +47,10 @@ export namespace TrackingLinksService {
     eventId: string,
     options?: {
       serialize?: boolean;
+      withStats?: boolean;
     },
   ) {
-    return db.query.trackingLinksTable.findMany({
+    const trackingLinks = await db.query.trackingLinksTable.findMany({
       columns: options?.serialize
         ? {
             id: true,
@@ -66,6 +67,34 @@ export namespace TrackingLinksService {
         eq(trackingLinksTable.eventId, eventId),
       ),
     });
+
+    let stats;
+    if (options?.withStats) {
+      // Calculate total revenue using SQL aggregation
+      const [totalRevenueResult] = await db
+        .select({
+          totalRevenue: sql<number>`COALESCE(SUM((${trackingLinksTable.stats}->>'totalRevenueAmount')::numeric), 0)::integer`,
+        })
+        .from(trackingLinksTable)
+        .where(
+          and(
+            eq(trackingLinksTable.organizerId, organizerId),
+            eq(trackingLinksTable.eventId, eventId),
+          ),
+        );
+
+      const totalRevenue = Number(totalRevenueResult?.totalRevenue || 0);
+
+      stats = {
+        totalRevenue,
+        totalTrackingLinks: trackingLinks.length,
+      };
+    }
+
+    return {
+      trackingLinks,
+      stats,
+    };
   }
 
   export async function updateByEventIdAndLink(
