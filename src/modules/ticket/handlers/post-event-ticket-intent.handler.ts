@@ -188,7 +188,6 @@ export const postEventTicketIntentHandler = factory.createHandlers(
           }
 
           // No need to validate password here; already validated at cart creation
-
           return {
             ticket,
             quantity: ticketItem.quantity,
