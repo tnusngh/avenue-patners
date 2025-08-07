@@ -70,18 +70,11 @@ export namespace OrganizerService {
       const now = new Date();
 
       const upcomingFilterClause = and(
-        gte(eventsTable.startDate, now),
-        eq(eventsTable.isActive, true),
-      );
-      const currentFilterClause = and(
-        eq(eventsTable.isActive, true),
         gte(eventsTable.endDate, now),
-      );
-      const pastFilterClause = and(
         eq(eventsTable.isActive, true),
-        lt(eventsTable.startDate, now),
-        lt(eventsTable.endDate, now),
       );
+
+      const pastFilterClause = and(eq(eventsTable.isActive, true), lt(eventsTable.endDate, now));
 
       // Get upcoming events count
       const [{ count: upcomingEventsCount }] = await db
@@ -89,14 +82,6 @@ export namespace OrganizerService {
         .from(eventsTable)
         .where(
           and(upcomingFilterClause, eq(eventsTable.organizerId, id), isNull(eventsTable.deletedAt)),
-        );
-
-      // Get current/live events count
-      const [{ count: currentEventsCount }] = await db
-        .select({ count: count() })
-        .from(eventsTable)
-        .where(
-          and(currentFilterClause, eq(eventsTable.organizerId, id), isNull(eventsTable.deletedAt)),
         );
 
       // Get past events count
@@ -111,7 +96,6 @@ export namespace OrganizerService {
         ...organizer,
         eventStats: {
           upcomingCount: upcomingEventsCount,
-          liveCount: currentEventsCount,
           pastCount: pastEventsCount,
         },
       };
