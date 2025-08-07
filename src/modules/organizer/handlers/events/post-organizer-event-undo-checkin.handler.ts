@@ -290,11 +290,17 @@ export const postOrganizerEventUndoCheckinHandler = factory.createHandlers(
 
         const newCheckedIn = (event.stats.totalCheckedIn || 0) - undoQuantity;
 
-        await EventService.updateBySlug(event.slug, {
-          stats: {
-            totalCheckedIn: newCheckedIn,
+        await EventService.updateBySlug(
+          event.slug,
+          {
+            stats: {
+              totalCheckedIn: newCheckedIn,
+            },
           },
-        });
+          {
+            tx,
+          },
+        );
 
         // Emit socket event to organizer and all team members
         try {
