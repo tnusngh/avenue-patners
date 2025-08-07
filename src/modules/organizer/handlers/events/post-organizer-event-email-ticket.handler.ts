@@ -23,17 +23,25 @@ export const postOrganizerEventEmailTicketHandler = factory.createHandlers(
   customZValidator(
     "json",
     z.object({
-      transactionId: z.string().uuid(),
+      intentId: z.string().uuid(),
       email: z.string().email(),
     }),
   ),
   async (c) => {
     const { organizerId, eventId } = c.req.valid("param");
     try {
-      const { transactionId, email } = c.req.valid("json");
+      const { intentId, email } = c.req.valid("json");
+
+      const transactionId = await EventTicketTransactionService.getByIntentId(intentId);
+
+      if (!transactionId.id) {
+        throw new HTTPException(StatusCodes.HTTP_200_OK, {
+          message: "We are still processing your payment. Please try again later.",
+        });
+      }
 
       // Get transaction with all related data
-      const transaction = await EventTicketTransactionService.getById(transactionId, {
+      const transaction = await EventTicketTransactionService.getById(transactionId.id, {
         withEvent: true,
         withCart: true,
         serialize: true,

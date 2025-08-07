@@ -304,6 +304,9 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
             payload: {
               clientSecret: paymentIntent.client_secret,
               paymentIntentId: paymentIntent.id,
+              intentId: paymentIntent.id,
+              eventId: event.id,
+              organizerId: event.organizerId,
             },
           },
           StatusCodes.HTTP_201_CREATED,
@@ -311,7 +314,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
       }
 
       // For comp and cash payments, create transaction immediately
-      await db.transaction(async (tx) => {
+      const { paymentIntent } = await db.transaction(async (tx) => {
         let organizerCustomer = null;
         if (customer) {
           organizerCustomer = await OrganizerCustomersService.getByCustomerAndOrganizerId(
@@ -610,6 +613,8 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
             attachments: emailTemplate.attachments,
           });
         }
+
+        return { paymentIntent };
       });
 
       const successMessage =
@@ -619,7 +624,17 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
             ? "Cash tickets sold successfully"
             : "Tickets processed successfully";
 
-      return c.json({ message: successMessage }, StatusCodes.HTTP_201_CREATED);
+      return c.json(
+        {
+          message: successMessage,
+          payload: {
+            intentId: paymentIntent.id,
+            eventId: event.id,
+            organizerId: event.organizerId,
+          },
+        },
+        StatusCodes.HTTP_201_CREATED,
+      );
     } catch (err) {
       if (err instanceof HTTPException) {
         throw err;
