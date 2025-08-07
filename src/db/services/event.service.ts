@@ -547,6 +547,7 @@ export namespace EventService {
           totalOrganizerEarnings: event?.stats?.totalOrganizerEarnings || 0,
           totalSoldTickets: event?.stats?.totalTicketsSold || 0,
           totalTickets: event?.stats?.totalTicketsAmount || 0,
+          totalCheckedIn: event?.stats?.totalCheckedIn || 0,
           stats: undefined, // Remove stats
           tickets: undefined, // Remove the ticket array since we only needed it for calculation
         };
