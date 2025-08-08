@@ -386,7 +386,7 @@ export namespace EventService {
       page?: number;
       limit?: number;
       searchQuery?: string;
-      filter?: "upcoming" | "current" | "deactivated" | "past" | "all";
+      filter?: "upcoming" | "deactivated" | "past" | "all";
     } = {
       page: 1,
       limit: 10,

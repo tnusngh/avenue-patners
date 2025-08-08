@@ -27,7 +27,7 @@ export const getAllOrganizerEventsHandler = factory.createHandlers(
         .transform((val) => parseInt(val))
         .optional(),
       searchQuery: z.string().optional(),
-      filter: z.enum(["upcoming", "current", "deactivated", "past", "all"]).optional(),
+      filter: z.enum(["upcoming", "deactivated", "past", "all"]).optional(),
     }),
   ),
   async (c) => {

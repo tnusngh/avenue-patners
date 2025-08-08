@@ -24,7 +24,7 @@ export const getOrganizerBasicStats = factory.createHandlers(
       const totalRevenue = organizer?.stats?.totalRevenueAmount;
       const totalEvents = await EventService.getEventCountByOrganizerId(organizerId);
       const currentEvents = await EventService.getAllByOrganizerId(organizerId, {
-        filter: "current",
+        filter: "upcoming",
       });
 
       return c.json({
