@@ -51,7 +51,7 @@ export interface TicketPurchaseEmailData {
     customerFirstName: string;
     customerLastName?: string;
     tickets: Array<{
-      ticketId: string;
+      id: string;
       name: string;
       quantity: number;
     }>;

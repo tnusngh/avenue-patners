@@ -97,6 +97,7 @@ export const postOrganizerEventEmailTicketHandler = factory.createHandlers(
         },
         tickets:
           (transaction as any).tickets?.map((ticket: any) => ({
+            id: ticket.id,
             name: ticket.name,
             quantity: ticket.quantity,
             price: ticket.cost,
@@ -113,7 +114,7 @@ export const postOrganizerEventEmailTicketHandler = factory.createHandlers(
           email: organizer.email || undefined,
         },
         qrData: {
-          transactionId: transaction.id,
+          id: transaction.id,
           organizerId: transaction.organizerId,
           eventId: transaction.eventId,
           eventSlug: event.slug,
@@ -123,7 +124,7 @@ export const postOrganizerEventEmailTicketHandler = factory.createHandlers(
           customerLastName: transaction.customerLastName || undefined,
           tickets:
             (transaction as any).tickets?.map((ticket: any) => ({
-              ticketId: ticket.id,
+              id: ticket.id,
               name: ticket.name,
               quantity: ticket.quantity,
             })) || [],
@@ -136,7 +137,30 @@ export const postOrganizerEventEmailTicketHandler = factory.createHandlers(
       };
 
       // Generate email template
-      const { html, attachments } = await generateTicketPurchaseSuccessTemplate(emailData);
+      const { html, attachments } = await generateTicketPurchaseSuccessTemplate({
+        ...emailData,
+        qrData: {
+          transactionId: transaction.id,
+          organizerId: transaction.organizerId,
+          eventId: transaction.eventId,
+          eventSlug: event.slug,
+          customerId: transaction.customerId || "",
+          customerEmail: transaction.customerEmail || "",
+          customerFirstName: transaction.customerFirstName,
+          customerLastName: transaction.customerLastName || undefined,
+          tickets:
+            (transaction as any).tickets?.map((ticket: any) => ({
+              id: ticket.id,
+              name: ticket.name,
+              quantity: ticket.quantity,
+            })) || [],
+          totalTickets:
+            (transaction as any).tickets?.reduce(
+              (sum: number, ticket: any) => sum + ticket.quantity,
+              0,
+            ) || 0,
+        },
+      });
 
       // Send email
       const mailer = new Mailer();

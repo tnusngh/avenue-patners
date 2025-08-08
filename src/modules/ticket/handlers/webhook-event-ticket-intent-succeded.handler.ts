@@ -573,7 +573,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
           customerFirstName: intentFromDb.customerFirstName,
           customerLastName: intentFromDb.customerLastName ?? undefined,
           tickets: cart.tickets.map((ticket) => ({
-            ticketId: ticket.ticketId,
+            id: ticket.ticketId,
             name: ticket.name,
             quantity: ticket.quantity,
           })),
