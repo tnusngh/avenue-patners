@@ -10,6 +10,7 @@ import { EventService } from "../../../../db/services/event.service";
 import { Mailer } from "../../../../lib/mailer";
 import { generateTicketPurchaseSuccessTemplate } from "../../../../constants/mail-templates";
 import { format } from "date-fns";
+import { getCurrencySignFromCode } from "../../../../lib/helpers";
 
 export const postOrganizerEventEmailTicketHandler = factory.createHandlers(
   PermissionGuards.events.read(),
@@ -105,8 +106,8 @@ export const postOrganizerEventEmailTicketHandler = factory.createHandlers(
             (sum: number, ticket: any) => sum + ticket.quantity,
             0,
           ) || 0,
-        platformFee: `$${(transaction as any).platformFee || 0}`,
-        totalPrice: `$${transaction.transactionAmount}`,
+        platformFee: `${getCurrencySignFromCode(transaction.currency)}${(transaction as any).platformFee || 0}`,
+        totalPrice: `${getCurrencySignFromCode(transaction.currency)}${transaction.transactionAmount / 100}`,
         organizer: {
           phone: organizer.phone || undefined,
           email: organizer.email || undefined,
