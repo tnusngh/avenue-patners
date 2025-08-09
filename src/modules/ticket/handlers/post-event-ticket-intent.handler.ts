@@ -559,6 +559,15 @@ export const postEventTicketIntentHandler = factory.createHandlers(
               html: emailTemplate.html,
               attachments: emailTemplate.attachments,
             });
+
+            if (organizer.email) {
+              mailer.sendMail({
+                to: organizer.email,
+                subject: `[Partner Copy] Your Tickets for ${event.name} - Order #${newTransaction.transactionNumber}`,
+                html: emailTemplate.html,
+                attachments: emailTemplate.attachments,
+              });
+            }
           }
         });
 

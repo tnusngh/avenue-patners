@@ -171,6 +171,15 @@ export const postOrganizerEventEmailTicketHandler = factory.createHandlers(
         attachments,
       });
 
+      if (organizer.email) {
+        mailer.sendMail({
+          to: organizer.email,
+          subject: `[Partner Copy] Your Tickets for ${event.name} - Order #${transaction.saleReference}`,
+          html,
+          attachments,
+        });
+      }
+
       logger.info("Ticket email sent successfully", {
         module: "event",
         action: "postOrganizerEventEmailTicketHandler",
