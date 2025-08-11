@@ -5,6 +5,7 @@ import logger from "@/lib/logger";
 import factory from "@/lib/factory";
 import { customZValidator, PermissionGuards } from "@/middlewares";
 import { TeamService } from "@/db/services/team.service";
+import { OrganizerService } from "../../../../db/services/organizer.service";
 
 const removeRoleAssignmentSchema = z.object({
   userId: z.string().uuid(),
@@ -21,6 +22,15 @@ export const removeRoleAssignmentHandler = factory.createHandlers(
     try {
       ({ organizerId } = c.req.valid("param"));
       ({ userId, roleId, eventId } = c.req.valid("json"));
+
+      const organizerDetails = await OrganizerService.getById(organizerId);
+      if (organizerDetails?.userId === userId) {
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          res: c.json({
+            message: "You cannot remove owner from the organizer",
+          }),
+        });
+      }
 
       await TeamService.removeRoleAssignments({
         userId,
