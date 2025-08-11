@@ -33,7 +33,7 @@ export const postEventSchema = z
     venueAddress: z.string({ required_error: "Venue address is required" }).min(1).max(200).trim(),
     description: z
       .string()
-      .max(2000, { message: "Description must be less than 2000 characters" })
+      .max(2000000, { message: "Description must be less than 2000000 characters" })
       .trim()
       .optional(),
     refundPolicy: z
@@ -174,7 +174,7 @@ export const updateEventSchema = z
     venueAddress: z.string().min(1).max(200).trim().optional(),
     description: z
       .string()
-      .max(2000, { message: "Description must be less than 2000 characters" })
+      .max(2000000, { message: "Description must be less than 2000000 characters" })
       .trim()
       .optional()
       .nullable(),
