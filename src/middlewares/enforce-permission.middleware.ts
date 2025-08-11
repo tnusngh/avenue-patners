@@ -8,6 +8,7 @@ import type { User } from "@/db/schema";
 import { UserRole } from "@/db/schema/user/users.db";
 import { RBACService } from "@/db/services/rbac.service";
 import { PermissionKey } from "@/constants/permissions";
+import { OrganizerService } from "../db/services/organizer.service";
 
 interface Env {
   Variables: {
@@ -146,6 +147,13 @@ export function enforcePermissionMiddleware(
       }
       // At this point, organizerId is guaranteed to be a string
       const organizerIdStr: string = organizerId;
+
+      // check if user is an owner of the organizer
+      const organizerDetails = await OrganizerService.getById(organizerIdStr);
+      if (organizerDetails?.userId === user.id) {
+        return await next();
+      }
+
       const eventId = options.getEventId ? await options.getEventId(c) : undefined;
       const permissions = Array.isArray(permissionKeys) ? permissionKeys : [permissionKeys];
 
