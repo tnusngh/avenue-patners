@@ -388,15 +388,10 @@ export namespace EventService {
       searchQuery?: string;
       filter?: "upcoming" | "deactivated" | "past" | "all";
     } = {
-      page: 1,
-      limit: 10,
       filter: "all",
     },
   ) {
     try {
-      const page = (options?.page ?? 1) - 1;
-      const limit = options?.limit ?? 10;
-      const offset = page * limit;
       const now = new Date();
 
       const upcomingFilterClause = and(
@@ -505,8 +500,8 @@ export namespace EventService {
         },
         where: whereClause,
         orderBy: desc(eventsTable.startDate),
-        offset: offset,
-        limit: limit,
+        offset: options.page ? (options.page - 1) * (options.limit ?? 10) : undefined,
+        limit: options.limit ?? undefined,
       });
 
       const transformedEvents = events.map((event) => {
@@ -543,9 +538,9 @@ export namespace EventService {
           totalEventsCount: totalItems,
         },
         pagination: {
-          page,
-          limit,
-          totalPages: Math.ceil(totalItems / limit),
+          page: options.page,
+          limit: options.limit,
+          totalPages: Math.ceil(totalItems / (options.limit ?? 10)),
           totalItems,
         },
       };

@@ -33,10 +33,10 @@ export const defaultRoles = [
       PermissionKey.EVENT_PROMO_UPDATE,
 
       // Sales & Analytics
-      PermissionKey.SALES_CREATE,
-      PermissionKey.SALES_READ,
-      PermissionKey.SALES_UPDATE,
-      PermissionKey.ANALYTICS_READ,
+      // PermissionKey.SALES_CREATE,
+      // PermissionKey.SALES_READ,
+      // PermissionKey.SALES_UPDATE,
+      // PermissionKey.ANALYTICS_READ,
 
       // Upload Management
       PermissionKey.UPLOAD_CREATE,

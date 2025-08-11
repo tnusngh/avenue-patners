@@ -33,7 +33,7 @@ export const getAllOrganizerEventsHandler = factory.createHandlers(
   async (c) => {
     try {
       const { organizerId } = c.req.valid("param");
-      const { page = 1, limit = 10, searchQuery, filter } = c.req.valid("query");
+      const { page, limit, searchQuery, filter } = c.req.valid("query");
 
       const result = await EventService.getAllByOrganizerId(organizerId, {
         serialize: true,
