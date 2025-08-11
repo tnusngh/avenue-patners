@@ -592,6 +592,7 @@ export namespace EventService {
               flyer: true,
               refundPolicy: true,
               stats: true,
+              type: true,
             }
           : undefined,
         with: {
