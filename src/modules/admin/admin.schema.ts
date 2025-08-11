@@ -7,3 +7,6 @@ export const postChangeUserRoleSchema = z.object({
     message: "User role can be either user or super_admin",
   }),
 });
+
+// Schema for seeding organizer roles (no body required, just admin authentication)
+export const postSeedOrganizerRolesSchema = z.object({});

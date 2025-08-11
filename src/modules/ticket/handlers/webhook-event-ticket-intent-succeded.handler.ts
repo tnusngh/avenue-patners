@@ -615,6 +615,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
           subject: `Your purchase of ${eventFromDb.name} ticket is successful`,
           html: emailTemplate.html,
           attachments: emailTemplate.attachments,
+          replyTo: organizer.email || undefined,
         });
 
         if (organizer.email) {
@@ -623,6 +624,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
             subject: `[Partner Copy] Your Tickets for ${eventFromDb.name} - Order #${newTransaction.transactionNumber}`,
             html: emailTemplate.html,
             attachments: emailTemplate.attachments,
+            replyTo: organizer.email || undefined,
           });
         }
       }

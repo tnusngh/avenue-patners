@@ -32,6 +32,7 @@ export class Mailer {
     to: string;
     subject: string;
     html: string;
+    replyTo?: string;
     attachments?: Array<{
       filename: string;
       content: string;
@@ -45,6 +46,7 @@ export class Mailer {
         to: options.to,
         subject: options.subject,
         html: options.html,
+        replyTo: options.replyTo,
         attachments: options.attachments,
       });
 

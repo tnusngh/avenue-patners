@@ -235,6 +235,7 @@ export async function triggerRefund(
             to: intentFromDb.customerEmail,
             subject: emailSubject,
             html: emailTemplate.html,
+            replyTo: organizer?.email || undefined,
           });
 
           logger.info("Refund email sent successfully", {

@@ -169,6 +169,7 @@ export const postOrganizerEventEmailTicketHandler = factory.createHandlers(
         subject: `Your Tickets for ${event.name} - Order #${transaction.saleReference}`,
         html,
         attachments,
+        replyTo: organizer.email || undefined,
       });
 
       if (organizer.email) {
@@ -177,6 +178,7 @@ export const postOrganizerEventEmailTicketHandler = factory.createHandlers(
           subject: `[Partner Copy] Your Tickets for ${event.name} - Order #${transaction.saleReference}`,
           html,
           attachments,
+          replyTo: organizer.email || undefined,
         });
       }
 

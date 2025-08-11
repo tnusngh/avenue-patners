@@ -558,6 +558,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
               subject: `Your purchase of ${event.name} ticket is successful`,
               html: emailTemplate.html,
               attachments: emailTemplate.attachments,
+              replyTo: organizer.email || undefined,
             });
 
             if (organizer.email) {
@@ -566,6 +567,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
                 subject: `[Partner Copy] Your Tickets for ${event.name} - Order #${newTransaction.transactionNumber}`,
                 html: emailTemplate.html,
                 attachments: emailTemplate.attachments,
+                replyTo: organizer.email || undefined,
               });
             }
           }
