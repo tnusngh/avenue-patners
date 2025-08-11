@@ -502,13 +502,7 @@ export namespace OrganizerService {
       })
       .from(organizerMembersTable)
       .innerJoin(organizersTable, eq(organizerMembersTable.organizerId, organizersTable.id))
-      .where(
-        and(
-          eq(organizerMembersTable.userId, userId),
-          // Only get general organizer memberships (not event-specific)
-          isNull(organizerMembersTable.eventId),
-        ),
-      );
+      .where(and(eq(organizerMembersTable.userId, userId)));
 
     // Get unique organizer IDs to avoid duplicates
     const ownedOrganizerIds = new Set(ownedOrganizers.map((org) => org.id));
