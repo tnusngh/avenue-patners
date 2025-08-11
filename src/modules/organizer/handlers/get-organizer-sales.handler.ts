@@ -9,7 +9,7 @@ import { REGEX_PATTERNS } from "@/constants/regex-patterns";
 import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 
 export const getOrganizerSalesHandler = factory.createHandlers(
-  PermissionGuards.sales.read(),
+  PermissionGuards.sales.read({ enforceOrganizerLevel: true }),
   customZValidator(
     "param",
     z.object({

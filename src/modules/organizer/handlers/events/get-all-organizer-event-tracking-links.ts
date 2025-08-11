@@ -7,6 +7,7 @@ import logger from "@/lib/logger";
 import StatusCodes from "@/config/status-codes";
 
 export const getAllOrganizerEventTrackingLinksHandler = factory.createHandlers(
+  PermissionGuards.events.read(),
   PermissionGuards.events.trackingLinks.read(),
   customZValidator(
     "param",

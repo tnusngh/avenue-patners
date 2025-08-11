@@ -23,7 +23,7 @@ function groupKeyFn(date: Date, type: string) {
 }
 
 export const getOrganizerRevenueAnalyticsHandler = factory.createHandlers(
-  PermissionGuards.analytics.read(),
+  PermissionGuards.analytics.read({ enforceOrganizerLevel: true }),
   customZValidator(
     "param",
     z.object({

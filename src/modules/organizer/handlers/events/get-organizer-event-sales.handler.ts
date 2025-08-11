@@ -9,6 +9,7 @@ import { REGEX_PATTERNS } from "@/constants/regex-patterns";
 import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 
 export const getOrganizerEventSalesHandler = factory.createHandlers(
+  PermissionGuards.events.read(),
   PermissionGuards.sales.read(),
   customZValidator(
     "param",

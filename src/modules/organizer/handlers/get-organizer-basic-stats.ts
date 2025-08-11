@@ -9,7 +9,7 @@ import { EventService } from "@/db/services/event.service";
 import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 
 export const getOrganizerBasicStats = factory.createHandlers(
-  PermissionGuards.organizer.statsRead(),
+  PermissionGuards.organizer.statsRead({ enforceOrganizerLevel: true }),
   customZValidator("param", z.object({ organizerId: z.string().uuid() })),
   async (c) => {
     const { organizerId } = c.req.valid("param");

@@ -12,7 +12,7 @@ import type { PermissionKey } from "@/constants/permissions";
 export type GetUserEffectivePermissionsParams = {
   userId: string;
   organizerId: string;
-  eventId?: string;
+  eventId?: string | null;
 };
 
 export type UserHasPermissionParams = GetUserEffectivePermissionsParams & {
@@ -52,11 +52,16 @@ export namespace RBACService {
       eq(organizerRolePermissionsTable.state, "active"),
     ];
 
-    if (eventId) {
+    if (eventId === null) {
+      // When eventId is explicitly null (enforceOrganizerLevel: true), only check organizer-level permissions
+      whereClauses.push(isNull(organizerMembersTable.eventId));
+    } else if (eventId !== undefined) {
+      // When eventId is provided, check both event-specific and organizer-level permissions
       whereClauses.push(
         or(eq(organizerMembersTable.eventId, eventId), isNull(organizerMembersTable.eventId)),
       );
     }
+    // When eventId is undefined, don't add any eventId filter - this allows both organizer-level and event-specific permissions
 
     // Debug: Check if user has any members records
     await db
@@ -142,13 +147,16 @@ export namespace RBACService {
       eq(organizerRolesTable.state, "active"),
     ];
 
-    if (eventId) {
+    if (eventId === null) {
+      // When eventId is explicitly null (enforceOrganizerLevel: true), only check organizer-level permissions
+      whereClauses.push(isNull(organizerMembersTable.eventId));
+    } else if (eventId !== undefined) {
+      // When eventId is provided, check both event-specific and organizer-level permissions
       whereClauses.push(
         or(eq(organizerMembersTable.eventId, eventId), isNull(organizerMembersTable.eventId)),
       );
-    } else {
-      whereClauses.push(isNull(organizerMembersTable.eventId));
     }
+    // When eventId is undefined, don't add any eventId filter - this allows both organizer-level and event-specific permissions
 
     const filteredWhereClauses = whereClauses.filter(Boolean);
     if (filteredWhereClauses.length === 0) {
@@ -220,13 +228,16 @@ export namespace RBACService {
       eq(organizerMembersTable.organizerId, organizerId),
     ];
 
-    if (eventId) {
+    if (eventId === null) {
+      // When eventId is explicitly null (enforceOrganizerLevel: true), only check organizer-level permissions
+      whereClauses.push(isNull(organizerMembersTable.eventId));
+    } else if (eventId !== undefined) {
+      // When eventId is provided, check both event-specific and organizer-level permissions
       whereClauses.push(
         or(eq(organizerMembersTable.eventId, eventId), isNull(organizerMembersTable.eventId)),
       );
-    } else {
-      whereClauses.push(isNull(organizerMembersTable.eventId));
     }
+    // When eventId is undefined, don't add any eventId filter - this allows both organizer-level and event-specific permissions
 
     const filteredWhereClauses = whereClauses.filter(Boolean);
     if (filteredWhereClauses.length === 0) {

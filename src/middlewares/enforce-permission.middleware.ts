@@ -17,9 +17,18 @@ interface Env {
 
 type IdExtractor = (c: Context) => Promise<string | undefined>;
 
+/**
+ * Options for permission middleware
+ */
 type PermissionMiddlewareOptions = {
   getOrganizerId: IdExtractor;
   getEventId?: IdExtractor;
+  /**
+   * When true, enforces organizer-level permissions by not passing eventId to RBAC checks.
+   * This is useful for analytics, organizer profile, and other organizer-scoped operations
+   * that should not be restricted to specific events.
+   */
+  enforceOrganizerLevel?: boolean;
 };
 
 export function createOrganizerIdExtractor(
@@ -140,10 +149,13 @@ export function enforcePermissionMiddleware(
       const eventId = options.getEventId ? await options.getEventId(c) : undefined;
       const permissions = Array.isArray(permissionKeys) ? permissionKeys : [permissionKeys];
 
+      // If enforceOrganizerLevel is true, don't pass eventId to enforce organizer-level permissions
+      const finalEventId = options.enforceOrganizerLevel ? null : eventId;
+
       const hasPermission = await RBACService.userHasAnyPermission({
         userId: user.id,
         organizerId: organizerIdStr,
-        eventId,
+        eventId: finalEventId,
         permissionKeys: [...permissions, PermissionKey.SYSTEM_ADMIN],
       });
       if (!hasPermission) {
@@ -214,6 +226,7 @@ export function requirePermission(
         return undefined;
       }
     },
+    enforceOrganizerLevel: false, // Default to false for backward compatibility
     ...options,
   };
   return enforcePermissionMiddleware(permissionKey, defaultOptions);
