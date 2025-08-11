@@ -56,8 +56,6 @@ export namespace RBACService {
       whereClauses.push(
         or(eq(organizerMembersTable.eventId, eventId), isNull(organizerMembersTable.eventId)),
       );
-    } else {
-      whereClauses.push(isNull(organizerMembersTable.eventId));
     }
 
     // Debug: Check if user has any members records

@@ -139,6 +139,7 @@ export function enforcePermissionMiddleware(
       const organizerIdStr: string = organizerId;
       const eventId = options.getEventId ? await options.getEventId(c) : undefined;
       const permissions = Array.isArray(permissionKeys) ? permissionKeys : [permissionKeys];
+
       const hasPermission = await RBACService.userHasAnyPermission({
         userId: user.id,
         organizerId: organizerIdStr,

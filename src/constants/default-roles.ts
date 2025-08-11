@@ -4,7 +4,7 @@ export const defaultRoles = [
   {
     name: "Administrator",
     description: "Full access to all event and organizer features.",
-    isDefault: true,
+    isDefault: false,
     permissions: [
       PermissionKey.SYSTEM_ADMIN, // This permission allows the user to bypass all permission checks
     ],
@@ -19,11 +19,6 @@ export const defaultRoles = [
       PermissionKey.EVENT_READ,
       PermissionKey.EVENT_UPDATE,
       PermissionKey.EVENT_CHECKIN,
-
-      // Event Categories
-      PermissionKey.EVENT_CATEGORY_CREATE,
-      PermissionKey.EVENT_CATEGORY_READ,
-      PermissionKey.EVENT_CATEGORY_UPDATE,
 
       // Event Tickets
       PermissionKey.EVENT_TICKET_CREATE,
@@ -43,143 +38,135 @@ export const defaultRoles = [
       PermissionKey.SALES_UPDATE,
       PermissionKey.ANALYTICS_READ,
 
-      // Customer Management
-      PermissionKey.CUSTOMER_READ,
-      PermissionKey.CUSTOMER_UPDATE,
-
-      // Organizer Profile
-      PermissionKey.ORGANIZER_PROFILE_READ,
-      PermissionKey.ORGANIZER_STATS_READ,
-
       // Upload Management
       PermissionKey.UPLOAD_CREATE,
       PermissionKey.UPLOAD_READ,
     ],
   },
-  {
-    name: "Receptionist",
-    description: "Can view events and check in tickets.",
-    isDefault: true,
-    permissions: [
-      // Event Management
-      PermissionKey.EVENT_READ,
-      PermissionKey.EVENT_CHECKIN,
+  // {
+  //   name: "Receptionist",
+  //   description: "Can view events and check in tickets.",
+  //   isDefault: true,
+  //   permissions: [
+  //     // Event Management
+  //     PermissionKey.EVENT_READ,
+  //     PermissionKey.EVENT_CHECKIN,
 
-      // Event Tickets
-      PermissionKey.EVENT_TICKET_READ,
-      PermissionKey.EVENT_TICKET_WALKIN,
+  //     // Event Tickets
+  //     PermissionKey.EVENT_TICKET_READ,
+  //     PermissionKey.EVENT_TICKET_WALKIN,
 
-      // Customer Management
-      PermissionKey.CUSTOMER_READ,
-      PermissionKey.CUSTOMER_UPDATE,
+  //     // Customer Management
+  //     PermissionKey.CUSTOMER_READ,
+  //     PermissionKey.CUSTOMER_UPDATE,
 
-      // Organizer Profile
-      PermissionKey.ORGANIZER_PROFILE_READ,
-    ],
-  },
-  {
-    name: "Sales Analyst",
-    description: "Can view sales data and analytics.",
-    isDefault: true,
-    permissions: [
-      // Event Management
-      PermissionKey.EVENT_READ,
+  //     // Organizer Profile
+  //     PermissionKey.ORGANIZER_PROFILE_READ,
+  //   ],
+  // },
+  // {
+  //   name: "Sales Analyst",
+  //   description: "Can view sales data and analytics.",
+  //   isDefault: true,
+  //   permissions: [
+  //     // Event Management
+  //     PermissionKey.EVENT_READ,
 
-      // Sales & Analytics
-      PermissionKey.SALES_READ,
-      PermissionKey.ANALYTICS_READ,
-      PermissionKey.ANALYTICS_EXPORT,
+  //     // Sales & Analytics
+  //     PermissionKey.SALES_READ,
+  //     PermissionKey.ANALYTICS_READ,
+  //     PermissionKey.ANALYTICS_EXPORT,
 
-      // Customer Management
-      PermissionKey.CUSTOMER_READ,
+  //     // Customer Management
+  //     PermissionKey.CUSTOMER_READ,
 
-      // Organizer Profile
-      PermissionKey.ORGANIZER_PROFILE_READ,
-      PermissionKey.ORGANIZER_STATS_READ,
+  //     // Organizer Profile
+  //     PermissionKey.ORGANIZER_PROFILE_READ,
+  //     PermissionKey.ORGANIZER_STATS_READ,
 
-      // Payments
-      PermissionKey.PAYMENTS_READ,
-      PermissionKey.PAYMENTS_PAYOUTS_READ,
-    ],
-  },
-  {
-    name: "Marketing Manager",
-    description: "Can manage marketing campaigns and contact lists.",
-    isDefault: true,
-    permissions: [
-      // Event Management
-      PermissionKey.EVENT_READ,
+  //     // Payments
+  //     PermissionKey.PAYMENTS_READ,
+  //     PermissionKey.PAYMENTS_PAYOUTS_READ,
+  //   ],
+  // },
+  // {
+  //   name: "Marketing Manager",
+  //   description: "Can manage marketing campaigns and contact lists.",
+  //   isDefault: true,
+  //   permissions: [
+  //     // Event Management
+  //     PermissionKey.EVENT_READ,
 
-      // Marketing
-      PermissionKey.MARKETING_CREATE,
-      PermissionKey.MARKETING_READ,
-      PermissionKey.MARKETING_UPDATE,
+  //     // Marketing
+  //     PermissionKey.MARKETING_CREATE,
+  //     PermissionKey.MARKETING_READ,
+  //     PermissionKey.MARKETING_UPDATE,
 
-      // Marketing Campaigns
-      PermissionKey.MARKETING_CAMPAIGN_CREATE,
-      PermissionKey.MARKETING_CAMPAIGN_READ,
-      PermissionKey.MARKETING_CAMPAIGN_UPDATE,
-      PermissionKey.MARKETING_CAMPAIGN_TRIGGER,
+  //     // Marketing Campaigns
+  //     PermissionKey.MARKETING_CAMPAIGN_CREATE,
+  //     PermissionKey.MARKETING_CAMPAIGN_READ,
+  //     PermissionKey.MARKETING_CAMPAIGN_UPDATE,
+  //     PermissionKey.MARKETING_CAMPAIGN_TRIGGER,
 
-      // Contact Lists
-      PermissionKey.MARKETING_CONTACT_LIST_CREATE,
-      PermissionKey.MARKETING_CONTACT_LIST_READ,
-      PermissionKey.MARKETING_CONTACT_LIST_UPDATE,
+  //     // Contact Lists
+  //     PermissionKey.MARKETING_CONTACT_LIST_CREATE,
+  //     PermissionKey.MARKETING_CONTACT_LIST_READ,
+  //     PermissionKey.MARKETING_CONTACT_LIST_UPDATE,
 
-      // Analytics
-      PermissionKey.ANALYTICS_READ,
+  //     // Analytics
+  //     PermissionKey.ANALYTICS_READ,
 
-      // Customer Management
-      PermissionKey.CUSTOMER_READ,
-    ],
-  },
-  {
-    name: "Financial Manager",
-    description: "Can manage payments, payouts, and financial data.",
-    isDefault: true,
-    permissions: [
-      // Sales & Analytics
-      PermissionKey.SALES_READ,
-      PermissionKey.SALES_UPDATE,
-      PermissionKey.SALES_REFUND,
-      PermissionKey.ANALYTICS_READ,
-      PermissionKey.ANALYTICS_EXPORT,
+  //     // Customer Management
+  //     PermissionKey.CUSTOMER_READ,
+  //   ],
+  // },
+  // {
+  //   name: "Financial Manager",
+  //   description: "Can manage payments, payouts, and financial data.",
+  //   isDefault: true,
+  //   permissions: [
+  //     // Sales & Analytics
+  //     PermissionKey.SALES_READ,
+  //     PermissionKey.SALES_UPDATE,
+  //     PermissionKey.SALES_REFUND,
+  //     PermissionKey.ANALYTICS_READ,
+  //     PermissionKey.ANALYTICS_EXPORT,
 
-      // Payments
-      PermissionKey.PAYMENTS_READ,
-      PermissionKey.PAYMENTS_PAYOUTS_READ,
-      PermissionKey.PAYMENTS_PAYOUTS_UPDATE,
-      PermissionKey.PAYMENTS_REFUNDS_READ,
-      PermissionKey.PAYMENTS_REFUNDS_UPDATE,
+  //     // Payments
+  //     PermissionKey.PAYMENTS_READ,
+  //     PermissionKey.PAYMENTS_PAYOUTS_READ,
+  //     PermissionKey.PAYMENTS_PAYOUTS_UPDATE,
+  //     PermissionKey.PAYMENTS_REFUNDS_READ,
+  //     PermissionKey.PAYMENTS_REFUNDS_UPDATE,
 
-      // Customer Management
-      PermissionKey.CUSTOMER_READ,
-      PermissionKey.CUSTOMER_RESTRICT,
+  //     // Customer Management
+  //     PermissionKey.CUSTOMER_READ,
+  //     PermissionKey.CUSTOMER_RESTRICT,
 
-      // Organizer Profile
-      PermissionKey.ORGANIZER_PROFILE_READ,
-      PermissionKey.ORGANIZER_STATS_READ,
-    ],
-  },
-  {
-    name: "Team Manager",
-    description: "Can manage team members and roles.",
-    isDefault: true,
-    permissions: [
-      // Event Management
-      PermissionKey.EVENT_READ,
+  //     // Organizer Profile
+  //     PermissionKey.ORGANIZER_PROFILE_READ,
+  //     PermissionKey.ORGANIZER_STATS_READ,
+  //   ],
+  // },
+  // {
+  //   name: "Team Manager",
+  //   description: "Can manage team members and roles.",
+  //   isDefault: true,
+  //   permissions: [
+  //     // Event Management
+  //     PermissionKey.EVENT_READ,
 
-      // Team Management
-      PermissionKey.TEAM_READ,
-      PermissionKey.TEAM_MANAGE,
-      PermissionKey.TEAM_ROLE_READ,
-      PermissionKey.TEAM_ROLE_MANAGE,
-      PermissionKey.TEAM_PERMISSION_READ,
-      PermissionKey.TEAM_PERMISSION_VIEW,
+  //     // Team Management
+  //     PermissionKey.TEAM_READ,
+  //     PermissionKey.TEAM_MANAGE,
+  //     PermissionKey.TEAM_ROLE_READ,
+  //     PermissionKey.TEAM_ROLE_MANAGE,
+  //     PermissionKey.TEAM_PERMISSION_READ,
+  //     PermissionKey.TEAM_PERMISSION_VIEW,
 
-      // Organizer Profile
-      PermissionKey.ORGANIZER_PROFILE_READ,
-      PermissionKey.ORGANIZER_STATS_READ,
-    ],
-  },
+  //     // Organizer Profile
+  //     PermissionKey.ORGANIZER_PROFILE_READ,
+  //     PermissionKey.ORGANIZER_STATS_READ,
+  //   ],
+  // },
 ];
