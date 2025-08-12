@@ -3,6 +3,7 @@ import { organizerMembersTable, organizerRolesTable, userTable } from "@/db/sche
 import { eq, and, isNull, inArray } from "drizzle-orm";
 import logger from "@/lib/logger";
 import { PermissionKey } from "@/constants/permissions";
+import { OrganizerService } from "./organizer.service";
 
 export namespace TeamService {
   /**
@@ -21,6 +22,7 @@ export namespace TeamService {
     try {
       // Build where clause
       const whereClauses = [eq(organizerMembersTable.organizerId, organizerId)];
+      const organizer = await OrganizerService.getById(organizerId);
 
       // If eventId is provided, filter to that specific event
       // If eventId is not provided, show all members (both organizer-level and event-specific)
@@ -51,6 +53,7 @@ export namespace TeamService {
               lastName: row.user.lastName,
               email: row.user.email,
               phoneNumber: row.user.phoneNumber,
+              isOwner: organizer?.userId === row.user.id ? true : undefined,
             },
             roles: [],
             events: [],
