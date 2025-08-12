@@ -326,6 +326,7 @@ export enum Timezones {
   Indian_Maldives = "Indian/Maldives",
   Asia_Colombo = "Asia/Colombo",
   Asia_Kolkata = "Asia/Kolkata",
+  Asia_Calcutta = "Asia/Calcutta",
   Asia_Kathmandu = "Asia/Kathmandu",
   Antarctica_Vostok = "Antarctica/Vostok",
   Asia_Almaty = "Asia/Almaty",
