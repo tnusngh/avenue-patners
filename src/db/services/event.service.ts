@@ -1,7 +1,7 @@
 import logger from "@/lib/logger";
 import { db } from "../connection";
 import { eventsTable, type NewEvent, type UpdateEvent } from "../schema/event/events.db";
-import { and, count, desc, eq, gte, isNull, like, lt, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, isNull, like, lt, sql } from "drizzle-orm";
 import StatusCodes from "@/config/status-codes";
 import { eventsLineUpTable, type NewEventLineUp, type UpdateEventLineUp } from "@/db/schema";
 import { eventTicketsTable, type NewEventTicket, type UpdateEventTicket } from "@/db/schema";
@@ -187,7 +187,7 @@ export namespace EventService {
           flyer: true,
           createdAt: true,
         },
-        orderBy: desc(eventsTable.createdAt),
+        orderBy: asc(eventsTable.startDate),
         offset: offset,
         limit: options.limit,
         where: whereClause,
