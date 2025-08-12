@@ -146,6 +146,8 @@ export const postOrganizerEventCheckinHandler = factory.createHandlers(
                     lastName: transaction.customerLastName,
                     email: transaction.customerEmail,
                     tickets: ticketDetails,
+                    organizerShare: transaction.organizerShare,
+                    paymentMethod: transaction.paymentMethod,
                   },
                 }),
               });
@@ -159,6 +161,8 @@ export const postOrganizerEventCheckinHandler = factory.createHandlers(
                   lastName: transaction.customerLastName,
                   email: transaction.customerEmail,
                   tickets: ticketDetails,
+                  organizerShare: transaction.organizerShare,
+                  paymentMethod: transaction.paymentMethod,
                 },
               }),
             });
@@ -174,6 +178,8 @@ export const postOrganizerEventCheckinHandler = factory.createHandlers(
                   lastName: transaction.customerLastName,
                   email: transaction.customerEmail,
                   tickets: ticketDetails,
+                  organizerShare: transaction.organizerShare,
+                  paymentMethod: transaction.paymentMethod,
                 },
               }),
             });
@@ -328,6 +334,8 @@ export const postOrganizerEventCheckinHandler = factory.createHandlers(
           lastName: transaction.customerLastName,
           email: transaction.customerEmail,
           tickets: ticketDetails,
+          organizerShare: transaction.organizerShare,
+          paymentMethod: transaction.paymentMethod,
         },
       });
     } catch (err) {
