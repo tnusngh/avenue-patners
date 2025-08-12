@@ -8,17 +8,42 @@ import { REGEX_PATTERNS } from "@/constants/regex-patterns";
 import { EventTicketTransactionService } from "../../../../db/services/event-ticket-transaction.service";
 import { TransactionStatus } from "../../../../db/schema";
 import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
+import { Timezones } from "@/constants/timezones-enum";
 
-// Helper to group by period
-function groupKeyFn(date: Date, type: string) {
-  if (type === "daily") {
-    return date.toISOString().slice(0, 10); // YYYY-MM-DD
-  } else if (type === "monthly") {
-    return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0"); // YYYY-MM
-  } else if (type === "yearly") {
-    return String(date.getFullYear());
-  } else {
-    throw new Error("Invalid type");
+// Helper to convert UTC date to timezone and group by period
+function groupKeyFn(utcDate: Date, type: string, timezone: string) {
+  try {
+    // Convert UTC date to the specified timezone
+    const timezoneDate = new Date(utcDate.toLocaleString("en-US", { timeZone: timezone }));
+
+    if (type === "daily") {
+      return timezoneDate.toISOString().slice(0, 10); // YYYY-MM-DD
+    } else if (type === "monthly") {
+      return (
+        timezoneDate.getFullYear() + "-" + String(timezoneDate.getMonth() + 1).padStart(2, "0")
+      ); // YYYY-MM
+    } else if (type === "yearly") {
+      return String(timezoneDate.getFullYear());
+    } else {
+      throw new Error("Invalid type");
+    }
+  } catch (error) {
+    // Fallback to UTC if timezone conversion fails
+    logger.warn("Timezone conversion failed, falling back to UTC", {
+      module: "analytics",
+      action: "groupKeyFn",
+      timezone,
+      error,
+    });
+    if (type === "daily") {
+      return utcDate.toISOString().slice(0, 10); // YYYY-MM-DD
+    } else if (type === "monthly") {
+      return utcDate.getFullYear() + "-" + String(utcDate.getMonth() + 1).padStart(2, "0"); // YYYY-MM
+    } else if (type === "yearly") {
+      return String(utcDate.getFullYear());
+    } else {
+      throw new Error("Invalid type");
+    }
   }
 }
 
@@ -48,13 +73,17 @@ export const getOrganizerRevenueAnalyticsHandler = factory.createHandlers(
           return new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
         }),
       type: z.enum(["daily", "monthly", "yearly"]),
+      timezone: z.nativeEnum(Timezones, {
+        required_error: "Timezone is required",
+        message: "Please select a valid timezone",
+      }),
     }),
   ),
   async (c) => {
     try {
       // Get organizerId from params (validated)
       const { organizerId } = c.req.valid("param");
-      const { fromDate, toDate, type } = c.req.valid("query");
+      const { fromDate, toDate, type, timezone } = c.req.valid("query");
 
       // Fetch all transactions for the organizer in the date range with correct statuses
       const allTransactions = await EventTicketTransactionService.getByOrganizerId(organizerId, {
@@ -74,7 +103,7 @@ export const getOrganizerRevenueAnalyticsHandler = factory.createHandlers(
       const revenueMap: Record<string, number> = {};
       // Only consider organizerShare for revenue, subtract refundAmount for partially refunded
       for (const tx of filtered) {
-        const key = groupKeyFn(new Date(tx.createdAt), type);
+        const key = groupKeyFn(new Date(tx.createdAt), type, timezone);
         let revenue = tx.organizerShare || 0;
         if (tx.status === TransactionStatus.PARTIALLY_REFUNDED) {
           revenue -= tx.refundAmount || 0;
@@ -90,6 +119,7 @@ export const getOrganizerRevenueAnalyticsHandler = factory.createHandlers(
       return c.json({
         message: "Organizer revenue analytics fetched successfully",
         payload: results,
+        timezone,
       });
     } catch (err) {
       if (err instanceof HTTPException) {
