@@ -31,6 +31,11 @@ export const postLoginHandler = factory.createHandlers(
         isNewUser = true;
       }
 
+      // if user is not verified, set them as new user
+      if (!user.isVerified) {
+        isNewUser = true;
+      }
+
       // set a default otp for development
       const otp =
         env.NODE_ENV === "production" || env.NODE_ENV === "stage" ? generateOTP(6) : "100001";
