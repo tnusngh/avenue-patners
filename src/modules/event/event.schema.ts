@@ -10,7 +10,6 @@ export const postEventSchema = z
     name: z
       .string({ required_error: "Event name is required" })
       .min(1, { message: "Event name is required" })
-      .max(100, { message: "Event name must be less than 100 characters" })
       .trim(),
     type: z.nativeEnum(EventType, { required_error: "Event type is required" }),
     timezone: z.nativeEnum(Timezones, {
@@ -29,17 +28,10 @@ export const postEventSchema = z
       .string({ required_error: "Open time is required" })
       .regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, "Time must be in HH:mm format"),
     categoryId: z.string().uuid("Please enter a valid category").optional().nullable(),
-    venueName: z.string({ required_error: "Venue name is required" }).min(1).max(100).trim(),
-    venueAddress: z.string({ required_error: "Venue address is required" }).min(1).max(200).trim(),
-    description: z
-      .string()
-      .max(2000000, { message: "Description must be less than 2000000 characters" })
-      .trim()
-      .optional(),
-    refundPolicy: z
-      .string()
-      .max(1000, { message: "Refund policy must be less than 1000 characters" })
-      .trim(),
+    venueName: z.string({ required_error: "Venue name is required" }).min(1).trim(),
+    venueAddress: z.string({ required_error: "Venue address is required" }).min(1).trim(),
+    description: z.string().trim().optional(),
+    refundPolicy: z.string().trim(),
     isShowAttendee: z.boolean().default(true),
     isPublic: z.boolean().default(true),
     isActive: z.boolean().default(true),
@@ -52,14 +44,13 @@ export const postEventSchema = z
         REGEX_PATTERNS.SLUG,
         "Invalid slug format. Use only lowercase letters, numbers, and hyphens",
       )
-      .min(3, { message: "Slug must be at least 3 characters" })
-      .max(50, { message: "Slug must be less than 50 characters" }),
+      .min(3, { message: "Slug must be at least 3 characters" }),
     latitude: z.string().optional().nullable(),
     longitude: z.string().optional().nullable(),
 
     lineUps: z
       .object({
-        artistName: z.string({ required_error: "please enter artist name" }).min(1).max(100).trim(),
+        artistName: z.string({ required_error: "please enter artist name" }).min(1).trim(),
         artistSocial: z.string({ required_error: "Please enter artist social" }).trim(),
         artistFlyer: z
           .string()
@@ -75,13 +66,12 @@ export const postEventSchema = z
 
     tickets: z
       .object({
-        name: z.string({ required_error: "Ticket name is required" }).min(1).max(100).trim(),
-        description: z.string().max(500).trim().optional(),
+        name: z.string({ required_error: "Ticket name is required" }).min(1).trim(),
+        description: z.string().trim().optional(),
         quantity: z
           .number({ required_error: "Ticket quantity is required" })
           .int()
-          .min(1, "Ticket quantity must be greater than 0")
-          .max(1000000, "Ticket quantity must be less than 1,000,000"),
+          .min(1, "Ticket quantity must be greater than 0"),
         price: z.number({ required_error: "Ticket price is required" }),
         startDate: z
           .string({ required_error: "Ticket start date is required" })
@@ -94,19 +84,13 @@ export const postEventSchema = z
         minPurchasePower: z
           .number({ required_error: "Ticket min purchase power is required" })
           .int()
-          .min(1, "Ticket min purchase power must be greater than 0")
-          .max(100, "Ticket min purchase power must be less than 100"),
+          .min(1, "Ticket min purchase power must be greater than 0"),
         maxPurchasePower: z
           .number({ required_error: "Ticket max purchase power is required" })
           .int()
-          .min(1, "Ticket max purchase power must be greater than 0")
-          .max(100, "Ticket max purchase power must be less than 100"),
+          .min(1, "Ticket max purchase power must be greater than 0"),
         isActive: z.boolean().default(true),
-        password: z
-          .string()
-          .min(6, "Password must be at least 6 characters")
-          .max(50, "Password must be less than 50 characters")
-          .optional(),
+        password: z.string().min(6, "Password must be at least 6 characters").optional(),
       })
       .refine((tic) => tic.endDate > tic.startDate, {
         message: "End date should be after start date",
@@ -138,12 +122,7 @@ export const postEventSchema = z
 
 export const updateEventSchema = z
   .object({
-    name: z
-      .string()
-      .min(1, { message: "Event name is required" })
-      .max(100, { message: "Event name must be less than 100 characters" })
-      .trim()
-      .optional(),
+    name: z.string().min(1, { message: "Event name is required" }).trim().optional(),
     type: z.nativeEnum(EventType, { required_error: "Event type is required" }).optional(),
     timezone: z.nativeEnum(Timezones, { message: "Please select the valid timezone" }).optional(),
     startDate: z
@@ -163,26 +142,16 @@ export const updateEventSchema = z
         "Invalid slug format. Use only lowercase letters, numbers, and hyphens",
       )
       .min(3, { message: "Slug must be at least 3 characters" })
-      .max(50, { message: "Slug must be less than 50 characters" })
       .optional(),
     openTime: z
       .string()
       .regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, "Time must be in HH:mm format")
       .optional(),
     categoryId: z.string().uuid("Please enter a valid category").optional().nullable(),
-    venueName: z.string().min(1).max(100).trim().optional(),
-    venueAddress: z.string().min(1).max(200).trim().optional(),
-    description: z
-      .string()
-      .max(2000000, { message: "Description must be less than 2000000 characters" })
-      .trim()
-      .optional()
-      .nullable(),
-    refundPolicy: z
-      .string()
-      .max(1000, { message: "Refund policy must be less than 1000 characters" })
-      .trim()
-      .optional(),
+    venueName: z.string().min(1).trim().optional(),
+    venueAddress: z.string().min(1).trim().optional(),
+    description: z.string().trim().optional().nullable(),
+    refundPolicy: z.string().trim().optional(),
     isShowAttendee: z.boolean().optional(),
     isPublic: z.boolean().optional(),
     isActive: z.boolean().optional(),
@@ -196,7 +165,6 @@ export const updateEventSchema = z
         artistName: z
           .string({ required_error: "please enter artist name" })
           .min(1)
-          .max(100)
           .trim()
           .optional(),
         artistSocial: z.string({ required_error: "Please enter artist social" }).trim().optional(),
@@ -215,15 +183,10 @@ export const updateEventSchema = z
 
     tickets: z
       .object({
-        name: z.string().min(1).max(100).trim().optional(),
-        description: z.string().max(500).trim().optional(),
+        name: z.string().min(1).trim().optional(),
+        description: z.string().trim().optional(),
         id: z.string().uuid("Please enter a valid ticket").optional(),
-        quantity: z
-          .number()
-          .int()
-          .min(1, "Ticket quantity must be greater than 0")
-          .max(1000000, "Ticket quantity must be less than 1,000,000")
-          .optional(),
+        quantity: z.number().int().min(1, "Ticket quantity must be greater than 0").optional(),
         price: z.number().optional(),
         startDate: z
           .string()
@@ -239,21 +202,14 @@ export const updateEventSchema = z
           .number()
           .int()
           .min(1, "Ticket min purchase power must be greater than 0")
-          .max(100, "Ticket min purchase power must be less than 100")
           .optional(),
         maxPurchasePower: z
           .number()
           .int()
           .min(1, "Ticket max purchase power must be greater than 0")
-          .max(100, "Ticket max purchase power must be less than 100")
           .optional(),
         isActive: z.boolean().default(true).optional(),
-        password: z
-          .string()
-          .min(6, "Password must be at least 6 characters")
-          .max(50, "Password must be less than 50 characters")
-          .optional()
-          .nullable(),
+        password: z.string().min(6, "Password must be at least 6 characters").optional().nullable(),
       })
       .refine(
         (ev) => {

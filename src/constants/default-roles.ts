@@ -46,6 +46,9 @@ export const defaultRoles = [
       // Upload Management
       PermissionKey.UPLOAD_CREATE,
       PermissionKey.UPLOAD_READ,
+
+      // Organizer Profile
+      PermissionKey.ORGANIZER_PROFILE_READ,
     ],
   },
   // {
