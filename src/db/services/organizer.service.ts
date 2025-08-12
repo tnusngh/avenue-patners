@@ -480,6 +480,7 @@ export namespace OrganizerService {
             stripeAccountId: true,
           }
         : undefined,
+
       with: {
         socials: options?.withSocials
           ? {
@@ -553,6 +554,12 @@ export namespace OrganizerService {
     }
 
     // Combine and return all accessible organizers
-    return [...ownedOrganizers, ...processedMemberOrganizers];
+    return [
+      ...ownedOrganizers.map((org) => ({
+        ...org,
+        isOwner: true,
+      })),
+      ...processedMemberOrganizers,
+    ];
   }
 }
