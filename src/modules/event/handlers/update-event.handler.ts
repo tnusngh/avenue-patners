@@ -74,6 +74,11 @@ export const updateEventHandler = factory.createHandlers(
         })),
       );
 
+      const totalTickets = transformedTickets.reduce(
+        (acc, ticket) => acc + (ticket.quantity ?? 0),
+        0,
+      );
+
       const event = await EventService.updateBySlug(slug, {
         name,
         type,
@@ -99,6 +104,9 @@ export const updateEventHandler = factory.createHandlers(
           url: attachment.attachmentUrl,
           type: attachment.attachmentType,
         })),
+        stats: {
+          totalTicketsAmount: totalTickets,
+        },
         updatedAt: new Date(),
       });
 
