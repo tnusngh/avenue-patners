@@ -34,6 +34,7 @@ export const getAllOrganizerEventsHandler = factory.createHandlers(
     try {
       const { organizerId } = c.req.valid("param");
       const { page, limit, searchQuery, filter } = c.req.valid("query");
+      const user = c.var.user; // Get the current user from context
 
       const result = await EventService.getAllByOrganizerId(organizerId, {
         serialize: true,
@@ -41,6 +42,7 @@ export const getAllOrganizerEventsHandler = factory.createHandlers(
         limit,
         page,
         filter,
+        userId: user?.id, // Pass userId for RBAC filtering
       });
 
       return c.json({

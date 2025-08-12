@@ -1,7 +1,7 @@
 import logger from "@/lib/logger";
 import { db } from "../connection";
 import { eventsTable, type NewEvent, type UpdateEvent } from "../schema/event/events.db";
-import { and, asc, count, desc, eq, gte, isNull, like, lt, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, isNull, like, lt, sql, inArray } from "drizzle-orm";
 import StatusCodes from "@/config/status-codes";
 import { eventsLineUpTable, type NewEventLineUp, type UpdateEventLineUp } from "@/db/schema";
 import { eventTicketsTable, type NewEventTicket, type UpdateEventTicket } from "@/db/schema";
@@ -12,6 +12,9 @@ import {
   type UpdateEventAttachment,
 } from "@/db/schema";
 import { type DBTransaction } from "@/db/schema";
+
+import { PermissionKey } from "@/constants/permissions";
+import { RBACService } from "./rbac.service";
 
 type CreateEventServicePayload = NewEvent & { lineUps?: Omit<NewEventLineUp, "eventId">[] } & {
   tickets?: Omit<NewEventTicket, "eventId" | "sold_quantity">[];
@@ -387,6 +390,7 @@ export namespace EventService {
       limit?: number;
       searchQuery?: string;
       filter?: "upcoming" | "deactivated" | "past" | "all";
+      userId?: string; // Add userId for RBAC filtering
     } = {
       filter: "all",
     },
@@ -422,11 +426,81 @@ export namespace EventService {
           filterClause = undefined;
       }
 
+      // RBAC filtering: Get events the user has access to
+      let eventAccessFilter;
+      if (options.userId) {
+        // Check if user has org-level EVENT_READ permission
+        const hasOrgLevelEventRead = await RBACService.userHasAnyPermission({
+          userId: options.userId,
+          organizerId,
+          eventId: null, // null means org-level only
+          permissionKeys: [PermissionKey.EVENT_READ],
+        });
+
+        if (!hasOrgLevelEventRead) {
+          // User doesn't have org-level permission, get only events they're assigned to
+          // First, get all user's event-specific role assignments
+          const userEventAssignments = await db.query.organizerMembersTable.findMany({
+            where: (members, { and, eq, isNotNull }) =>
+              and(
+                eq(members.userId, options.userId!),
+                eq(members.organizerId, organizerId),
+                isNotNull(members.eventId), // Only event-specific assignments
+              ),
+            with: {
+              role: {
+                with: {
+                  permissions: true,
+                },
+              },
+            },
+          });
+
+          // Filter to only include assignments where the role has EVENT_READ permission and is active
+          const eventIds = userEventAssignments
+            .filter((assignment) => {
+              return (
+                assignment.role?.state === "active" &&
+                assignment.role?.permissions?.some(
+                  (permission) =>
+                    permission.state === "active" &&
+                    permission.permissionKey === PermissionKey.EVENT_READ,
+                )
+              );
+            })
+            .map((assignment) => assignment.eventId)
+            .filter((id): id is string => id !== null);
+
+          if (eventIds.length === 0) {
+            // User has no event-specific permissions, return empty result
+            return {
+              events: [],
+              pagination: {
+                page: options.page ?? 1,
+                limit: options.limit ?? 10,
+                totalPages: 0,
+                totalItems: 0,
+              },
+              counts: {
+                all: 0,
+                upcoming: 0,
+                deactivated: 0,
+                past: 0,
+              },
+            };
+          }
+
+          eventAccessFilter = inArray(eventsTable.id, eventIds);
+        }
+        // If user has org-level permission, eventAccessFilter remains undefined (access to all events)
+      }
+
       const whereClause = and(
         eq(eventsTable.organizerId, organizerId),
         options.searchQuery ? like(eventsTable.name, `%${options.searchQuery}%`) : undefined,
         isNull(eventsTable.deletedAt),
         filterClause,
+        eventAccessFilter, // Add RBAC filter
       );
 
       // total events count
@@ -444,6 +518,7 @@ export namespace EventService {
             upcomingFilterClause,
             eq(eventsTable.organizerId, organizerId),
             isNull(eventsTable.deletedAt),
+            eventAccessFilter, // Add RBAC filter
           ),
         );
 
@@ -456,6 +531,7 @@ export namespace EventService {
             deactivatedFilterClause,
             eq(eventsTable.organizerId, organizerId),
             isNull(eventsTable.deletedAt),
+            eventAccessFilter, // Add RBAC filter
           ),
         );
 
@@ -468,6 +544,7 @@ export namespace EventService {
             pastFilterClause,
             eq(eventsTable.organizerId, organizerId),
             isNull(eventsTable.deletedAt),
+            eventAccessFilter, // Add RBAC filter
           ),
         );
 
