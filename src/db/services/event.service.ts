@@ -434,7 +434,7 @@ export namespace EventService {
           userId: options.userId,
           organizerId,
           eventId: null, // null means org-level only
-          permissionKeys: [PermissionKey.EVENT_READ],
+          permissionKeys: [PermissionKey.EVENT_READ, PermissionKey.SYSTEM_ADMIN],
         });
 
         if (!hasOrgLevelEventRead) {
