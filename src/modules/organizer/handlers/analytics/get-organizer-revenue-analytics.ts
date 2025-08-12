@@ -5,53 +5,11 @@ import StatusCodes from "@/config/status-codes";
 import { customZValidator } from "@/middlewares";
 import { z } from "zod";
 import { REGEX_PATTERNS } from "@/constants/regex-patterns";
-import { EventTicketTransactionService } from "../../../../db/services/event-ticket-transaction.service";
-import { TransactionStatus } from "../../../../db/schema";
+import { EventTicketTransactionService } from "@/db/services/event-ticket-transaction.service";
+import { TransactionStatus } from "@/db/schema";
 import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 import { Timezones } from "@/constants/timezones-enum";
-
-/**
- * Converts a date to UTC time representing midnight in the specified timezone
- *
- * Example: For date "2025-08-11" in "Pacific/Honolulu":
- * - Input: Aug 11, 2025 (any time)
- * - Output: UTC time when it's midnight Aug 11 in Honolulu (Aug 11 10:00 UTC)
- */
-function convertTimezoneToUTC(date: Date, timezone: string): Date {
-  try {
-    const year = date.getFullYear();
-    const month = date.getMonth();
-    const day = date.getDate();
-
-    // Create midnight in the target timezone using a simple approach
-    // We construct an ISO string and let the Date constructor handle timezone conversion
-    const dateString = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-
-    // Create two dates: one assuming the date is in UTC, one in local time
-    const utcMidnight = new Date(`${dateString}T00:00:00.000Z`);
-    const localMidnight = new Date(`${dateString}T00:00:00.000`);
-
-    // Calculate what time it would be in the target timezone
-    const targetTimezoneTime = new Date(
-      utcMidnight.toLocaleString("en-US", { timeZone: timezone }),
-    );
-    const utcTime = new Date(utcMidnight.toLocaleString("en-US", { timeZone: "UTC" }));
-
-    // Calculate the offset between UTC and target timezone
-    const offsetMs = utcTime.getTime() - targetTimezoneTime.getTime();
-
-    // Apply the offset to get the UTC time that represents midnight in target timezone
-    return new Date(localMidnight.getTime() + offsetMs);
-  } catch (error) {
-    logger.warn("Timezone conversion failed, using input date as-is", {
-      module: "analytics",
-      action: "convertTimezoneToUTC",
-      timezone,
-      error,
-    });
-    return date;
-  }
-}
+import { convertTimezoneToUTC } from "@/lib/helpers";
 
 // Helper to convert UTC date to timezone and group by period
 function groupKeyFn(utcDate: Date, type: string, timezone: string) {
