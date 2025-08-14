@@ -15,6 +15,7 @@ import { type DBTransaction } from "@/db/schema";
 
 import { PermissionKey } from "@/constants/permissions";
 import { RBACService } from "./rbac.service";
+import { OrganizerService } from "./organizer.service";
 
 type CreateEventServicePayload = NewEvent & { lineUps?: Omit<NewEventLineUp, "eventId">[] } & {
   tickets?: Omit<NewEventTicket, "eventId" | "sold_quantity">[];
@@ -429,68 +430,74 @@ export namespace EventService {
       // RBAC filtering: Get events the user has access to
       let eventAccessFilter;
       if (options.userId) {
-        // Check if user has org-level EVENT_READ permission
-        const hasOrgLevelEventRead = await RBACService.userHasAnyPermission({
-          userId: options.userId,
-          organizerId,
-          eventId: null, // null means org-level only
-          permissionKeys: [PermissionKey.EVENT_READ, PermissionKey.SYSTEM_ADMIN],
-        });
+        const organizer = await OrganizerService.getById(organizerId);
 
-        if (!hasOrgLevelEventRead) {
-          // User doesn't have org-level permission, get only events they're assigned to
-          // First, get all user's event-specific role assignments
-          const userEventAssignments = await db.query.organizerMembersTable.findMany({
-            where: (members, { and, eq, isNotNull }) =>
-              and(
-                eq(members.userId, options.userId!),
-                eq(members.organizerId, organizerId),
-                isNotNull(members.eventId), // Only event-specific assignments
-              ),
-            with: {
-              role: {
-                with: {
-                  permissions: true,
-                },
-              },
-            },
+        if (options.userId === organizer?.userId) {
+          eventAccessFilter = undefined;
+        } else {
+          // Check if user has org-level EVENT_READ permission
+          const hasOrgLevelEventRead = await RBACService.userHasAnyPermission({
+            userId: options.userId,
+            organizerId,
+            eventId: null, // null means org-level only
+            permissionKeys: [PermissionKey.EVENT_READ, PermissionKey.SYSTEM_ADMIN],
           });
 
-          // Filter to only include assignments where the role has EVENT_READ permission and is active
-          const eventIds = userEventAssignments
-            .filter((assignment) => {
-              return (
-                assignment.role?.state === "active" &&
-                assignment.role?.permissions?.some(
-                  (permission) =>
-                    permission.state === "active" &&
-                    permission.permissionKey === PermissionKey.EVENT_READ,
-                )
-              );
-            })
-            .map((assignment) => assignment.eventId)
-            .filter((id): id is string => id !== null);
+          if (!hasOrgLevelEventRead) {
+            // User doesn't have org-level permission, get only events they're assigned to
+            // First, get all user's event-specific role assignments
+            const userEventAssignments = await db.query.organizerMembersTable.findMany({
+              where: (members, { and, eq, isNotNull }) =>
+                and(
+                  eq(members.userId, options.userId!),
+                  eq(members.organizerId, organizerId),
+                  isNotNull(members.eventId), // Only event-specific assignments
+                ),
+              with: {
+                role: {
+                  with: {
+                    permissions: true,
+                  },
+                },
+              },
+            });
 
-          if (eventIds.length === 0) {
-            // User has no event-specific permissions, return empty result
-            return {
-              events: [],
-              pagination: {
-                page: options.page ?? 1,
-                limit: options.limit ?? 10,
-                totalPages: 0,
-                totalItems: 0,
-              },
-              counts: {
-                all: 0,
-                upcoming: 0,
-                deactivated: 0,
-                past: 0,
-              },
-            };
+            // Filter to only include assignments where the role has EVENT_READ permission and is active
+            const eventIds = userEventAssignments
+              .filter((assignment) => {
+                return (
+                  assignment.role?.state === "active" &&
+                  assignment.role?.permissions?.some(
+                    (permission) =>
+                      permission.state === "active" &&
+                      permission.permissionKey === PermissionKey.EVENT_READ,
+                  )
+                );
+              })
+              .map((assignment) => assignment.eventId)
+              .filter((id): id is string => id !== null);
+
+            if (eventIds.length === 0) {
+              // User has no event-specific permissions, return empty result
+              return {
+                events: [],
+                pagination: {
+                  page: options.page ?? 1,
+                  limit: options.limit ?? 10,
+                  totalPages: 0,
+                  totalItems: 0,
+                },
+                counts: {
+                  all: 0,
+                  upcoming: 0,
+                  deactivated: 0,
+                  past: 0,
+                },
+              };
+            }
+
+            eventAccessFilter = inArray(eventsTable.id, eventIds);
           }
-
-          eventAccessFilter = inArray(eventsTable.id, eventIds);
         }
         // If user has org-level permission, eventAccessFilter remains undefined (access to all events)
       }
