@@ -35,15 +35,14 @@ export const postEventSchema = z
     isShowAttendee: z.boolean().default(true),
     isPublic: z.boolean().default(true),
     isActive: z.boolean().default(true),
-    flyer: z
-      .string({ required_error: "Event flyer is required" })
-      .regex(REGEX_PATTERNS.ASSET_URL, "Please enter a valid url"),
+    flyer: z.string({ required_error: "Event flyer is required" }),
+    // .regex(REGEX_PATTERNS.ASSET_URL, "Please enter a valid url"),
     slug: z
       .string({ required_error: "Event slug is required" })
-      .regex(
-        REGEX_PATTERNS.SLUG,
-        "Invalid slug format. Use only lowercase letters, numbers, and hyphens",
-      )
+      // .regex(
+      //   REGEX_PATTERNS.SLUG,
+      //   "Invalid slug format. Use only lowercase letters, numbers, and hyphens",
+      // )
       .min(3, { message: "Slug must be at least 3 characters" }),
     latitude: z.string().optional().nullable(),
     longitude: z.string().optional().nullable(),
@@ -54,7 +53,7 @@ export const postEventSchema = z
         artistSocial: z.string({ required_error: "Please enter artist social" }).trim(),
         artistFlyer: z
           .string()
-          .regex(REGEX_PATTERNS.ASSET_URL, "Please enter a valid url")
+          // .regex(REGEX_PATTERNS.ASSET_URL, "Please enter a valid url")
           .optional(),
         performanceOrder: z
           .number({ required_error: "Please enter performance order" })
@@ -108,9 +107,8 @@ export const postEventSchema = z
           required_error: "Attachment type is required",
           invalid_type_error: "Invalid attachment type",
         }),
-        attachmentUrl: z
-          .string({ required_error: "Attachment URL is required" })
-          .regex(REGEX_PATTERNS.ASSET_URL, "Please enter a valid url"),
+        attachmentUrl: z.string({ required_error: "Attachment URL is required" }),
+        // .regex(REGEX_PATTERNS.ASSET_URL, "Please enter a valid url"),
       })
       .array()
       .optional(),
@@ -155,7 +153,8 @@ export const updateEventSchema = z
     isShowAttendee: z.boolean().optional(),
     isPublic: z.boolean().optional(),
     isActive: z.boolean().optional(),
-    flyer: z.string().regex(REGEX_PATTERNS.ASSET_URL, "Please enter a valid url").optional(),
+    flyer: z.string().optional(),
+    // .regex(REGEX_PATTERNS.ASSET_URL, "Please enter a valid url"),
     latitude: z.string().optional().nullable(),
     longitude: z.string().optional().nullable(),
 
@@ -170,7 +169,7 @@ export const updateEventSchema = z
         artistSocial: z.string({ required_error: "Please enter artist social" }).trim().optional(),
         artistFlyer: z
           .string()
-          .regex(REGEX_PATTERNS.ASSET_URL, "Please enter a valid url")
+          // .regex(REGEX_PATTERNS.ASSET_URL, "Please enter a valid url")
           .optional(),
         performanceOrder: z
           .number({ required_error: "Please enter performance order" })
@@ -249,7 +248,7 @@ export const updateEventSchema = z
           .optional(),
         attachmentUrl: z
           .string()
-          .regex(REGEX_PATTERNS.ASSET_URL, "Please enter a valid url")
+          // .regex(REGEX_PATTERNS.ASSET_URL, "Please enter a valid url")
           .optional(),
       })
       .array()
