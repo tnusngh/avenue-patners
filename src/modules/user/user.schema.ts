@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { REGEX_PATTERNS } from "@/constants/regex-patterns";
 
 export const updateUserSchema = z.object({
   firstName: z
@@ -22,13 +21,7 @@ export const updateUserSchema = z.object({
     .toLowerCase()
     .optional(),
   isShowInAttendees: z.boolean({ required_error: "This must be true or false" }).optional(),
-  avatarUrl: z
-    .string()
-    .regex(
-      REGEX_PATTERNS.ASSET_URL,
-      "Please enter a valid URL from avenueticketing.com or AWS S3 bucket",
-    )
-    .optional(),
+  avatarUrl: z.string().optional(),
 });
 
 export type UpdateUserSchema = z.infer<typeof updateUserSchema>;

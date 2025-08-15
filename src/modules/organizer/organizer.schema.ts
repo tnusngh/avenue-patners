@@ -19,8 +19,8 @@ export const postOnboardingSchema = z.object({
       message: "Please enter phone number in correct format eg: +1234567890",
     })
     .optional(),
-  profileImage: z.string().regex(REGEX_PATTERNS.ASSET_URL).optional(),
-  coverImage: z.string().regex(REGEX_PATTERNS.ASSET_URL).optional(),
+  profileImage: z.string().optional(),
+  coverImage: z.string().optional(),
   slug: z.string({ message: "Please enter a valid slug" }).regex(REGEX_PATTERNS.SLUG),
   website: z.string().url({ message: "Please enter a valid url" }).optional(),
   bio: z.string().optional(),
@@ -41,8 +41,8 @@ export const patchUpdateOrganizerProfileSchema = z.object({
   email: z.string().optional(),
   phone: z.string().optional(),
   slug: z.string().optional(),
-  profileImage: z.string().regex(REGEX_PATTERNS.ASSET_URL).optional(),
-  coverImage: z.string().regex(REGEX_PATTERNS.ASSET_URL).optional(),
+  profileImage: z.string().optional(),
+  coverImage: z.string().optional(),
   website: z.string().optional(),
   bio: z.string().optional(),
   socials: z

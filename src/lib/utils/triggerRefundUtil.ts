@@ -196,8 +196,8 @@ export async function triggerRefund(
             event: {
               name: event.name,
               flyer: event.flyer,
-              startDate: format(event.startDate, "dd/MM/yyyy"),
-              endDate: format(event.endDate, "dd/MM/yyyy"),
+              startDate: format(event.startDate, "MM/dd/yyyy"),
+              endDate: format(event.endDate, "MM/dd/yyyy"),
               startTime: format(event.startDate, "hh:mm a"),
               endTime: format(event.endDate, "hh:mm a"),
               venue: event.venueName,
@@ -207,10 +207,10 @@ export async function triggerRefund(
               refundId: dbRefundRecord?.id || stripeRefund.id, // Use database refund ID if available, fallback to Stripe ID
               amount: `${getCurrencySignFromCode(intentFromDb.currency || "USD")}${stripeRefund.amount / 100}`,
               reason: options.reason,
-              date: format(new Date(), "dd/MM/yyyy"),
+              date: format(new Date(), "MM/dd/yyyy"),
               originalPurchaseDate: transaction
-                ? format(transaction.createdAt, "dd/MM/yyyy")
-                : format(intentFromDb.createdAt, "dd/MM/yyyy"),
+                ? format(transaction.createdAt, "MM/dd/yyyy")
+                : format(intentFromDb.createdAt, "MM/dd/yyyy"),
             },
             organizer: organizer
               ? {

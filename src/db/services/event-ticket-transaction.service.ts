@@ -903,6 +903,7 @@ export namespace EventTicketTransactionService {
         refundAmount: transaction.refundAmount,
         organizerShare: transaction.organizerShare,
         isCheckinAllowed: transaction.isCheckinAllowed,
+        platformFee: transaction.platformFee,
         ...(options?.withEvent && transaction.event
           ? {
               event: {

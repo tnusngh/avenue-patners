@@ -80,65 +80,35 @@ export const postOrganizerEventEmailTicketHandler = factory.createHandlers(
         });
       }
 
-      // Prepare email data
-      const emailData = {
+      // Generate email template
+      const { html, attachments } = await generateTicketPurchaseSuccessTemplate({
         orderId: transaction.saleReference,
-        date: format(transaction.createdAt, "dd/MM/yyyy"),
+        date: format(transaction.createdAt, "MM/dd/yyyy"),
         customerFirstName: transaction.customerFirstName,
         customerLastName: transaction.customerLastName || undefined,
         event: {
           name: event.name,
           flyer: event.flyer || "",
-          startDate: format(event.startDate, "dd/MM/yyyy"),
-          endDate: format(event.endDate, "dd/MM/yyyy"),
+          startDate: format(event.startDate, "MM/dd/yyyy"),
+          endDate: format(event.endDate, "MM/dd/yyyy"),
           startTime: format(event.startDate, "hh:mm a"),
           endTime: format(event.endDate, "hh:mm a"),
           venue: event.venueName || event.venueAddress || "Venue TBD",
         },
         tickets:
-          (transaction as any).tickets?.map((ticket: any) => ({
+          transaction?.cart?.items.map((ticket) => ({
             id: ticket.id,
             name: ticket.name,
             quantity: ticket.quantity,
-            price: ticket.cost,
+            price: ticket.price / 100,
           })) || [],
-        totalQty:
-          (transaction as any).tickets?.reduce(
-            (sum: number, ticket: any) => sum + ticket.quantity,
-            0,
-          ) || 0,
-        platformFee: `${getCurrencySignFromCode(transaction.currency)}${(transaction as any).platformFee || 0}`,
+        totalQty: transaction?.cart?.items.reduce((sum, ticket) => sum + ticket.quantity, 0) || 0,
+        platformFee: `${getCurrencySignFromCode(transaction.currency)}${transaction.platformFee / 100 || 0}`,
         totalPrice: `${getCurrencySignFromCode(transaction.currency)}${transaction.transactionAmount / 100}`,
         organizer: {
           phone: organizer.phone || undefined,
           email: organizer.email || undefined,
         },
-        qrData: {
-          id: transaction.id,
-          organizerId: transaction.organizerId,
-          eventId: transaction.eventId,
-          eventSlug: event.slug,
-          customerId: transaction.customerId || "",
-          customerEmail: transaction.customerEmail || "",
-          customerFirstName: transaction.customerFirstName,
-          customerLastName: transaction.customerLastName || undefined,
-          tickets:
-            (transaction as any).tickets?.map((ticket: any) => ({
-              id: ticket.id,
-              name: ticket.name,
-              quantity: ticket.quantity,
-            })) || [],
-          totalTickets:
-            (transaction as any).tickets?.reduce(
-              (sum: number, ticket: any) => sum + ticket.quantity,
-              0,
-            ) || 0,
-        },
-      };
-
-      // Generate email template
-      const { html, attachments } = await generateTicketPurchaseSuccessTemplate({
-        ...emailData,
         qrData: {
           transactionId: transaction.id,
           organizerId: transaction.organizerId,
@@ -149,16 +119,13 @@ export const postOrganizerEventEmailTicketHandler = factory.createHandlers(
           customerFirstName: transaction.customerFirstName,
           customerLastName: transaction.customerLastName || undefined,
           tickets:
-            (transaction as any).tickets?.map((ticket: any) => ({
+            transaction?.cart?.items.map((ticket) => ({
               id: ticket.id,
               name: ticket.name,
               quantity: ticket.quantity,
             })) || [],
           totalTickets:
-            (transaction as any).tickets?.reduce(
-              (sum: number, ticket: any) => sum + ticket.quantity,
-              0,
-            ) || 0,
+            transaction?.cart?.items.reduce((sum, ticket) => sum + ticket.quantity, 0) || 0,
         },
       });
 
