@@ -284,7 +284,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
         });
 
         // Create intent in database with the Stripe intent ID
-        await EventTicketIntentService.create({
+        const createdIntent = await EventTicketIntentService.create({
           customerId: customer?.id || null,
           eventId: event.id,
           organizerId: event.organizerId,
@@ -304,7 +304,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
             payload: {
               clientSecret: paymentIntent.client_secret,
               paymentIntentId: paymentIntent.id,
-              intentId: paymentIntent.id,
+              intentId: createdIntent.id,
               eventId: event.id,
               organizerId: event.organizerId,
             },
