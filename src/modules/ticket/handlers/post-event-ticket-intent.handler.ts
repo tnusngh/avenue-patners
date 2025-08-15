@@ -526,14 +526,14 @@ export const postEventTicketIntentHandler = factory.createHandlers(
           if (paymentIntent.customerEmail) {
             const emailTemplate = await generateTicketPurchaseSuccessTemplate({
               orderId: newTransaction.transactionNumber.toString(),
-              date: format(newTransaction.createdAt, "dd/MM/yyyy"),
+              date: format(newTransaction.createdAt, "MM/dd/yyyy"),
               customerFirstName: newTransaction.customerFirstName,
               customerLastName: newTransaction.customerLastName ?? "",
               event: {
                 name: event.name,
                 flyer: event.flyer,
-                startDate: format(event.startDate, "dd/MM/yyyy"),
-                endDate: format(event.endDate, "dd/MM/yyyy"),
+                startDate: format(event.startDate, "MM/dd/yyyy"),
+                endDate: format(event.endDate, "MM/dd/yyyy"),
                 startTime: format(event.startDate, "hh:mm a"),
                 endTime: format(event.endDate, "hh:mm a"),
                 venue: event.venueName,

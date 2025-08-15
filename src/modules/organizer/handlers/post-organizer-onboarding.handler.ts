@@ -26,7 +26,7 @@ export const postOrganizerOnboardingHandler = factory.createHandlers(
         profileImage,
         country,
       } = c.req.valid("json");
-      const user = c.get("user");
+      const user = c.var.user;
 
       const organizerBySlug = await OrganizerService.getBySlug(slug);
 

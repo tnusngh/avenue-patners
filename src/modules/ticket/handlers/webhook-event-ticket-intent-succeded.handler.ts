@@ -582,14 +582,14 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
 
         const emailTemplate = await generateTicketPurchaseSuccessTemplate({
           orderId: newTransaction.transactionNumber.toString(),
-          date: format(newTransaction.createdAt, "dd/MM/yyyy"),
+          date: format(newTransaction.createdAt, "MM/dd/yyyy"),
           customerFirstName: newTransaction.customerFirstName,
           customerLastName: newTransaction.customerLastName ?? "",
           event: {
             name: eventFromDb.name,
             flyer: eventFromDb.flyer,
-            startDate: format(eventFromDb.startDate, "dd/MM/yyyy"),
-            endDate: format(eventFromDb.endDate, "dd/MM/yyyy"),
+            startDate: format(eventFromDb.startDate, "MM/dd/yyyy"),
+            endDate: format(eventFromDb.endDate, "MM/dd/yyyy"),
             startTime: format(eventFromDb.startDate, "hh:mm a"),
             endTime: format(eventFromDb.endDate, "hh:mm a"),
             venue: eventFromDb.venueName,
