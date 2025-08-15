@@ -49,6 +49,7 @@ export const apiGateway = new sst.aws.Service("ApiGateway", {
     AWS_FROM_EMAIL: process.env.AWS_FROM_EMAIL!,
     AWS_S3_BUCKET: BUCKET_NAME,
     FRONTEND_BASE_URL: process.env.FRONTEND_BASE_URL!,
+    PARTNERS_BASE_URL: process.env.PARTNERS_BASE_URL!,
     STRIPE_LIVE_SECRET_KEY: process.env.STRIPE_LIVE_SECRET_KEY!,
     STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET!,
   },
