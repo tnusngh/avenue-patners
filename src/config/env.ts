@@ -26,6 +26,7 @@ const envSchema = z.object({
   STRIPE_LIVE_SECRET_KEY: z.string().min(1),
   STRIPE_WEBHOOK_SECRET: z.string().min(1),
   FRONTEND_BASE_URL: z.string().min(1),
+  PARTNERS_BASE_URL: z.string().min(1),
 });
 
 // Helper function to process PEM keys
@@ -75,4 +76,5 @@ export const env = envSchema.parse({
   STRIPE_LIVE_SECRET_KEY: process.env.STRIPE_LIVE_SECRET_KEY,
   STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET,
   FRONTEND_BASE_URL: process.env.FRONTEND_BASE_URL,
+  PARTNERS_BASE_URL: process.env.PARTNERS_BASE_URL,
 });
