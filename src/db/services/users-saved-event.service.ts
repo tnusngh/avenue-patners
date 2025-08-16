@@ -4,7 +4,7 @@ import {
   type UserSavedEventsInsert,
   userSavedEventsTable,
 } from "../schema/user/users_saved_events.db";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, count, eq, isNull } from "drizzle-orm";
 
 export namespace UserSavedEventsService {
   /**
@@ -90,6 +90,27 @@ export namespace UserSavedEventsService {
       logger.error("Error fetching user saved events", {
         module: "user",
         action: "service:getSavedEventsByUserId",
+        error: err,
+      });
+
+      throw err;
+    }
+  }
+
+  export async function getSavedEventsCountByUserId(userId: string) {
+    try {
+      const [{ count: eventCount }] = await db
+        .select({ count: count() })
+        .from(userSavedEventsTable)
+        .where(
+          and(eq(userSavedEventsTable.userId, userId), isNull(userSavedEventsTable.deletedAt)),
+        );
+
+      return eventCount;
+    } catch (err) {
+      logger.error("Error fetching user saved events count", {
+        module: "user",
+        action: "service:getSavedEventsCountByUserId",
         error: err,
       });
 

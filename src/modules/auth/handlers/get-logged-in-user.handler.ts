@@ -6,6 +6,8 @@ import logger from "@/lib/logger";
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
 import { getUserMiddleware } from "@/middlewares/get-user.middleware";
+import { UserSavedEventsService } from "../../../db/services/users-saved-event.service";
+import { EventTicketTransactionService } from "../../../db/services/event-ticket-transaction.service";
 
 /**
  * @description This handler is used to get the logged in user's details
@@ -30,18 +32,14 @@ export const getLoggedInUserHandler = factory.createHandlers(
         withSocials: true,
       });
 
-      logger.info(`User ${user.id} has access to ${organizers.length} organizers in /me endpoint`, {
-        module: "auth",
-        action: "handler:getLoggedInUserHandler",
-        userId: user.id,
-        organizerIds: organizers.map((org) => org.id),
-      });
+      const savedEventsCount = await UserSavedEventsService.getSavedEventsCountByUserId(user.id);
+      const transactionsCount = await EventTicketTransactionService.getCountByUserId(user.id);
 
       return c.json(
         {
           message: "User details",
           payload: {
-            user: UserService.serialize(user),
+            user: { ...UserService.serialize(user), savedEventsCount, transactionsCount },
             organizers: organizers,
           },
         },
