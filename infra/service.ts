@@ -52,5 +52,6 @@ export const apiGateway = new sst.aws.Service("ApiGateway", {
     PARTNERS_BASE_URL: process.env.PARTNERS_BASE_URL!,
     STRIPE_LIVE_SECRET_KEY: process.env.STRIPE_LIVE_SECRET_KEY!,
     STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET!,
+    STRIPE_WEBHOOK_CONNECT_SECRET: process.env.STRIPE_WEBHOOK_CONNECT_SECRET!,
   },
 });
