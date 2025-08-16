@@ -357,10 +357,6 @@ export const PermissionGuards = {
     admin: (options?: Partial<PermissionMiddlewareOptions>) =>
       requirePermission(PermissionKey.SYSTEM_ADMIN, options),
   },
-  uploads: {
-    create: (options?: Partial<PermissionMiddlewareOptions>) =>
-      requirePermission(PermissionKey.UPLOAD_CREATE, options),
-  },
   marketing: {
     campaigns: {
       create: (options?: Partial<PermissionMiddlewareOptions>) =>
