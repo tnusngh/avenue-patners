@@ -590,53 +590,68 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
           }
         }
 
-        // Send confirmation email if email is provided
-        if (email) {
-          const emailTemplate = await generateTicketPurchaseSuccessTemplate({
-            orderId: newTransaction.transactionNumber?.toString() ?? "",
-            date: format(newTransaction.createdAt, "MM/dd/yyyy"),
+        const emailTemplate = await generateTicketPurchaseSuccessTemplate({
+          orderId: newTransaction.transactionNumber?.toString() ?? "",
+          date: format(newTransaction.createdAt, "MM/dd/yyyy"),
+          customerFirstName: newTransaction.customerFirstName,
+          customerLastName: newTransaction.customerLastName ?? "",
+          event: {
+            name: event.name,
+            flyer: event.flyer,
+            startDate: format(event.startDate, "MM/dd/yyyy"),
+            endDate: format(event.endDate, "MM/dd/yyyy"),
+            startTime: format(event.startDate, "hh:mm a"),
+            endTime: format(event.endDate, "hh:mm a"),
+            venue: event.venueName,
+          },
+          tickets: cart.tickets.map((ticket) => ({
+            name: ticket.name,
+            quantity: ticket.quantity,
+            price: ticket.price / 100,
+          })),
+          totalQty: tickets.reduce((acc, ticket) => acc + ticket.quantity, 0),
+          platformFee: `${getCurrencySignFromCode(newTransaction.currency)}0`,
+          totalPrice: `${getCurrencySignFromCode(newTransaction.currency)}${totalAmount / 100}`,
+          organizer: {
+            phone: organizer.phone || undefined,
+            email: organizer.email || undefined,
+          },
+          qrData: {
+            transactionId: newTransaction.id,
+            organizerId: newTransaction.organizerId,
+            eventId: newTransaction.eventId,
+            eventSlug: event.slug,
+            customerId: newTransaction.customerId || "",
+            customerEmail: newTransaction.customerEmail || "",
             customerFirstName: newTransaction.customerFirstName,
-            customerLastName: newTransaction.customerLastName ?? "",
-            event: {
-              name: event.name,
-              flyer: event.flyer,
-              startDate: format(event.startDate, "MM/dd/yyyy"),
-              endDate: format(event.endDate, "MM/dd/yyyy"),
-              startTime: format(event.startDate, "hh:mm a"),
-              endTime: format(event.endDate, "hh:mm a"),
-              venue: event.venueName,
-            },
-            tickets: cart.tickets.map((ticket) => ({
-              name: ticket.name,
-              quantity: ticket.quantity,
-              price: ticket.price / 100,
-            })),
-            totalQty: tickets.reduce((acc, ticket) => acc + ticket.quantity, 0),
-            platformFee: `${getCurrencySignFromCode(newTransaction.currency)}0`,
-            totalPrice: `${getCurrencySignFromCode(newTransaction.currency)}${totalAmount / 100}`,
-            organizer: {
-              phone: organizer.phone || undefined,
-              email: organizer.email || undefined,
-            },
-          });
-          const mailer = new Mailer();
+            customerLastName: newTransaction.customerLastName || undefined,
+            tickets:
+              cart?.tickets.map((ticket) => ({
+                id: ticket.id,
+                name: ticket.name,
+                quantity: ticket.quantity,
+              })) || [],
+            totalTickets: totalTickets,
+          },
+        });
+
+        const mailer = new Mailer();
+        mailer.sendMail({
+          to: paymentIntent.customerEmail ?? "",
+          subject: `Your purchase of ${event.name} ticket is successful`,
+          html: emailTemplate.html,
+          attachments: emailTemplate.attachments,
+          replyTo: organizer.email || undefined,
+        });
+
+        if (organizer.email) {
           mailer.sendMail({
-            to: paymentIntent.customerEmail ?? "",
-            subject: `Your purchase of ${event.name} ticket is successful`,
+            to: organizer.email,
+            subject: `[Partner Copy] Your Tickets for ${event.name} - Order #${newTransaction.transactionNumber}`,
             html: emailTemplate.html,
             attachments: emailTemplate.attachments,
             replyTo: organizer.email || undefined,
           });
-
-          if (organizer.email) {
-            mailer.sendMail({
-              to: organizer.email,
-              subject: `[Partner Copy] Your Tickets for ${event.name} - Order #${newTransaction.transactionNumber}`,
-              html: emailTemplate.html,
-              attachments: emailTemplate.attachments,
-              replyTo: organizer.email || undefined,
-            });
-          }
         }
 
         return { paymentIntent };
