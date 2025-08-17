@@ -63,13 +63,13 @@ export const postCartHandler = factory.createHandlers(
       }
 
       // Check if we are booking ticket for past events
-      if (new Date() > event.endDate) {
-        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-          res: c.json({
-            message: "You can't book ticket after it's over",
-          }),
-        });
-      }
+      // if (new Date() > event.endDate) {
+      //   throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+      //     res: c.json({
+      //       message: "You can't book ticket after it's over",
+      //     }),
+      //   });
+      // }
 
       const ticketDetails = await Promise.all(
         tickets.map(async (ticketItem) => {
