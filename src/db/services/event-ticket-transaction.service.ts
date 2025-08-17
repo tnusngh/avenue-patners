@@ -1030,4 +1030,23 @@ export namespace EventTicketTransactionService {
       throw err;
     }
   }
+
+  export async function getCountByUserId(userId: string) {
+    try {
+      const [{ count: transactionCount }] = await db
+        .select({ count: count() })
+        .from(eventTicketTransactionTable)
+        .where(eq(eventTicketTransactionTable.customerId, userId));
+
+      return transactionCount;
+    } catch (err) {
+      logger.error("Error getting event ticket transaction count", {
+        module: "ticket",
+        action: "service:eventTicketTransaction:getCountByUserId",
+        error: err,
+        userId,
+      });
+      throw err;
+    }
+  }
 }

@@ -5,7 +5,6 @@ import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
-import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 
 /**
  * @description Upload a file to S3
@@ -13,7 +12,6 @@ import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
  * @returns A JSON response with the file URL
  */
 export const uploadFileHandler = factory.createHandlers(
-  PermissionGuards.uploads.create(),
   zValidator("param", z.object({ type: z.nativeEnum(S3Buckets) })),
   async (c) => {
     try {

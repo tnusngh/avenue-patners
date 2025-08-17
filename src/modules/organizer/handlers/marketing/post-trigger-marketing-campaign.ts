@@ -13,6 +13,163 @@ import { env } from "@/config/env";
 import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 import { UnsubscribesService } from "@/db/services/unsubscribes.service";
 
+/**
+ * Background function to process campaign emails and SMS
+ */
+async function processCampaignInBackground(
+  campaignId: string,
+  organizerId: string,
+  campaign: any,
+  contactLists: any[],
+) {
+  try {
+    const mailer = new Mailer();
+    const openPhone = new OpenPhone(env.OPENPHONE_FROM_NUMBER, env.OPENPHONE_USER_ID);
+    let mailSentCount = 0;
+    let smsSentCount = 0;
+    let mailFailedCount = 0;
+
+    // Collect all email tasks first
+    const emailTasks: Promise<boolean>[] = [];
+    const smsTasks: Promise<any>[] = [];
+
+    // Prepare all tasks without executing them immediately
+    for (const contactList of contactLists) {
+      const listFromDb = await ContactListsService.getById(contactList.id, {
+        withContacts: true,
+      });
+
+      if (!listFromDb) {
+        logger.error(`No contacts found in contact list ${contactList.id}`, {
+          module: "marketing",
+          action: "processCampaignInBackground",
+          campaignId,
+          organizerId,
+        });
+        continue;
+      }
+
+      for (const contact of listFromDb.contacts) {
+        // Check if contact is unsubscribed
+        const unsubscribes = await UnsubscribesService.getByContactId(contact.id);
+        const isUnsubscribed = unsubscribes.some(
+          (u) => u.campaignId === campaign.id || u.organizerId === organizerId,
+        );
+        if (isUnsubscribed) continue;
+
+        if (campaign.type === CampaignType.EMAIL && contact.email) {
+          // Add to email queue (the Mailer class will handle rate limiting)
+          const emailTask = mailer.sendMail({
+            to: contact.email,
+            subject: campaign.subject,
+            html: campaign.content,
+          });
+          emailTasks.push(emailTask);
+        }
+
+        if (campaign.type === CampaignType.SMS && contact.phone) {
+          const smsTask = openPhone.sendTextMessage(contact.phone, {
+            content: campaign.content,
+            inboxStatus: "done",
+          });
+          smsTasks.push(smsTask);
+        }
+      }
+    }
+
+    // Execute email tasks (they will be queued and rate-limited)
+    if (emailTasks.length > 0) {
+      logger.info(`Sending ${emailTasks.length} emails for campaign ${campaignId}`, {
+        module: "marketing",
+        action: "processCampaignInBackground",
+        campaignId,
+      });
+
+      // Process emails with proper error handling
+      const emailResults = await Promise.allSettled(emailTasks);
+      emailResults.forEach((result) => {
+        if (result.status === "fulfilled" && result.value === true) {
+          mailSentCount++;
+        } else {
+          mailFailedCount++;
+          logger.error("Email failed to send", {
+            module: "marketing",
+            action: "processCampaignInBackground",
+            error: result.status === "rejected" ? result.reason : "Email sending returned false",
+            campaignId,
+          });
+        }
+      });
+    }
+
+    // Execute SMS tasks with limited concurrency
+    if (smsTasks.length > 0) {
+      logger.info(`Sending ${smsTasks.length} SMS for campaign ${campaignId}`, {
+        module: "marketing",
+        action: "processCampaignInBackground",
+        campaignId,
+      });
+      const smsResults = await Promise.allSettled(smsTasks);
+      smsResults.forEach((result) => {
+        if (result.status === "fulfilled") {
+          smsSentCount++;
+        } else {
+          logger.error("SMS failed to send", {
+            module: "marketing",
+            action: "processCampaignInBackground",
+            error: result.reason,
+            campaignId,
+          });
+        }
+      });
+    }
+
+    // Update campaign stats after processing
+    await CampaignService.update(campaign.id, {
+      stats: {
+        emailsSent: (campaign.stats?.emailsSent || 0) + mailSentCount,
+        smsSent: (campaign.stats?.smsSent || 0) + smsSentCount,
+      },
+      status: CampaignStatus.SENT,
+      updatedAt: new Date(),
+    });
+
+    logger.info(`Campaign ${campaignId} processing completed`, {
+      module: "marketing",
+      action: "processCampaignInBackground",
+      campaignId,
+      stats: {
+        emailsSent: mailSentCount,
+        emailsFailed: mailFailedCount,
+        smsSent: smsSentCount,
+      },
+    });
+  } catch (error) {
+    logger.error("Error processing campaign in background", {
+      module: "marketing",
+      action: "processCampaignInBackground",
+      error,
+      campaignId,
+      organizerId,
+    });
+
+    // Update campaign status to failed
+    try {
+      await CampaignService.update(campaignId, {
+        status: "failed" as any,
+        updatedAt: new Date(),
+      });
+    } catch (updateError) {
+      logger.error("Failed to update campaign status after error", {
+        module: "marketing",
+        action: "processCampaignInBackground",
+        error: updateError,
+        campaignId,
+      });
+    }
+  }
+}
+
 export const postTriggerMarketingCampaignHandler = factory.createHandlers(
   customZValidator(
     "param",
@@ -42,15 +199,17 @@ export const postTriggerMarketingCampaignHandler = factory.createHandlers(
         });
       }
 
-      if (campaign.status === CampaignStatus.SENT) {
+      if (campaign.status === CampaignStatus.SENT || (campaign.status as string) === "processing") {
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           res: c.json({
-            message: "Campaign has already been sent",
+            message:
+              campaign.status === CampaignStatus.SENT
+                ? "Campaign has already been sent"
+                : "Campaign is currently being processed",
           }),
         });
       }
 
-      // get contact list for the organizer
       const contactLists = campaign.contactLists;
       if (!contactLists || contactLists.length === 0) {
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
@@ -60,68 +219,37 @@ export const postTriggerMarketingCampaignHandler = factory.createHandlers(
         });
       }
 
-      const tasks: Promise<any>[] = [];
-      const mailer = new Mailer();
-      const openPhone = new OpenPhone(env.OPENPHONE_FROM_NUMBER, env.OPENPHONE_USER_ID);
-      let mailSentCount = 0;
-      let smsSentCount = 0;
-
-      // Trigger mail/sms for each contact list
-      for (const contactList of contactLists) {
-        const listFromDb = await ContactListsService.getById(contactList.id, {
-          withContacts: true,
-        });
-
-        if (!listFromDb) {
-          throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-            res: c.json({
-              message: `No contacts found in contact list ${contactList.id}`,
-            }),
-          });
-        }
-
-        for (const contact of listFromDb.contacts) {
-          // Check if contact is unsubscribed for this campaign
-          const unsubscribes = await UnsubscribesService.getByContactId(contact.id);
-          const isUnsubscribed = unsubscribes.some(
-            (u) => u.campaignId === campaign.id || u.organizerId === organizerId,
-          );
-          if (isUnsubscribed) continue;
-
-          if (campaign.type === CampaignType.EMAIL && contact.email) {
-            mailer.sendMail({
-              to: contact.email,
-              subject: campaign.subject,
-              html: campaign.content,
-            });
-            mailSentCount++;
-          }
-
-          if (campaign.type === CampaignType.SMS && contact.phone) {
-            tasks.push(
-              openPhone.sendTextMessage(contact.phone, {
-                content: campaign.content,
-                inboxStatus: "done",
-              }),
-            );
-            smsSentCount++;
-          }
-        }
-
-        await Promise.allSettled(tasks);
-      }
-
+      // Update campaign status to processing immediately
       await CampaignService.update(campaign.id, {
-        stats: {
-          emailsSent: campaign.stats?.emailsSent || 0 + mailSentCount,
-          smsSent: campaign.stats?.smsSent || 0 + smsSentCount,
-        },
-        status: CampaignStatus.SENT,
+        status: "processing" as any,
         updatedAt: new Date(),
       });
 
+      // Start background processing (don't await)
+      processCampaignInBackground(campaignId, organizerId, campaign, contactLists).catch(
+        (error) => {
+          logger.error("Unhandled error in background campaign processing", {
+            module: "marketing",
+            action: "handler:postTriggerMarketingCampaignHandler",
+            error,
+            campaignId,
+            organizerId,
+          });
+        },
+      );
+
+      logger.info(`Campaign ${campaignId} queued for background processing`, {
+        module: "marketing",
+        action: "handler:postTriggerMarketingCampaignHandler",
+        campaignId,
+        organizerId,
+      });
+
+      // Return immediately with success message
       return c.json({
-        message: "Campaign triggered successfully",
+        message: "Campaign has been queued for sending and will be processed in the background",
+        campaignId,
+        status: "processing",
       });
     } catch (err) {
       if (err instanceof HTTPException) {

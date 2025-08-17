@@ -562,71 +562,71 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
         },
       });
 
+      const qrData = {
+        transactionId: newTransaction.id,
+        organizerId: organizer.id,
+        eventId: eventFromDb.id,
+        eventSlug: eventFromDb.slug,
+        customerId: intentFromDb.customerId || "",
+        customerEmail: intentFromDb.customerEmail || "",
+        customerFirstName: intentFromDb.customerFirstName,
+        customerLastName: intentFromDb.customerLastName ?? undefined,
+        tickets: cart.tickets.map((ticket) => ({
+          id: ticket.ticketId,
+          name: ticket.name,
+          quantity: ticket.quantity,
+        })),
+        totalTickets: totalTickets,
+      };
+
+      const emailTemplate = await generateTicketPurchaseSuccessTemplate({
+        orderId: newTransaction.transactionNumber.toString(),
+        date: format(newTransaction.createdAt, "MM/dd/yyyy"),
+        customerFirstName: newTransaction.customerFirstName,
+        customerLastName: newTransaction.customerLastName ?? "",
+        event: {
+          name: eventFromDb.name,
+          flyer: eventFromDb.flyer,
+          startDate: format(eventFromDb.startDate, "MM/dd/yyyy"),
+          endDate: format(eventFromDb.endDate, "MM/dd/yyyy"),
+          startTime: format(eventFromDb.startDate, "hh:mm a"),
+          endTime: format(eventFromDb.endDate, "hh:mm a"),
+          venue: eventFromDb.venueName,
+        },
+        tickets: cart.tickets.map((ticket) => ({
+          name: ticket.name,
+          quantity: ticket.quantity,
+          price: ticket.price / 100,
+        })),
+        totalQty: totalTickets,
+        platformFee: `${getCurrencySignFromCode(newTransaction.currency)}${platformFee / 100}`,
+        totalPrice: `${getCurrencySignFromCode(newTransaction.currency)}${(totalAmount + platformFee) / 100}`,
+        organizer: {
+          phone: organizer.phone || undefined,
+          email: organizer.email || undefined,
+        },
+        qrData: qrData,
+      });
+
+      const mailer = new Mailer();
       if (intentFromDb.customerEmail) {
-        const qrData = {
-          transactionId: newTransaction.id,
-          organizerId: organizer.id,
-          eventId: eventFromDb.id,
-          eventSlug: eventFromDb.slug,
-          customerId: intentFromDb.customerId || "",
-          customerEmail: intentFromDb.customerEmail,
-          customerFirstName: intentFromDb.customerFirstName,
-          customerLastName: intentFromDb.customerLastName ?? undefined,
-          tickets: cart.tickets.map((ticket) => ({
-            id: ticket.ticketId,
-            name: ticket.name,
-            quantity: ticket.quantity,
-          })),
-          totalTickets: totalTickets,
-        };
-
-        const emailTemplate = await generateTicketPurchaseSuccessTemplate({
-          orderId: newTransaction.transactionNumber.toString(),
-          date: format(newTransaction.createdAt, "MM/dd/yyyy"),
-          customerFirstName: newTransaction.customerFirstName,
-          customerLastName: newTransaction.customerLastName ?? "",
-          event: {
-            name: eventFromDb.name,
-            flyer: eventFromDb.flyer,
-            startDate: format(eventFromDb.startDate, "MM/dd/yyyy"),
-            endDate: format(eventFromDb.endDate, "MM/dd/yyyy"),
-            startTime: format(eventFromDb.startDate, "hh:mm a"),
-            endTime: format(eventFromDb.endDate, "hh:mm a"),
-            venue: eventFromDb.venueName,
-          },
-          tickets: cart.tickets.map((ticket) => ({
-            name: ticket.name,
-            quantity: ticket.quantity,
-            price: ticket.price / 100,
-          })),
-          totalQty: totalTickets,
-          platformFee: `${getCurrencySignFromCode(newTransaction.currency)}${platformFee / 100}`,
-          totalPrice: `${getCurrencySignFromCode(newTransaction.currency)}${(totalAmount + platformFee) / 100}`,
-          organizer: {
-            phone: organizer.phone || undefined,
-            email: organizer.email || undefined,
-          },
-          qrData: qrData,
-        });
-
-        const mailer = new Mailer();
-        mailer.sendMail({
+        await mailer.sendMail({
           to: intentFromDb.customerEmail,
           subject: `Your purchase of ${eventFromDb.name} ticket is successful`,
           html: emailTemplate.html,
           attachments: emailTemplate.attachments,
           replyTo: organizer.email || undefined,
         });
+      }
 
-        if (organizer.email) {
-          mailer.sendMail({
-            to: organizer.email,
-            subject: `[Partner Copy] Your Tickets for ${eventFromDb.name} - Order #${newTransaction.transactionNumber}`,
-            html: emailTemplate.html,
-            attachments: emailTemplate.attachments,
-            replyTo: organizer.email || undefined,
-          });
-        }
+      if (organizer.email) {
+        await mailer.sendMail({
+          to: organizer.email,
+          subject: `[Partner Copy] Your Tickets for ${eventFromDb.name} - Order #${newTransaction.transactionNumber}`,
+          html: emailTemplate.html,
+          attachments: emailTemplate.attachments,
+          replyTo: organizer.email || undefined,
+        });
       }
     });
 

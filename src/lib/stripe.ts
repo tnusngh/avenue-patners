@@ -5,6 +5,7 @@ import logger from "./logger";
 class StripeService {
   private stripe = new Stripe(env.STRIPE_LIVE_SECRET_KEY);
   private stripeWebhookSecret = env.STRIPE_WEBHOOK_SECRET;
+  private stripeWebhookConnectSecret = env.STRIPE_WEBHOOK_CONNECT_SECRET;
 
   /**
    * @description
@@ -133,13 +134,22 @@ class StripeService {
    * Stripe docs: https://stripe.com/docs/webhooks/signatures
    * @param rawBody - The raw body of the webhook event
    * @param sig - The signature of the webhook event
+   * @param type - The type of webhook event (standard or connect)
    * @returns The verified event object
    * @throws An error if the event verification fails
    */
-  verifyWebhookEvent(rawBody: string, sig: string): Promise<Stripe.Event> {
+  verifyWebhookEvent(
+    rawBody: string,
+    sig: string,
+    type: "standard" | "connect" = "standard",
+  ): Promise<Stripe.Event> {
     try {
       return Promise.resolve(
-        this.stripe.webhooks.constructEvent(rawBody, sig, this.stripeWebhookSecret),
+        this.stripe.webhooks.constructEvent(
+          rawBody,
+          sig,
+          type === "standard" ? this.stripeWebhookSecret : this.stripeWebhookConnectSecret,
+        ),
       );
     } catch (error) {
       logger.error("Error verifying webhook event:", {

@@ -8,6 +8,8 @@ import { enumToPgEnum } from "@/lib";
 export enum CampaignStatus {
   DRAFT = "draft",
   SENT = "sent",
+  PROCESSING = "processing",
+  FAILED = "failed",
 }
 
 interface CampaignStats {
