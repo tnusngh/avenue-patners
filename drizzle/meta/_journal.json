@@ -225,6 +225,13 @@
       "when": 1755412874566,
       "tag": "0031_wild_ben_parker",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1755428069600,
+      "tag": "0032_curious_sandman",
+      "breakpoints": true
     }
   ]
 }

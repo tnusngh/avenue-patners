@@ -227,6 +227,7 @@ export namespace CampaignService {
               createdAt: true,
               type: true,
               stats: true,
+              sentAt: true,
             }
           : undefined,
         where: and(eq(campaignTable.organizerId, organizerId), isNull(campaignTable.deletedAt)),
