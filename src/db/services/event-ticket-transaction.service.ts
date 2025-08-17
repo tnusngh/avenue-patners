@@ -313,6 +313,7 @@ export namespace EventTicketTransactionService {
           transactionType: true,
           paymentMethod: true,
           eventId: true,
+          intentId: true,
         },
         with: {
           event: {
@@ -368,6 +369,7 @@ export namespace EventTicketTransactionService {
         createdAt: transaction.createdAt,
         transactionType: transaction.transactionType,
         paymentMethod: transaction.paymentMethod,
+        intentId: transaction.intentId,
         tickets:
           transaction.cart?.items.map((item) => ({
             id: item.ticketId,
@@ -562,6 +564,7 @@ export namespace EventTicketTransactionService {
           paymentMethod: true,
           customerId: true,
           eventId: true,
+          intentId: true,
         },
         with: {
           ...(options?.withUsers
@@ -617,6 +620,7 @@ export namespace EventTicketTransactionService {
           customerFirstName: transaction.customerFirstName,
           customerLastName: transaction.customerLastName,
           customerEmail: transaction.customerEmail,
+          intentId: transaction.intentId,
           tickets:
             transaction.cart?.items.map((item: any) => ({
               id: item.ticketId,
@@ -709,6 +713,7 @@ export namespace EventTicketTransactionService {
           transactionType: true,
           paymentMethod: true,
           eventId: true,
+          intentId: true,
         },
         with: {
           event: {
@@ -760,6 +765,7 @@ export namespace EventTicketTransactionService {
         transactionType: transaction.transactionType,
         paymentMethod: transaction.paymentMethod,
         createdAt: transaction.createdAt,
+        intentId: transaction.intentId,
         tickets:
           transaction.cart?.items.map((item) => ({
             id: item.ticketId,
