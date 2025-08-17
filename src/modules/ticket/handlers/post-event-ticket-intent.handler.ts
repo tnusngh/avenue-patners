@@ -467,7 +467,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
               };
 
               const updatedStats = {
-                totalRedeemed: (currentStats.totalRedeemed || 0) + discountAmount,
+                totalRedeemed: (currentStats.totalRedeemed || 0) + discountedBasePrice,
                 timesUsed: (currentStats.timesUsed || 0) + 1,
               };
 
@@ -560,7 +560,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
               customerLastName: newTransaction.customerLastName || undefined,
               tickets:
                 cart?.tickets.map((ticket) => ({
-                  id: ticket.id,
+                  id: ticket.ticketId,
                   name: ticket.name,
                   quantity: ticket.quantity,
                 })) || [],
