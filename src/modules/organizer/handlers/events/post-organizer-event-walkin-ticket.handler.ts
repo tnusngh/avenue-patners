@@ -592,7 +592,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
 
         // Create clean ticket data to avoid circular references
         const cleanTickets = cart.tickets.map((ticket) => ({
-          name: ticket.ticketId,
+          name: ticket.name,
           quantity: ticket.quantity,
           price: ticket.price / 100,
         }));
