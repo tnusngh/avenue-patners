@@ -231,7 +231,7 @@ export async function triggerRefund(
             ? `Refund processed for ${event.name}`
             : `Automatic refund processed for ${event.name}`;
 
-          mailer.sendMail({
+          await mailer.sendMail({
             to: intentFromDb.customerEmail,
             subject: emailSubject,
             html: emailTemplate.html,
