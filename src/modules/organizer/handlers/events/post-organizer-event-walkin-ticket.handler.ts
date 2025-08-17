@@ -598,7 +598,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
         }));
 
         const cleanQrTickets = cart.tickets.map((ticket) => ({
-          id: ticket.id,
+          id: ticket.ticketId,
           name: ticket.name,
           quantity: ticket.quantity,
         }));
