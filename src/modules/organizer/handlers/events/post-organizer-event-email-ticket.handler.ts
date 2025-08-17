@@ -45,7 +45,6 @@ export const postOrganizerEventEmailTicketHandler = factory.createHandlers(
       const transaction = await EventTicketTransactionService.getById(transactionId.id, {
         withEvent: true,
         withCart: true,
-        serialize: true,
       });
 
       if (
@@ -96,7 +95,7 @@ export const postOrganizerEventEmailTicketHandler = factory.createHandlers(
           venue: event.venueName || event.venueAddress || "Venue TBD",
         },
         tickets:
-          transaction?.cart?.items.map((ticket) => ({
+          (transaction as any)?.tickets?.map((ticket: any) => ({
             id: ticket.id,
             name: ticket.name,
             quantity: ticket.quantity,
@@ -119,13 +118,16 @@ export const postOrganizerEventEmailTicketHandler = factory.createHandlers(
           customerFirstName: transaction.customerFirstName,
           customerLastName: transaction.customerLastName || undefined,
           tickets:
-            transaction?.cart?.items.map((ticket) => ({
+            (transaction as any)?.tickets?.map((ticket: any) => ({
               id: ticket.id,
               name: ticket.name,
               quantity: ticket.quantity,
             })) || [],
           totalTickets:
-            transaction?.cart?.items.reduce((sum, ticket) => sum + ticket.quantity, 0) || 0,
+            (transaction as any)?.tickets?.reduce(
+              (sum: number, ticket: any) => sum + ticket.quantity,
+              0,
+            ) || 0,
         },
       });
 
