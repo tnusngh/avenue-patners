@@ -176,7 +176,7 @@ export async function generateTicketPurchaseSuccessTemplate(
 
                         <div style="padding: 16px;">
                             <h2 style="font-size: 20px; margin: 0 0 12px 0; color: white">${event.name}</h2>
-                            <p style="color: #888; font-size: 14px; margin: 12px 0;">${event.startDate} ${event.startTime} - ${event.endDate} ${event.endTime}</p>
+                            <p style="color: #888; font-size: 14px; margin: 12px 0;">${event.startDate} ${event.startTime}</p>
                             <p style="color: #888; font-size: 14px; margin: 12px 0;">${event.venue}</p>
                             ${tickets
                               .map(
