@@ -83,10 +83,10 @@ export const postVerifyOrganizerEventPromoHandler = factory.createHandlers(
       }
 
       // 5. Check if promo has reached maximum redemption limit
-      const totalRedeemed = Number(promo.stats?.totalRedeemed || 0);
+      const timesUsed = Number(promo.stats?.timesUsed || 0);
       const maxRedeemAmount = Number(promo.maxRedeemAmount);
 
-      if (totalRedeemed >= maxRedeemAmount) {
+      if (timesUsed >= maxRedeemAmount) {
         return c.json(
           {
             valid: false,
@@ -122,7 +122,7 @@ export const postVerifyOrganizerEventPromoHandler = factory.createHandlers(
             code: promo.code,
             discountType: promo.discountType,
             discountValue: Number(promo.discountValue),
-            remainingRedemptions: maxRedeemAmount - totalRedeemed,
+            remainingRedemptions: maxRedeemAmount - timesUsed,
             validUntil: promo.endTime,
           },
         },

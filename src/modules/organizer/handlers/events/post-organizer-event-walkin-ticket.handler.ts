@@ -640,13 +640,16 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
         });
 
         const mailer = new Mailer();
-        void mailer.sendMail({
-          to: paymentIntent.customerEmail ?? "",
-          subject: `Your purchase of ${event.name} ticket is successful`,
-          html: emailTemplate.html,
-          attachments: emailTemplate.attachments,
-          replyTo: organizer.email || undefined,
-        });
+
+        if (paymentIntent.customerEmail) {
+          void mailer.sendMail({
+            to: paymentIntent.customerEmail ?? "",
+            subject: `Your purchase of ${event.name} ticket is successful`,
+            html: emailTemplate.html,
+            attachments: emailTemplate.attachments,
+            replyTo: organizer.email || undefined,
+          });
+        }
 
         if (organizer.email) {
           void mailer.sendMail({
