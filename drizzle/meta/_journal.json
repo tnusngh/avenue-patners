@@ -218,6 +218,13 @@
       "when": 1754576532841,
       "tag": "0030_known_stark_industries",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1755412874566,
+      "tag": "0031_wild_ben_parker",
+      "breakpoints": true
     }
   ]
 }
