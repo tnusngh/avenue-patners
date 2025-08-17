@@ -131,6 +131,7 @@ async function processCampaignInBackground(
         smsSent: (campaign.stats?.smsSent || 0) + smsSentCount,
       },
       status: CampaignStatus.SENT,
+      sentAt: new Date(),
       updatedAt: new Date(),
     });
 

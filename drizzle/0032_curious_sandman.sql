@@ -1,0 +1,1 @@
+ALTER TABLE "marketing"."campaign" ADD COLUMN "sent_at" timestamp with time zone;

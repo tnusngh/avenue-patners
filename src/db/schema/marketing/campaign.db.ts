@@ -63,6 +63,7 @@ export const campaignTable = marketingSchema.table(
       })
       .notNull()
       .$type<CampaignStats>(),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
