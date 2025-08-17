@@ -590,6 +590,19 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
           }
         }
 
+        // Create clean ticket data to avoid circular references
+        const cleanTickets = cart.tickets.map((ticket) => ({
+          name: ticket.name,
+          quantity: ticket.quantity,
+          price: ticket.price / 100,
+        }));
+
+        const cleanQrTickets = cart.tickets.map((ticket) => ({
+          id: ticket.id,
+          name: ticket.name,
+          quantity: ticket.quantity,
+        }));
+
         const emailTemplate = await generateTicketPurchaseSuccessTemplate({
           orderId: newTransaction.transactionNumber?.toString() ?? "",
           date: format(newTransaction.createdAt, "MM/dd/yyyy"),
@@ -604,11 +617,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
             endTime: format(event.endDate, "hh:mm a"),
             venue: event.venueName,
           },
-          tickets: cart.tickets.map((ticket) => ({
-            name: ticket.name,
-            quantity: ticket.quantity,
-            price: ticket.price / 100,
-          })),
+          tickets: cleanTickets,
           totalQty: tickets.reduce((acc, ticket) => acc + ticket.quantity, 0),
           platformFee: `${getCurrencySignFromCode(newTransaction.currency)}0`,
           totalPrice: `${getCurrencySignFromCode(newTransaction.currency)}${totalAmount / 100}`,
@@ -625,18 +634,13 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
             customerEmail: newTransaction.customerEmail || "",
             customerFirstName: newTransaction.customerFirstName,
             customerLastName: newTransaction.customerLastName || undefined,
-            tickets:
-              cart?.tickets.map((ticket) => ({
-                id: ticket.id,
-                name: ticket.name,
-                quantity: ticket.quantity,
-              })) || [],
+            tickets: cleanQrTickets,
             totalTickets: totalTickets,
           },
         });
 
         const mailer = new Mailer();
-        await mailer.sendMail({
+        void mailer.sendMail({
           to: paymentIntent.customerEmail ?? "",
           subject: `Your purchase of ${event.name} ticket is successful`,
           html: emailTemplate.html,
@@ -645,7 +649,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
         });
 
         if (organizer.email) {
-          await mailer.sendMail({
+          void mailer.sendMail({
             to: organizer.email,
             subject: `[Partner Copy] Your Tickets for ${event.name} - Order #${newTransaction.transactionNumber}`,
             html: emailTemplate.html,
@@ -685,6 +689,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
         action: "handler:postOrganizerEventWalkinTicket",
         userId: c.var.user?.id,
         paymentMethod,
+        error: err,
       });
       throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
         res: c.json({ message: "Internal server error" }),
