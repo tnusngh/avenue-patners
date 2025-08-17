@@ -68,10 +68,10 @@ export const postVerifyEventPromoHandler = factory.createHandlers(
         );
       }
 
-      const totalRedeemed = Number(promo.stats?.totalRedeemed || 0);
+      const timesUsed = Number(promo.stats?.timesUsed || 0);
       const maxRedeemAmount = Number(promo.maxRedeemAmount);
 
-      if (totalRedeemed >= maxRedeemAmount) {
+      if (timesUsed >= maxRedeemAmount) {
         return c.json(
           {
             message: "Promo code redemption limit has been reached",
@@ -111,7 +111,7 @@ export const postVerifyEventPromoHandler = factory.createHandlers(
               code: promo.code,
               discountType: promo.discountType,
               discountValue: Number(promo.discountValue),
-              remainingRedemptions: maxRedeemAmount - totalRedeemed,
+              remainingRedemptions: maxRedeemAmount - timesUsed,
               validUntil: promo.endTime,
             },
           },
