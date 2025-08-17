@@ -109,11 +109,11 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
           res: c.json({ message: "Event is not active" }),
         });
       }
-      if (new Date() > event.endDate) {
-        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-          res: c.json({ message: "You can't book ticket after it's over" }),
-        });
-      }
+      // if (new Date() > event.endDate) {
+      //   throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+      //     res: c.json({ message: "You can't book ticket after it's over" }),
+      //   });
+      // }
 
       const organizer = await OrganizerService.getById(event.organizerId);
       if (!organizer) {
