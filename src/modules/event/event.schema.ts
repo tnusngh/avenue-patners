@@ -141,10 +141,7 @@ export const updateEventSchema = z
       )
       .min(3, { message: "Slug must be at least 3 characters" })
       .optional(),
-    openTime: z
-      .string()
-      .regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, "Time must be in HH:mm format")
-      .optional(),
+    openTime: z.string().optional(),
     categoryId: z.string().uuid("Please enter a valid category").optional().nullable(),
     venueName: z.string().min(1).trim().optional(),
     venueAddress: z.string().min(1).trim().optional(),
