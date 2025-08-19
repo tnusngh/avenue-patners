@@ -164,10 +164,10 @@ export namespace OrganizerCustomersService {
         ...(options?.serialize
           ? {
               ...customer.customer,
-              firstName: customer.firstName ?? customer.customer?.firstName,
-              lastName: customer.lastName ?? customer.customer?.lastName,
-              email: customer.email ?? customer.customer?.email,
-              phone: customer.phone ?? customer.customer?.phoneNumber,
+              firstName: customer.customer?.firstName ?? customer.firstName,
+              lastName: customer.customer?.lastName ?? customer.lastName,
+              email: customer.customer?.email ?? customer.email,
+              phone: customer.customer?.phoneNumber ?? customer.phone,
               type: customer.type,
               customer: undefined,
             }
