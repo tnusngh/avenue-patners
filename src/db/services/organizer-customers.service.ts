@@ -165,7 +165,10 @@ export namespace OrganizerCustomersService {
           ? {
               ...customer.customer,
               firstName: customer.customer?.firstName ?? customer.firstName,
-              lastName: customer.customer?.lastName ?? customer.lastName,
+              // if customer has first name but no last name, then only show first name and not last name from organizer customer
+              lastName: customer?.customer?.firstName
+                ? customer?.customer?.lastName
+                : customer?.lastName,
               email: customer.customer?.email ?? customer.email,
               phone: customer.customer?.phoneNumber ?? customer.phone,
               type: customer.type,
