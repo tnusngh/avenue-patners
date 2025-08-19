@@ -509,7 +509,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
             );
           }
 
-          if (existingCustomer) {
+          if (existingCustomer && existingCustomer.customerId) {
             await OrganizerCustomersService.update(
               existingCustomer.customerId,
               organizer.id,

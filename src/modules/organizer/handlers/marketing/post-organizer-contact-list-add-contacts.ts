@@ -5,6 +5,7 @@ import { z } from "zod";
 import StatusCodes from "@/config/status-codes";
 import logger from "@/lib/logger";
 import { ContactListsService } from "@/db/services/contact-lists.service";
+import { OrganizerCustomersService } from "@/db/services/organizer-customers.service";
 import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 
 export const postOrganizerContactListAddContactsHandler = factory.createHandlers(
@@ -57,6 +58,30 @@ export const postOrganizerContactListAddContactsHandler = factory.createHandlers
       }
 
       await ContactListsService.addContacts(contactListId, contacts);
+
+      // Create organizer customers for each contact
+      for (const contact of contacts) {
+        try {
+          await OrganizerCustomersService.createOrLinkFromContact(
+            {
+              firstName: contact.firstName,
+              lastName: contact.lastName || null,
+              email: contact.email || null,
+              phone: contact.phone || null,
+            },
+            organizerId,
+          );
+        } catch (err) {
+          logger.warn("Failed to create organizer customer for contact", {
+            module: "marketing",
+            action: "handler:postOrganizerContactListAddContacts",
+            contact,
+            organizerId,
+            error: err,
+          });
+          // Continue with other contacts even if one fails
+        }
+      }
 
       return c.json(
         {

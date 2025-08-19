@@ -1,15 +1,24 @@
 import { organizerSchema } from "@/db/schema/organizer/index";
-import { boolean, index, integer, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, integer, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { organizersTable, userTable } from "@/db/schema";
 import { relations } from "drizzle-orm";
+import { enumToPgEnum } from "../../../lib";
+
+export enum OrganizerCustomerType {
+  IMPORTED = "imported",
+  USER = "user",
+}
+
+export const organizerCustomerTypeEnum = organizerSchema.enum(
+  "organizer_customer_type",
+  enumToPgEnum(OrganizerCustomerType),
+);
 
 export const organizerCustomersTable = organizerSchema.table(
   "organizer_customers",
   {
     id: uuid("id").primaryKey().defaultRandom().notNull(),
-    customerId: uuid("user_id")
-      .references(() => userTable.id)
-      .notNull(),
+    customerId: uuid("user_id").references(() => userTable.id),
     organizerId: uuid("organizer_id")
       .references(() => organizersTable.id)
       .notNull(),
@@ -17,6 +26,11 @@ export const organizerCustomersTable = organizerSchema.table(
     ticketsBought: integer("tickets_bought").notNull(),
     totalTicketAmountSpent: integer("total_ticket_amount_spent").notNull().default(0),
     lastBoughtAt: timestamp("last_bought_at", { withTimezone: true }),
+    firstName: text("first_name"),
+    lastName: text("last_name"),
+    email: text("email"),
+    phone: text("phone"),
+    type: organizerCustomerTypeEnum("type").default(OrganizerCustomerType.USER).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },

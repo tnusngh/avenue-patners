@@ -16,6 +16,7 @@ import { type DBTransaction } from "@/db/schema";
 import { PermissionKey } from "@/constants/permissions";
 import { RBACService } from "./rbac.service";
 import { OrganizerService } from "./organizer.service";
+import { hash } from "bcrypt";
 
 type CreateEventServicePayload = NewEvent & { lineUps?: Omit<NewEventLineUp, "eventId">[] } & {
   tickets?: Omit<NewEventTicket, "eventId" | "sold_quantity">[];
@@ -791,6 +792,8 @@ export namespace EventService {
         // Handle ticket - update existing or create new ones
         if (event.tickets) {
           const tasks = event.tickets.map(async (ticket) => {
+            const hashedPassword = ticket.password ? await hash(ticket.password, 10) : undefined;
+
             if (ticket?.id) {
               // Update existing ticket
               return tx
@@ -805,6 +808,7 @@ export namespace EventService {
                   maxPurchasePower: ticket.maxPurchasePower,
                   description: ticket.description,
                   isActive: ticket.isActive,
+                  password: hashedPassword,
                 })
                 .where(eq(eventTicketsTable.id, ticket.id))
                 .returning();
@@ -836,6 +840,7 @@ export namespace EventService {
                 description: ticket.description,
                 isActive: ticket.isActive ?? true,
                 soldQuantity: 0,
+                password: hashedPassword,
               };
               return tx.insert(eventTicketsTable).values(newTicket).returning();
             }

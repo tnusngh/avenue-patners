@@ -1,0 +1,1 @@
+ALTER TABLE "organizer"."organizer_customers" ADD COLUMN "type" "organizer"."organizer_customer_type" DEFAULT 'user' NOT NULL;

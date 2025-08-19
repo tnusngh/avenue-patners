@@ -10,7 +10,6 @@ import {
   getUserMiddleware,
 } from "@/middlewares";
 import { EventService } from "@/db/services/event.service";
-import { hash } from "bcrypt";
 
 export const updateEventHandler = factory.createHandlers(
   getUserMiddleware,
@@ -67,17 +66,7 @@ export const updateEventHandler = factory.createHandlers(
         });
       }
 
-      const transformedTickets = await Promise.all(
-        (tickets ?? []).map(async (ticket) => ({
-          ...ticket,
-          password: ticket.password ? await hash(ticket.password, 10) : undefined,
-        })),
-      );
-
-      const totalTickets = transformedTickets.reduce(
-        (acc, ticket) => acc + (ticket.quantity ?? 0),
-        0,
-      );
+      const totalTickets = tickets?.reduce((acc, ticket) => acc + (ticket.quantity ?? 0), 0);
 
       const event = await EventService.updateBySlug(slug, {
         name,
@@ -97,7 +86,7 @@ export const updateEventHandler = factory.createHandlers(
         venueName,
         flyer,
         lineUps,
-        tickets: transformedTickets,
+        tickets,
         longitude,
         latitude,
         attachments: attachments?.map((attachment) => ({
