@@ -306,6 +306,7 @@ export namespace EventService {
             : undefined,
           tickets: options?.withTickets
             ? {
+                orderBy: eventTicketsTable.order,
                 columns: options?.serialize
                   ? {
                       id: true,
@@ -680,7 +681,7 @@ export namespace EventService {
           tickets: options?.withTickets
             ? {
                 where: isNull(eventTicketsTable.deletedAt),
-                orderBy: eventTicketsTable.startDate,
+                orderBy: eventTicketsTable.order,
                 columns: options?.serialize
                   ? {
                       id: true,
