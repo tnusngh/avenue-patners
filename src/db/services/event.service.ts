@@ -678,6 +678,7 @@ export namespace EventService {
         with: {
           tickets: options?.withTickets
             ? {
+                where: isNull(eventTicketsTable.deletedAt),
                 columns: options?.serialize
                   ? {
                       id: true,
@@ -701,6 +702,7 @@ export namespace EventService {
               }
             : undefined,
         },
+
         where: and(eq(eventsTable.id, id), isNull(eventsTable.deletedAt)),
       });
     } catch (err) {
