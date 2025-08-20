@@ -135,4 +135,31 @@ export namespace EventTicketService {
       throw err;
     }
   }
+
+  /**
+   * Delete an event ticket by id
+   * @param id id of event ticket to delete
+   * @returns deleted event ticket
+   */
+  export async function deleteById(id: string) {
+    try {
+      const deletedTicket = await db
+        .update(eventTicketsTable)
+        .set({
+          deletedAt: new Date(),
+        })
+        .where(eq(eventTicketsTable.id, id))
+        .returning();
+
+      return deletedTicket;
+    } catch (err) {
+      logger.error("Error deleting event ticket", {
+        module: "ticket",
+        action: "service:eventTicketService:deleteById",
+        error: err,
+      });
+
+      throw err;
+    }
+  }
 }

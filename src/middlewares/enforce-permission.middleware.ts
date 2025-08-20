@@ -279,6 +279,8 @@ export const PermissionGuards = {
         requirePermission(PermissionKey.EVENT_TICKET_READ, options),
       update: (options?: Partial<PermissionMiddlewareOptions>) =>
         requirePermission(PermissionKey.EVENT_TICKET_UPDATE, options),
+      delete: (options?: Partial<PermissionMiddlewareOptions>) =>
+        requirePermission(PermissionKey.EVENT_TICKET_DELETE, options),
     },
     trackingLinks: {
       create: (options?: Partial<PermissionMiddlewareOptions>) =>
