@@ -318,6 +318,7 @@ export namespace EventService {
                       endDate: true,
                       minPurchasePower: true,
                       maxPurchasePower: true,
+                      order: true,
                     }
                   : undefined,
                 extras: {
@@ -812,6 +813,7 @@ export namespace EventService {
                   description: ticket.description,
                   isActive: ticket.isActive,
                   password: hashedPassword,
+                  order: ticket.order,
                 })
                 .where(eq(eventTicketsTable.id, ticket.id))
                 .returning();
@@ -844,6 +846,7 @@ export namespace EventService {
                 isActive: ticket.isActive ?? true,
                 soldQuantity: 0,
                 password: hashedPassword,
+                order: ticket.order,
               };
               return tx.insert(eventTicketsTable).values(newTicket).returning();
             }

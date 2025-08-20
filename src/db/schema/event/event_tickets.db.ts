@@ -21,6 +21,7 @@ export const eventTicketsTable = eventSchema.table(
     description: text("description"),
     isActive: boolean("is_active").default(true).notNull(),
     password: text("password"),
+    order: integer("order").default(0).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),

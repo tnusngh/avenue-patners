@@ -62,6 +62,7 @@ export const postEventHandler = factory.createHandlers(
         tickets.map(async (ticket) => ({
           ...ticket,
           password: ticket.password ? await hash(ticket.password, 10) : undefined,
+          order: ticket.order || 0,
         })),
       );
 

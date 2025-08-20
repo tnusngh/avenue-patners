@@ -69,6 +69,7 @@ export namespace EventTicketService {
               minPurchasePower: true,
               maxPurchasePower: true,
               description: true,
+              order: true,
             }
           : undefined,
         extras: {

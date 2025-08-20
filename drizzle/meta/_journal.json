@@ -246,6 +246,13 @@
       "when": 1755620074779,
       "tag": "0034_ordinary_firebird",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1755674187519,
+      "tag": "0035_groovy_machine_man",
+      "breakpoints": true
     }
   ]
 }

@@ -90,6 +90,7 @@ export const postEventSchema = z
           .min(1, "Ticket max purchase power must be greater than 0"),
         isActive: z.boolean().default(true),
         password: z.string().min(6, "Password must be at least 6 characters").optional(),
+        order: z.number().int().min(0).default(0).optional(),
       })
       .refine((tic) => tic.endDate > tic.startDate, {
         message: "End date should be after start date",
@@ -206,6 +207,7 @@ export const updateEventSchema = z
           .optional(),
         isActive: z.boolean().default(true).optional(),
         password: z.string().min(6, "Password must be at least 6 characters").optional().nullable(),
+        order: z.number().int().min(0).default(0).optional(),
       })
       .refine(
         (ev) => {
