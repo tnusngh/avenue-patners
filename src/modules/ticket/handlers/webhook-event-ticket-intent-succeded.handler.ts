@@ -610,7 +610,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
 
       const mailer = new Mailer();
       if (intentFromDb.customerEmail) {
-        await mailer.sendMail({
+        void mailer.sendMail({
           to: intentFromDb.customerEmail,
           subject: `Your purchase of ${eventFromDb.name} ticket is successful`,
           html: emailTemplate.html,
@@ -620,7 +620,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
       }
 
       if (organizer.email) {
-        await mailer.sendMail({
+        void mailer.sendMail({
           to: organizer.email,
           subject: `[Partner Copy] Your Tickets for ${eventFromDb.name} - Order #${newTransaction.transactionNumber}`,
           html: emailTemplate.html,

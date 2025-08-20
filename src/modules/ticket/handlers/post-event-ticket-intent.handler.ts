@@ -571,7 +571,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
           const mailer = new Mailer();
 
           if (paymentIntent.customerEmail) {
-            await mailer.sendMail({
+            void mailer.sendMail({
               to: paymentIntent.customerEmail,
               subject: `Your purchase of ${event.name} ticket is successful`,
               html: emailTemplate.html,
@@ -581,7 +581,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
           }
 
           if (organizer.email) {
-            await mailer.sendMail({
+            void mailer.sendMail({
               to: organizer.email,
               subject: `[Partner Copy] Your Tickets for ${event.name} - Order #${newTransaction.transactionNumber}`,
               html: emailTemplate.html,

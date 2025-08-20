@@ -133,7 +133,7 @@ export const postOrganizerEventEmailTicketHandler = factory.createHandlers(
 
       // Send email
       const mailer = new Mailer();
-      await mailer.sendMail({
+      void mailer.sendMail({
         to: email,
         subject: `Your Tickets for ${event.name} - Order #${transaction.saleReference}`,
         html,
@@ -142,7 +142,7 @@ export const postOrganizerEventEmailTicketHandler = factory.createHandlers(
       });
 
       if (organizer.email) {
-        await mailer.sendMail({
+        void mailer.sendMail({
           to: organizer.email,
           subject: `[Partner Copy] Your Tickets for ${event.name} - Order #${transaction.saleReference}`,
           html,
