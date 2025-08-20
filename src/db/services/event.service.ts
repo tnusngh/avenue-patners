@@ -679,6 +679,7 @@ export namespace EventService {
           tickets: options?.withTickets
             ? {
                 where: isNull(eventTicketsTable.deletedAt),
+                orderBy: eventTicketsTable.startDate,
                 columns: options?.serialize
                   ? {
                       id: true,
