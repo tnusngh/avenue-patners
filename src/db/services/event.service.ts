@@ -24,7 +24,7 @@ type CreateEventServicePayload = NewEvent & { lineUps?: Omit<NewEventLineUp, "ev
   attachments?: Omit<NewEventAttachment, "eventId">[];
 };
 type UpdateEventServicePayload = UpdateEvent & { lineUps?: UpdateEventLineUp[] } & {
-  tickets?: UpdateEventTicket[];
+  tickets?: (UpdateEventTicket & { isPasswordProtected?: boolean })[];
 } & {
   attachments?: UpdateEventAttachment[];
 };
@@ -813,7 +813,7 @@ export namespace EventService {
                   maxPurchasePower: ticket.maxPurchasePower,
                   description: ticket.description,
                   isActive: ticket.isActive,
-                  password: hashedPassword,
+                  password: ticket.isPasswordProtected ? hashedPassword : null,
                   order: ticket.order,
                 })
                 .where(eq(eventTicketsTable.id, ticket.id))
