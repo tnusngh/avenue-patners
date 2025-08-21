@@ -12,7 +12,7 @@
     "lint": "eslint . --ext .ts",
     "permission-seeding": "tsx src/scripts/seed-permissions.ts",
     "role-seeding": "tsx src/scripts/seed-default-roles.ts",
-    "start": "node dist/index.js",
+    "start": "node dist/src/index.js",
     "stripe:listen": "stripe listen --forward-to localhost:8000/api/v1/webhooks/stripe --events \"application_fee.created,capability.updated,charge.succeeded,payment_intent.succeeded,payout.paid\""
   },
   "dependencies": {
