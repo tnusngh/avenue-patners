@@ -23,8 +23,14 @@ RUN addgroup --system --gid 1001 nodejs && \
 COPY --from=builder --chown=hono:nodejs /app/node_modules /app/node_modules
 COPY --from=builder --chown=hono:nodejs /app/dist /app/dist
 COPY --from=builder --chown=hono:nodejs /app/package.json /app/package.json
+COPY --from=builder --chown=hono:nodejs /app/drizzle ./drizzle
+
+# Copy and set up entrypoint script
+COPY docker-entrypoint.sh /app/docker-entrypoint.sh
+RUN chmod +x /app/docker-entrypoint.sh
 
 USER hono
 EXPOSE 8000
 
-CMD ["node", "/app/dist/src/index.js"]
+# Use the entrypoint script
+CMD ["/app/docker-entrypoint.sh"]
