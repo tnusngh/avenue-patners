@@ -18,11 +18,11 @@ export const postEventSchema = z
     }),
     startDate: z
       .string({ required_error: "Start date is required" })
-      .datetime({ message: "Date must be in ISO format" })
+      .datetime({ message: "Date must be in ISO format", offset: true })
       .transform((date) => new Date(date)),
     endDate: z
       .string({ required_error: "End date is required" })
-      .datetime({ message: "Date must be in ISO format" })
+      .datetime({ message: "Date must be in ISO format", offset: true })
       .transform((date) => new Date(date)),
     openTime: z
       .string({ required_error: "Open time is required" })
@@ -74,11 +74,11 @@ export const postEventSchema = z
         price: z.number({ required_error: "Ticket price is required" }),
         startDate: z
           .string({ required_error: "Ticket start date is required" })
-          .datetime({ message: "Date must be in ISO format" })
+          .datetime({ message: "Date must be in ISO format", offset: true })
           .transform((date) => new Date(date)),
         endDate: z
           .string({ required_error: "Ticket end date is required" })
-          .datetime({ message: "Date must be in ISO format" })
+          .datetime({ message: "Date must be in ISO format", offset: true })
           .transform((date) => new Date(date)),
         minPurchasePower: z
           .number({ required_error: "Ticket min purchase power is required" })
@@ -90,6 +90,7 @@ export const postEventSchema = z
           .min(1, "Ticket max purchase power must be greater than 0"),
         isActive: z.boolean().default(true),
         password: z.string().min(6, "Password must be at least 6 characters").optional(),
+        order: z.number().int().min(0).default(0).optional(),
       })
       .refine((tic) => tic.endDate > tic.startDate, {
         message: "End date should be after start date",
@@ -125,12 +126,12 @@ export const updateEventSchema = z
     timezone: z.nativeEnum(Timezones, { message: "Please select the valid timezone" }).optional(),
     startDate: z
       .string()
-      .datetime({ message: "Date must be in ISO format" })
+      .datetime({ message: "Date must be in ISO format", offset: true })
       .transform((date) => new Date(date))
       .optional(),
     endDate: z
       .string()
-      .datetime({ message: "Date must be in ISO format" })
+      .datetime({ message: "Date must be in ISO format", offset: true })
       .transform((date) => new Date(date))
       .optional(),
     slug: z
@@ -141,10 +142,7 @@ export const updateEventSchema = z
       )
       .min(3, { message: "Slug must be at least 3 characters" })
       .optional(),
-    openTime: z
-      .string()
-      .regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, "Time must be in HH:mm format")
-      .optional(),
+    openTime: z.string().optional(),
     categoryId: z.string().uuid("Please enter a valid category").optional().nullable(),
     venueName: z.string().min(1).trim().optional(),
     venueAddress: z.string().min(1).trim().optional(),
@@ -189,12 +187,12 @@ export const updateEventSchema = z
         price: z.number().optional(),
         startDate: z
           .string()
-          .datetime({ message: "Date must be in ISO format" })
+          .datetime({ message: "Date must be in ISO format", offset: true })
           .transform((date) => new Date(date))
           .optional(),
         endDate: z
           .string()
-          .datetime({ message: "Date must be in ISO format" })
+          .datetime({ message: "Date must be in ISO format", offset: true })
           .transform((date) => new Date(date))
           .optional(),
         minPurchasePower: z
@@ -208,7 +206,9 @@ export const updateEventSchema = z
           .min(1, "Ticket max purchase power must be greater than 0")
           .optional(),
         isActive: z.boolean().default(true).optional(),
+        isPasswordProtected: z.boolean().default(false).optional(),
         password: z.string().min(6, "Password must be at least 6 characters").optional().nullable(),
+        order: z.number().int().min(0).default(0).optional(),
       })
       .refine(
         (ev) => {

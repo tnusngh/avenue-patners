@@ -19,6 +19,7 @@
   },
   "include": [
     "src/**/*",
+    "scripts/**/*",
     "drizzle.config.ts"
     // "infra/**/*",
     // ".sst/**/*",

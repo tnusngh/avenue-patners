@@ -39,9 +39,9 @@ jobs:
           parse-json-secrets: true
           name-transformation: uppercase
 
-      - name: Deploy with SST
-        env:
-          NODE_ENV: stage
-          # All secrets from AWS Secrets Manager are automatically available here
+      # - name: Deploy with SST
+      #   env:
+      #     NODE_ENV: stage
+      #     # All secrets from AWS Secrets Manager are automatically available here
 
-        run: npx sst@3.17.10 deploy --stage dev
+      #   run: npx sst@3.17.10 deploy --stage dev

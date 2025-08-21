@@ -232,6 +232,27 @@
       "when": 1755428069600,
       "tag": "0032_curious_sandman",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1755619987133,
+      "tag": "0033_daffy_frank_castle",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1755620074779,
+      "tag": "0034_ordinary_firebird",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1755674187519,
+      "tag": "0035_groovy_machine_man",
+      "breakpoints": true
     }
   ]
 }

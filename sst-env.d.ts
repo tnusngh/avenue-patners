@@ -5,36 +5,6 @@
 
 declare module "sst" {
   export interface Resource {
-    "ApiGateway": {
-      "service": string
-      "type": "sst.aws.Service"
-      "url": string
-    }
-    "Bucket": {
-      "name": string
-      "type": "sst.aws.Bucket"
-    }
-    "MigratorPostgres": {
-      "name": string
-      "type": "sst.aws.Function"
-    }
-    "Postgres": {
-      "database": string
-      "host": string
-      "password": string
-      "port": number
-      "type": "sst.aws.Postgres"
-      "username": string
-    }
-    "Ses": {
-      "configSet": string
-      "sender": string
-      "type": "sst.aws.Email"
-    }
-    "Vpc": {
-      "bastion": string
-      "type": "sst.aws.Vpc"
-    }
   }
 }
 /// <reference path="sst-env.d.ts" />

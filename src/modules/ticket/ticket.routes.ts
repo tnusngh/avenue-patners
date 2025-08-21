@@ -2,6 +2,8 @@ import { Hono } from "hono";
 import { postEventTicketIntentHandler } from "./handlers/post-event-ticket-intent.handler";
 import { postEventTicketVerifyPasswordHandler } from "@/modules/ticket/handlers/post-event-ticket-verify-password.handler";
 import { postEventTicketIntentPaymentBreakdown } from "@/modules/ticket/handlers/post-event-ticket-intent-payment-breakdown";
+import { deleteEventTicketHandler } from "./handlers/delete-event-ticket.handler";
+import { updateEventTicketActiveStateHandler } from "./handlers/update-event-ticket-active-state.handle";
 
 const ticketRoutes = new Hono();
 
@@ -9,6 +11,7 @@ const ticketRoutes = new Hono();
 ticketRoutes.post("/intent", ...postEventTicketIntentHandler);
 ticketRoutes.post("/intent/payment-breakdown", ...postEventTicketIntentPaymentBreakdown);
 ticketRoutes.post("/verify-password", ...postEventTicketVerifyPasswordHandler);
-// ticketRoutes.post("/update-event-tickets", ) // TODO: Add handler if needed
+ticketRoutes.post("/delete", ...deleteEventTicketHandler);
+ticketRoutes.post("/update-active-state", ...updateEventTicketActiveStateHandler);
 
 export default ticketRoutes;

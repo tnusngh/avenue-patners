@@ -4,11 +4,12 @@ import {
   type DBTransaction,
   type UpdateOrganizerCustomer,
   userTable,
+  OrganizerCustomerType,
 } from "@/db/schema";
 import logger from "@/lib/logger";
 import { db } from "@/db/connection";
 import { and, count, eq, sql, ilike, or } from "drizzle-orm";
-import { undefined } from "zod";
+import { UserService } from "./user.service";
 
 export namespace OrganizerCustomersService {
   /**
@@ -41,6 +42,11 @@ export namespace OrganizerCustomersService {
           lastBoughtAt: payload.lastBoughtAt,
           isRestricted: false,
           totalTicketAmountSpent: payload.totalTicketAmountSpent || 0,
+          firstName: payload.firstName,
+          lastName: payload.lastName,
+          email: payload.email,
+          phone: payload.phone,
+          type: payload.type,
         })
         .returning();
 
@@ -129,6 +135,11 @@ export namespace OrganizerCustomersService {
           lastBoughtAt: organizerCustomersTable.lastBoughtAt,
           createdAt: organizerCustomersTable.createdAt,
           updatedAt: organizerCustomersTable.updatedAt,
+          firstName: organizerCustomersTable.firstName,
+          lastName: organizerCustomersTable.lastName,
+          email: organizerCustomersTable.email,
+          phone: organizerCustomersTable.phone,
+          type: organizerCustomersTable.type,
           customer: {
             id: userTable.id,
             firstName: userTable.firstName,
@@ -147,10 +158,20 @@ export namespace OrganizerCustomersService {
         .limit(options.limit);
 
       const transformedCustomers = customers.map((customer) => ({
-        ...customer,
+        ...{
+          ...customer,
+        },
         ...(options?.serialize
           ? {
               ...customer.customer,
+              firstName: customer.customer?.firstName ?? customer.firstName,
+              // if customer has first name but no last name, then only show first name and not last name from organizer customer
+              lastName: customer?.customer?.firstName
+                ? customer?.customer?.lastName
+                : customer?.lastName,
+              email: customer.customer?.email ?? customer.email,
+              phone: customer.customer?.phoneNumber ?? customer.phone,
+              type: customer.type,
               customer: undefined,
             }
           : undefined),
@@ -197,6 +218,54 @@ export namespace OrganizerCustomersService {
         action: "service:organizerCustomersService:getByCustomerAndOrganizerId",
         error: err,
         customerId: customerId,
+        organizerId: organizerId,
+      });
+    }
+  }
+
+  /**
+   * Get organizer customer by phone number and organizer id
+   * @param phone phone number of the customer
+   * @param organizerId id of the organizer
+   */
+  export async function getByPhoneAndOrganizerId(phone: string, organizerId: string) {
+    try {
+      return await db.query.organizerCustomersTable.findFirst({
+        where: and(
+          eq(organizerCustomersTable.phone, phone),
+          eq(organizerCustomersTable.organizerId, organizerId),
+        ),
+      });
+    } catch (err) {
+      logger.error("Error getting organizer customer by phone and organizer", {
+        module: "organizer",
+        action: "service:organizerCustomersService:getByPhoneAndOrganizerId",
+        error: err,
+        phone: phone,
+        organizerId: organizerId,
+      });
+    }
+  }
+
+  /**
+   * Get organizer customer by email and organizer id
+   * @param email email of the customer
+   * @param organizerId id of the organizer
+   */
+  export async function getByEmailAndOrganizerId(email: string, organizerId: string) {
+    try {
+      return await db.query.organizerCustomersTable.findFirst({
+        where: and(
+          eq(organizerCustomersTable.email, email),
+          eq(organizerCustomersTable.organizerId, organizerId),
+        ),
+      });
+    } catch (err) {
+      logger.error("Error getting organizer customer by email and organizer", {
+        module: "organizer",
+        action: "service:organizerCustomersService:getByEmailAndOrganizerId",
+        error: err,
+        email: email,
         organizerId: organizerId,
       });
     }
@@ -254,6 +323,113 @@ export namespace OrganizerCustomersService {
         customerId: customerId,
         organizerId: organizerId,
         payload: payload,
+      });
+
+      throw err;
+    }
+  }
+
+  /**
+   * Create or link organizer customer from contact list contact
+   * This method ensures uniqueness based on phone number and email
+   * If customer with same phone or email exists, it returns existing customer
+   * If no existing customer, creates organizer customer with appropriate type:
+   * - USER: when linking to existing user
+   * - IMPORTED: when creating without user link
+   *
+   * @param contact contact data from contact list
+   * @param organizerId id of the organizer
+   * @param options extra options to configure a query
+   */
+  export async function createOrLinkFromContact(
+    contact: {
+      firstName: string;
+      lastName?: string | null;
+      email?: string | null;
+      phone?: string | null;
+    },
+    organizerId: string,
+    options?: {
+      tx?: DBTransaction;
+    },
+  ) {
+    try {
+      const queryBuilder = options?.tx ?? db;
+      let existingUser = null;
+      let existingOrganizerCustomer = null;
+
+      // First check if an organizer customer with the same phone already exists for this organizer
+      if (contact.phone) {
+        const existingOrganizerCustomerByPhone = await getByPhoneAndOrganizerId(
+          contact.phone,
+          organizerId,
+        );
+        if (existingOrganizerCustomerByPhone) {
+          return existingOrganizerCustomerByPhone;
+        }
+      }
+
+      // Check if an organizer customer with the same email already exists for this organizer
+      if (contact.email) {
+        const existingOrganizerCustomerByEmail = await getByEmailAndOrganizerId(
+          contact.email,
+          organizerId,
+        );
+        if (existingOrganizerCustomerByEmail) {
+          return existingOrganizerCustomerByEmail;
+        }
+      }
+
+      // Only try to find existing user by phone number (not email)
+      if (contact.phone) {
+        existingUser = await UserService.getByPhoneNumber(contact.phone);
+      }
+
+      // If user exists, check if they're already an organizer customer
+      if (existingUser) {
+        existingOrganizerCustomer = await getByCustomerAndOrganizerId(existingUser.id, organizerId);
+
+        // If they're already an organizer customer, return existing
+        if (existingOrganizerCustomer) {
+          return existingOrganizerCustomer;
+        }
+      }
+
+      // Create organizer customer with appropriate type
+      // If user exists, link to them with type CUSTOMER; if not, create without user link with type IMPORTED
+      const [newOrganizerCustomer] = await queryBuilder
+        .insert(organizerCustomersTable)
+        .values({
+          customerId: existingUser?.id ?? null,
+          organizerId: organizerId,
+          firstName: contact.firstName,
+          lastName: contact.lastName ?? null,
+          email: contact.email ?? null,
+          phone: contact.phone ?? null,
+          type: existingUser ? OrganizerCustomerType.USER : OrganizerCustomerType.IMPORTED,
+          ticketsBought: 0,
+          totalTicketAmountSpent: 0,
+          isRestricted: false,
+        })
+        .returning();
+
+      logger.audit("Organizer customer created from contact", {
+        module: "organizer",
+        action: "service:organizerCustomersService:createOrLinkFromContact",
+        newOrganizerCustomer,
+        organizerId,
+        customerId: existingUser?.id ?? null,
+        contact,
+      });
+
+      return newOrganizerCustomer;
+    } catch (err) {
+      logger.error("Error creating or linking organizer customer from contact", {
+        module: "organizer",
+        action: "service:organizerCustomersService:createOrLinkFromContact",
+        error: err,
+        contact,
+        organizerId,
       });
 
       throw err;

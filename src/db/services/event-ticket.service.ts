@@ -69,6 +69,7 @@ export namespace EventTicketService {
               minPurchasePower: true,
               maxPurchasePower: true,
               description: true,
+              order: true,
             }
           : undefined,
         extras: {
@@ -130,6 +131,33 @@ export namespace EventTicketService {
       logger.error("Error updating event ticket", {
         module: "event",
         action: "service:eventTicketService:updateById",
+      });
+
+      throw err;
+    }
+  }
+
+  /**
+   * Delete an event ticket by id
+   * @param id id of event ticket to delete
+   * @returns deleted event ticket
+   */
+  export async function deleteById(id: string) {
+    try {
+      const deletedTicket = await db
+        .update(eventTicketsTable)
+        .set({
+          deletedAt: new Date(),
+        })
+        .where(eq(eventTicketsTable.id, id))
+        .returning();
+
+      return deletedTicket;
+    } catch (err) {
+      logger.error("Error deleting event ticket", {
+        module: "ticket",
+        action: "service:eventTicketService:deleteById",
+        error: err,
       });
 
       throw err;

@@ -16,6 +16,7 @@ import { type DBTransaction } from "@/db/schema";
 import { PermissionKey } from "@/constants/permissions";
 import { RBACService } from "./rbac.service";
 import { OrganizerService } from "./organizer.service";
+import { hash } from "bcrypt";
 
 type CreateEventServicePayload = NewEvent & { lineUps?: Omit<NewEventLineUp, "eventId">[] } & {
   tickets?: Omit<NewEventTicket, "eventId" | "sold_quantity">[];
@@ -23,7 +24,7 @@ type CreateEventServicePayload = NewEvent & { lineUps?: Omit<NewEventLineUp, "ev
   attachments?: Omit<NewEventAttachment, "eventId">[];
 };
 type UpdateEventServicePayload = UpdateEvent & { lineUps?: UpdateEventLineUp[] } & {
-  tickets?: UpdateEventTicket[];
+  tickets?: (UpdateEventTicket & { isPasswordProtected?: boolean })[];
 } & {
   attachments?: UpdateEventAttachment[];
 };
@@ -190,6 +191,7 @@ export namespace EventService {
           venueName: true,
           flyer: true,
           createdAt: true,
+          updatedAt: true,
         },
         orderBy: asc(eventsTable.startDate),
         offset: offset,
@@ -305,6 +307,7 @@ export namespace EventService {
             : undefined,
           tickets: options?.withTickets
             ? {
+                orderBy: eventTicketsTable.order,
                 columns: options?.serialize
                   ? {
                       id: true,
@@ -317,6 +320,7 @@ export namespace EventService {
                       endDate: true,
                       minPurchasePower: true,
                       maxPurchasePower: true,
+                      order: true,
                     }
                   : undefined,
                 extras: {
@@ -677,6 +681,8 @@ export namespace EventService {
         with: {
           tickets: options?.withTickets
             ? {
+                where: isNull(eventTicketsTable.deletedAt),
+                orderBy: eventTicketsTable.order,
                 columns: options?.serialize
                   ? {
                       id: true,
@@ -700,6 +706,7 @@ export namespace EventService {
               }
             : undefined,
         },
+
         where: and(eq(eventsTable.id, id), isNull(eventsTable.deletedAt)),
       });
     } catch (err) {
@@ -791,6 +798,8 @@ export namespace EventService {
         // Handle ticket - update existing or create new ones
         if (event.tickets) {
           const tasks = event.tickets.map(async (ticket) => {
+            const hashedPassword = ticket.password ? await hash(ticket.password, 10) : undefined;
+
             if (ticket?.id) {
               // Update existing ticket
               return tx
@@ -805,6 +814,8 @@ export namespace EventService {
                   maxPurchasePower: ticket.maxPurchasePower,
                   description: ticket.description,
                   isActive: ticket.isActive,
+                  password: ticket.isPasswordProtected ? hashedPassword : null,
+                  order: ticket.order,
                 })
                 .where(eq(eventTicketsTable.id, ticket.id))
                 .returning();
@@ -836,6 +847,8 @@ export namespace EventService {
                 description: ticket.description,
                 isActive: ticket.isActive ?? true,
                 soldQuantity: 0,
+                password: hashedPassword,
+                order: ticket.order,
               };
               return tx.insert(eventTicketsTable).values(newTicket).returning();
             }

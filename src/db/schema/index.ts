@@ -131,6 +131,8 @@ export {
   organizerCustomersRelations,
   organizerCustomersTable,
   UpdateOrganizerCustomer,
+  OrganizerCustomerType,
+  organizerCustomerTypeEnum,
 } from "./organizer/organizer_customers.db";
 export {
   eventCheckinsTable,

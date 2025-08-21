@@ -9,7 +9,7 @@ import { getUserMiddleware } from "@/middlewares/get-user.middleware";
 export const getAllEventsHandler = factory.createHandlers(getUserMiddleware, async (c) => {
   try {
     const { page = 1, limit = 10, searchQuery } = c.req.query();
-    const userId = c.get("user")?.id;
+    const userId = c.var.user?.id;
 
     if (Number(page) < 1) {
       throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {

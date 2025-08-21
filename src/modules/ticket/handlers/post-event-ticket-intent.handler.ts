@@ -468,7 +468,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
 
               const updatedStats = {
                 totalRedeemed: (currentStats.totalRedeemed || 0) + discountedBasePrice,
-                timesUsed: (currentStats.timesUsed || 0) + 1,
+                timesUsed: (currentStats.timesUsed || 0) + totalTickets,
               };
 
               await EventPromoService.updatePromo(
@@ -509,7 +509,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
             );
           }
 
-          if (existingCustomer) {
+          if (existingCustomer && existingCustomer.customerId) {
             await OrganizerCustomersService.update(
               existingCustomer.customerId,
               organizer.id,
@@ -571,7 +571,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
           const mailer = new Mailer();
 
           if (paymentIntent.customerEmail) {
-            await mailer.sendMail({
+            void mailer.sendMail({
               to: paymentIntent.customerEmail,
               subject: `Your purchase of ${event.name} ticket is successful`,
               html: emailTemplate.html,
@@ -581,7 +581,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
           }
 
           if (organizer.email) {
-            await mailer.sendMail({
+            void mailer.sendMail({
               to: organizer.email,
               subject: `[Partner Copy] Your Tickets for ${event.name} - Order #${newTransaction.transactionNumber}`,
               html: emailTemplate.html,

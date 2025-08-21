@@ -24,6 +24,7 @@ export const defaultRoles = [
       PermissionKey.EVENT_TICKET_CREATE,
       PermissionKey.EVENT_TICKET_READ,
       PermissionKey.EVENT_TICKET_UPDATE,
+      PermissionKey.EVENT_TICKET_DELETE,
       PermissionKey.EVENT_TICKET_COMP,
       PermissionKey.EVENT_TICKET_WALKIN,
 

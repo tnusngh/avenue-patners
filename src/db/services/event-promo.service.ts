@@ -169,35 +169,6 @@ export namespace EventPromoService {
       .where(eq(eventPromosEventTicketsTable.promoId, promoId));
   }
 
-  export async function incrementPromoStats(
-    promoId: string,
-    { discountAmount }: { discountAmount: number },
-  ) {
-    // First get the current promo to update stats
-    const [currentPromo] = await db
-      .select({ stats: eventPromosTable.stats })
-      .from(eventPromosTable)
-      .where(eq(eventPromosTable.id, promoId));
-
-    if (!currentPromo) {
-      throw new Error("Promo not found");
-    }
-
-    const currentStats = currentPromo.stats || { totalRedeemed: 0, timesUsed: 0 };
-
-    const updatedStats = {
-      totalRedeemed: (currentStats.totalRedeemed || 0) + discountAmount,
-      timesUsed: (currentStats.timesUsed || 0) + 1,
-    };
-
-    await db
-      .update(eventPromosTable)
-      .set({
-        stats: updatedStats,
-      })
-      .where(eq(eventPromosTable.id, promoId));
-  }
-
   // Helper function to check for existing active promos with same code/event
   export async function getActivePromosByCodeAndEvent(
     organizerId: string,

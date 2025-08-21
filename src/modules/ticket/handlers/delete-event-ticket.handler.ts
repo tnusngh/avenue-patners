@@ -1,0 +1,44 @@
+import { HTTPException } from "hono/http-exception";
+import factory from "@/lib/factory";
+import { customZValidator, PermissionGuards } from "@/middlewares";
+import StatusCodes from "@/config/status-codes";
+import { logger } from "@typegoose/typegoose/lib/logSettings";
+import { z } from "zod";
+import { EventTicketService } from "@/db/services/event-ticket.service";
+
+export const deleteEventTicketHandler = factory.createHandlers(
+  PermissionGuards.events.tickets.delete(),
+  customZValidator(
+    "json",
+    z.object({
+      ticketId: z
+        .string({ message: "Ticket ID is required" })
+        .uuid({ message: "Please provide a valid ticket ID" }),
+    }),
+  ),
+  async (c) => {
+    try {
+      const { ticketId } = c.req.valid("json");
+
+      await EventTicketService.deleteById(ticketId);
+
+      return c.json({
+        message: "Event ticket deleted successfully",
+      });
+    } catch (err) {
+      if (err instanceof HTTPException) {
+        throw err;
+      }
+
+      logger.error("Error deleting event ticket", {
+        module: "ticket",
+        action: "deleteEventTicketHandler",
+        error: err,
+      });
+
+      throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
+        message: "Internal server error",
+      });
+    }
+  },
+);
