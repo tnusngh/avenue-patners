@@ -7,6 +7,7 @@ import StatusCodes from "@/config/status-codes";
 import { enforceAuthMiddleware, getUserMiddleware } from "@/middlewares";
 import { postOnboardingSchema } from "../organizer.schema";
 import { customZValidator } from "@/middlewares/validate-request.middleware";
+import { UserService } from "../../../db/services/user.service";
 
 export const postOrganizerOnboardingHandler = factory.createHandlers(
   getUserMiddleware,
@@ -96,6 +97,18 @@ export const postOrganizerOnboardingHandler = factory.createHandlers(
         withSocials: true,
         serialize: true,
       });
+
+      // update user profile with name and email
+      const userDetails = await UserService.getById(organizer.userId);
+
+      if (userDetails) {
+        const name = organizer.name.split(" ");
+        await UserService.update(userDetails.id, {
+          firstName: userDetails.firstName || name[0],
+          lastName: userDetails.lastName || name[1] || null,
+          email: userDetails.email || email,
+        });
+      }
 
       logger.info(
         `User ${user.id} has access to ${organizers.length} organizers after onboarding`,
