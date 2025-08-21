@@ -191,6 +191,7 @@ export namespace EventService {
           venueName: true,
           flyer: true,
           createdAt: true,
+          updatedAt: true,
         },
         orderBy: asc(eventsTable.startDate),
         offset: offset,
