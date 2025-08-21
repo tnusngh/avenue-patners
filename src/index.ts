@@ -18,6 +18,9 @@ app.use(httpLoggerMiddleware);
 
 app.get("/", (c) => c.json({ status: "ok" }));
 
+// Health check endpoint for Docker
+app.get("/health", (c) => c.json({ status: "healthy", timestamp: new Date().toISOString() }));
+
 // Routes
 app.route("/api/v1", v1Router);
 

@@ -7,6 +7,7 @@ COPY package*json tsconfig.build.json tsconfig.json ./
 COPY src ./src
 COPY drizzle.config.ts* ./
 COPY drizzle ./drizzle
+COPY scripts ./scripts
 
 # Copy over generated types
 COPY sst-env.d.ts* ./
@@ -25,13 +26,10 @@ COPY --from=builder --chown=hono:nodejs /app/node_modules /app/node_modules
 COPY --from=builder --chown=hono:nodejs /app/dist /app/dist
 COPY --from=builder --chown=hono:nodejs /app/package.json /app/package.json
 COPY --from=builder --chown=hono:nodejs /app/drizzle ./drizzle
-
-# Copy and set up entrypoint script
-COPY docker-entrypoint.sh /app/docker-entrypoint.sh
-RUN chmod +x /app/docker-entrypoint.sh
+COPY --from=builder --chown=hono:nodejs /app/scripts ./scripts
 
 USER hono
 EXPOSE 8000
 
-# Use the entrypoint script
-CMD ["/app/docker-entrypoint.sh"]
+# Run migrations first, then start the app
+CMD ["sh", "-c", "npm run migrate && npm start"]
