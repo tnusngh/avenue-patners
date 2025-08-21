@@ -468,7 +468,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
 
               const updatedStats = {
                 totalRedeemed: (currentStats.totalRedeemed || 0) + discountedBasePrice,
-                timesUsed: (currentStats.timesUsed || 0) + 1,
+                timesUsed: (currentStats.timesUsed || 0) + totalTickets,
               };
 
               await EventPromoService.updatePromo(

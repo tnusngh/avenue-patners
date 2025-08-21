@@ -308,8 +308,8 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
             };
 
             const updatedStats = {
-              totalRedeemed: (currentStats.totalRedeemed || 0) + discountAmount,
-              timesUsed: (currentStats.timesUsed || 0) + 1,
+              totalRedeemed: (currentStats.totalRedeemed || 0) + discountedBasePrice,
+              timesUsed: (currentStats.timesUsed || 0) + totalTickets,
             };
 
             await EventPromoService.updatePromo(
