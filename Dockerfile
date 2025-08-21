@@ -6,6 +6,7 @@ WORKDIR /app
 COPY package*json tsconfig.build.json tsconfig.json ./
 COPY src ./src
 COPY drizzle.config.ts* ./
+COPY drizzle ./drizzle
 
 # Copy over generated types
 COPY sst-env.d.ts* ./
