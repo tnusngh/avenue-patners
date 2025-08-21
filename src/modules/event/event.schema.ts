@@ -24,9 +24,7 @@ export const postEventSchema = z
       .string({ required_error: "End date is required" })
       .datetime({ message: "Date must be in ISO format", offset: true })
       .transform((date) => new Date(date)),
-    openTime: z
-      .string({ required_error: "Open time is required" })
-      .regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, "Time must be in HH:mm format"),
+    openTime: z.string({ required_error: "Open time is required" }),
     categoryId: z.string().uuid("Please enter a valid category").optional().nullable(),
     venueName: z.string({ required_error: "Venue name is required" }).min(1).trim(),
     venueAddress: z.string({ required_error: "Venue address is required" }).min(1).trim(),
