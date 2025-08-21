@@ -1,35 +1,37 @@
-import { drizzle } from "drizzle-orm/postgres-js";
-import { migrate } from "drizzle-orm/postgres-js/migrator";
-import postgres from "postgres";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { Pool } from "pg";
 import "dotenv/config";
 
-const runMigrations = async () => {
+export async function runMigrations() {
   const connectionString = process.env.DATABASE_URL;
 
   if (!connectionString) {
     throw new Error("DATABASE_URL environment variable is required");
   }
 
-  console.log("🚀 Starting database migrations...");
+  // Create postgres pool (same as in lambdas/migrator.ts)
+  const pool = new Pool({ connectionString });
+  const db = drizzle(pool);
 
-  try {
-    // Create postgres client
-    const sql = postgres(connectionString, { max: 1 });
-    const db = drizzle(sql);
+  // Run migrations using Drizzle's migrate function (same as working migrator.ts)
+  await migrate(db, { migrationsFolder: "./drizzle" });
 
-    // Run migrations
-    await migrate(db, { migrationsFolder: "./drizzle" });
+  // Close pool
+  await pool.end();
 
-    console.log("✅ Migrations completed successfully!");
+  return { message: "Migration Done" };
+}
 
-    // Close connection
-    await sql.end();
-
-    process.exit(0);
-  } catch (error) {
-    console.error("❌ Migration failed:", error);
-    process.exit(1);
-  }
-};
-
-runMigrations();
+// Run migrations if this file is executed directly
+if (require.main === module) {
+  runMigrations()
+    .then(() => {
+      console.warn("✅ Migrations completed successfully!");
+      process.exit(0);
+    })
+    .catch((error) => {
+      console.error("❌ Migration failed:", error);
+      process.exit(1);
+    });
+}

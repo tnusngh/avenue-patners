@@ -32,4 +32,4 @@ USER hono
 EXPOSE 8000
 
 # Run migrations first, then start the app
-CMD ["sh", "-c", "npm run migrate && npm start"]
+CMD ["sh", "-c", "npm run migrate:prod && npm start"]
