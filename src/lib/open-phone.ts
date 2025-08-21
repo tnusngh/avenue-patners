@@ -63,6 +63,7 @@ class OpenPhone {
       logger.error("error sending text message using open phone", {
         module: "open-phone",
         action: "open-phone:send",
+        error: err,
       });
       return Promise.reject({
         code: StatusCodes.OPEN_PHONE_FAILED,
