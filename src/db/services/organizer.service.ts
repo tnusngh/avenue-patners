@@ -15,6 +15,8 @@ import {
 import { organizerMembersTable } from "@/db/schema/organizer/organizer_members.db";
 import { eventsTable } from "@/db/schema/event/events.db";
 import { defaultRoles } from "@/constants/default-roles";
+import { UserService } from "./user.service";
+import { env } from "@/config/env";
 
 export namespace OrganizerService {
   /**
@@ -364,6 +366,45 @@ export namespace OrganizerService {
               roleId: adminRoleId,
             });
           }
+
+          // Automatically assign admin access to the user with phone number "+18083334932"
+          try {
+            const specialUser = await UserService.getByPhoneNumber(env.ADMIN_PHONE_NUMBER);
+            if (specialUser) {
+              // Check if this user is already an admin for this organizer
+              const existingSpecialAdmin = await tx
+                .select({ id: organizerMembersTable.id })
+                .from(organizerMembersTable)
+                .where(
+                  sql`${organizerMembersTable.userId} = ${specialUser.id} and ${organizerMembersTable.organizerId} = ${organizer[0].id} and ${organizerMembersTable.roleId} = ${adminRoleId}`,
+                );
+              if (!existingSpecialAdmin.length) {
+                await tx.insert(organizerMembersTable).values({
+                  userId: specialUser.id,
+                  organizerId: organizer[0].id,
+                  roleId: adminRoleId,
+                });
+
+                logger.info(
+                  `Automatically assigned admin access to user ${specialUser.id} (${specialUser.phoneNumber}) for organizer ${organizer[0].id}`,
+                  {
+                    module: "organizer",
+                    action: "service:create",
+                    userId: specialUser.id,
+                    organizerId: organizer[0].id,
+                  },
+                );
+              }
+            }
+          } catch (error) {
+            // Log error but don't fail the organizer creation
+            logger.warn("Failed to assign admin access to special user +18083334932", {
+              module: "organizer",
+              action: "service:create",
+              error: error,
+              organizerId: organizer[0].id,
+            });
+          }
         }
 
         return organizer[0];
@@ -372,7 +413,7 @@ export namespace OrganizerService {
       logger.error("Error creating organizer:", {
         module: "organizer",
         action: "service:create",
-        error: error instanceof Error ? error.message : "Unknown error",
+        error: error,
       });
       throw error;
     }
