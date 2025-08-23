@@ -25,6 +25,7 @@ export const getOrganizerBasicStats = factory.createHandlers(
       const totalEvents = await EventService.getEventCountByOrganizerId(organizerId);
       const currentEvents = await EventService.getAllByOrganizerId(organizerId, {
         filter: "upcoming",
+        userRole: c.var.user?.role, // Pass userRole for super admin bypass
       });
 
       return c.json({

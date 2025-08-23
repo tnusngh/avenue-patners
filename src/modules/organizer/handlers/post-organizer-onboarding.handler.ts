@@ -96,6 +96,7 @@ export const postOrganizerOnboardingHandler = factory.createHandlers(
       const organizers = await OrganizerService.getAllAccessibleByUserId(user.id, {
         withSocials: true,
         serialize: true,
+        userRole: user.role,
       });
 
       // update user profile with name and email

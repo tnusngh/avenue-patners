@@ -24,7 +24,9 @@ export const enforceOrganizerMiddleware = createMiddleware<Env>(async (c: Contex
   try {
     const user = c.var.user;
 
-    const organizers = await OrganizerService.getAllAccessibleByUserId(user.id);
+    const organizers = await OrganizerService.getAllAccessibleByUserId(user.id, {
+      userRole: user.role,
+    });
 
     logger.info(`User ${user.id} has access to ${organizers.length} organizers in middleware`, {
       module: "organizer",
