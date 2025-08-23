@@ -628,7 +628,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
             endDate: format(event.endDate, "MM/dd/yyyy"),
             startTime: format(event.startDate, "hh:mm a"),
             endTime: format(event.endDate, "hh:mm a"),
-            venue: event.venueName,
+            venue: event.venueName ?? "TBA",
           },
           tickets: cleanTickets,
           totalQty: tickets.reduce((acc, ticket) => acc + ticket.quantity, 0),

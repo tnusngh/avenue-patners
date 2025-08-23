@@ -26,10 +26,14 @@ export const postEventSchema = z
       .transform((date) => new Date(date)),
     openTime: z.string({ required_error: "Open time is required" }),
     categoryId: z.string().uuid("Please enter a valid category").optional().nullable(),
-    venueName: z.string({ required_error: "Venue name is required" }).min(1).trim(),
-    venueAddress: z.string({ required_error: "Venue address is required" }).min(1).trim(),
+    venueName: z.string({ required_error: "Venue name is required" }).min(1).trim().optional(),
+    venueAddress: z
+      .string({ required_error: "Venue address is required" })
+      .min(1)
+      .trim()
+      .optional(),
     description: z.string().trim().optional(),
-    refundPolicy: z.string().trim(),
+    refundPolicy: z.string().trim().optional(),
     isShowAttendee: z.boolean().default(true),
     isPublic: z.boolean().default(true),
     isActive: z.boolean().default(true),
