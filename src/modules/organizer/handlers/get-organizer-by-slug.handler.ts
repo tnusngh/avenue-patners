@@ -29,7 +29,7 @@ export const getOrganizerBySlugHandler = factory.createHandlers(
   async (c) => {
     try {
       const slug = c.req.valid("param").slug;
-      const { page = 1, limit = 10, searchQuery } = c.req.valid("query");
+      const { page, limit, searchQuery } = c.req.valid("query");
 
       if (!slug) {
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
