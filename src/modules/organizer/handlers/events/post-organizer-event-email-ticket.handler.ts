@@ -105,7 +105,7 @@ export const postOrganizerEventEmailTicketHandler = factory.createHandlers(
         platformFee: `${getCurrencySignFromCode(transaction.currency)}${transaction.platformFee / 100 || 0}`,
         totalPrice: `${getCurrencySignFromCode(transaction.currency)}${transaction.transactionAmount / 100 || 0}`,
         organizer: {
-          phone: organizer.phone || undefined,
+          // phone: organizer.phone || undefined,
           email: organizer.email || undefined,
         },
         qrData: {
