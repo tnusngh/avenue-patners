@@ -65,6 +65,7 @@ import { getOrganizerEventSaleHandler } from "./handlers/events/get-organizer-ev
 import { postOrganizerEventTrackingLinkHandler } from "./handlers/events/post-organizer-event-tracking-link.handler";
 import { getAllOrganizerEventTrackingLinksHandler } from "./handlers/events/get-all-organizer-event-tracking-links";
 import { postOrganizerEventEmailTicketHandler } from "./handlers/events/post-organizer-event-email-ticket.handler";
+import { getAllOrganizersHandler } from "./handlers/get-all-organizer.handler";
 
 const organizerRouter = new Hono();
 
@@ -243,5 +244,7 @@ organizerRouter.post("/:organizerId/team/seed-default-roles", ...seedDefaultRole
 organizerRouter.post("/:organizerId/team/update-default-roles", ...updateDefaultRolesHandler);
 
 organizerRouter.get("/:organizerId/team/audit-log", ...getAuditLogHandler);
+
+organizerRouter.get("/", ...getAllOrganizersHandler);
 
 export default organizerRouter;
