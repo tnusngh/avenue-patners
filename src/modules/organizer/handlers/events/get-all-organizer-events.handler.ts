@@ -43,6 +43,7 @@ export const getAllOrganizerEventsHandler = factory.createHandlers(
         page,
         filter,
         userId: user?.id, // Pass userId for RBAC filtering
+        userRole: user?.role, // Pass userRole for super admin bypass
       });
 
       return c.json({

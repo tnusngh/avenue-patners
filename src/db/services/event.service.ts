@@ -17,6 +17,7 @@ import { PermissionKey } from "@/constants/permissions";
 import { RBACService } from "./rbac.service";
 import { OrganizerService } from "./organizer.service";
 import { hash } from "bcrypt";
+import { UserRole } from "../schema/user/users.db";
 
 type CreateEventServicePayload = NewEvent & { lineUps?: Omit<NewEventLineUp, "eventId">[] } & {
   tickets?: Omit<NewEventTicket, "eventId" | "sold_quantity">[];
@@ -396,6 +397,7 @@ export namespace EventService {
       searchQuery?: string;
       filter?: "upcoming" | "deactivated" | "past" | "all";
       userId?: string; // Add userId for RBAC filtering
+      userRole?: UserRole; // Add userRole for super admin bypass
     } = {
       filter: "all",
     },
@@ -433,7 +435,7 @@ export namespace EventService {
 
       // RBAC filtering: Get events the user has access to
       let eventAccessFilter;
-      if (options.userId) {
+      if (options.userId && options.userRole !== UserRole.SUPER_ADMIN) {
         const organizer = await OrganizerService.getById(organizerId);
 
         if (options.userId === organizer?.userId) {
