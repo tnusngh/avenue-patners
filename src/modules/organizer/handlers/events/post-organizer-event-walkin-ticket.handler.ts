@@ -635,7 +635,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
           platformFee: `${getCurrencySignFromCode(newTransaction.currency)}0`,
           totalPrice: `${getCurrencySignFromCode(newTransaction.currency)}${totalAmount / 100}`,
           organizer: {
-            phone: organizer.phone || undefined,
+            // phone: organizer.phone || undefined,
             email: organizer.email || undefined,
           },
           qrData: {
