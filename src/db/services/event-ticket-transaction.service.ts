@@ -5,6 +5,7 @@ import {
   type UpdateEventTicketTransaction,
   eventsTable,
   TicketTransactionCheckinStatus,
+  type TicketTransactionType,
 } from "@/db/schema";
 import { db } from "../connection";
 import { and, count, eq, gte, lte, ilike, or, sql } from "drizzle-orm";
@@ -1051,6 +1052,36 @@ export namespace EventTicketTransactionService {
         action: "service:eventTicketTransaction:getCountByUserId",
         error: err,
         userId,
+      });
+      throw err;
+    }
+  }
+
+  export async function getCountByOrganizerId(
+    organizerId: string,
+    options?: {
+      filter?: TicketTransactionType;
+    },
+  ) {
+    try {
+      const whereClause = [eq(eventTicketTransactionTable.organizerId, organizerId)];
+
+      if (options?.filter) {
+        whereClause.push(eq(eventTicketTransactionTable.transactionType, options.filter));
+      }
+
+      const [{ count: transactionCount }] = await db
+        .select({ count: count() })
+        .from(eventTicketTransactionTable)
+        .where(and(...whereClause));
+
+      return transactionCount;
+    } catch (err) {
+      logger.error("Error getting event ticket transaction count", {
+        module: "ticket",
+        action: "service:eventTicketTransaction:getCountByOrganizerId",
+        error: err,
+        organizerId,
       });
       throw err;
     }
