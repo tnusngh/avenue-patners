@@ -37,6 +37,7 @@ export const postVerifyOtpHandler = factory.createHandlers(
       const organizers = await OrganizerService.getAllAccessibleByUserId(user.id, {
         withSocials: true,
         serialize: true,
+        userRole: user.role,
       });
 
       logger.info(`User ${user.id} has access to ${organizers.length} organizers`, {

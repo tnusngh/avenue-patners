@@ -30,6 +30,7 @@ export const getLoggedInUserHandler = factory.createHandlers(
       const organizers = await OrganizerService.getAllAccessibleByUserId(user.id, {
         serialize: true,
         withSocials: true,
+        userRole: user.role,
       });
 
       const savedEventsCount = await UserSavedEventsService.getSavedEventsCountByUserId(user.id);

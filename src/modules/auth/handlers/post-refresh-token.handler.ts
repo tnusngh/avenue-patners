@@ -44,6 +44,7 @@ export const postRefreshTokenHandler = factory.createHandlers(
       const organizers = await OrganizerService.getAllAccessibleByUserId(user.id, {
         serialize: true,
         withSocials: true,
+        userRole: user.role,
       });
 
       logger.info(
