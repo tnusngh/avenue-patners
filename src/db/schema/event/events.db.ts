@@ -50,11 +50,11 @@ export const eventsTable = eventSchema.table(
     endDate: timestamp("end_date", { withTimezone: true }).notNull(),
     openTime: text("open_time").notNull(),
     categoryId: uuid("category_id").references(() => eventCategoryTable.id),
-    venueName: text("venue_name").notNull(),
-    venueAddress: text("venue_address").notNull(),
+    venueName: text("venue_name"),
+    venueAddress: text("venue_address"),
     description: text("description"),
     flyer: text("flyer").notNull(),
-    refundPolicy: text("refund_policy").notNull(),
+    refundPolicy: text("refund_policy"),
     currency: text("currency").notNull(),
     country: uuid("country")
       .notNull()

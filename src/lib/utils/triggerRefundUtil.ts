@@ -200,7 +200,7 @@ export async function triggerRefund(
               endDate: format(event.endDate, "MM/dd/yyyy"),
               startTime: format(event.startDate, "hh:mm a"),
               endTime: format(event.endDate, "hh:mm a"),
-              venue: event.venueName,
+              venue: event.venueName ?? "TBA",
             },
             refund: {
               orderId: transaction?.transactionNumber?.toString() || "N/A",

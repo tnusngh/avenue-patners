@@ -616,4 +616,33 @@ export namespace OrganizerService {
       ...processedMemberOrganizers,
     ];
   }
+
+  export async function getAll(options?: { serialize?: boolean }) {
+    try {
+      return await db.query.organizersTable.findMany({
+        columns: options?.serialize
+          ? {
+              name: true,
+              bio: true,
+              website: true,
+              email: true,
+              phone: true,
+              slug: true,
+              profileImage: true,
+              coverImage: true,
+              createdAt: true,
+              updatedAt: true,
+            }
+          : undefined,
+      });
+    } catch (err) {
+      logger.error("Error getting all organizers", {
+        module: "organizer",
+        action: "service:getAll",
+        error: err,
+      });
+
+      throw err;
+    }
+  }
 }

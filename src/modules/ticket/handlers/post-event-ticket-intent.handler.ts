@@ -535,7 +535,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
               endDate: format(event.endDate, "MM/dd/yyyy"),
               startTime: format(event.startDate, "hh:mm a"),
               endTime: format(event.endDate, "hh:mm a"),
-              venue: event.venueName,
+              venue: event.venueName ?? "TBA",
             },
             tickets: cart.tickets.map((ticket) => ({
               name: ticket.name,

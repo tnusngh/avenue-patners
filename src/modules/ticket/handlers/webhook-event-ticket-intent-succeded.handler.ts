@@ -591,7 +591,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
           endDate: format(eventFromDb.endDate, "MM/dd/yyyy"),
           startTime: format(eventFromDb.startDate, "hh:mm a"),
           endTime: format(eventFromDb.endDate, "hh:mm a"),
-          venue: eventFromDb.venueName,
+          venue: eventFromDb.venueName ?? "TBA",
         },
         tickets: cart.tickets.map((ticket) => ({
           name: ticket.name,

@@ -150,13 +150,11 @@ export namespace EventService {
       publicOnly: boolean;
       activeOnly: boolean;
       serialize: boolean;
-      page: number;
-      limit: number;
+      page?: number;
+      limit?: number;
       searchQuery?: string;
       organizerId?: string;
     } = {
-      page: 1,
-      limit: 10,
       liveOnly: false,
       publicOnly: true,
       activeOnly: true,
@@ -164,8 +162,6 @@ export namespace EventService {
     },
   ) {
     try {
-      const offset = (options.page - 1) * options.limit;
-
       const whereClause = and(
         options.publicOnly ? eq(eventsTable.isPublic, true) : undefined,
         options.activeOnly ? eq(eventsTable.isActive, true) : undefined,
@@ -195,17 +191,17 @@ export namespace EventService {
           updatedAt: true,
         },
         orderBy: asc(eventsTable.startDate),
-        offset: offset,
-        limit: options.limit,
+        offset: options.page && options.limit ? (options.page - 1) * options.limit : undefined,
+        limit: options.page && options.limit ? options.limit : undefined,
         where: whereClause,
       });
 
       const result = {
         events,
         pagination: {
-          page: options.page,
-          limit: options.limit,
-          totalPages: Math.ceil(totalItems / options.limit),
+          page: options.page || 1,
+          limit: options.limit || totalItems,
+          totalPages: options.page && options.limit ? Math.ceil(totalItems / options.limit) : 1,
           totalItems,
         },
       };
@@ -590,8 +586,8 @@ export namespace EventService {
         },
         where: whereClause,
         orderBy: desc(eventsTable.startDate),
-        offset: options.page ? (options.page - 1) * (options.limit ?? 10) : undefined,
-        limit: options.limit ?? undefined,
+        offset: options.page && options.limit ? (options.page - 1) * options.limit : undefined,
+        limit: options.page && options.limit ? options.limit : undefined,
       });
 
       const transformedEvents = events.map((event) => {
@@ -628,9 +624,9 @@ export namespace EventService {
           totalEventsCount: totalItems,
         },
         pagination: {
-          page: options.page,
-          limit: options.limit,
-          totalPages: Math.ceil(totalItems / (options.limit ?? 10)),
+          page: options.page || 1,
+          limit: options.limit || totalItems,
+          totalPages: options.page && options.limit ? Math.ceil(totalItems / options.limit) : 1,
           totalItems,
         },
       };
