@@ -4,6 +4,7 @@ import {
   eventTicketCartTable,
   eventTicketCartItemsTable,
   type NewEventTicketCartItem,
+  CartStatus,
 } from "@/db/schema";
 import { and, eq, isNull } from "drizzle-orm";
 import logger from "@/lib/logger";
@@ -174,6 +175,52 @@ export namespace EventTicketCartService {
         action: "service:getByCustomerAndEvent",
         error: error,
         customerId,
+        eventId,
+      });
+      throw error;
+    }
+  }
+
+  /**
+   * @description Gets abandoned carts for an event (PENDING status)
+   * @param eventId The event ID
+   * @param options Extra options to configure query
+   * @returns Array of abandoned carts with customer information
+   */
+  export async function getAbandonedCartsByEventId(
+    eventId: string,
+    options?: {
+      tx?: DBTransaction;
+    },
+  ) {
+    try {
+      const queryBuilder = options?.tx ?? db;
+
+      const abandonedCarts = await queryBuilder.query.eventTicketCartTable.findMany({
+        where: and(
+          eq(eventTicketCartTable.eventId, eventId),
+          eq(eventTicketCartTable.status, CartStatus.PENDING),
+          isNull(eventTicketCartTable.deletedAt),
+        ),
+        with: {
+          customer: {
+            columns: {
+              id: true,
+              email: true,
+              phoneNumber: true,
+              firstName: true,
+              lastName: true,
+            },
+          },
+        },
+      });
+
+      return abandonedCarts;
+    } catch (error) {
+      logger.error("Error getting abandoned carts by event ID:", {
+        module: "cart",
+        action: "service:getAbandonedCartsByEventId",
+        error: error,
         eventId,
       });
       throw error;

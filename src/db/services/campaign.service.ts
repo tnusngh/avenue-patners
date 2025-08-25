@@ -15,6 +15,7 @@ import { EventTicketTransactionService } from "./event-ticket-transaction.servic
 import { campaignEventsTable } from "../schema/marketing/campaign_events.db";
 import { eventsTable } from "../schema/event/events.db";
 import { contactListsContactsTable } from "../schema/marketing/contact_lists_contacts.db";
+import { EventTicketCartService } from "./event-ticket-cart.service";
 
 type CreateCampaignPayload = NewCampaign & {
   contactListIds: string[];
@@ -29,6 +30,120 @@ type UpdateCampaignPayload = UpdateCampaign & {
 };
 
 export namespace CampaignService {
+  /**
+   * @description Reusable method to calculate event customer counts for campaigns
+   * @param eventIds Array of event IDs with includeAbandonedCarts flags
+   * @param campaignType Type of campaign (EMAIL or SMS)
+   * @returns Array of event customer counts with emails and phones
+   */
+  export async function calculateEventCustomerCounts(
+    eventIds: { eventId: string; includeAbandonedCarts?: boolean }[],
+    campaignType: CampaignType,
+  ) {
+    const isEmailCampaign = campaignType === CampaignType.EMAIL;
+    const isSmsCampaign = campaignType === CampaignType.SMS;
+
+    return await Promise.all(
+      eventIds.map(async (event) => {
+        try {
+          if (isEmailCampaign) {
+            if (event.includeAbandonedCarts === true) {
+              // Get both completed transactions AND abandoned carts
+              const [completedTransactions, abandonedCarts] = await Promise.all([
+                // Get completed transactions
+                EventTicketTransactionService.getByEventId(event.eventId, {
+                  withUsers: true,
+                  transactionStatusFilter: "completed_only",
+                }),
+                // Get abandoned carts (PENDING status, no transactions)
+                EventTicketCartService.getAbandonedCartsByEventId(event.eventId),
+              ]);
+
+              // Combine emails from both sources
+              const allEmails = new Set<string>();
+
+              // Add completed transaction emails
+              completedTransactions.transactions.forEach((tx) => {
+                const email = tx.customerEmail || tx.customer?.email;
+                if (email) {
+                  allEmails.add(email.toLowerCase().trim());
+                }
+              });
+
+              // Add abandoned cart emails
+              abandonedCarts.forEach((cart: any) => {
+                if (cart.customer?.email) {
+                  allEmails.add(cart.customer.email.toLowerCase().trim());
+                }
+              });
+
+              return {
+                eventId: event.eventId,
+                totalCustomers: allEmails.size,
+                emails: Array.from(allEmails),
+                phones: [],
+              };
+            } else {
+              // Only get completed transactions (no abandoned carts)
+              const { transactions } = await EventTicketTransactionService.getByEventId(
+                event.eventId,
+                {
+                  withUsers: true,
+                  transactionStatusFilter: "completed_only",
+                },
+              );
+
+              const uniqueEmails = new Set(
+                transactions
+                  .map((tx) => tx.customerEmail || tx.customer?.email)
+                  .filter((email) => email?.toLowerCase().trim()),
+              );
+              return {
+                eventId: event.eventId,
+                totalCustomers: uniqueEmails.size,
+                emails: Array.from(uniqueEmails),
+                phones: [],
+              };
+            }
+          } else if (isSmsCampaign) {
+            // For SMS campaigns, only get completed transactions
+            const { transactions } = await EventTicketTransactionService.getByEventId(
+              event.eventId,
+              {
+                withUsers: true,
+                transactionStatusFilter: "completed_only",
+              },
+            );
+
+            const uniquePhones = new Set(
+              transactions.map((tx) => tx.customer?.phoneNumber).filter((phone) => phone?.trim()),
+            );
+            return {
+              eventId: event.eventId,
+              totalCustomers: uniquePhones.size,
+              emails: [],
+              phones: Array.from(uniquePhones),
+            };
+          }
+          return { eventId: event.eventId, totalCustomers: 0, emails: [], phones: [] };
+        } catch (error) {
+          logger.warn("Failed to get customer count for event", {
+            module: "marketing",
+            action: "service:CampaignService:calculateEventCustomerCounts",
+            eventId: event.eventId,
+            error,
+          });
+          return {
+            eventId: event.eventId,
+            totalCustomers: 0,
+            emails: [],
+            phones: [],
+          };
+        }
+      }),
+    );
+  }
+
   export async function create(payload: CreateCampaignPayload) {
     try {
       const newCampaign = await db.transaction(async (tx) => {
@@ -86,62 +201,9 @@ export namespace CampaignService {
 
         if (payload.events.length > 0) {
           // Calculate total customers for each event based on campaign type
-          const eventCustomerCounts = await Promise.all(
-            payload.events.map(async (event) => {
-              try {
-                const { transactions } = await EventTicketTransactionService.getByEventId(
-                  event.eventId,
-                  {
-                    withUsers: true,
-                    transactionStatusFilter: event.includeAbandonedCarts
-                      ? "include_pending"
-                      : "completed_only",
-                  },
-                );
-
-                if (isEmailCampaign) {
-                  // Count unique customers based on unique emails
-                  const uniqueEmails = new Set(
-                    transactions
-                      .map((tx) => tx.customerEmail || tx.customer?.email)
-                      .filter((email) => email?.toLowerCase().trim()),
-                  );
-                  return {
-                    eventId: event.eventId,
-                    totalCustomers: uniqueEmails.size,
-                    emails: Array.from(uniqueEmails),
-                    phones: [],
-                  };
-                } else if (isSmsCampaign) {
-                  // Count unique customers based on unique phone numbers
-                  const uniquePhones = new Set(
-                    transactions
-                      .map((tx) => tx.customer?.phoneNumber)
-                      .filter((phone) => phone?.trim()),
-                  );
-                  return {
-                    eventId: event.eventId,
-                    totalCustomers: uniquePhones.size,
-                    emails: [],
-                    phones: Array.from(uniquePhones),
-                  };
-                }
-                return { eventId: event.eventId, totalCustomers: 0, emails: [], phones: [] };
-              } catch (error) {
-                logger.warn("Failed to get customer count for event", {
-                  module: "marketing",
-                  action: "service:CampaignService:create:eventCustomerCount",
-                  eventId: event.eventId,
-                  error,
-                });
-                return {
-                  eventId: event.eventId,
-                  totalCustomers: 0,
-                  emails: [],
-                  phones: [],
-                };
-              }
-            }),
+          const eventCustomerCounts = await CampaignService.calculateEventCustomerCounts(
+            payload.events,
+            payload.type,
           );
 
           // Populate Sets and calculate final counts based on campaign type
@@ -481,51 +543,12 @@ export namespace CampaignService {
                 }
 
                 // Get event customer counts
-                const eventCustomerCounts = await Promise.all(
-                  campaignEvents.map(async (campaignEvent) => {
-                    try {
-                      if (typeof campaignEvent.includeAbandonedCarts !== "boolean") {
-                        campaignEvent.includeAbandonedCarts = false;
-                      }
-
-                      const { transactions } = await EventTicketTransactionService.getByEventId(
-                        campaignEvent.eventId,
-                        {
-                          withUsers: true,
-                          transactionStatusFilter:
-                            campaignEvent.includeAbandonedCarts === true
-                              ? "include_pending"
-                              : "completed_only",
-                        },
-                      );
-
-                      if (isEmailCampaign) {
-                        const uniqueEmails = new Set(
-                          transactions
-                            .map((tx) => tx.customerEmail || tx.customer?.email)
-                            .filter((email) => email?.toLowerCase().trim()),
-                        );
-                        return { emails: Array.from(uniqueEmails), phones: [] };
-                      } else if (isSmsCampaign) {
-                        const uniquePhones = new Set(
-                          transactions
-                            .map((tx) => tx.customer?.phoneNumber)
-                            .filter((phone) => phone?.trim()),
-                        );
-                        return { emails: [], phones: Array.from(uniquePhones) };
-                      }
-                      return { emails: [], phones: [] };
-                    } catch (error) {
-                      logger.warn("Failed to get customer count for event", {
-                        module: "marketing",
-                        action: "service:CampaignService:getByOrganizerId:updateStats",
-                        eventId: campaignEvent.eventId,
-                        campaignId: campaign.id,
-                        error,
-                      });
-                      return { emails: [], phones: [] };
-                    }
-                  }),
+                const eventCustomerCounts = await CampaignService.calculateEventCustomerCounts(
+                  campaignEvents.map((ce) => ({
+                    eventId: ce.eventId,
+                    includeAbandonedCarts: ce.includeAbandonedCarts,
+                  })),
+                  campaign.type,
                 );
 
                 // Populate Sets and calculate final counts

@@ -13,6 +13,7 @@ import OpenPhone from "@/lib/open-phone";
 import { env } from "@/config/env";
 import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 import { UnsubscribesService } from "@/db/services/unsubscribes.service";
+import { EventTicketCartService } from "@/db/services/event-ticket-cart.service";
 
 /**
  * Background function to process campaign emails and SMS
@@ -103,50 +104,118 @@ async function processCampaignInBackground(
           // Check if this event should include abandoned carts
           const includeAbandonedCarts = event.includeAbandonedCarts === true;
 
-          // Get event transactions with appropriate filter
-          const { transactions } = await EventTicketTransactionService.getByEventId(event.id, {
-            withUsers: true,
-            transactionStatusFilter: includeAbandonedCarts ? "include_pending" : "completed_only",
-          });
+          if (includeAbandonedCarts) {
+            // Get both completed transactions AND abandoned carts
+            const [completedTransactions, abandonedCarts] = await Promise.all([
+              // Get completed transactions
+              EventTicketTransactionService.getByEventId(event.id, {
+                withUsers: true,
+                transactionStatusFilter: "completed_only",
+              }),
+              // Get abandoned carts (PENDING status, no transactions)
+              EventTicketCartService.getAbandonedCartsByEventId(event.id),
+            ]);
 
-          let eventEmailCount = 0;
-          let abandonedCartEmailCount = 0;
+            let eventEmailCount = 0;
+            let abandonedCartEmailCount = 0;
 
-          for (const tx of transactions) {
-            const email = tx.customerEmail || tx.customer?.email;
-            if (email) {
-              const normalizedEmail = email.toLowerCase().trim();
-              if (!uniqueEmails.has(normalizedEmail)) {
-                uniqueEmails.add(normalizedEmail);
-                eventEmailCount++;
+            // Process completed transactions
+            for (const tx of completedTransactions.transactions) {
+              const email = tx.customerEmail || tx.customer?.email;
+              if (email) {
+                const normalizedEmail = email.toLowerCase().trim();
+                if (!uniqueEmails.has(normalizedEmail)) {
+                  uniqueEmails.add(normalizedEmail);
+                  eventEmailCount++;
 
-                // Track abandoned cart emails separately for logging
-                if (includeAbandonedCarts && tx.status !== "completed") {
-                  abandonedCartEmailCount++;
+                  // Add to email queue
+                  const emailTask = mailer.sendMail({
+                    to: normalizedEmail,
+                    subject: campaign.subject,
+                    html: campaign.content,
+                  });
+                  emailTasks.push(emailTask);
                 }
-
-                // Add to email queue
-                const emailTask = mailer.sendMail({
-                  to: normalizedEmail,
-                  subject: campaign.subject,
-                  html: campaign.content,
-                });
-                emailTasks.push(emailTask);
               }
             }
-          }
 
-          logger.info(`Processed event ${event.id} for campaign ${campaignId}`, {
-            module: "marketing",
-            action: "processCampaignInBackground",
-            campaignId,
-            eventId: event.id,
-            eventName: event.name,
-            totalTransactions: transactions.length,
-            uniqueEmailsAdded: eventEmailCount,
-            includeAbandonedCarts,
-            abandonedCartEmails: abandonedCartEmailCount,
-          });
+            // Process abandoned carts
+            for (const cart of abandonedCarts as any[]) {
+              if (cart.customer?.email) {
+                const normalizedEmail = cart.customer.email.toLowerCase().trim();
+                if (!uniqueEmails.has(normalizedEmail)) {
+                  uniqueEmails.add(normalizedEmail);
+                  eventEmailCount++;
+                  abandonedCartEmailCount++;
+
+                  // Add to email queue
+                  const emailTask = mailer.sendMail({
+                    to: normalizedEmail,
+                    subject: campaign.subject,
+                    html: campaign.content,
+                  });
+                  emailTasks.push(emailTask);
+                }
+              }
+            }
+
+            logger.info(
+              `Processed event ${event.id} with abandoned carts for campaign ${campaignId}`,
+              {
+                module: "marketing",
+                action: "processCampaignInBackground",
+                campaignId,
+                eventId: event.id,
+                eventName: event.name,
+                completedTransactions: completedTransactions.transactions.length,
+                abandonedCarts: abandonedCarts.length,
+                uniqueEmailsAdded: eventEmailCount,
+                abandonedCartEmails: abandonedCartEmailCount,
+                includeAbandonedCarts: true,
+              },
+            );
+          } else {
+            // Only get completed transactions (no abandoned carts)
+            const { transactions } = await EventTicketTransactionService.getByEventId(event.id, {
+              withUsers: true,
+              transactionStatusFilter: "completed_only",
+            });
+
+            let eventEmailCount = 0;
+
+            for (const tx of transactions) {
+              const email = tx.customerEmail || tx.customer?.email;
+              if (email) {
+                const normalizedEmail = email.toLowerCase().trim();
+                if (!uniqueEmails.has(normalizedEmail)) {
+                  uniqueEmails.add(normalizedEmail);
+                  eventEmailCount++;
+
+                  // Add to email queue
+                  const emailTask = mailer.sendMail({
+                    to: normalizedEmail,
+                    subject: campaign.subject,
+                    html: campaign.content,
+                  });
+                  emailTasks.push(emailTask);
+                }
+              }
+            }
+
+            logger.info(
+              `Processed event ${event.id} without abandoned carts for campaign ${campaignId}`,
+              {
+                module: "marketing",
+                action: "processCampaignInBackground",
+                campaignId,
+                eventId: event.id,
+                eventName: event.name,
+                totalTransactions: transactions.length,
+                uniqueEmailsAdded: eventEmailCount,
+                includeAbandonedCarts: false,
+              },
+            );
+          }
         } catch (error) {
           logger.error(`Failed to process event ${event.id} for campaign ${campaignId}`, {
             module: "marketing",
