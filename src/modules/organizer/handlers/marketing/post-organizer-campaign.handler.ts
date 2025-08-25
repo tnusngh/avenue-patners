@@ -18,24 +18,47 @@ export const postOrganizerCampaignHandler = factory.createHandlers(
   ),
   customZValidator(
     "json",
-    z.object({
-      title: z.string({ message: "Please enter a title" }).min(1, "Title is required"),
-      description: z.string().optional(),
-      content: z.string({ message: "Please enter content" }).min(1, "Content is required"),
-      type: z.nativeEnum(CampaignType, { message: "Please enter a valid type" }),
-      subject: z.string({ message: "Please enter a subject" }).min(1, "Subject is required"),
-      intention: z.nativeEnum(CampaignIntention, { message: "Please enter a valid intention" }),
-      contactLists: z
-        .string({ message: "Please enter a valid contact list" })
-        .uuid("Please provide a valid id")
-        .array()
-        .min(1, "At least one contact list is required"),
-    }),
+    z
+      .object({
+        title: z.string({ message: "Please enter a title" }).min(1, "Title is required"),
+        description: z.string().optional(),
+        content: z.string({ message: "Please enter content" }).min(1, "Content is required"),
+        type: z.nativeEnum(CampaignType, { message: "Please enter a valid type" }),
+        subject: z.string({ message: "Please enter a subject" }).min(1, "Subject is required"),
+        intention: z.nativeEnum(CampaignIntention, { message: "Please enter a valid intention" }),
+        contactLists: z
+          .string({ message: "Please enter a valid contact list" })
+          .uuid("Please provide a valid id")
+          .array()
+          .optional(),
+        events: z
+          .object({
+            eventId: z
+              .string({ message: "Please enter a valid event" })
+              .uuid("Please provide a valid id"),
+            includeAbandonedCarts: z
+              .boolean({ message: "Please enter a valid include abandoned carts" })
+              .optional(),
+          })
+          .array()
+          .optional(),
+      })
+      .refine(
+        (data) => {
+          const hasContactLists = data.contactLists && data.contactLists.length > 0;
+          const hasEvents = data.events && data.events.length > 0;
+          return hasContactLists || hasEvents;
+        },
+        {
+          message: "At least one contact list or event must be selected",
+          path: ["contactLists"], // This will show the error on the contactLists field
+        },
+      ),
   ),
   async (c) => {
     const { organizerId } = c.req.valid("param");
     try {
-      const { title, description, content, contactLists, type, subject, intention } =
+      const { title, description, content, contactLists, type, subject, intention, events } =
         c.req.valid("json");
 
       const newCampaign = await CampaignService.create({
@@ -43,7 +66,8 @@ export const postOrganizerCampaignHandler = factory.createHandlers(
         description,
         content,
         organizerId,
-        contactListIds: contactLists,
+        contactListIds: contactLists || [],
+        events: events || [],
         type,
         subject,
         intention,

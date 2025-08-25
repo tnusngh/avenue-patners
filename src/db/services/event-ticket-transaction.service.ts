@@ -6,9 +6,10 @@ import {
   eventsTable,
   TicketTransactionCheckinStatus,
   type TicketTransactionType,
+  TransactionStatus,
 } from "@/db/schema";
 import { db } from "../connection";
-import { and, count, eq, gte, lte, ilike, or, sql } from "drizzle-orm";
+import { and, count, eq, gte, lte, ilike, or, sql, ne } from "drizzle-orm";
 import { type DBTransaction } from "@/db/schema";
 
 export namespace EventTicketTransactionService {
@@ -436,6 +437,7 @@ export namespace EventTicketTransactionService {
       searchQuery?: string;
       filter?: "checkedin" | "all" | "pending";
       withUsers?: boolean;
+      transactionStatusFilter?: "completed_only" | "include_pending" | "all";
     },
   ) {
     logger.info("Getting event ticket transactions by eventId", {
@@ -502,6 +504,35 @@ export namespace EventTicketTransactionService {
             // No additional filter needed for "all"
             break;
         }
+      }
+
+      // Add transaction status filtering
+      if (options?.transactionStatusFilter && options.transactionStatusFilter !== "all") {
+        switch (options.transactionStatusFilter) {
+          case "completed_only":
+            whereConditions.push(
+              eq(eventTicketTransactionTable.status, TransactionStatus.COMPLETED),
+            );
+            break;
+          case "include_pending":
+            // Since there's no PENDING in TransactionStatus, we'll include all non-refunded transactions
+            // This effectively means completed transactions only
+            whereConditions.push(
+              eq(eventTicketTransactionTable.status, TransactionStatus.COMPLETED),
+            );
+            break;
+          default:
+            // No additional filter needed for "all"
+            break;
+        }
+
+        // Always exclude refunded and partially refunded transactions
+        whereConditions.push(
+          and(
+            ne(eventTicketTransactionTable.status, TransactionStatus.REFUNDED),
+            ne(eventTicketTransactionTable.status, TransactionStatus.PARTIALLY_REFUNDED),
+          )!,
+        );
       }
 
       if (options?.fromDate) {

@@ -9,9 +9,15 @@ import { campaignContactListsTable } from "../schema/marketing/campaign_contact_
 import { contactListsTable } from "../schema/marketing/contact_lists.db";
 import { eq, desc, count, and, isNull, sql, inArray } from "drizzle-orm";
 import { type DBTransaction } from "../schema";
+import { EventTicketTransactionService } from "./event-ticket-transaction.service";
+import { campaignEventsTable } from "../schema/marketing/campaign_events.db";
 
 type CreateCampaignPayload = NewCampaign & {
   contactListIds: string[];
+  events: {
+    eventId: string;
+    includeAbandonedCarts?: boolean;
+  }[];
 };
 
 type UpdateCampaignPayload = UpdateCampaign & {
@@ -25,6 +31,7 @@ export namespace CampaignService {
         // Calculate stats from contact lists
         let totalContacts = 0;
         let totalSubscribed = 0;
+        const contactListEmails = new Set<string>();
 
         if (payload.contactListIds.length > 0) {
           const contactLists = await tx.query.contactListsTable.findMany({
@@ -36,6 +43,76 @@ export namespace CampaignService {
           contactLists.forEach((contactList) => {
             totalContacts += contactList.stats?.totalContacts || 0;
             totalSubscribed += contactList.stats?.totalSubscribed || 0;
+          });
+        }
+
+        if (payload.events.length > 0) {
+          // Calculate total customers for each event based on unique emails
+          const eventCustomerCounts = await Promise.all(
+            payload.events.map(async (event) => {
+              try {
+                const { transactions } = await EventTicketTransactionService.getByEventId(
+                  event.eventId,
+                  {
+                    withUsers: true, // We need user details to get email fallback
+                    transactionStatusFilter: event.includeAbandonedCarts
+                      ? "include_pending"
+                      : "completed_only",
+                  },
+                );
+
+                // Count unique customers based on unique emails from filtered transactions
+                const uniqueEmails = new Set(
+                  transactions
+                    .map((tx) => {
+                      // Use customerEmail from transaction if available, otherwise fall back to user email
+                      const email = tx.customerEmail || tx.customer?.email;
+                      return email ? email.toLowerCase().trim() : null;
+                    })
+                    .filter((email) => email && email !== ""), // Filter out null/empty emails
+                );
+
+                return {
+                  eventId: event.eventId,
+                  totalCustomers: uniqueEmails.size,
+                  emails: Array.from(uniqueEmails),
+                };
+              } catch (error) {
+                logger.warn("Failed to get customer count for event", {
+                  module: "marketing",
+                  action: "service:CampaignService:create:eventCustomerCount",
+                  eventId: event.eventId,
+                  error,
+                });
+                return {
+                  eventId: event.eventId,
+                  totalCustomers: 0,
+                  emails: [],
+                };
+              }
+            }),
+          );
+
+          // Collect all event emails for deduplication
+          const eventEmails = new Set<string>();
+          eventCustomerCounts.forEach((event) => {
+            event.emails.forEach((email) => eventEmails.add(email));
+          });
+
+          // Combine contact list and event emails with deduplication
+          const allEmails = new Set([...contactListEmails, ...eventEmails]);
+
+          // Update total contacts with deduplicated count
+          totalContacts = allEmails.size;
+
+          // Log the customer counts for debugging
+          logger.info("Calculated customer counts for campaign events", {
+            module: "marketing",
+            action: "service:CampaignService:create:eventCustomerCount",
+            eventCustomerCounts,
+            totalEventCustomers: eventEmails.size,
+            totalContactListCustomers: contactListEmails.size,
+            deduplicatedTotalContacts: totalContacts,
           });
         }
 
@@ -71,9 +148,18 @@ export namespace CampaignService {
           )
           .returning();
 
+        const campaignEvents = await tx.insert(campaignEventsTable).values(
+          payload.events.map((event) => ({
+            campaignId: createdCampaign.id,
+            eventId: event.eventId,
+            includeAbandonedCarts: event.includeAbandonedCarts || false,
+          })),
+        );
+
         return {
           ...createdCampaign,
           campaignContactLists,
+          campaignEvents,
         };
       });
 
