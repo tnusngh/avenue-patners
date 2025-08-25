@@ -8,14 +8,14 @@ import { EventTicketService } from "@/db/services/event-ticket.service";
 import { compare } from "bcrypt";
 import { EventService } from "@/db/services/event.service";
 import { EventPromoService } from "@/db/services/event-promo.service";
-import { EventPromoDiscountType } from "@/db/schema";
+import { EventPromoDiscountType, TicketTransactionPaymentMethod } from "@/db/schema";
 
 export const postEventTicketIntentPaymentBreakdown = factory.createHandlers(
   getUserMiddleware,
   enforceAuthMiddleware,
   customZValidator("json", postEventTicketIntentPaymentBreakdownSchema),
   async (c) => {
-    const { tickets, eventSlug, promoCode } = c.req.valid("json");
+    const { tickets, eventSlug, promoCode, paymentMethod } = c.req.valid("json");
     const user = c.var.user;
 
     const event = await EventService.getBySlug(eventSlug, {
@@ -31,13 +31,18 @@ export const postEventTicketIntentPaymentBreakdown = factory.createHandlers(
       });
     }
 
-    // Check if organizer has stripe account
-    if (!event?.organizer?.stripeAccountId || !event?.organizer?.isStripeOnboarded) {
-      throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-        res: c.json({
-          message: "Organizer is not onboarded on stripe",
-        }),
-      });
+    // Check if organizer has stripe account for card and tap to pay payments
+    if (
+      paymentMethod === TicketTransactionPaymentMethod.CARD ||
+      paymentMethod === TicketTransactionPaymentMethod.TAP_TO_PAY
+    ) {
+      if (!event?.organizer?.stripeAccountId || !event?.organizer?.isStripeOnboarded) {
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          res: c.json({
+            message: "Organizer is not onboarded on stripe for card and tap to pay payments",
+          }),
+        });
+      }
     }
 
     // Check if event is active
@@ -132,7 +137,12 @@ export const postEventTicketIntentPaymentBreakdown = factory.createHandlers(
           }
         }
 
-        const basePrice = ticket.price * ticketItem.quantity;
+        // For comp tickets, price is always 0
+        // For other payment methods, use ticket price from database
+        const resolvedPrice =
+          paymentMethod === TicketTransactionPaymentMethod.COMP ? 0 : ticket.price;
+
+        const basePrice = resolvedPrice * ticketItem.quantity;
         totalBasePrice += basePrice;
 
         ticketBreakdown.push({
@@ -140,7 +150,7 @@ export const postEventTicketIntentPaymentBreakdown = factory.createHandlers(
           quantity: ticketItem.quantity,
           basePrice,
           name: ticket.name,
-          price: ticket.price,
+          price: resolvedPrice,
         });
       }
 
@@ -181,10 +191,33 @@ export const postEventTicketIntentPaymentBreakdown = factory.createHandlers(
         discountedBasePrice = totalBasePrice - totalDiscountAmount;
       }
 
-      // Calculate fees based on discounted price
-      const transactionFee = discountedBasePrice > 0 ? 89 : 0;
-      const platformFee = Math.floor(discountedBasePrice * 0.09) + transactionFee;
-      const totalPrice = discountedBasePrice + platformFee;
+      // Calculate fees based on payment method and discounted price
+      let platformFee = 0;
+      let transactionFee = 0;
+      let totalPrice = discountedBasePrice;
+
+      if (
+        paymentMethod === TicketTransactionPaymentMethod.COMP ||
+        paymentMethod === TicketTransactionPaymentMethod.CASH
+      ) {
+        // No platform fees for comp and cash payments
+        platformFee = 0;
+        transactionFee = 0;
+        totalPrice = discountedBasePrice;
+      } else if (
+        paymentMethod === TicketTransactionPaymentMethod.CARD ||
+        paymentMethod === TicketTransactionPaymentMethod.TAP_TO_PAY
+      ) {
+        // Platform fees for card and tap to pay payments
+        transactionFee = discountedBasePrice > 0 ? 89 : 0;
+        platformFee = Math.floor(discountedBasePrice * 0.09) + transactionFee;
+        totalPrice = discountedBasePrice + platformFee;
+      } else {
+        // Default behavior for online payments (backward compatibility)
+        transactionFee = discountedBasePrice > 0 ? 89 : 0;
+        platformFee = Math.floor(discountedBasePrice * 0.09) + transactionFee;
+        totalPrice = discountedBasePrice + platformFee;
+      }
 
       return c.json({
         message: "Payment breakdown calculated successfully",
@@ -193,9 +226,11 @@ export const postEventTicketIntentPaymentBreakdown = factory.createHandlers(
           totalDiscountAmount,
           discountedBasePrice,
           platformFee,
+          transactionFee,
           totalPrice,
           ticketBreakdown,
           promoCode: promoCode || null,
+          paymentMethod: paymentMethod || null,
         },
       });
     } catch (err) {
@@ -210,6 +245,7 @@ export const postEventTicketIntentPaymentBreakdown = factory.createHandlers(
         payload: {
           tickets,
           eventSlug,
+          paymentMethod,
           userId: user?.id,
         },
       });

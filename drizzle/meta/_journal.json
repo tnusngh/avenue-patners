@@ -260,6 +260,13 @@
       "when": 1755956361158,
       "tag": "0036_broken_saracen",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1756099885796,
+      "tag": "0037_shocking_pretty_boy",
+      "breakpoints": true
     }
   ]
 }

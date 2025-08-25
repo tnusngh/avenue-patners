@@ -1,0 +1,1 @@
+ALTER TYPE "event"."event_ticket_transaction_payment_method" ADD VALUE 'comp';

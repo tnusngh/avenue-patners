@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { TicketTransactionPaymentMethod } from "../../db/schema";
 
 export const ticketItemSchema = z.object({
   ticketId: z.string().uuid(),
@@ -21,6 +22,12 @@ export const postEventTicketIntentPaymentBreakdownSchema = z.object({
   eventSlug: z.string(),
   tickets: z.array(ticketItemSchema).min(1),
   promoCode: z.string().optional(),
+  paymentMethod: z
+    .nativeEnum(TicketTransactionPaymentMethod, {
+      message: "Valid payment methods are: comp, cash, card, tap_to_pay",
+    })
+    .optional()
+    .default(TicketTransactionPaymentMethod.CARD),
 });
 
 export const postEventTicketVerifyPasswordSchema = z.object({

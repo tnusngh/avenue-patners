@@ -53,6 +53,7 @@ export enum TicketTransactionPaymentMethod {
   CASH = "cash",
   TAP_TO_PAY = "tap_to_pay",
   CARD = "card",
+  COMP = "comp",
 }
 
 export const ticketTransactionTypeEnum = eventSchema.enum(
