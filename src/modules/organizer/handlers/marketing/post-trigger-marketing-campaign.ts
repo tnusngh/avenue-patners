@@ -6,6 +6,7 @@ import logger from "@/lib/logger";
 import StatusCodes from "@/config/status-codes";
 import { CampaignService } from "@/db/services/campaign.service";
 import { ContactListsService } from "@/db/services/contact-lists.service";
+import { EventTicketTransactionService } from "@/db/services/event-ticket-transaction.service";
 import { Mailer } from "@/lib/mailer";
 import { CampaignStatus, CampaignType } from "@/db/schema";
 import OpenPhone from "@/lib/open-phone";
@@ -21,6 +22,7 @@ async function processCampaignInBackground(
   organizerId: string,
   campaign: any,
   contactLists: any[],
+  events: any[],
 ) {
   try {
     const mailer = new Mailer();
@@ -29,11 +31,13 @@ async function processCampaignInBackground(
     let smsSentCount = 0;
     let mailFailedCount = 0;
 
-    // Collect all email tasks first
+    // Collect all unique contacts for deduplication
+    const uniqueEmails = new Set<string>();
+    const uniquePhones = new Set<string>();
     const emailTasks: Promise<boolean>[] = [];
     const smsTasks: Promise<any>[] = [];
 
-    // Prepare all tasks without executing them immediately
+    // Process contact lists
     for (const contactList of contactLists) {
       const listFromDb = await ContactListsService.getById(contactList.id, {
         withContacts: true,
@@ -58,24 +62,117 @@ async function processCampaignInBackground(
         if (isUnsubscribed) continue;
 
         if (campaign.type === CampaignType.EMAIL && contact.email) {
-          // Add to email queue (the Mailer class will handle rate limiting)
-          const emailTask = mailer.sendMail({
-            to: contact.email,
-            subject: campaign.subject,
-            html: campaign.content,
-          });
-          emailTasks.push(emailTask);
+          const email = contact.email.toLowerCase().trim();
+          if (!uniqueEmails.has(email)) {
+            uniqueEmails.add(email);
+            // Add to email queue
+            const emailTask = mailer.sendMail({
+              to: email,
+              subject: campaign.subject,
+              html: campaign.content,
+            });
+            emailTasks.push(emailTask);
+          }
         }
 
         if (campaign.type === CampaignType.SMS && contact.phone) {
-          const smsTask = openPhone.sendTextMessage(contact.phone, {
-            content: campaign.content,
-            inboxStatus: "done",
-          });
-          smsTasks.push(smsTask);
+          const phone = contact.phone.trim();
+          if (!uniquePhones.has(phone)) {
+            uniquePhones.add(phone);
+            const smsTask = openPhone.sendTextMessage(phone, {
+              content: campaign.content,
+              inboxStatus: "done",
+            });
+            smsTasks.push(smsTask);
+          }
         }
       }
     }
+
+    // Process event customers (only for email campaigns)
+    if (campaign.type === CampaignType.EMAIL && events && events.length > 0) {
+      logger.info(`Processing ${events.length} events for email campaign ${campaignId}`, {
+        module: "marketing",
+        action: "processCampaignInBackground",
+        campaignId,
+        eventCount: events.length,
+      });
+
+      for (const event of events) {
+        try {
+          // Check if this event should include abandoned carts
+          const includeAbandonedCarts = event.includeAbandonedCarts === true;
+
+          // Get event transactions with appropriate filter
+          const { transactions } = await EventTicketTransactionService.getByEventId(event.id, {
+            withUsers: true,
+            transactionStatusFilter: includeAbandonedCarts ? "include_pending" : "completed_only",
+          });
+
+          let eventEmailCount = 0;
+          let abandonedCartEmailCount = 0;
+
+          for (const tx of transactions) {
+            const email = tx.customerEmail || tx.customer?.email;
+            if (email) {
+              const normalizedEmail = email.toLowerCase().trim();
+              if (!uniqueEmails.has(normalizedEmail)) {
+                uniqueEmails.add(normalizedEmail);
+                eventEmailCount++;
+
+                // Track abandoned cart emails separately for logging
+                if (includeAbandonedCarts && tx.status !== "completed") {
+                  abandonedCartEmailCount++;
+                }
+
+                // Add to email queue
+                const emailTask = mailer.sendMail({
+                  to: normalizedEmail,
+                  subject: campaign.subject,
+                  html: campaign.content,
+                });
+                emailTasks.push(emailTask);
+              }
+            }
+          }
+
+          logger.info(`Processed event ${event.id} for campaign ${campaignId}`, {
+            module: "marketing",
+            action: "processCampaignInBackground",
+            campaignId,
+            eventId: event.id,
+            eventName: event.name,
+            totalTransactions: transactions.length,
+            uniqueEmailsAdded: eventEmailCount,
+            includeAbandonedCarts,
+            abandonedCartEmails: abandonedCartEmailCount,
+          });
+        } catch (error) {
+          logger.error(`Failed to process event ${event.id} for campaign ${campaignId}`, {
+            module: "marketing",
+            action: "processCampaignInBackground",
+            error,
+            campaignId,
+            eventId: event.id,
+            eventName: event.name,
+          });
+        }
+      }
+    }
+
+    // Log summary of contact collection
+    logger.info(`Contact collection completed for campaign ${campaignId}`, {
+      module: "marketing",
+      action: "processCampaignInBackground",
+      campaignId,
+      campaignType: campaign.type,
+      totalUniqueEmails: uniqueEmails.size,
+      totalUniquePhones: uniquePhones.size,
+      totalEmailTasks: emailTasks.length,
+      totalSmsTasks: smsTasks.length,
+      eventsProcessed: events.length,
+      includeAbandonedCartsEnabled: events.some((e) => e.includeAbandonedCarts === true),
+    });
 
     // Execute email tasks (they will be queued and rate-limited)
     if (emailTasks.length > 0) {
@@ -212,6 +309,8 @@ export const postTriggerMarketingCampaignHandler = factory.createHandlers(
       }
 
       const contactLists = campaign.contactLists;
+      const events = campaign.events || [];
+
       if (!contactLists || contactLists.length === 0) {
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           res: c.json({
@@ -227,7 +326,7 @@ export const postTriggerMarketingCampaignHandler = factory.createHandlers(
       });
 
       // Start background processing (don't await)
-      processCampaignInBackground(campaignId, organizerId, campaign, contactLists).catch(
+      processCampaignInBackground(campaignId, organizerId, campaign, contactLists, events).catch(
         (error) => {
           logger.error("Unhandled error in background campaign processing", {
             module: "marketing",
