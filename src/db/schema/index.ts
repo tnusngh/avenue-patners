@@ -225,6 +225,14 @@ export {
   UpdateTrackingLink,
 } from "./event/event_tracking_links.db";
 
+export {
+  CampaignEvent,
+  NewCampaignEvent,
+  UpdateCampaignEvent,
+  campaignEventsTable,
+  campaignEventsRelations,
+} from "./marketing/campaign_events.db";
+
 export type DBTransaction = PgTransaction<
   NodePgQueryResultHKT,
   // eslint-disable-next-line @typescript-eslint/consistent-type-imports

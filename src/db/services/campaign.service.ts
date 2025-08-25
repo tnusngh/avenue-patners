@@ -4,6 +4,8 @@ import {
   campaignTable,
   type UpdateCampaign,
   type NewCampaign,
+  CampaignStatus,
+  CampaignType,
 } from "../schema/marketing/campaign.db";
 import { campaignContactListsTable } from "../schema/marketing/campaign_contact_lists.db";
 import { contactListsTable } from "../schema/marketing/contact_lists.db";
@@ -11,6 +13,8 @@ import { eq, desc, count, and, isNull, sql, inArray } from "drizzle-orm";
 import { type DBTransaction } from "../schema";
 import { EventTicketTransactionService } from "./event-ticket-transaction.service";
 import { campaignEventsTable } from "../schema/marketing/campaign_events.db";
+import { eventsTable } from "../schema/event/events.db";
+import { contactListsContactsTable } from "../schema/marketing/contact_lists_contacts.db";
 
 type CreateCampaignPayload = NewCampaign & {
   contactListIds: string[];
@@ -32,6 +36,14 @@ export namespace CampaignService {
         let totalContacts = 0;
         let totalSubscribed = 0;
         const contactListEmails = new Set<string>();
+        const contactListPhones = new Set<string>();
+        const eventEmails = new Set<string>();
+        const eventPhones = new Set<string>();
+        const mergedEmails = new Set<string>();
+        const mergedPhones = new Set<string>();
+
+        const isEmailCampaign = payload.type === CampaignType.EMAIL;
+        const isSmsCampaign = payload.type === CampaignType.SMS;
 
         if (payload.contactListIds.length > 0) {
           const contactLists = await tx.query.contactListsTable.findMany({
@@ -44,39 +56,77 @@ export namespace CampaignService {
             totalContacts += contactList.stats?.totalContacts || 0;
             totalSubscribed += contactList.stats?.totalSubscribed || 0;
           });
+
+          // Extract actual contact info for proper deduplication
+          try {
+            const allContacts = await tx.query.contactListsContactsTable.findMany({
+              where: inArray(contactListsContactsTable.contactListId, payload.contactListIds),
+              columns: { email: true, phone: true },
+            });
+
+            allContacts.forEach((contact) => {
+              if (isEmailCampaign && contact.email) {
+                const email = contact.email.toLowerCase().trim();
+                contactListEmails.add(email);
+                mergedEmails.add(email);
+              } else if (isSmsCampaign && contact.phone) {
+                const phone = contact.phone.trim();
+                contactListPhones.add(phone);
+                mergedPhones.add(phone);
+              }
+            });
+          } catch (error) {
+            logger.error("Failed to fetch contact list contacts", {
+              module: "marketing",
+              action: "service:CampaignService:create:contactListContacts",
+              error,
+            });
+          }
         }
 
         if (payload.events.length > 0) {
-          // Calculate total customers for each event based on unique emails
+          // Calculate total customers for each event based on campaign type
           const eventCustomerCounts = await Promise.all(
             payload.events.map(async (event) => {
               try {
                 const { transactions } = await EventTicketTransactionService.getByEventId(
                   event.eventId,
                   {
-                    withUsers: true, // We need user details to get email fallback
+                    withUsers: true,
                     transactionStatusFilter: event.includeAbandonedCarts
                       ? "include_pending"
                       : "completed_only",
                   },
                 );
 
-                // Count unique customers based on unique emails from filtered transactions
-                const uniqueEmails = new Set(
-                  transactions
-                    .map((tx) => {
-                      // Use customerEmail from transaction if available, otherwise fall back to user email
-                      const email = tx.customerEmail || tx.customer?.email;
-                      return email ? email.toLowerCase().trim() : null;
-                    })
-                    .filter((email) => email && email !== ""), // Filter out null/empty emails
-                );
-
-                return {
-                  eventId: event.eventId,
-                  totalCustomers: uniqueEmails.size,
-                  emails: Array.from(uniqueEmails),
-                };
+                if (isEmailCampaign) {
+                  // Count unique customers based on unique emails
+                  const uniqueEmails = new Set(
+                    transactions
+                      .map((tx) => tx.customerEmail || tx.customer?.email)
+                      .filter((email) => email?.toLowerCase().trim()),
+                  );
+                  return {
+                    eventId: event.eventId,
+                    totalCustomers: uniqueEmails.size,
+                    emails: Array.from(uniqueEmails),
+                    phones: [],
+                  };
+                } else if (isSmsCampaign) {
+                  // Count unique customers based on unique phone numbers
+                  const uniquePhones = new Set(
+                    transactions
+                      .map((tx) => tx.customer?.phoneNumber)
+                      .filter((phone) => phone?.trim()),
+                  );
+                  return {
+                    eventId: event.eventId,
+                    totalCustomers: uniquePhones.size,
+                    emails: [],
+                    phones: Array.from(uniquePhones),
+                  };
+                }
+                return { eventId: event.eventId, totalCustomers: 0, emails: [], phones: [] };
               } catch (error) {
                 logger.warn("Failed to get customer count for event", {
                   module: "marketing",
@@ -88,30 +138,43 @@ export namespace CampaignService {
                   eventId: event.eventId,
                   totalCustomers: 0,
                   emails: [],
+                  phones: [],
                 };
               }
             }),
           );
 
-          // Collect all event emails for deduplication
-          const eventEmails = new Set<string>();
+          // Populate Sets and calculate final counts based on campaign type
           eventCustomerCounts.forEach((event) => {
-            event.emails.forEach((email) => eventEmails.add(email));
+            if (isEmailCampaign) {
+              event.emails.forEach((email) => {
+                eventEmails.add(email);
+                mergedEmails.add(email);
+              });
+            } else if (isSmsCampaign) {
+              event.phones.forEach((phone) => {
+                eventPhones.add(phone);
+                mergedPhones.add(phone);
+              });
+            }
           });
 
-          // Combine contact list and event emails with deduplication
-          const allEmails = new Set([...contactListEmails, ...eventEmails]);
+          // Update total contacts with deduplicated count based on campaign type
+          if (isEmailCampaign) {
+            totalContacts = mergedEmails.size;
+          } else if (isSmsCampaign) {
+            totalContacts = mergedPhones.size;
+          }
 
-          // Update total contacts with deduplicated count
-          totalContacts = allEmails.size;
-
-          // Log the customer counts for debugging
           logger.info("Calculated customer counts for campaign events", {
             module: "marketing",
             action: "service:CampaignService:create:eventCustomerCount",
+            campaignType: payload.type,
             eventCustomerCounts,
-            totalEventCustomers: eventEmails.size,
-            totalContactListCustomers: contactListEmails.size,
+            totalEventCustomers: isEmailCampaign ? eventEmails.size : eventPhones.size,
+            totalContactListCustomers: isEmailCampaign
+              ? contactListEmails.size
+              : contactListPhones.size,
             deduplicatedTotalContacts: totalContacts,
           });
         }
@@ -322,6 +385,227 @@ export namespace CampaignService {
         offset,
       });
 
+      // Update stats for draft campaigns with latest event customer counts
+      const updatedCampaigns = await Promise.all(
+        campaigns.map(async (campaign) => {
+          // Only update stats for draft campaigns
+          if (campaign.status === CampaignStatus.DRAFT) {
+            try {
+              // Get campaign events to recalculate customer counts
+              const campaignEvents = await db.query.campaignEventsTable.findMany({
+                where: eq(campaignEventsTable.campaignId, campaign.id),
+                columns: {
+                  eventId: true,
+                  includeAbandonedCarts: true,
+                },
+              });
+
+              // Get campaign contact lists to include in total count
+              const campaignContactLists = await db.query.campaignContactListsTable.findMany({
+                where: eq(campaignContactListsTable.campaignId, campaign.id),
+                columns: {
+                  contactListId: true,
+                },
+              });
+
+              let totalContacts = 0;
+              let totalSubscribed = 0;
+              const contactListEmails = new Set<string>();
+              const contactListPhones = new Set<string>();
+              const eventEmails = new Set<string>();
+              const eventPhones = new Set<string>();
+              const mergedEmails = new Set<string>();
+              const mergedPhones = new Set<string>();
+
+              const isEmailCampaign = campaign.type === CampaignType.EMAIL;
+              const isSmsCampaign = campaign.type === CampaignType.SMS;
+
+              // Process contact lists
+              if (campaignContactLists.length > 0) {
+                const contactListIds = campaignContactLists.map((cl) => cl.contactListId);
+                const contactLists = await db.query.contactListsTable.findMany({
+                  where: inArray(contactListsTable.id, contactListIds),
+                  columns: { id: true, stats: true },
+                });
+
+                // Aggregate stats
+                contactLists.forEach((contactList) => {
+                  totalContacts += contactList.stats?.totalContacts || 0;
+                  totalSubscribed += contactList.stats?.totalSubscribed || 0;
+                });
+
+                // Extract contact info
+                try {
+                  const allContacts = await db.query.contactListsContactsTable.findMany({
+                    where: inArray(contactListsContactsTable.contactListId, contactListIds),
+                    columns: { email: true, phone: true },
+                  });
+
+                  allContacts.forEach((contact) => {
+                    if (isEmailCampaign && contact.email) {
+                      const email = contact.email.toLowerCase().trim();
+                      contactListEmails.add(email);
+                      mergedEmails.add(email);
+                    } else if (isSmsCampaign && contact.phone) {
+                      const phone = contact.phone.trim();
+                      contactListPhones.add(phone);
+                      mergedPhones.add(phone);
+                    }
+                  });
+                } catch (error) {
+                  logger.error("Failed to fetch contact list contacts", {
+                    module: "marketing",
+                    action: "service:CampaignService:getByOrganizerId:updateStats",
+                    campaignId: campaign.id,
+                    error,
+                  });
+                }
+              }
+
+              // Process events
+              if (campaignEvents.length > 0) {
+                const eventIds = campaignEvents.map((ce) => ce.eventId);
+                const existingEvents = await db.query.eventsTable.findMany({
+                  where: inArray(eventsTable.id, eventIds),
+                  columns: { id: true, name: true },
+                });
+
+                if (existingEvents.length !== eventIds.length) {
+                  logger.warn("Some campaign events no longer exist", {
+                    module: "marketing",
+                    action: "service:CampaignService:getByOrganizerId:updateStats",
+                    campaignId: campaign.id,
+                    expectedEvents: eventIds,
+                    existingEvents: existingEvents.map((e) => e.id),
+                  });
+                }
+
+                // Get event customer counts
+                const eventCustomerCounts = await Promise.all(
+                  campaignEvents.map(async (campaignEvent) => {
+                    try {
+                      if (typeof campaignEvent.includeAbandonedCarts !== "boolean") {
+                        campaignEvent.includeAbandonedCarts = false;
+                      }
+
+                      const { transactions } = await EventTicketTransactionService.getByEventId(
+                        campaignEvent.eventId,
+                        {
+                          withUsers: true,
+                          transactionStatusFilter:
+                            campaignEvent.includeAbandonedCarts === true
+                              ? "include_pending"
+                              : "completed_only",
+                        },
+                      );
+
+                      if (isEmailCampaign) {
+                        const uniqueEmails = new Set(
+                          transactions
+                            .map((tx) => tx.customerEmail || tx.customer?.email)
+                            .filter((email) => email?.toLowerCase().trim()),
+                        );
+                        return { emails: Array.from(uniqueEmails), phones: [] };
+                      } else if (isSmsCampaign) {
+                        const uniquePhones = new Set(
+                          transactions
+                            .map((tx) => tx.customer?.phoneNumber)
+                            .filter((phone) => phone?.trim()),
+                        );
+                        return { emails: [], phones: Array.from(uniquePhones) };
+                      }
+                      return { emails: [], phones: [] };
+                    } catch (error) {
+                      logger.warn("Failed to get customer count for event", {
+                        module: "marketing",
+                        action: "service:CampaignService:getByOrganizerId:updateStats",
+                        eventId: campaignEvent.eventId,
+                        campaignId: campaign.id,
+                        error,
+                      });
+                      return { emails: [], phones: [] };
+                    }
+                  }),
+                );
+
+                // Populate Sets and calculate final counts
+                eventCustomerCounts.forEach((event) => {
+                  if (isEmailCampaign) {
+                    event.emails.forEach((email) => {
+                      eventEmails.add(email);
+                      mergedEmails.add(email);
+                    });
+                  } else if (isSmsCampaign) {
+                    event.phones.forEach((phone) => {
+                      eventPhones.add(phone);
+                      mergedPhones.add(phone);
+                    });
+                  }
+                });
+
+                totalContacts = isEmailCampaign ? mergedEmails.size : mergedPhones.size;
+                totalSubscribed = totalContacts;
+              } else {
+                // No events, only contact lists
+                totalContacts = isEmailCampaign ? mergedEmails.size : mergedPhones.size;
+              }
+
+              // Update campaign stats with latest customer count (events + contact lists)
+              const updatedStats = {
+                ...campaign.stats,
+                totalContacts,
+                totalSubscribed,
+              };
+
+              try {
+                // Update the campaign stats in the database
+                await db
+                  .update(campaignTable)
+                  .set({
+                    stats: updatedStats,
+                    updatedAt: new Date(),
+                  })
+                  .where(eq(campaignTable.id, campaign.id));
+
+                logger.info("Campaign stats updated successfully", {
+                  module: "marketing",
+                  action: "service:CampaignService:getByOrganizerId:updateStats",
+                  campaignId: campaign.id,
+                  oldStats: campaign.stats,
+                  newStats: updatedStats,
+                });
+
+                // Return updated campaign with new stats
+                return {
+                  ...campaign,
+                  stats: updatedStats,
+                };
+              } catch (updateError) {
+                logger.error("Failed to update campaign stats in database", {
+                  module: "marketing",
+                  action: "service:CampaignService:getByOrganizerId:updateStats",
+                  campaignId: campaign.id,
+                  error: updateError,
+                  attemptedStats: updatedStats,
+                });
+
+                // Return campaign with old stats if update fails
+                return campaign;
+              }
+            } catch (error) {
+              logger.error("Failed to update campaign stats", {
+                module: "marketing",
+                action: "service:CampaignService:getByOrganizerId:updateStats",
+                campaignId: campaign.id,
+                error,
+              });
+            }
+          }
+
+          return campaign;
+        }),
+      );
+
       // Get total count for pagination
       const [{ count: total }] = await db
         .select({ count: count() })
@@ -330,7 +614,7 @@ export namespace CampaignService {
       const totalPages = Math.ceil(total / limit);
 
       const result = {
-        campaigns,
+        campaigns: updatedCampaigns,
         pagination: {
           page,
           limit,
@@ -392,6 +676,17 @@ export namespace CampaignService {
               },
             },
           },
+          campaignToEvents: {
+            columns: {},
+            with: {
+              event: {
+                columns: {
+                  id: true,
+                  name: true,
+                },
+              },
+            },
+          },
         },
       });
 
@@ -401,13 +696,15 @@ export namespace CampaignService {
 
       // Extract contact lists from the nested relation structure
       const contactLists = campaign.campaignToContactLists.map((rel) => rel.contactList);
+      const events = campaign.campaignToEvents.map((rel) => rel.event);
 
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      const { campaignToContactLists, ...campaignData } = campaign;
+      const { campaignToContactLists, campaignToEvents, ...campaignData } = campaign; // eslint-disable-line @typescript-eslint/no-unused-vars
 
       const result = {
         ...campaignData,
         contactLists,
+        events,
       };
 
       logger.info("Campaign fetched successfully", {
