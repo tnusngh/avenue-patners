@@ -12,6 +12,7 @@ import {
   type UpdateEventAttachment,
 } from "@/db/schema";
 import { type DBTransaction } from "@/db/schema";
+import { eventTicketTransactionTable, TransactionStatus } from "@/db/schema";
 
 import { PermissionKey } from "@/constants/permissions";
 import { RBACService } from "./rbac.service";
@@ -230,11 +231,13 @@ export namespace EventService {
       withOrganizer?: boolean;
       withLineUps?: boolean;
       withTickets?: boolean;
+      withAttachments?: boolean;
       serialize?: boolean;
     } = {
       withOrganizer: false,
       withLineUps: false,
       withTickets: false,
+      withAttachments: false,
       serialize: false,
     },
   ) {
@@ -258,6 +261,8 @@ export namespace EventService {
               description: true,
               flyer: true,
               refundPolicy: true,
+              isShowAttendee: true,
+              stats: true,
             }
           : undefined,
         with: {
@@ -280,15 +285,17 @@ export namespace EventService {
                   : undefined,
               }
             : undefined,
-          attachments: {
-            columns: options?.serialize
-              ? {
-                  url: true,
-                  type: true,
-                }
-              : undefined,
-            where: isNull(eventAttachmentsTable.deletedAt),
-          },
+          attachments: options?.withAttachments
+            ? {
+                columns: options?.serialize
+                  ? {
+                      type: true,
+                      url: true,
+                    }
+                  : undefined,
+                where: isNull(eventAttachmentsTable.deletedAt),
+              }
+            : undefined,
           lineUps: options?.withLineUps
             ? {
                 columns: options?.serialize
@@ -358,6 +365,9 @@ export namespace EventService {
 
       const transformedEvent = {
         ...event,
+        stats: {
+          totalTicketsSold: event.stats?.totalTicketsSold ?? 0,
+        },
         category: event.category?.title ?? "",
         tickets: options?.withTickets ? event.tickets : undefined,
         organizer: {
@@ -652,7 +662,12 @@ export namespace EventService {
    */
   export async function getById(
     id: string,
-    options?: { serialize?: boolean; withTickets?: boolean },
+    options?: {
+      serialize?: boolean;
+      withTickets?: boolean;
+      withLineUps?: boolean;
+      withAttachments?: boolean;
+    },
   ) {
     try {
       return await db.query.eventsTable.findFirst({
@@ -674,6 +689,7 @@ export namespace EventService {
               refundPolicy: true,
               stats: true,
               type: true,
+              isShowAttendee: true,
             }
           : undefined,
         with: {
@@ -703,8 +719,40 @@ export namespace EventService {
                 },
               }
             : undefined,
+          lineUps: options?.withLineUps
+            ? {
+                where: isNull(eventsLineUpTable.deletedAt),
+                orderBy: eventsLineUpTable.performanceOrder,
+                columns: options?.serialize
+                  ? {
+                      id: true,
+                      artistName: true,
+                      artistSocial: true,
+                      artistFlyer: true,
+                      performanceOrder: true,
+                    }
+                  : undefined,
+              }
+            : undefined,
+          attachments: options?.withAttachments
+            ? {
+                where: isNull(eventAttachmentsTable.deletedAt),
+                columns: options?.serialize
+                  ? {
+                      id: true,
+                      type: true,
+                      url: true,
+                    }
+                  : undefined,
+              }
+            : undefined,
+          organizer: {
+            columns: {
+              id: true,
+              name: true,
+            },
+          },
         },
-
         where: and(eq(eventsTable.id, id), isNull(eventsTable.deletedAt)),
       });
     } catch (err) {
@@ -967,6 +1015,73 @@ export namespace EventService {
         organizerId,
       });
 
+      throw err;
+    }
+  }
+
+  /**
+   * Get the latest 5 attendees for an event, filtering only users who have isShowInAttendees set to true
+   * @param eventId - The ID of the event
+   * @returns Array of attendees with firstName, lastName, and avatarUrl
+   */
+  export async function getEventAttendees(eventId: string) {
+    try {
+      const attendees = await db.query.eventTicketTransactionTable.findMany({
+        columns: {
+          customerId: true,
+          createdAt: true,
+        },
+        with: {
+          customer: {
+            columns: {
+              firstName: true,
+              lastName: true,
+              avatarUrl: true,
+              isShowInAttendees: true,
+            },
+          },
+        },
+        where: and(
+          eq(eventTicketTransactionTable.eventId, eventId),
+          eq(eventTicketTransactionTable.status, TransactionStatus.COMPLETED),
+        ),
+        orderBy: (transactions, { desc }) => [desc(transactions.createdAt)],
+      });
+
+      // Filter out duplicates and users who don't want to be shown in attendees
+      const uniqueAttendees = new Map<string, any>();
+
+      for (const transaction of attendees) {
+        if (
+          transaction.customer &&
+          transaction.customer.isShowInAttendees &&
+          transaction.customerId
+        ) {
+          const customerId = transaction.customerId;
+          if (!uniqueAttendees.has(customerId)) {
+            uniqueAttendees.set(customerId, {
+              firstName: transaction.customer.firstName,
+              lastName: transaction.customer.lastName,
+              avatarUrl: transaction.customer.avatarUrl,
+            });
+
+            // Stop once we have 5 attendees
+            if (uniqueAttendees.size >= 5) {
+              break;
+            }
+          }
+        }
+      }
+
+      // Return only the first 5 unique attendees
+      return Array.from(uniqueAttendees.values()).slice(0, 5);
+    } catch (err) {
+      logger.error("Error getting event attendees:", {
+        module: "event",
+        action: "service:getEventAttendees",
+        error: err,
+        eventId,
+      });
       throw err;
     }
   }
