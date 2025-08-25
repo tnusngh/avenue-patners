@@ -8,7 +8,7 @@ import { CampaignService } from "@/db/services/campaign.service";
 import { ContactListsService } from "@/db/services/contact-lists.service";
 import { EventTicketTransactionService } from "@/db/services/event-ticket-transaction.service";
 import { Mailer } from "@/lib/mailer";
-import { CampaignStatus, CampaignType } from "@/db/schema";
+import { type Campaign, CampaignStatus, CampaignType } from "@/db/schema";
 import OpenPhone from "@/lib/open-phone";
 import { env } from "@/config/env";
 import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
@@ -21,9 +21,15 @@ import { EventTicketCartService } from "@/db/services/event-ticket-cart.service"
 async function processCampaignInBackground(
   campaignId: string,
   organizerId: string,
-  campaign: any,
-  contactLists: any[],
-  events: any[],
+  campaign: Campaign,
+  contactLists: {
+    id: string;
+  }[],
+  events: {
+    id: string;
+    name: string;
+    includeAbandonedCarts: boolean;
+  }[],
 ) {
   try {
     const mailer = new Mailer();
@@ -140,7 +146,7 @@ async function processCampaignInBackground(
             }
 
             // Process abandoned carts
-            for (const cart of abandonedCarts as any[]) {
+            for (const cart of abandonedCarts) {
               if (cart.customer?.email) {
                 const normalizedEmail = cart.customer.email.toLowerCase().trim();
                 if (!uniqueEmails.has(normalizedEmail)) {
@@ -379,14 +385,6 @@ export const postTriggerMarketingCampaignHandler = factory.createHandlers(
 
       const contactLists = campaign.contactLists;
       const events = campaign.events || [];
-
-      if (!contactLists || contactLists.length === 0) {
-        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-          res: c.json({
-            message: "No contact lists associated with this campaign",
-          }),
-        });
-      }
 
       // Update campaign status to processing immediately
       await CampaignService.update(campaign.id, {

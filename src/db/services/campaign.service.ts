@@ -622,31 +622,86 @@ export namespace CampaignService {
                 campaignId: campaign.id,
                 error,
               });
+
+              // Return campaign with old stats if update fails
+              return campaign;
             }
           }
 
+          // For non-draft campaigns, return as is
           return campaign;
         }),
       );
 
-      // Get total count for pagination
-      const [{ count: total }] = await db
+      // Get campaign events and contact lists for all campaigns to return to frontend
+      const campaignsWithDetails = await Promise.all(
+        updatedCampaigns.map(async (campaign) => {
+          // Get campaign events with includeAbandonedCarts flag
+          const campaignEvents = await db.query.campaignEventsTable.findMany({
+            where: eq(campaignEventsTable.campaignId, campaign.id),
+            columns: {
+              eventId: true,
+              includeAbandonedCarts: true,
+            },
+            with: {
+              event: {
+                columns: {
+                  id: true,
+                  name: true,
+                },
+              },
+            },
+          });
+
+          // Get campaign contact lists
+          const campaignContactLists = await db.query.campaignContactListsTable.findMany({
+            where: eq(campaignContactListsTable.campaignId, campaign.id),
+            columns: {
+              contactListId: true,
+            },
+            with: {
+              contactList: {
+                columns: {
+                  id: true,
+                  title: true,
+                  description: true,
+                  stats: true,
+                },
+              },
+            },
+          });
+
+          // Extract events and contact lists from the nested relation structure
+          const events = campaignEvents.map((ce) => ({
+            id: ce.event.id,
+            name: ce.event.name,
+            includeAbandonedCarts: ce.includeAbandonedCarts,
+          }));
+
+          const contactLists = campaignContactLists.map((cl) => cl.contactList);
+
+          return {
+            ...campaign,
+            events,
+            contactLists,
+          };
+        }),
+      );
+
+      const totalCount = await db
         .select({ count: count() })
         .from(campaignTable)
         .where(and(eq(campaignTable.organizerId, organizerId), isNull(campaignTable.deletedAt)));
-      const totalPages = Math.ceil(total / limit);
 
-      const result = {
-        campaigns: updatedCampaigns,
+      return {
+        campaigns: campaignsWithDetails,
         pagination: {
           page,
           limit,
-          totalItems: total,
-          totalPages,
+          total: totalCount[0].count,
+          totalPages: Math.ceil(totalCount[0].count / limit),
         },
       };
-
-      return result;
     } catch (err) {
       logger.error("Error fetching campaigns by organizer ID", {
         module: "marketing",
@@ -700,7 +755,9 @@ export namespace CampaignService {
             },
           },
           campaignToEvents: {
-            columns: {},
+            columns: {
+              includeAbandonedCarts: true,
+            },
             with: {
               event: {
                 columns: {
@@ -719,7 +776,11 @@ export namespace CampaignService {
 
       // Extract contact lists from the nested relation structure
       const contactLists = campaign.campaignToContactLists.map((rel) => rel.contactList);
-      const events = campaign.campaignToEvents.map((rel) => rel.event);
+      const events = campaign.campaignToEvents.map((rel) => ({
+        id: rel.event.id,
+        name: rel.event.name,
+        includeAbandonedCarts: rel.includeAbandonedCarts,
+      }));
 
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { campaignToContactLists, campaignToEvents, ...campaignData } = campaign; // eslint-disable-line @typescript-eslint/no-unused-vars
