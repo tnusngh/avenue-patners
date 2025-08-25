@@ -1055,7 +1055,8 @@ export namespace EventService {
         if (
           transaction.customer &&
           transaction.customer.isShowInAttendees &&
-          transaction.customerId
+          transaction.customerId &&
+          transaction.customer.firstName
         ) {
           const customerId = transaction.customerId;
           if (!uniqueAttendees.has(customerId)) {
