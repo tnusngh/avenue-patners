@@ -263,23 +263,32 @@ export namespace CampaignService {
           })
           .returning();
 
-        const campaignContactLists = await tx
-          .insert(campaignContactListsTable)
-          .values(
-            payload.contactListIds.map((contactListId) => ({
-              campaignId: createdCampaign.id,
-              contactListId,
-            })),
-          )
-          .returning();
+        const campaignContactLists =
+          payload.contactListIds.length > 0
+            ? await tx
+                .insert(campaignContactListsTable)
+                .values(
+                  payload.contactListIds.map((contactListId) => ({
+                    campaignId: createdCampaign.id,
+                    contactListId,
+                  })),
+                )
+                .returning()
+            : [];
 
-        const campaignEvents = await tx.insert(campaignEventsTable).values(
-          payload.events.map((event) => ({
-            campaignId: createdCampaign.id,
-            eventId: event.eventId,
-            includeAbandonedCarts: event.includeAbandonedCarts || false,
-          })),
-        );
+        const campaignEvents =
+          payload.events.length > 0
+            ? await tx
+                .insert(campaignEventsTable)
+                .values(
+                  payload.events.map((event) => ({
+                    campaignId: createdCampaign.id,
+                    eventId: event.eventId,
+                    includeAbandonedCarts: event.includeAbandonedCarts || false,
+                  })),
+                )
+                .returning()
+            : [];
 
         return {
           ...createdCampaign,
