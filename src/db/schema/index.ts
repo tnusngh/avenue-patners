@@ -231,6 +231,8 @@ export {
   UpdateCampaignEvent,
   campaignEventsTable,
   campaignEventsRelations,
+  CampaignEventTargetAudience,
+  campaignEventTargetAudienceEnum,
 } from "./marketing/campaign_events.db";
 
 export type DBTransaction = PgTransaction<

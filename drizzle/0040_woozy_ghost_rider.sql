@@ -1,0 +1,1 @@
+ALTER TYPE "marketing"."target_audience" RENAME TO "campaign_event_target_audience";

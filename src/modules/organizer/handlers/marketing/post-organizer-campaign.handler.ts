@@ -36,9 +36,11 @@ export const postOrganizerCampaignHandler = factory.createHandlers(
             eventId: z
               .string({ message: "Please enter a valid event" })
               .uuid("Please provide a valid id"),
-            includeAbandonedCarts: z
-              .boolean({ message: "Please enter a valid include abandoned carts" })
-              .optional(),
+            targetAudience: z
+              .enum(["customers", "abandoned_carts"], {
+                message: "Please select a valid target audience",
+              })
+              .default("customers"),
           })
           .array()
           .optional(),

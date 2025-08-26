@@ -12,7 +12,10 @@ import { contactListsTable } from "../schema/marketing/contact_lists.db";
 import { eq, desc, count, and, isNull, sql, inArray } from "drizzle-orm";
 import { type DBTransaction } from "../schema";
 import { EventTicketTransactionService } from "./event-ticket-transaction.service";
-import { campaignEventsTable } from "../schema/marketing/campaign_events.db";
+import {
+  campaignEventsTable,
+  CampaignEventTargetAudience,
+} from "../schema/marketing/campaign_events.db";
 import { eventsTable } from "../schema/event/events.db";
 import { contactListsContactsTable } from "../schema/marketing/contact_lists_contacts.db";
 import { EventTicketCartService } from "./event-ticket-cart.service";
@@ -21,7 +24,7 @@ type CreateCampaignPayload = NewCampaign & {
   contactListIds: string[];
   events: {
     eventId: string;
-    includeAbandonedCarts?: boolean;
+    targetAudience: CampaignEventTargetAudience;
   }[];
 };
 
@@ -32,12 +35,12 @@ type UpdateCampaignPayload = UpdateCampaign & {
 export namespace CampaignService {
   /**
    * @description Reusable method to calculate event customer counts for campaigns
-   * @param eventIds Array of event IDs with includeAbandonedCarts flags
+   * @param eventIds Array of event IDs with targetAudience
    * @param campaignType Type of campaign (EMAIL or SMS)
    * @returns Array of event customer counts with emails and phones
    */
   export async function calculateEventCustomerCounts(
-    eventIds: { eventId: string; includeAbandonedCarts?: boolean }[],
+    eventIds: { eventId: string; targetAudience: CampaignEventTargetAudience }[],
     campaignType: CampaignType,
   ) {
     const isEmailCampaign = campaignType === CampaignType.EMAIL;
@@ -47,44 +50,27 @@ export namespace CampaignService {
       eventIds.map(async (event) => {
         try {
           if (isEmailCampaign) {
-            if (event.includeAbandonedCarts === true) {
-              // Get both completed transactions AND abandoned carts
-              const [completedTransactions, abandonedCarts] = await Promise.all([
-                // Get completed transactions
-                EventTicketTransactionService.getByEventId(event.eventId, {
-                  withUsers: true,
-                  transactionStatusFilter: "completed_only",
-                }),
-                // Get abandoned carts (PENDING status, no transactions)
-                EventTicketCartService.getAbandonedCartsByEventId(event.eventId),
-              ]);
+            if (event.targetAudience === CampaignEventTargetAudience.ABANDONED_CARTS) {
+              // Get only abandoned carts (PENDING status, no transactions)
+              const abandonedCarts = await EventTicketCartService.getAbandonedCartsByEventId(
+                event.eventId,
+              );
 
-              // Combine emails from both sources
-              const allEmails = new Set<string>();
-
-              // Add completed transaction emails
-              completedTransactions.transactions.forEach((tx) => {
-                const email = tx.customerEmail || tx.customer?.email;
-                if (email) {
-                  allEmails.add(email.toLowerCase().trim());
-                }
-              });
-
-              // Add abandoned cart emails
+              const uniqueEmails = new Set<string>();
               abandonedCarts.forEach((cart: any) => {
                 if (cart.customer?.email) {
-                  allEmails.add(cart.customer.email.toLowerCase().trim());
+                  uniqueEmails.add(cart.customer.email.toLowerCase().trim());
                 }
               });
 
               return {
                 eventId: event.eventId,
-                totalCustomers: allEmails.size,
-                emails: Array.from(allEmails),
+                totalCustomers: uniqueEmails.size,
+                emails: Array.from(uniqueEmails),
                 phones: [],
               };
             } else {
-              // Only get completed transactions (no abandoned carts)
+              // Only get completed transactions (customers)
               const { transactions } = await EventTicketTransactionService.getByEventId(
                 event.eventId,
                 {
@@ -106,24 +92,43 @@ export namespace CampaignService {
               };
             }
           } else if (isSmsCampaign) {
-            // For SMS campaigns, only get completed transactions
-            const { transactions } = await EventTicketTransactionService.getByEventId(
-              event.eventId,
-              {
-                withUsers: true,
-                transactionStatusFilter: "completed_only",
-              },
-            );
+            if (event.targetAudience === CampaignEventTargetAudience.ABANDONED_CARTS) {
+              // For SMS campaigns with abandoned carts, get abandoned cart phone numbers
+              const abandonedCarts = await EventTicketCartService.getAbandonedCartsByEventId(
+                event.eventId,
+              );
 
-            const uniquePhones = new Set(
-              transactions.map((tx) => tx.customer?.phoneNumber).filter((phone) => phone?.trim()),
-            );
-            return {
-              eventId: event.eventId,
-              totalCustomers: uniquePhones.size,
-              emails: [],
-              phones: Array.from(uniquePhones),
-            };
+              const uniquePhones = new Set(
+                abandonedCarts
+                  .map((cart) => cart.customer?.phoneNumber)
+                  .filter((phone) => phone?.trim()),
+              );
+              return {
+                eventId: event.eventId,
+                totalCustomers: uniquePhones.size,
+                emails: [],
+                phones: Array.from(uniquePhones),
+              };
+            } else {
+              // For SMS campaigns with customers, get completed transaction phone numbers
+              const { transactions } = await EventTicketTransactionService.getByEventId(
+                event.eventId,
+                {
+                  withUsers: true,
+                  transactionStatusFilter: "completed_only",
+                },
+              );
+
+              const uniquePhones = new Set(
+                transactions.map((tx) => tx.customer?.phoneNumber).filter((phone) => phone?.trim()),
+              );
+              return {
+                eventId: event.eventId,
+                totalCustomers: uniquePhones.size,
+                emails: [],
+                phones: Array.from(uniquePhones),
+              };
+            }
           }
           return { eventId: event.eventId, totalCustomers: 0, emails: [], phones: [] };
         } catch (error) {
@@ -284,7 +289,7 @@ export namespace CampaignService {
                   payload.events.map((event) => ({
                     campaignId: createdCampaign.id,
                     eventId: event.eventId,
-                    includeAbandonedCarts: event.includeAbandonedCarts || false,
+                    targetAudience: event.targetAudience,
                   })),
                 )
                 .returning()
@@ -467,7 +472,7 @@ export namespace CampaignService {
                 where: eq(campaignEventsTable.campaignId, campaign.id),
                 columns: {
                   eventId: true,
-                  includeAbandonedCarts: true,
+                  targetAudience: true,
                 },
               });
 
@@ -555,7 +560,7 @@ export namespace CampaignService {
                 const eventCustomerCounts = await CampaignService.calculateEventCustomerCounts(
                   campaignEvents.map((ce) => ({
                     eventId: ce.eventId,
-                    includeAbandonedCarts: ce.includeAbandonedCarts,
+                    targetAudience: ce.targetAudience,
                   })),
                   campaign.type,
                 );
@@ -645,12 +650,12 @@ export namespace CampaignService {
       // Get campaign events and contact lists for all campaigns to return to frontend
       const campaignsWithDetails = await Promise.all(
         updatedCampaigns.map(async (campaign) => {
-          // Get campaign events with includeAbandonedCarts flag
+          // Get campaign events with targetAudience flag
           const campaignEvents = await db.query.campaignEventsTable.findMany({
             where: eq(campaignEventsTable.campaignId, campaign.id),
             columns: {
               eventId: true,
-              includeAbandonedCarts: true,
+              targetAudience: true,
             },
             with: {
               event: {
@@ -684,7 +689,7 @@ export namespace CampaignService {
           const events = campaignEvents.map((ce) => ({
             id: ce.event.id,
             name: ce.event.name,
-            includeAbandonedCarts: ce.includeAbandonedCarts,
+            targetAudience: ce.targetAudience,
           }));
 
           const contactLists = campaignContactLists.map((cl) => cl.contactList);
@@ -765,7 +770,7 @@ export namespace CampaignService {
           },
           campaignToEvents: {
             columns: {
-              includeAbandonedCarts: true,
+              targetAudience: true,
             },
             with: {
               event: {
@@ -788,7 +793,7 @@ export namespace CampaignService {
       const events = campaign.campaignToEvents.map((rel) => ({
         id: rel.event.id,
         name: rel.event.name,
-        includeAbandonedCarts: rel.includeAbandonedCarts,
+        targetAudience: rel.targetAudience,
       }));
 
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
