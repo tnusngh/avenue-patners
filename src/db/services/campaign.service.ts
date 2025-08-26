@@ -51,7 +51,8 @@ export namespace CampaignService {
         try {
           if (isEmailCampaign) {
             if (event.targetAudience === CampaignEventTargetAudience.ABANDONED_CARTS) {
-              // Get only abandoned carts (PENDING status, no transactions)
+              // Get only abandoned carts (PENDING status, no transactions) but exclude customers
+              // who have already bought tickets for this event
               const abandonedCarts = await EventTicketCartService.getAbandonedCartsByEventId(
                 event.eventId,
               );
@@ -94,6 +95,7 @@ export namespace CampaignService {
           } else if (isSmsCampaign) {
             if (event.targetAudience === CampaignEventTargetAudience.ABANDONED_CARTS) {
               // For SMS campaigns with abandoned carts, get abandoned cart phone numbers
+              // but exclude customers who have already bought tickets for this event
               const abandonedCarts = await EventTicketCartService.getAbandonedCartsByEventId(
                 event.eventId,
               );

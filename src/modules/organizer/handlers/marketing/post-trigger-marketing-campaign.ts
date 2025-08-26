@@ -155,7 +155,8 @@ async function processCampaignInBackground(
           const targetAudience = event.targetAudience;
 
           if (targetAudience === CampaignEventTargetAudience.ABANDONED_CARTS) {
-            // Get only abandoned carts (PENDING status, no transactions)
+            // Get only abandoned carts (PENDING status, no transactions) but exclude customers
+            // who have already bought tickets for this event
             const abandonedCarts = await EventTicketCartService.getAbandonedCartsByEventId(
               event.id,
             );

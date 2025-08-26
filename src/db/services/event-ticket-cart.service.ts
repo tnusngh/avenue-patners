@@ -9,6 +9,7 @@ import {
 import { and, eq, isNull } from "drizzle-orm";
 import logger from "@/lib/logger";
 import { type DBTransaction } from "@/db/schema";
+import { EventTicketTransactionService } from "./event-ticket-transaction.service";
 
 type CreateCartPayload = NewEventTicketCart & {
   tickets: Omit<NewEventTicketCartItem, "cartId">[];
@@ -182,10 +183,12 @@ export namespace EventTicketCartService {
   }
 
   /**
-   * @description Gets abandoned carts for an event (PENDING status)
+   * @description Gets abandoned carts for an event (PENDING status) but excludes customers
+   * who have completed transactions for the same event. This ensures we only target
+   * customers who truly abandoned their cart and never returned to buy tickets.
    * @param eventId The event ID
    * @param options Extra options to configure query
-   * @returns Array of abandoned carts with customer information
+   * @returns Array of abandoned carts with customer information, excluding buyers
    */
   export async function getAbandonedCartsByEventId(
     eventId: string,
@@ -196,6 +199,7 @@ export namespace EventTicketCartService {
     try {
       const queryBuilder = options?.tx ?? db;
 
+      // First, get all abandoned carts for the event
       const abandonedCarts = await queryBuilder.query.eventTicketCartTable.findMany({
         where: and(
           eq(eventTicketCartTable.eventId, eventId),
@@ -215,7 +219,21 @@ export namespace EventTicketCartService {
         },
       });
 
-      return abandonedCarts;
+      // Get all customers who have completed transactions for this event
+      const { transactions } = await EventTicketTransactionService.getByEventId(eventId, {
+        transactionStatusFilter: "completed_only",
+        withUsers: false,
+      });
+
+      // Create a set of customer IDs who have bought tickets
+      const buyerCustomerIds = new Set(transactions.map((tx) => tx.customerId).filter(Boolean));
+
+      // Filter out abandoned carts from customers who have bought tickets
+      const filteredAbandonedCarts = abandonedCarts.filter(
+        (cart) => !buyerCustomerIds.has(cart.customerId),
+      );
+
+      return filteredAbandonedCarts;
     } catch (error) {
       logger.error("Error getting abandoned carts by event ID:", {
         module: "cart",
