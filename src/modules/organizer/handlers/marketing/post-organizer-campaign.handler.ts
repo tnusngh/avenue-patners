@@ -5,7 +5,7 @@ import { z } from "zod";
 import StatusCodes from "@/config/status-codes";
 import logger from "@/lib/logger";
 import { CampaignService } from "@/db/services/campaign.service";
-import { CampaignIntention, CampaignType } from "@/db/schema";
+import { CampaignEventTargetAudience, CampaignIntention, CampaignType } from "@/db/schema";
 import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 
 export const postOrganizerCampaignHandler = factory.createHandlers(
@@ -37,10 +37,10 @@ export const postOrganizerCampaignHandler = factory.createHandlers(
               .string({ message: "Please enter a valid event" })
               .uuid("Please provide a valid id"),
             targetAudience: z
-              .enum(["customers", "abandoned_carts"], {
+              .nativeEnum(CampaignEventTargetAudience, {
                 message: "Please select a valid target audience",
               })
-              .default("customers"),
+              .default(CampaignEventTargetAudience.CUSTOMERS),
           })
           .array()
           .optional(),
