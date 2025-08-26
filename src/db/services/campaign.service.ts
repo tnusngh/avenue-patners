@@ -30,6 +30,10 @@ type CreateCampaignPayload = NewCampaign & {
 
 type UpdateCampaignPayload = UpdateCampaign & {
   contactListIds?: string[];
+  events?: {
+    eventId: string;
+    targetAudience: CampaignEventTargetAudience;
+  }[];
 };
 
 export namespace CampaignService {
@@ -334,8 +338,8 @@ export namespace CampaignService {
     const queryBuilder = options?.tx || db;
 
     try {
-      // Separate contactListIds from other updates
-      const { contactListIds, ...campaignUpdates } = payload;
+      // Separate contactListIds and events from other updates
+      const { contactListIds, events, ...campaignUpdates } = payload;
 
       // Prepare the update object
       const updateData = {
@@ -346,33 +350,66 @@ export namespace CampaignService {
         updatedAt: new Date(),
       };
 
+      // Check if campaign exists and can be updated
+      const [existingCampaign] = await db
+        .select()
+        .from(campaignTable)
+        .where(and(eq(campaignTable.id, campaignId), isNull(campaignTable.deletedAt)));
+
+      if (!existingCampaign) {
+        throw new Error("Campaign not found");
+      }
+
+      // Prevent updates on sent campaigns
+      if (existingCampaign.status === CampaignStatus.SENT) {
+        throw new Error("Cannot update a sent campaign");
+      }
+
       // Update the campaign
       const [updatedCampaign] = await db
         .update(campaignTable)
         .set(updateData)
-        .where(and(eq(campaignTable.id, campaignId), isNull(campaignTable.deletedAt)))
+        .where(eq(campaignTable.id, campaignId))
         .returning();
 
-      if (!updatedCampaign) {
-        throw new Error("Campaign not found");
-      }
-
-      // Handle contact list IDs if provided
-      if (contactListIds !== undefined) {
+      // Handle contact list IDs and events in a single transaction if either is provided
+      if (contactListIds !== undefined || events !== undefined) {
         await queryBuilder.transaction(async (tx) => {
-          // Delete existing contact list associations
-          await tx
-            .delete(campaignContactListsTable)
-            .where(eq(campaignContactListsTable.campaignId, campaignId));
+          // Handle contact list IDs if provided
+          if (contactListIds !== undefined) {
+            // Delete existing contact list associations
+            await tx
+              .delete(campaignContactListsTable)
+              .where(eq(campaignContactListsTable.campaignId, campaignId));
 
-          // Insert new contact list associations
-          if (contactListIds.length > 0) {
-            await tx.insert(campaignContactListsTable).values(
-              contactListIds.map((contactListId) => ({
-                campaignId,
-                contactListId,
-              })),
-            );
+            // Insert new contact list associations
+            if (contactListIds.length > 0) {
+              await tx.insert(campaignContactListsTable).values(
+                contactListIds.map((contactListId) => ({
+                  campaignId,
+                  contactListId,
+                })),
+              );
+            }
+          }
+
+          // Handle events if provided
+          if (events !== undefined) {
+            // Delete existing event associations
+            await tx
+              .delete(campaignEventsTable)
+              .where(eq(campaignEventsTable.campaignId, campaignId));
+
+            // Insert new event associations
+            if (events.length > 0) {
+              await tx.insert(campaignEventsTable).values(
+                events.map((event) => ({
+                  campaignId,
+                  eventId: event.eventId,
+                  targetAudience: event.targetAudience,
+                })),
+              );
+            }
           }
         });
       }
@@ -393,6 +430,266 @@ export namespace CampaignService {
         action: "service:CampaignService:update",
         campaignId,
         payload,
+      });
+
+      throw err;
+    }
+  }
+
+  /**
+   * Delete a specific contact list from a campaign
+   * @param campaignId The campaign ID
+   * @param contactListId The contact list ID to delete
+   * @returns The deleted association
+   */
+  export async function deleteContactList(campaignId: string, contactListId: string) {
+    try {
+      // Remove the specific contact list association
+      const [deletedAssociation] = await db
+        .delete(campaignContactListsTable)
+        .where(
+          and(
+            eq(campaignContactListsTable.campaignId, campaignId),
+            eq(campaignContactListsTable.contactListId, contactListId),
+          ),
+        )
+        .returning();
+
+      if (!deletedAssociation) {
+        throw new Error("Contact list not found in campaign");
+      }
+
+      // Update the campaign's updatedAt timestamp
+      await db
+        .update(campaignTable)
+        .set({ updatedAt: new Date() })
+        .where(eq(campaignTable.id, campaignId));
+
+      logger.audit("Contact list deleted from campaign", {
+        module: "marketing",
+        action: "service:CampaignService:deleteContactList",
+        campaignId,
+        contactListId,
+      });
+
+      return deletedAssociation;
+    } catch (err) {
+      logger.error("Error deleting contact list from campaign", {
+        module: "marketing",
+        error: err,
+        action: "service:CampaignService:deleteContactList",
+        campaignId,
+        contactListId,
+      });
+
+      throw err;
+    }
+  }
+
+  /**
+   * Delete a specific event from a campaign
+   * @param campaignId The campaign ID
+   * @param eventId The event ID to delete
+   * @returns The deleted association
+   */
+  export async function deleteEvent(campaignId: string, eventId: string) {
+    try {
+      // Remove the specific event association
+      const [deletedAssociation] = await db
+        .delete(campaignEventsTable)
+        .where(
+          and(
+            eq(campaignEventsTable.campaignId, campaignId),
+            eq(campaignEventsTable.eventId, eventId),
+          ),
+        )
+        .returning();
+
+      if (!deletedAssociation) {
+        throw new Error("Event not found in campaign");
+      }
+
+      // Update the campaign's updatedAt timestamp
+      await db
+        .update(campaignTable)
+        .set({ updatedAt: new Date() })
+        .where(eq(campaignTable.id, campaignId));
+
+      logger.audit("Event deleted from campaign", {
+        module: "marketing",
+        action: "service:CampaignService:deleteEvent",
+        campaignId,
+        eventId,
+      });
+
+      return deletedAssociation;
+    } catch (err) {
+      logger.error("Error deleting event from campaign", {
+        module: "marketing",
+        error: err,
+        action: "service:CampaignService:deleteEvent",
+        campaignId,
+        eventId,
+      });
+
+      throw err;
+    }
+  }
+
+  /**
+   * Add a specific contact list to a campaign
+   * @param campaignId The campaign ID
+   * @param contactListId The contact list ID to add
+   * @returns The created association
+   */
+  export async function addContactList(campaignId: string, contactListId: string) {
+    try {
+      // Add the contact list association
+      const [newAssociation] = await db
+        .insert(campaignContactListsTable)
+        .values({
+          campaignId,
+          contactListId,
+        })
+        .returning();
+
+      // Update the campaign's updatedAt timestamp
+      await db
+        .update(campaignTable)
+        .set({ updatedAt: new Date() })
+        .where(eq(campaignTable.id, campaignId));
+
+      logger.audit("Contact list added to campaign", {
+        module: "marketing",
+        action: "service:CampaignService:addContactList",
+        campaignId,
+        contactListId,
+      });
+
+      return newAssociation;
+    } catch (err) {
+      logger.error("Error adding contact list to campaign", {
+        module: "marketing",
+        error: err,
+        action: "service:CampaignService:addContactList",
+        campaignId,
+        contactListId,
+      });
+
+      throw err;
+    }
+  }
+
+  /**
+   * Add a specific event to a campaign
+   * @param campaignId The campaign ID
+   * @param eventId The event ID to add
+   * @param targetAudience The target audience for the event
+   * @returns The created association
+   */
+  export async function addEvent(
+    campaignId: string,
+    eventId: string,
+    targetAudience: CampaignEventTargetAudience,
+  ) {
+    try {
+      // Add the event association
+      const [newAssociation] = await db
+        .insert(campaignEventsTable)
+        .values({
+          campaignId,
+          eventId,
+          targetAudience,
+        })
+        .returning();
+
+      // Update the campaign's updatedAt timestamp
+      await db
+        .update(campaignTable)
+        .set({ updatedAt: new Date() })
+        .where(eq(campaignTable.id, campaignId));
+
+      logger.audit("Event added to campaign", {
+        module: "marketing",
+        action: "service:CampaignService:addEvent",
+        campaignId,
+        eventId,
+        targetAudience,
+      });
+
+      return newAssociation;
+    } catch (err) {
+      logger.error("Error adding event to campaign", {
+        module: "marketing",
+        error: err,
+        action: "service:CampaignService:addEvent",
+        campaignId,
+        eventId,
+        targetAudience,
+      });
+
+      throw err;
+    }
+  }
+
+  /**
+   * Get a specific contact list association for a campaign
+   * @param campaignId The campaign ID
+   * @param contactListId The contact list ID
+   * @returns The association if it exists
+   */
+  export async function getContactListAssociation(campaignId: string, contactListId: string) {
+    try {
+      const [association] = await db
+        .select()
+        .from(campaignContactListsTable)
+        .where(
+          and(
+            eq(campaignContactListsTable.campaignId, campaignId),
+            eq(campaignContactListsTable.contactListId, contactListId),
+          ),
+        );
+
+      return association || null;
+    } catch (err) {
+      logger.error("Error getting contact list association", {
+        module: "marketing",
+        error: err,
+        action: "service:CampaignService:getContactListAssociation",
+        campaignId,
+        contactListId,
+      });
+
+      throw err;
+    }
+  }
+
+  /**
+   * Get a specific event association for a campaign
+   * @param campaignId The campaign ID
+   * @param eventId The event ID
+   * @returns The association if it exists
+   */
+  export async function getEventAssociation(campaignId: string, eventId: string) {
+    try {
+      const [association] = await db
+        .select()
+        .from(campaignEventsTable)
+        .where(
+          and(
+            eq(campaignEventsTable.campaignId, campaignId),
+            eq(campaignEventsTable.eventId, eventId),
+          ),
+        );
+
+      return association || null;
+    } catch (err) {
+      logger.error("Error getting event association", {
+        module: "marketing",
+        error: err,
+        action: "service:CampaignService:getEventAssociation",
+        campaignId,
+        eventId,
       });
 
       throw err;
