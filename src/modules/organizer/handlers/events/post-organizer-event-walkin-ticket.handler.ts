@@ -23,7 +23,6 @@ import {
   TicketTransactionPaymentMethod,
   type NewEventCheckinsItem,
   TicketTransactionCheckinStatus,
-  OrganizerCustomerType,
 } from "@/db/schema";
 import { OrganizerCustomersService } from "@/db/services/organizer-customers.service";
 import { Mailer } from "@/lib/mailer";
@@ -337,18 +336,6 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
               },
             );
           }
-        }
-
-        if (
-          organizerCustomer &&
-          !organizerCustomer.customerId &&
-          organizerCustomer.type === OrganizerCustomerType.IMPORTED
-        ) {
-          throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-            res: c.json({
-              message: "Imported customer without phone number can't be used for walkin tickets",
-            }),
-          });
         }
 
         // Create a cart
