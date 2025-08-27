@@ -45,7 +45,6 @@ export const ticketTransactionStatusEnum = eventSchema.enum(
 
 export enum TicketTransactionType {
   ONLINE = "online", // when user buys ticket themselves
-  COMP = "comp", // when organizer gives free ticket to customer
   MANUAL_SELL = "manual_sell", // when customer buys ticket in person
 }
 

@@ -392,12 +392,6 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
           paymentIntent.eventId,
         );
 
-        // Determine transaction type and payment method
-        const transactionType =
-          paymentMethod === TicketTransactionPaymentMethod.COMP
-            ? TicketTransactionType.COMP
-            : TicketTransactionType.MANUAL_SELL;
-
         const dbPaymentMethod =
           paymentMethod === TicketTransactionPaymentMethod.COMP
             ? TicketTransactionPaymentMethod.COMP // Use CASH for comp
@@ -409,7 +403,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
           {
             saleReference,
             currency: paymentIntent.currency,
-            transactionType,
+            transactionType: TicketTransactionType.MANUAL_SELL,
             paymentMethod: dbPaymentMethod,
             manualSellSoldBy: c.var.user?.id ?? null,
             customerId: paymentIntent.customerId,
