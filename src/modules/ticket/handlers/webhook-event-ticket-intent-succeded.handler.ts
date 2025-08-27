@@ -282,9 +282,9 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
           cardLastFour: intentFromAPI.latest_charge.payment_method_details?.card?.last4 ?? null,
           // For walkin card or tap to pay payments, set transaction type and payment method
           ...(isWalkinStripePayment && {
-            transactionType: TicketTransactionType.WALKIN,
+            transactionType: TicketTransactionType.MANUAL_SELL,
             paymentMethod: TicketTransactionPaymentMethod.CARD,
-            walkinSoldBy: metaData.walkinSoldBy || null,
+            manualSellSoldBy: metaData.manualSellSoldBy || null,
           }),
         },
         {
@@ -429,7 +429,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
 
       // Auto checkin if enabled in metadata (for walkin card or tap to pay payments)
       const shouldAutoCheckin = metaData.autoCheckin === "true";
-      if (shouldAutoCheckin && isWalkinStripePayment && metaData.walkinSoldBy) {
+      if (shouldAutoCheckin && isWalkinStripePayment && metaData.manualSellSoldBy) {
         const checkinItems: Omit<NewEventCheckinsItem, "checkinId">[] = [];
 
         // Prepare checkin items for each ticket
@@ -455,7 +455,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
               eventId: newTransaction.eventId,
               transactionId: newTransaction.id,
               customerId: newTransaction.customerId,
-              checkedInBy: metaData.walkinSoldBy,
+              checkedInBy: metaData.manualSellSoldBy,
               checkinQuantity: totalTickets,
             },
             {
@@ -506,7 +506,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
               organizerId: metaData.organizerId,
               eventId: newTransaction.eventId,
               transactionId: newTransaction.id,
-              actionBy: metaData.walkinSoldBy,
+              actionBy: metaData.manualSellSoldBy,
               quantity: totalTickets,
               tickets: cart.tickets.map((ticket) => ({
                 id: ticket.ticketId,
@@ -528,7 +528,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
                 organizerId: metaData.organizerId,
                 eventId: newTransaction.eventId,
                 transactionId: newTransaction.id,
-                actionBy: metaData.walkinSoldBy,
+                actionBy: metaData.manualSellSoldBy,
                 quantity: totalTickets,
                 tickets: cart.tickets.map((ticket) => ({
                   id: ticket.ticketId,

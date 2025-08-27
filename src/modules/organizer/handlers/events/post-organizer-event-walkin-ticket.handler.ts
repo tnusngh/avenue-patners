@@ -281,7 +281,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
               paymentMethod === TicketTransactionPaymentMethod.TAP_TO_PAY
                 ? "walkin_tap_to_pay"
                 : "walkin_card",
-            walkinSoldBy: c.var.user?.id || "",
+            manualSellSoldBy: c.var.user?.id || "",
             autoCheckin: String(autoCheckin),
           },
         });
@@ -396,7 +396,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
         const transactionType =
           paymentMethod === TicketTransactionPaymentMethod.COMP
             ? TicketTransactionType.COMP
-            : TicketTransactionType.WALKIN;
+            : TicketTransactionType.MANUAL_SELL;
 
         const dbPaymentMethod =
           paymentMethod === TicketTransactionPaymentMethod.COMP
@@ -411,7 +411,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
             currency: paymentIntent.currency,
             transactionType,
             paymentMethod: dbPaymentMethod,
-            walkinSoldBy: c.var.user?.id ?? null,
+            manualSellSoldBy: c.var.user?.id ?? null,
             customerId: paymentIntent.customerId,
             eventId: paymentIntent.eventId,
             intentId: paymentIntent.id,

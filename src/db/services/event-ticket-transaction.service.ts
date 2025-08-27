@@ -45,7 +45,7 @@ export namespace EventTicketTransactionService {
           eventId: payload.eventId,
           transactionType: payload.transactionType,
           paymentMethod: payload.paymentMethod,
-          walkinSoldBy: payload.walkinSoldBy,
+          manualSellSoldBy: payload.manualSellSoldBy,
           intentId: payload.intentId,
           organizerId: payload.organizerId,
           platformFee: payload.platformFee,

@@ -46,7 +46,7 @@ export const ticketTransactionStatusEnum = eventSchema.enum(
 export enum TicketTransactionType {
   ONLINE = "online", // when user buys ticket themselves
   COMP = "comp", // when organizer gives free ticket to customer
-  WALKIN = "walk_in", // when customer buys ticket in person
+  MANUAL_SELL = "manual_sell", // when customer buys ticket in person
 }
 
 export enum TicketTransactionPaymentMethod {
@@ -87,7 +87,7 @@ export const eventTicketTransactionTable = eventSchema.table(
     paymentMethod: ticketTransactionPaymentMethodEnum("payment_method")
       .notNull()
       .default(TicketTransactionPaymentMethod.CARD),
-    walkinSoldBy: uuid("walkin_sold_by").references(() => userTable.id),
+    manualSellSoldBy: uuid("manual_sell_sold_by").references(() => userTable.id),
     customerFirstName: text("customer_first_name").notNull(),
     customerLastName: text("customer_last_name"),
     customerEmail: text("customer_email"),
