@@ -279,6 +279,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
           promoId: intentFromDb.promoId,
           promoCode: intentFromDb.promoCode,
           trackingLinkId: intentFromDb.trackingLinkId,
+          cardLastFour: intentFromAPI.latest_charge.payment_method_details?.card?.last4 ?? null,
           // For walkin card or tap to pay payments, set transaction type and payment method
           ...(isWalkinStripePayment && {
             transactionType: TicketTransactionType.WALKIN,

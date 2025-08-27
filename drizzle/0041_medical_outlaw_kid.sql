@@ -1,0 +1,1 @@
+ALTER TABLE "event"."event_ticket_transactions" ADD COLUMN "card_last_four" text;

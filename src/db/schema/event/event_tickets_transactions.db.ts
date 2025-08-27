@@ -95,6 +95,7 @@ export const eventTicketTransactionTable = eventSchema.table(
     promoCode: text("promo_code"),
     stripeChargeId: text("stripe_charge_id"),
     saleReference: text("sale_reference").notNull(), // eg: BO_1, BO_2...
+    cardLastFour: text("card_last_four"),
     transactionNumber: serial("transaction_number").notNull(), // eg: 1,2,3,4...
     receiptUrl: text("receipt_url"),
     transactionAmount: integer("transaction_amount").notNull(),
