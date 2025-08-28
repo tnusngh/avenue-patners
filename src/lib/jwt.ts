@@ -10,7 +10,7 @@ export namespace JWT {
   export function signAccessToken(payload: JWTPayload) {
     return sign(payload, env.ACCESS_TOKEN_PRIVATE_KEY, {
       algorithm: "ES256",
-      expiresIn: "30m",
+      expiresIn: "1h",
     });
   }
 
