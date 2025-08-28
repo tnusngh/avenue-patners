@@ -40,7 +40,7 @@ export const postLoginHandler = factory.createHandlers(
       const otp =
         env.NODE_ENV === "production" || env.NODE_ENV === "stage" ? generateOTP(6) : "100001";
 
-      // set otp in redis
+      // set otp in db
       await OTPService.create({ otp, reason: OTPReason.LOGIN, userId: user.id });
 
       // only send otp in production
@@ -66,6 +66,7 @@ export const postLoginHandler = factory.createHandlers(
           message: "OTP sent to user",
           payload: {
             isNewUser,
+            otp: env.NODE_ENV === "stage" ? otp : undefined,
           },
         },
         StatusCodes.HTTP_200_OK,
