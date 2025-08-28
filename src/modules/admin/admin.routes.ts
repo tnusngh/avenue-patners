@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { postChangeUserRoleHandler } from "@/modules/admin/handlers/post-change-user-role.handler";
 import { postSeedPermissionsHandler } from "@/modules/admin/handlers/post-seed-permissions.handler";
 import { postSeedOrganizerRolesHandler } from "@/modules/admin/handlers/post-seed-organizer-roles.handler";
+import { getSyncStripeCardDetailsHandler } from "./handlers/get-sync-stripe-card-details.handler";
 
 const adminRoutes = new Hono();
 
@@ -9,5 +10,6 @@ const adminRoutes = new Hono();
 adminRoutes.post("/change-user-role", ...postChangeUserRoleHandler);
 adminRoutes.post("/seed-permissions", ...postSeedPermissionsHandler);
 adminRoutes.post("/seed-organizer-roles", ...postSeedOrganizerRolesHandler);
+adminRoutes.get("/sync-stripe-card-details", ...getSyncStripeCardDetailsHandler);
 
 export default adminRoutes;

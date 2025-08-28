@@ -1139,4 +1139,21 @@ export namespace EventTicketTransactionService {
       throw err;
     }
   }
+
+  export async function getAll(options?: { withIntent?: boolean }) {
+    try {
+      return await db.query.eventTicketTransactionTable.findMany({
+        with: {
+          intent: options?.withIntent ? true : undefined,
+        },
+      });
+    } catch (err) {
+      logger.error("Error getting all event ticket transactions", {
+        module: "ticket",
+        action: "service:eventTicketTransaction:getAll",
+        error: err,
+      });
+      throw err;
+    }
+  }
 }
