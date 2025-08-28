@@ -653,7 +653,7 @@ export namespace EventTicketTransactionService {
         orderBy: (transactions, { desc }) => [desc(transactions.createdAt)],
       });
 
-      const groupedTransactions = transactions.map((transaction) => {
+      const groupedTransactions = transactions.map((transaction: any) => {
         return {
           id: transaction.id,
           saleReference: transaction.saleReference,
