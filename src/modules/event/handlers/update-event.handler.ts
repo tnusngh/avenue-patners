@@ -66,7 +66,45 @@ export const updateEventHandler = factory.createHandlers(
         });
       }
 
-      const totalTickets = tickets?.reduce((acc, ticket) => acc + (ticket.quantity ?? 0), 0);
+      // Get existing event with tickets to calculate total quantities correctly
+      const existingEvent = await EventService.getBySlug(slug, { withTickets: true });
+
+      let totalTickets = 0;
+
+      if (tickets && existingEvent?.tickets) {
+        // Calculate total by using provided quantities for updated tickets,
+        // and existing quantities for tickets not in the payload
+        const existingTicketsMap = new Map(
+          existingEvent.tickets.map((ticket) => [ticket.id, ticket.quantity]),
+        );
+
+        // Process all tickets in payload
+        tickets.forEach((ticket) => {
+          if (ticket.quantity !== undefined) {
+            // Use the provided quantity for this ticket
+            totalTickets += ticket.quantity;
+          } else if (ticket.id && existingTicketsMap.has(ticket.id)) {
+            // Use existing quantity for this ticket if no quantity provided
+            totalTickets += existingTicketsMap.get(ticket.id)!;
+          }
+
+          // Remove this ticket from existing map as we've accounted for it
+          if (ticket.id) {
+            existingTicketsMap.delete(ticket.id);
+          }
+        });
+
+        // Add quantities from remaining existing tickets not in payload
+        existingTicketsMap.forEach((quantity) => {
+          totalTickets += quantity;
+        });
+      } else if (tickets) {
+        // Fallback to original logic if no existing tickets
+        totalTickets = tickets.reduce((acc, ticket) => acc + (ticket.quantity ?? 0), 0);
+      } else if (existingEvent?.tickets) {
+        // If no tickets in payload, use existing total
+        totalTickets = existingEvent.tickets.reduce((acc, ticket) => acc + ticket.quantity, 0);
+      }
 
       const event = await EventService.updateBySlug(slug, {
         name,
