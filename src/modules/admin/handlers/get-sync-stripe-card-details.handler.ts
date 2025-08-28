@@ -16,10 +16,15 @@ export const getSyncStripeCardDetailsHandler = factory.createHandlers(
       const stripeService = new StripeService();
 
       for (const transaction of transactions) {
+        let paymentIntentFromApi;
         if (transaction?.intent?.stripeIntentId) {
-          const paymentIntentFromApi = await stripeService.getPaymentIntent(
-            transaction.intent?.stripeIntentId,
-          );
+          try {
+            paymentIntentFromApi = await stripeService.getPaymentIntent(
+              transaction.intent?.stripeIntentId,
+            );
+          } catch (err) {
+            continue;
+          }
 
           if (paymentIntentFromApi?.latest_charge?.payment_method_details?.card?.last4) {
             logger.info(`Updating card last four for transaction ${transaction.id}`, {
