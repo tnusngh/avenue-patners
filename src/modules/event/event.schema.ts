@@ -102,11 +102,11 @@ export const postEventSchema = z
 
     attachments: z
       .object({
-        attachmentType: z.nativeEnum(EventAttachmentType, {
+        type: z.nativeEnum(EventAttachmentType, {
           required_error: "Attachment type is required",
           invalid_type_error: "Invalid attachment type",
         }),
-        attachmentUrl: z.string({ required_error: "Attachment URL is required" }),
+        url: z.string({ required_error: "Attachment URL is required" }),
         // .regex(REGEX_PATTERNS.ASSET_URL, "Please enter a valid url"),
       })
       .array()
@@ -238,13 +238,13 @@ export const updateEventSchema = z
     attachments: z
       .object({
         id: z.string().uuid("Please enter a valid attachment").optional(),
-        attachmentType: z
+        type: z
           .nativeEnum(EventAttachmentType, {
             required_error: "Attachment type is required",
             invalid_type_error: "Invalid attachment type",
           })
           .optional(),
-        attachmentUrl: z
+        url: z
           .string()
           // .regex(REGEX_PATTERNS.ASSET_URL, "Please enter a valid url")
           .optional(),

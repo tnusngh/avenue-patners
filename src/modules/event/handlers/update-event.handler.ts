@@ -127,10 +127,7 @@ export const updateEventHandler = factory.createHandlers(
         tickets,
         longitude,
         latitude,
-        attachments: attachments?.map((attachment) => ({
-          url: attachment.attachmentUrl,
-          type: attachment.attachmentType,
-        })),
+        attachments,
         stats: {
           totalTicketsAmount: totalTickets,
         },

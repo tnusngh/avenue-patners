@@ -103,10 +103,7 @@ export const postEventHandler = factory.createHandlers(
           ...lineUp,
           artistFlyer: lineUp.artistFlyer || "",
         })),
-        attachments: attachments?.map((attachment) => ({
-          url: attachment.attachmentUrl,
-          type: attachment.attachmentType,
-        })),
+        attachments,
         tickets: transformedTickets,
       });
 

@@ -441,6 +441,7 @@ export namespace EventTicketTransactionService {
       filter?: "checkedin" | "all" | "pending";
       withUsers?: boolean;
       transactionStatusFilter?: "completed_only" | "include_pending" | "all";
+      withEvent?: boolean;
     },
   ) {
     logger.info("Getting event ticket transactions by eventId", {
@@ -603,6 +604,21 @@ export namespace EventTicketTransactionService {
           cardLastFour: true,
         },
         with: {
+          ...(options?.withEvent
+            ? {
+                event: {
+                  columns: {
+                    name: true,
+                    slug: true,
+                    type: true,
+                    timezone: true,
+                    flyer: true,
+                    venueName: true,
+                    startDate: true,
+                  },
+                },
+              }
+            : {}),
           ...(options?.withUsers
             ? {
                 customer: {
