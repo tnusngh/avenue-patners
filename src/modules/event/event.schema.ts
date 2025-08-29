@@ -57,6 +57,7 @@ export const postEventSchema = z
           .number({ required_error: "Please enter performance order" })
           .int()
           .min(1),
+        performanceTime: z.string().optional(),
       })
       .array()
       .optional(),
@@ -173,6 +174,7 @@ export const updateEventSchema = z
           .int()
           .min(1)
           .optional(),
+        performanceTime: z.string().optional(),
       })
       .array()
       .optional(),

@@ -12,10 +12,11 @@ export const eventsLineUpTable = eventSchema.table(
     eventId: uuid("event_id")
       .notNull()
       .references(() => eventsTable.id, { onDelete: "cascade" }),
-    artistName: text("artist_name").notNull(),
-    artistSocial: text("artist_social").notNull(),
-    artistFlyer: text("artist_flyer").notNull(),
+    artistName: text("artist_name"),
+    artistSocial: text("artist_social"),
+    artistFlyer: text("artist_flyer"),
     performanceOrder: numeric("performance_order", { mode: "number" }).notNull(),
+    performanceTime: text("performance_time"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),

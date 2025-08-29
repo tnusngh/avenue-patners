@@ -307,6 +307,7 @@ export namespace EventService {
                       artistSocial: true,
                       artistFlyer: true,
                       performanceOrder: true,
+                      performanceTime: true,
                     }
                   : undefined,
                 where: isNull(eventsLineUpTable.deletedAt),
@@ -734,6 +735,7 @@ export namespace EventService {
                       artistSocial: true,
                       artistFlyer: true,
                       performanceOrder: true,
+                      performanceTime: true,
                     }
                   : undefined,
               }
@@ -823,10 +825,11 @@ export namespace EventService {
               return tx
                 .update(eventsLineUpTable)
                 .set({
-                  artistName: lineUp.artistName ?? "",
-                  artistSocial: lineUp.artistSocial ?? "",
-                  artistFlyer: lineUp.artistFlyer ?? "",
+                  artistName: lineUp.artistName,
+                  artistSocial: lineUp.artistSocial,
+                  artistFlyer: lineUp.artistFlyer,
                   performanceOrder: lineUp.performanceOrder ?? 0,
+                  performanceTime: lineUp.performanceTime,
                 })
                 .where(eq(eventsLineUpTable.id, lineUp.id))
                 .returning();
@@ -836,10 +839,11 @@ export namespace EventService {
                 .insert(eventsLineUpTable)
                 .values({
                   eventId: updatedEvent.id,
-                  artistName: lineUp.artistName ?? "",
-                  artistSocial: lineUp.artistSocial ?? "",
-                  artistFlyer: lineUp.artistFlyer ?? "",
+                  artistName: lineUp.artistName,
+                  artistSocial: lineUp.artistSocial,
+                  artistFlyer: lineUp.artistFlyer,
                   performanceOrder: lineUp.performanceOrder ?? 0,
+                  performanceTime: lineUp.performanceTime,
                 })
                 .returning();
             }

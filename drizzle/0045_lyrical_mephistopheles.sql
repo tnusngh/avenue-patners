@@ -1,0 +1,1 @@
+ALTER TABLE "event"."events_line_up" ADD COLUMN "performance_time" text;
