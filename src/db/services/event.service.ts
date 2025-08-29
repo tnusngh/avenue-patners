@@ -621,12 +621,14 @@ export namespace EventService {
                 : desc(eventsTable.startDate);
             case "revenue":
               return options.sortOrder === "asc"
-                ? asc(sql`${eventsTable.stats}->>'totalOrganizerEarnings'::numeric`)
-                : desc(sql`${eventsTable.stats}->>'totalOrganizerEarnings'::numeric`);
+                ? asc(sql`COALESCE((${eventsTable.stats}->>'totalOrganizerEarnings')::numeric, 0)`)
+                : desc(
+                    sql`COALESCE((${eventsTable.stats}->>'totalOrganizerEarnings')::numeric, 0)`,
+                  );
             case "ticketsSold":
               return options.sortOrder === "asc"
-                ? asc(sql`${eventsTable.stats}->>'totalTicketsSold'::numeric`)
-                : desc(sql`${eventsTable.stats}->>'totalTicketsSold'::numeric`);
+                ? asc(sql`COALESCE((${eventsTable.stats}->>'totalTicketsSold')::numeric, 0)`)
+                : desc(sql`COALESCE((${eventsTable.stats}->>'totalTicketsSold')::numeric, 0)`);
             default:
               return desc(eventsTable.startDate);
           }
