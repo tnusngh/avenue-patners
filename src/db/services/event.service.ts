@@ -1,7 +1,7 @@
 import logger from "@/lib/logger";
 import { db } from "../connection";
 import { eventsTable, type NewEvent, type UpdateEvent } from "../schema/event/events.db";
-import { and, asc, count, desc, eq, gte, isNull, like, lt, sql, inArray } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, isNull, like, lt, sql, inArray, or } from "drizzle-orm";
 import StatusCodes from "@/config/status-codes";
 import { eventsLineUpTable, type NewEventLineUp, type UpdateEventLineUp } from "@/db/schema";
 import { eventTicketsTable, type NewEventTicket, type UpdateEventTicket } from "@/db/schema";
@@ -407,10 +407,14 @@ export namespace EventService {
       limit?: number;
       searchQuery?: string;
       filter?: "upcoming" | "deactivated" | "past" | "all";
+      sortBy?: "startDate" | "revenue" | "ticketsSold";
+      sortOrder?: "asc" | "desc";
       userId?: string; // Add userId for RBAC filtering
       userRole?: UserRole; // Add userRole for super admin bypass
     } = {
       filter: "all",
+      sortBy: "startDate",
+      sortOrder: "desc",
     },
   ) {
     try {
@@ -521,7 +525,12 @@ export namespace EventService {
 
       const whereClause = and(
         eq(eventsTable.organizerId, organizerId),
-        options.searchQuery ? like(eventsTable.name, `%${options.searchQuery}%`) : undefined,
+        options.searchQuery
+          ? or(
+              like(eventsTable.name, `%${options.searchQuery}%`),
+              like(eventsTable.venueName, `%${options.searchQuery}%`),
+            )
+          : undefined,
         isNull(eventsTable.deletedAt),
         filterClause,
         eventAccessFilter, // Add RBAC filter
@@ -600,7 +609,28 @@ export namespace EventService {
           },
         },
         where: whereClause,
-        orderBy: desc(eventsTable.startDate),
+        orderBy: (() => {
+          if (!options.sortBy) {
+            return desc(eventsTable.startDate); // Default sorting
+          }
+
+          switch (options.sortBy) {
+            case "startDate":
+              return options.sortOrder === "asc"
+                ? asc(eventsTable.startDate)
+                : desc(eventsTable.startDate);
+            case "revenue":
+              return options.sortOrder === "asc"
+                ? asc(sql`${eventsTable.stats}->>'totalOrganizerEarnings'::numeric`)
+                : desc(sql`${eventsTable.stats}->>'totalOrganizerEarnings'::numeric`);
+            case "ticketsSold":
+              return options.sortOrder === "asc"
+                ? asc(sql`${eventsTable.stats}->>'totalTicketsSold'::numeric`)
+                : desc(sql`${eventsTable.stats}->>'totalTicketsSold'::numeric`);
+            default:
+              return desc(eventsTable.startDate);
+          }
+        })(),
         offset: options.page && options.limit ? (options.page - 1) * options.limit : undefined,
         limit: options.page && options.limit ? options.limit : undefined,
       });

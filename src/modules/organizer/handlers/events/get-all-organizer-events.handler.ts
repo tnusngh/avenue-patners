@@ -28,12 +28,14 @@ export const getAllOrganizerEventsHandler = factory.createHandlers(
         .optional(),
       searchQuery: z.string().optional(),
       filter: z.enum(["upcoming", "deactivated", "past", "all"]).optional(),
+      sortBy: z.enum(["startDate", "revenue", "ticketsSold"]).optional().default("startDate"),
+      sortOrder: z.enum(["asc", "desc"]).optional().default("desc"),
     }),
   ),
   async (c) => {
     try {
       const { organizerId } = c.req.valid("param");
-      const { page, limit, searchQuery, filter } = c.req.valid("query");
+      const { page, limit, searchQuery, filter, sortBy, sortOrder } = c.req.valid("query");
       const user = c.var.user; // Get the current user from context
 
       const result = await EventService.getAllByOrganizerId(organizerId, {
@@ -42,6 +44,8 @@ export const getAllOrganizerEventsHandler = factory.createHandlers(
         limit,
         page,
         filter,
+        sortBy,
+        sortOrder,
         userId: user?.id, // Pass userId for RBAC filtering
         userRole: user?.role, // Pass userRole for super admin bypass
       });
