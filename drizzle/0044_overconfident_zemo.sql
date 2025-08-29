@@ -1,0 +1,1 @@
+ALTER TABLE "event"."event_attachments" ADD COLUMN "order" integer DEFAULT 0 NOT NULL;

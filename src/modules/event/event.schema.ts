@@ -108,6 +108,7 @@ export const postEventSchema = z
         }),
         url: z.string({ required_error: "Attachment URL is required" }),
         // .regex(REGEX_PATTERNS.ASSET_URL, "Please enter a valid url"),
+        order: z.number().optional(),
       })
       .array()
       .optional(),
@@ -248,6 +249,7 @@ export const updateEventSchema = z
           .string()
           // .regex(REGEX_PATTERNS.ASSET_URL, "Please enter a valid url")
           .optional(),
+        order: z.number().optional(),
       })
       .array()
       .optional(),

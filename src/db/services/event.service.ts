@@ -116,6 +116,7 @@ export namespace EventService {
                 type: attachment.type,
                 url: attachment.url,
                 eventId: newEvent.id,
+                order: attachment.order ?? 0,
                 createdAt: new Date(),
               })),
             ),
@@ -291,9 +292,11 @@ export namespace EventService {
                   ? {
                       type: true,
                       url: true,
+                      order: true,
                     }
                   : undefined,
                 where: isNull(eventAttachmentsTable.deletedAt),
+                orderBy: asc(eventAttachmentsTable.order),
               }
             : undefined,
           lineUps: options?.withLineUps
@@ -374,6 +377,7 @@ export namespace EventService {
           ...event.organizer,
           totalEvents: organizerTotalEvents ?? 0,
         },
+        attachments: options?.withAttachments ? event.attachments : undefined,
       };
 
       return transformedEvent;
@@ -742,8 +746,10 @@ export namespace EventService {
                       id: true,
                       type: true,
                       url: true,
+                      order: true,
                     }
                   : undefined,
+                orderBy: asc(eventAttachmentsTable.order),
               }
             : undefined,
           organizer: {
@@ -911,6 +917,7 @@ export namespace EventService {
                   type: attachment.type ?? EventAttachmentType.IMAGE,
                   url: attachment.url ?? "",
                   updatedAt: new Date(),
+                  order: attachment.order ?? 0,
                 })
                 .where(eq(eventAttachmentsTable.id, attachment.id))
                 .returning();
@@ -922,6 +929,7 @@ export namespace EventService {
                   url: attachment.url ?? "",
                   eventId: updatedEvent.id,
                   createdAt: new Date(),
+                  order: attachment.order ?? 0,
                 })
                 .returning();
             }
