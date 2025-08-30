@@ -4,6 +4,7 @@ import { organizersTable } from "../organizer/organizers.db";
 import { relations } from "drizzle-orm";
 import { campaignContactListsTable } from "./campaign_contact_lists.db";
 import { enumToPgEnum } from "@/lib";
+import { campaignEventsTable } from "./campaign_events.db";
 
 export enum CampaignStatus {
   DRAFT = "draft",
@@ -81,4 +82,5 @@ export const campaignRelations = relations(campaignTable, ({ one, many }) => ({
     references: [organizersTable.id],
   }),
   campaignToContactLists: many(campaignContactListsTable),
+  campaignToEvents: many(campaignEventsTable),
 }));

@@ -51,10 +51,14 @@ import { deleteOrganizerContactListContactsHandler } from "./handlers/marketing/
 import { postOrganizerCampaignHandler } from "./handlers/marketing/post-organizer-campaign.handler";
 import { getAllOrganizerCampaignsHandler } from "./handlers/marketing/get-all-organizer-campaigns.handler";
 import { getOrganizerCampaignHandler } from "./handlers/marketing/get-organizer-campaign.handler";
-import { patchOrganizerCampaignHandler } from "./handlers/marketing/patch-organizer-campaign.handler";
+import { patchOrganizerCampaignHandler } from "./handlers/marketing/update-organizer-campaign.handler";
 import { deleteOrganizerCampaignHandler } from "./handlers/marketing/delete-organizer-campaign.handler";
 import { postTriggerMarketingCampaignHandler } from "./handlers/marketing/post-trigger-marketing-campaign";
 import { postOrganizerCampaignUnsubscribeHandler } from "./handlers/marketing/post-organizer-campaign-unsubscribe.handler";
+import { deleteCampaignContactListHandler } from "./handlers/marketing/delete-campaign-contact-list.handler";
+import { deleteCampaignEventHandler } from "./handlers/marketing/delete-campaign-event.handler";
+import { addCampaignContactListHandler } from "./handlers/marketing/add-campaign-contact-list.handler";
+import { addCampaignEventHandler } from "./handlers/marketing/add-campaign-event.handler";
 import { getOrganizerRevenueAnalyticsHandler } from "./handlers/analytics/get-organizer-revenue-analytics";
 import { getOrganizerBankAccountUpdateLinkHandler } from "./handlers/profile/get-organizer-profile.handler";
 import { postOrganizerEventWalkinTicketHandler } from "./handlers/events/post-organizer-event-walkin-ticket.handler";
@@ -213,6 +217,24 @@ organizerRouter.post(
 organizerRouter.post(
   "/:organizerId/marketing/unsubscribe",
   ...postOrganizerCampaignUnsubscribeHandler,
+);
+
+// Campaign management - add/remove specific items
+organizerRouter.post(
+  "/:organizerId/marketing/campaign/:campaignId/contact-list",
+  ...addCampaignContactListHandler,
+);
+organizerRouter.post(
+  "/:organizerId/marketing/campaign/:campaignId/event",
+  ...addCampaignEventHandler,
+);
+organizerRouter.delete(
+  "/:organizerId/marketing/campaign/:campaignId/contact-list/:contactListId",
+  ...deleteCampaignContactListHandler,
+);
+organizerRouter.delete(
+  "/:organizerId/marketing/campaign/:campaignId/event/:eventId",
+  ...deleteCampaignEventHandler,
 );
 
 // Team management routes - require team management permissions

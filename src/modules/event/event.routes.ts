@@ -13,6 +13,8 @@ import { postSaveEventHandler } from "./handlers/post-save-event.handler";
 import { getSavedEventHandler } from "./handlers/get-saved-event.handler";
 import { deleteSavedEventHandler } from "./handlers/delete-saved-event.handler";
 import { postVerifyEventPromoHandler } from "./handlers/post-verify-event-promo.handler";
+import { deleteEventLineupHandler } from "./handlers/delete-event-lineup.handler";
+import { deleteEventAttachmentHandler } from "./handlers/delete-event-attachment.handler";
 
 const eventRoutes = new Hono();
 
@@ -26,6 +28,8 @@ eventRoutes.post("/category", ...postEventCategoryHandler);
 eventRoutes.get("/category", ...getAllEventCategoriesHandler);
 eventRoutes.patch("/category/:id", ...updateEventCategoryHandler);
 eventRoutes.delete("/category/:id", ...deleteEventCategoryHandler);
+eventRoutes.post("/lineup/delete", ...deleteEventLineupHandler);
+eventRoutes.post("/attachment/delete", ...deleteEventAttachmentHandler);
 
 eventRoutes.post("/save", ...postSaveEventHandler);
 eventRoutes.get("/save", ...getSavedEventHandler);

@@ -23,7 +23,6 @@ import {
   TicketTransactionPaymentMethod,
   type NewEventCheckinsItem,
   TicketTransactionCheckinStatus,
-  OrganizerCustomerType,
 } from "@/db/schema";
 import { OrganizerCustomersService } from "@/db/services/organizer-customers.service";
 import { Mailer } from "@/lib/mailer";
@@ -37,14 +36,6 @@ import { EventCheckinService } from "@/db/services/event-checkin.service";
 import { EventCheckinItemService } from "@/db/services/event-checkin-item.service";
 import { OrganizerMemberService } from "@/db/services/organizer-members.service";
 import { io } from "@/index";
-
-// Payment method enum for the API
-enum PaymentMethod {
-  COMP = "comp",
-  CASH = "cash",
-  CARD = "card",
-  TAP_TO_PAY = "tap_to_pay",
-}
 
 export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
   PermissionGuards.events.tickets.walkin({
@@ -77,7 +68,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
       lastName: z.string().trim().optional(),
       email: z.string().email().trim().optional(),
       phone: z.string().trim().optional(),
-      paymentMethod: z.nativeEnum(PaymentMethod, {
+      paymentMethod: z.nativeEnum(TicketTransactionPaymentMethod, {
         message: "Valid payment methods are: comp, cash, card, tap_to_pay",
       }),
       autoCheckin: z.boolean().optional(),
@@ -124,7 +115,10 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
       }
 
       // For card and tap to pay payments, check if organizer is stripe onboarded
-      if (paymentMethod === PaymentMethod.CARD || paymentMethod === PaymentMethod.TAP_TO_PAY) {
+      if (
+        paymentMethod === TicketTransactionPaymentMethod.CARD ||
+        paymentMethod === TicketTransactionPaymentMethod.TAP_TO_PAY
+      ) {
         if (!organizer.stripeAccountId || !organizer.isStripeOnboarded) {
           throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
             res: c.json({
@@ -193,7 +187,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
           // For comp tickets, price is always 0
           // For other payment methods, use provided price or fallback to ticket price
           const resolvedPrice =
-            paymentMethod === PaymentMethod.COMP
+            paymentMethod === TicketTransactionPaymentMethod.COMP
               ? 0
               : typeof ticketItem.price === "number"
                 ? ticketItem.price
@@ -211,7 +205,10 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
       const totalAmount = ticketDetails.reduce((acc, t) => acc + t.price * t.quantity, 0);
 
       // For card and tap to pay payments, create Stripe payment intent
-      if (paymentMethod === PaymentMethod.CARD || paymentMethod === PaymentMethod.TAP_TO_PAY) {
+      if (
+        paymentMethod === TicketTransactionPaymentMethod.CARD ||
+        paymentMethod === TicketTransactionPaymentMethod.TAP_TO_PAY
+      ) {
         const stripeService = new StripeService();
 
         // Create or get customer for Stripe
@@ -266,7 +263,9 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
           customerAccountId: stripeCustomerId || undefined,
           email: email || customer?.email || undefined,
           paymentMethodTypes:
-            paymentMethod === PaymentMethod.TAP_TO_PAY ? ["card_present"] : ["card"],
+            paymentMethod === TicketTransactionPaymentMethod.TAP_TO_PAY
+              ? ["card_present"]
+              : ["card"],
           description,
           meta: {
             customerName: `${firstName} ${lastName || ""}`,
@@ -278,8 +277,10 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
             eventSlug: event.slug,
             organizerId: event.organizerId,
             paymentMethod:
-              paymentMethod === PaymentMethod.TAP_TO_PAY ? "walkin_tap_to_pay" : "walkin_card",
-            walkinSoldBy: c.var.user?.id || "",
+              paymentMethod === TicketTransactionPaymentMethod.TAP_TO_PAY
+                ? "walkin_tap_to_pay"
+                : "walkin_card",
+            manualSellSoldBy: c.var.user?.id || "",
             autoCheckin: String(autoCheckin),
           },
         });
@@ -337,18 +338,6 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
           }
         }
 
-        if (
-          organizerCustomer &&
-          !organizerCustomer.customerId &&
-          organizerCustomer.type === OrganizerCustomerType.IMPORTED
-        ) {
-          throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-            res: c.json({
-              message: "Imported customer without phone number can't be used for walkin tickets",
-            }),
-          });
-        }
-
         // Create a cart
         const cart = await EventTicketCartService.create(
           {
@@ -390,16 +379,10 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
           paymentIntent.eventId,
         );
 
-        // Determine transaction type and payment method
-        const transactionType =
-          paymentMethod === PaymentMethod.COMP
-            ? TicketTransactionType.COMP
-            : TicketTransactionType.WALKIN;
-
         const dbPaymentMethod =
-          paymentMethod === PaymentMethod.COMP
-            ? TicketTransactionPaymentMethod.CASH // Use CASH for comp
-            : paymentMethod === PaymentMethod.CASH
+          paymentMethod === TicketTransactionPaymentMethod.COMP
+            ? TicketTransactionPaymentMethod.COMP // Use CASH for comp
+            : paymentMethod === TicketTransactionPaymentMethod.CASH
               ? TicketTransactionPaymentMethod.CASH
               : TicketTransactionPaymentMethod.CARD;
 
@@ -407,9 +390,9 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
           {
             saleReference,
             currency: paymentIntent.currency,
-            transactionType,
+            transactionType: TicketTransactionType.MANUAL_SELL,
             paymentMethod: dbPaymentMethod,
-            walkinSoldBy: c.var.user?.id ?? null,
+            manualSellSoldBy: c.var.user?.id ?? null,
             customerId: paymentIntent.customerId,
             eventId: paymentIntent.eventId,
             intentId: paymentIntent.id,
@@ -657,7 +640,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
         if (paymentIntent.customerEmail) {
           void mailer.sendMail({
             to: paymentIntent.customerEmail ?? "",
-            subject: `Your purchase of ${event.name} ticket is successful`,
+            subject: `Your Tickets for ${event.name} - Order #${newTransaction.transactionNumber?.toString() ?? ""}`,
             html: emailTemplate.html,
             attachments: emailTemplate.attachments,
             replyTo: organizer.email || undefined,
@@ -667,7 +650,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
         if (organizer.email) {
           void mailer.sendMail({
             to: organizer.email,
-            subject: `[Partner Copy] Your Tickets for ${event.name} - Order #${newTransaction.transactionNumber}`,
+            subject: `[Partner Copy] Your Tickets for ${event.name} - Order #${newTransaction.transactionNumber?.toString() ?? ""}`,
             html: emailTemplate.html,
             attachments: emailTemplate.attachments,
             replyTo: organizer.email || undefined,
@@ -678,9 +661,9 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
       });
 
       const successMessage =
-        paymentMethod === PaymentMethod.COMP
+        paymentMethod === TicketTransactionPaymentMethod.COMP
           ? "Comp tickets issued successfully"
-          : paymentMethod === PaymentMethod.CASH
+          : paymentMethod === TicketTransactionPaymentMethod.CASH
             ? "Cash tickets sold successfully"
             : "Tickets processed successfully";
 

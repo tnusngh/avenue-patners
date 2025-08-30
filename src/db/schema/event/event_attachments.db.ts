@@ -1,4 +1,4 @@
-import { text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { integer, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { eventSchema } from ".";
 import { eventsTable } from "./events.db";
 import { enumToPgEnum } from "@/lib";
@@ -22,6 +22,7 @@ export const eventAttachmentsTable = eventSchema.table("event_attachments", {
     .references(() => eventsTable.id),
   type: eventAttachmentType("type").notNull(),
   url: text("url").notNull(),
+  order: integer("order").default(0).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   deletedAt: timestamp("deleted_at", { withTimezone: true }),

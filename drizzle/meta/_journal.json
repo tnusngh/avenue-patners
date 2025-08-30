@@ -260,6 +260,69 @@
       "when": 1755956361158,
       "tag": "0036_broken_saracen",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1756099885796,
+      "tag": "0037_shocking_pretty_boy",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1756126527380,
+      "tag": "0038_watery_skaar",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1756183439124,
+      "tag": "0039_sparkling_onslaught",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1756183501030,
+      "tag": "0040_woozy_ghost_rider",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1756271022441,
+      "tag": "0041_medical_outlaw_kid",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1756273834263,
+      "tag": "0042_quiet_scream",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1756274908159,
+      "tag": "0043_known_hawkeye",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1756444126513,
+      "tag": "0044_overconfident_zemo",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1756479320953,
+      "tag": "0045_lyrical_mephistopheles",
+      "breakpoints": true
     }
   ]
 }

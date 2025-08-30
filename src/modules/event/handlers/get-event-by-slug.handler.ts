@@ -5,7 +5,7 @@ import StatusCodes from "@/config/status-codes";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
 import { EventService } from "@/db/services/event.service";
-import { type EventTicket } from "@/db/schema";
+import type { EventTicket } from "@/db/schema";
 
 /**
  * @description Get an event by slug
@@ -28,7 +28,20 @@ export const getEventBySlugHandler = factory.createHandlers(
         serialize: true,
         withTickets: true,
         withLineUps: true,
+        withAttachments: true,
       });
+
+      let attendees: {
+        firstName: string | null;
+        lastName: string | null;
+        avatarUrl: string | null;
+      }[];
+
+      if (event?.isShowAttendee) {
+        attendees = await EventService.getEventAttendees(event.id);
+      } else {
+        attendees = [];
+      }
 
       if (!event) {
         throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
@@ -51,6 +64,7 @@ export const getEventBySlugHandler = factory.createHandlers(
           payload: {
             ...event,
             tickets: calculatedTickets,
+            attendees,
           },
         },
         StatusCodes.HTTP_200_OK,

@@ -6,9 +6,10 @@ import {
   eventsTable,
   TicketTransactionCheckinStatus,
   type TicketTransactionType,
+  TransactionStatus,
 } from "@/db/schema";
 import { db } from "../connection";
-import { and, count, eq, gte, lte, ilike, or, sql } from "drizzle-orm";
+import { and, count, eq, gte, lte, ilike, or, sql, ne } from "drizzle-orm";
 import { type DBTransaction } from "@/db/schema";
 
 export namespace EventTicketTransactionService {
@@ -44,7 +45,7 @@ export namespace EventTicketTransactionService {
           eventId: payload.eventId,
           transactionType: payload.transactionType,
           paymentMethod: payload.paymentMethod,
-          walkinSoldBy: payload.walkinSoldBy,
+          manualSellSoldBy: payload.manualSellSoldBy,
           intentId: payload.intentId,
           organizerId: payload.organizerId,
           platformFee: payload.platformFee,
@@ -62,6 +63,7 @@ export namespace EventTicketTransactionService {
           customerEmail: payload.customerEmail,
           promoId: payload.promoId ?? null,
           promoCode: payload.promoCode ?? null,
+          cardLastFour: payload.cardLastFour ?? null,
         })
         .returning();
 
@@ -315,6 +317,7 @@ export namespace EventTicketTransactionService {
           paymentMethod: true,
           eventId: true,
           intentId: true,
+          cardLastFour: true,
         },
         with: {
           event: {
@@ -371,6 +374,7 @@ export namespace EventTicketTransactionService {
         transactionType: transaction.transactionType,
         paymentMethod: transaction.paymentMethod,
         intentId: transaction.intentId,
+        cardLastFour: transaction.cardLastFour,
         tickets:
           transaction.cart?.items.map((item) => ({
             id: item.ticketId,
@@ -436,6 +440,8 @@ export namespace EventTicketTransactionService {
       searchQuery?: string;
       filter?: "checkedin" | "all" | "pending";
       withUsers?: boolean;
+      transactionStatusFilter?: "completed_only" | "include_pending" | "all";
+      withEvent?: boolean;
     },
   ) {
     logger.info("Getting event ticket transactions by eventId", {
@@ -504,6 +510,35 @@ export namespace EventTicketTransactionService {
         }
       }
 
+      // Add transaction status filtering
+      if (options?.transactionStatusFilter && options.transactionStatusFilter !== "all") {
+        switch (options.transactionStatusFilter) {
+          case "completed_only":
+            whereConditions.push(
+              eq(eventTicketTransactionTable.status, TransactionStatus.COMPLETED),
+            );
+            break;
+          case "include_pending":
+            // Since there's no PENDING in TransactionStatus, we'll include all non-refunded transactions
+            // This effectively means completed transactions only
+            whereConditions.push(
+              eq(eventTicketTransactionTable.status, TransactionStatus.COMPLETED),
+            );
+            break;
+          default:
+            // No additional filter needed for "all"
+            break;
+        }
+
+        // Always exclude refunded and partially refunded transactions
+        whereConditions.push(
+          and(
+            ne(eventTicketTransactionTable.status, TransactionStatus.REFUNDED),
+            ne(eventTicketTransactionTable.status, TransactionStatus.PARTIALLY_REFUNDED),
+          )!,
+        );
+      }
+
       if (options?.fromDate) {
         whereConditions.push(gte(eventTicketTransactionTable.createdAt, options.fromDate));
       }
@@ -566,8 +601,24 @@ export namespace EventTicketTransactionService {
           customerId: true,
           eventId: true,
           intentId: true,
+          cardLastFour: true,
         },
         with: {
+          ...(options?.withEvent
+            ? {
+                event: {
+                  columns: {
+                    name: true,
+                    slug: true,
+                    type: true,
+                    timezone: true,
+                    flyer: true,
+                    venueName: true,
+                    startDate: true,
+                  },
+                },
+              }
+            : {}),
           ...(options?.withUsers
             ? {
                 customer: {
@@ -622,6 +673,8 @@ export namespace EventTicketTransactionService {
           customerLastName: transaction.customerLastName,
           customerEmail: transaction.customerEmail,
           intentId: transaction.intentId,
+          cardLastFour: transaction.cardLastFour,
+          event: transaction.event,
           tickets:
             transaction.cart?.items.map((item: any) => ({
               id: item.ticketId,
@@ -1082,6 +1135,23 @@ export namespace EventTicketTransactionService {
         action: "service:eventTicketTransaction:getCountByOrganizerId",
         error: err,
         organizerId,
+      });
+      throw err;
+    }
+  }
+
+  export async function getAll(options?: { withIntent?: boolean }) {
+    try {
+      return await db.query.eventTicketTransactionTable.findMany({
+        with: {
+          intent: options?.withIntent ? true : undefined,
+        },
+      });
+    } catch (err) {
+      logger.error("Error getting all event ticket transactions", {
+        module: "ticket",
+        action: "service:eventTicketTransaction:getAll",
+        error: err,
       });
       throw err;
     }

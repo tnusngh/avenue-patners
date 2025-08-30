@@ -1,7 +1,7 @@
 import logger from "@/lib/logger";
 import { db } from "../connection";
 import { eventsTable, type NewEvent, type UpdateEvent } from "../schema/event/events.db";
-import { and, asc, count, desc, eq, gte, isNull, like, lt, sql, inArray } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, isNull, like, lt, sql, inArray, or } from "drizzle-orm";
 import StatusCodes from "@/config/status-codes";
 import { eventsLineUpTable, type NewEventLineUp, type UpdateEventLineUp } from "@/db/schema";
 import { eventTicketsTable, type NewEventTicket, type UpdateEventTicket } from "@/db/schema";
@@ -12,6 +12,7 @@ import {
   type UpdateEventAttachment,
 } from "@/db/schema";
 import { type DBTransaction } from "@/db/schema";
+import { eventTicketTransactionTable, TransactionStatus } from "@/db/schema";
 
 import { PermissionKey } from "@/constants/permissions";
 import { RBACService } from "./rbac.service";
@@ -115,6 +116,7 @@ export namespace EventService {
                 type: attachment.type,
                 url: attachment.url,
                 eventId: newEvent.id,
+                order: attachment.order ?? 0,
                 createdAt: new Date(),
               })),
             ),
@@ -230,11 +232,13 @@ export namespace EventService {
       withOrganizer?: boolean;
       withLineUps?: boolean;
       withTickets?: boolean;
+      withAttachments?: boolean;
       serialize?: boolean;
     } = {
       withOrganizer: false,
       withLineUps: false,
       withTickets: false,
+      withAttachments: false,
       serialize: false,
     },
   ) {
@@ -258,6 +262,8 @@ export namespace EventService {
               description: true,
               flyer: true,
               refundPolicy: true,
+              isShowAttendee: true,
+              stats: true,
             }
           : undefined,
         with: {
@@ -280,15 +286,19 @@ export namespace EventService {
                   : undefined,
               }
             : undefined,
-          attachments: {
-            columns: options?.serialize
-              ? {
-                  url: true,
-                  type: true,
-                }
-              : undefined,
-            where: isNull(eventAttachmentsTable.deletedAt),
-          },
+          attachments: options?.withAttachments
+            ? {
+                columns: options?.serialize
+                  ? {
+                      type: true,
+                      url: true,
+                      order: true,
+                    }
+                  : undefined,
+                where: isNull(eventAttachmentsTable.deletedAt),
+                orderBy: asc(eventAttachmentsTable.order),
+              }
+            : undefined,
           lineUps: options?.withLineUps
             ? {
                 columns: options?.serialize
@@ -297,8 +307,10 @@ export namespace EventService {
                       artistSocial: true,
                       artistFlyer: true,
                       performanceOrder: true,
+                      performanceTime: true,
                     }
                   : undefined,
+                orderBy: asc(eventsLineUpTable.performanceOrder),
                 where: isNull(eventsLineUpTable.deletedAt),
               }
             : undefined,
@@ -358,12 +370,16 @@ export namespace EventService {
 
       const transformedEvent = {
         ...event,
+        stats: {
+          totalTicketsSold: event.stats?.totalTicketsSold ?? 0,
+        },
         category: event.category?.title ?? "",
         tickets: options?.withTickets ? event.tickets : undefined,
         organizer: {
           ...event.organizer,
           totalEvents: organizerTotalEvents ?? 0,
         },
+        attachments: options?.withAttachments ? event.attachments : undefined,
       };
 
       return transformedEvent;
@@ -392,10 +408,14 @@ export namespace EventService {
       limit?: number;
       searchQuery?: string;
       filter?: "upcoming" | "deactivated" | "past" | "all";
+      sortBy?: "startDate" | "revenue" | "ticketsSold";
+      sortOrder?: "asc" | "desc";
       userId?: string; // Add userId for RBAC filtering
       userRole?: UserRole; // Add userRole for super admin bypass
     } = {
       filter: "all",
+      sortBy: "startDate",
+      sortOrder: "desc",
     },
   ) {
     try {
@@ -506,7 +526,12 @@ export namespace EventService {
 
       const whereClause = and(
         eq(eventsTable.organizerId, organizerId),
-        options.searchQuery ? like(eventsTable.name, `%${options.searchQuery}%`) : undefined,
+        options.searchQuery
+          ? or(
+              like(eventsTable.name, `%${options.searchQuery}%`),
+              like(eventsTable.venueName, `%${options.searchQuery}%`),
+            )
+          : undefined,
         isNull(eventsTable.deletedAt),
         filterClause,
         eventAccessFilter, // Add RBAC filter
@@ -585,7 +610,30 @@ export namespace EventService {
           },
         },
         where: whereClause,
-        orderBy: desc(eventsTable.startDate),
+        orderBy: (() => {
+          if (!options.sortBy) {
+            return desc(eventsTable.startDate); // Default sorting
+          }
+
+          switch (options.sortBy) {
+            case "startDate":
+              return options.sortOrder === "asc"
+                ? asc(eventsTable.startDate)
+                : desc(eventsTable.startDate);
+            case "revenue":
+              return options.sortOrder === "asc"
+                ? asc(sql`COALESCE((${eventsTable.stats}->>'totalOrganizerEarnings')::numeric, 0)`)
+                : desc(
+                    sql`COALESCE((${eventsTable.stats}->>'totalOrganizerEarnings')::numeric, 0)`,
+                  );
+            case "ticketsSold":
+              return options.sortOrder === "asc"
+                ? asc(sql`COALESCE((${eventsTable.stats}->>'totalTicketsSold')::numeric, 0)`)
+                : desc(sql`COALESCE((${eventsTable.stats}->>'totalTicketsSold')::numeric, 0)`);
+            default:
+              return desc(eventsTable.startDate);
+          }
+        })(),
         offset: options.page && options.limit ? (options.page - 1) * options.limit : undefined,
         limit: options.page && options.limit ? options.limit : undefined,
       });
@@ -652,7 +700,12 @@ export namespace EventService {
    */
   export async function getById(
     id: string,
-    options?: { serialize?: boolean; withTickets?: boolean },
+    options?: {
+      serialize?: boolean;
+      withTickets?: boolean;
+      withLineUps?: boolean;
+      withAttachments?: boolean;
+    },
   ) {
     try {
       return await db.query.eventsTable.findFirst({
@@ -674,6 +727,7 @@ export namespace EventService {
               refundPolicy: true,
               stats: true,
               type: true,
+              isShowAttendee: true,
             }
           : undefined,
         with: {
@@ -703,8 +757,43 @@ export namespace EventService {
                 },
               }
             : undefined,
+          lineUps: options?.withLineUps
+            ? {
+                where: isNull(eventsLineUpTable.deletedAt),
+                orderBy: eventsLineUpTable.performanceOrder,
+                columns: options?.serialize
+                  ? {
+                      id: true,
+                      artistName: true,
+                      artistSocial: true,
+                      artistFlyer: true,
+                      performanceOrder: true,
+                      performanceTime: true,
+                    }
+                  : undefined,
+              }
+            : undefined,
+          attachments: options?.withAttachments
+            ? {
+                where: isNull(eventAttachmentsTable.deletedAt),
+                columns: options?.serialize
+                  ? {
+                      id: true,
+                      type: true,
+                      url: true,
+                      order: true,
+                    }
+                  : undefined,
+                orderBy: asc(eventAttachmentsTable.order),
+              }
+            : undefined,
+          organizer: {
+            columns: {
+              id: true,
+              name: true,
+            },
+          },
         },
-
         where: and(eq(eventsTable.id, id), isNull(eventsTable.deletedAt)),
       });
     } catch (err) {
@@ -769,10 +858,11 @@ export namespace EventService {
               return tx
                 .update(eventsLineUpTable)
                 .set({
-                  artistName: lineUp.artistName ?? "",
-                  artistSocial: lineUp.artistSocial ?? "",
-                  artistFlyer: lineUp.artistFlyer ?? "",
+                  artistName: lineUp.artistName,
+                  artistSocial: lineUp.artistSocial,
+                  artistFlyer: lineUp.artistFlyer,
                   performanceOrder: lineUp.performanceOrder ?? 0,
+                  performanceTime: lineUp.performanceTime,
                 })
                 .where(eq(eventsLineUpTable.id, lineUp.id))
                 .returning();
@@ -782,10 +872,11 @@ export namespace EventService {
                 .insert(eventsLineUpTable)
                 .values({
                   eventId: updatedEvent.id,
-                  artistName: lineUp.artistName ?? "",
-                  artistSocial: lineUp.artistSocial ?? "",
-                  artistFlyer: lineUp.artistFlyer ?? "",
+                  artistName: lineUp.artistName,
+                  artistSocial: lineUp.artistSocial,
+                  artistFlyer: lineUp.artistFlyer,
                   performanceOrder: lineUp.performanceOrder ?? 0,
+                  performanceTime: lineUp.performanceTime,
                 })
                 .returning();
             }
@@ -863,6 +954,7 @@ export namespace EventService {
                   type: attachment.type ?? EventAttachmentType.IMAGE,
                   url: attachment.url ?? "",
                   updatedAt: new Date(),
+                  order: attachment.order ?? 0,
                 })
                 .where(eq(eventAttachmentsTable.id, attachment.id))
                 .returning();
@@ -874,6 +966,7 @@ export namespace EventService {
                   url: attachment.url ?? "",
                   eventId: updatedEvent.id,
                   createdAt: new Date(),
+                  order: attachment.order ?? 0,
                 })
                 .returning();
             }
@@ -967,6 +1060,74 @@ export namespace EventService {
         organizerId,
       });
 
+      throw err;
+    }
+  }
+
+  /**
+   * Get the latest 5 attendees for an event, filtering only users who have isShowInAttendees set to true
+   * @param eventId - The ID of the event
+   * @returns Array of attendees with firstName, lastName, and avatarUrl
+   */
+  export async function getEventAttendees(eventId: string) {
+    try {
+      const attendees = await db.query.eventTicketTransactionTable.findMany({
+        columns: {
+          customerId: true,
+          createdAt: true,
+        },
+        with: {
+          customer: {
+            columns: {
+              firstName: true,
+              lastName: true,
+              avatarUrl: true,
+              isShowInAttendees: true,
+            },
+          },
+        },
+        where: and(
+          eq(eventTicketTransactionTable.eventId, eventId),
+          eq(eventTicketTransactionTable.status, TransactionStatus.COMPLETED),
+        ),
+        orderBy: (transactions, { desc }) => [desc(transactions.createdAt)],
+      });
+
+      // Filter out duplicates and users who don't want to be shown in attendees
+      const uniqueAttendees = new Map<string, any>();
+
+      for (const transaction of attendees) {
+        if (
+          transaction.customer &&
+          transaction.customer.isShowInAttendees &&
+          transaction.customerId &&
+          transaction.customer.firstName
+        ) {
+          const customerId = transaction.customerId;
+          if (!uniqueAttendees.has(customerId)) {
+            uniqueAttendees.set(customerId, {
+              firstName: transaction.customer.firstName,
+              lastName: transaction.customer.lastName,
+              avatarUrl: transaction.customer.avatarUrl,
+            });
+
+            // Stop once we have 5 attendees
+            if (uniqueAttendees.size >= 5) {
+              break;
+            }
+          }
+        }
+      }
+
+      // Return only the first 5 unique attendees
+      return Array.from(uniqueAttendees.values()).slice(0, 5);
+    } catch (err) {
+      logger.error("Error getting event attendees:", {
+        module: "event",
+        action: "service:getEventAttendees",
+        error: err,
+        eventId,
+      });
       throw err;
     }
   }

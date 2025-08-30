@@ -29,7 +29,7 @@ export const postEventSchema = z
     venueName: z.string().trim().optional(),
     venueAddress: z.string().trim().optional(),
     description: z.string().trim().optional(),
-    refundPolicy: z.string().trim().optional(),
+    refundPolicy: z.string().trim().optional().nullable(),
     isShowAttendee: z.boolean().default(true),
     isPublic: z.boolean().default(true),
     isActive: z.boolean().default(true),
@@ -48,15 +48,17 @@ export const postEventSchema = z
     lineUps: z
       .object({
         artistName: z.string({ required_error: "please enter artist name" }).min(1).trim(),
-        artistSocial: z.string({ required_error: "Please enter artist social" }).trim(),
+        artistSocial: z.string({ required_error: "Please enter artist social" }).trim().optional(),
         artistFlyer: z
           .string()
           // .regex(REGEX_PATTERNS.ASSET_URL, "Please enter a valid url")
-          .optional(),
+          .optional()
+          .nullable(),
         performanceOrder: z
           .number({ required_error: "Please enter performance order" })
           .int()
           .min(1),
+        performanceTime: z.string().optional(),
       })
       .array()
       .optional(),
@@ -102,12 +104,13 @@ export const postEventSchema = z
 
     attachments: z
       .object({
-        attachmentType: z.nativeEnum(EventAttachmentType, {
+        type: z.nativeEnum(EventAttachmentType, {
           required_error: "Attachment type is required",
           invalid_type_error: "Invalid attachment type",
         }),
-        attachmentUrl: z.string({ required_error: "Attachment URL is required" }),
+        url: z.string({ required_error: "Attachment URL is required" }),
         // .regex(REGEX_PATTERNS.ASSET_URL, "Please enter a valid url"),
+        order: z.number().optional(),
       })
       .array()
       .optional(),
@@ -145,7 +148,7 @@ export const updateEventSchema = z
     venueName: z.string().trim().optional(),
     venueAddress: z.string().trim().optional(),
     description: z.string().trim().optional().nullable(),
-    refundPolicy: z.string().trim().optional(),
+    refundPolicy: z.string().trim().optional().nullable(),
     isShowAttendee: z.boolean().optional(),
     isPublic: z.boolean().optional(),
     isActive: z.boolean().optional(),
@@ -166,12 +169,14 @@ export const updateEventSchema = z
         artistFlyer: z
           .string()
           // .regex(REGEX_PATTERNS.ASSET_URL, "Please enter a valid url")
+          .nullable()
           .optional(),
         performanceOrder: z
           .number({ required_error: "Please enter performance order" })
           .int()
           .min(1)
           .optional(),
+        performanceTime: z.string().optional(),
       })
       .array()
       .optional(),
@@ -238,16 +243,17 @@ export const updateEventSchema = z
     attachments: z
       .object({
         id: z.string().uuid("Please enter a valid attachment").optional(),
-        attachmentType: z
+        type: z
           .nativeEnum(EventAttachmentType, {
             required_error: "Attachment type is required",
             invalid_type_error: "Invalid attachment type",
           })
           .optional(),
-        attachmentUrl: z
+        url: z
           .string()
           // .regex(REGEX_PATTERNS.ASSET_URL, "Please enter a valid url")
           .optional(),
+        order: z.number().optional(),
       })
       .array()
       .optional(),

@@ -64,6 +64,7 @@ export const getOrganizerEventSalesHandler = factory.createHandlers(
         fromDate,
         toDate,
         withUsers: true,
+        withEvent: true,
       });
 
       return c.json({

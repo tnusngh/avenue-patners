@@ -62,6 +62,7 @@ export const getUserMiddleware = createMiddleware<Env>(async (c: Context, next: 
     if (error instanceof HTTPException) {
       throw error;
     }
+
     throw new HTTPException(StatusCodes.HTTP_401_UNAUTHORIZED, {
       message: "Invalid or expired token",
       res: c.json({ message: "Invalid or expired token" }),

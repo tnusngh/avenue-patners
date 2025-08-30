@@ -10,12 +10,10 @@ async function seedPermissions() {
   const toInsert = permissions.filter((perm) => !existingKeys.has(perm.key));
 
   if (toInsert.length === 0) {
-    console.log("All permissions already seeded.");
     process.exit(0);
   }
 
   await db.insert(permissionsTable).values(toInsert);
-  console.log(`Inserted ${toInsert.length} new permissions.`);
 
   const validPermissionKeys = new Set(permissions.map((p) => p.key));
 

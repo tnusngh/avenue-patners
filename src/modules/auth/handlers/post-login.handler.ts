@@ -40,7 +40,7 @@ export const postLoginHandler = factory.createHandlers(
       const otp =
         env.NODE_ENV === "production" || env.NODE_ENV === "stage" ? generateOTP(6) : "100001";
 
-      // set otp in redis
+      // set otp in db
       await OTPService.create({ otp, reason: OTPReason.LOGIN, userId: user.id });
 
       // only send otp in production
@@ -48,12 +48,12 @@ export const postLoginHandler = factory.createHandlers(
         const openPhone = new OpenPhone(env.OPENPHONE_FROM_NUMBER, env.OPENPHONE_USER_ID);
 
         await openPhone.sendTextMessage(phoneNumber, {
-          content: `Your OTP for avenue tickets is ${otp}`,
+          content: `Your verification code for avenue tickets is ${otp}`,
           inboxStatus: "done",
         });
       }
 
-      logger.info(`OTP sent to user ${user.id}`, {
+      logger.info(`Verification code sent to user ${user.id}`, {
         module: "auth",
         action: "handler:postLoginHandler",
         userId: user.id,
@@ -63,9 +63,10 @@ export const postLoginHandler = factory.createHandlers(
 
       return c.json(
         {
-          message: "OTP sent to user",
+          message: "Verification code sent to user",
           payload: {
             isNewUser,
+            otp: env.NODE_ENV === "stage" || env.NODE_ENV === "development" ? otp : undefined,
           },
         },
         StatusCodes.HTTP_200_OK,
