@@ -1076,6 +1076,7 @@ export namespace CampaignService {
                 columns: {
                   id: true,
                   name: true,
+                  flyer: true,
                 },
               },
             },
@@ -1093,6 +1094,7 @@ export namespace CampaignService {
         id: rel.event.id,
         name: rel.event.name,
         targetAudience: rel.targetAudience,
+        flyer: rel.event.flyer,
       }));
 
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
