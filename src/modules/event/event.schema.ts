@@ -52,7 +52,8 @@ export const postEventSchema = z
         artistFlyer: z
           .string()
           // .regex(REGEX_PATTERNS.ASSET_URL, "Please enter a valid url")
-          .optional(),
+          .optional()
+          .nullable(),
         performanceOrder: z
           .number({ required_error: "Please enter performance order" })
           .int()
@@ -168,6 +169,7 @@ export const updateEventSchema = z
         artistFlyer: z
           .string()
           // .regex(REGEX_PATTERNS.ASSET_URL, "Please enter a valid url")
+          .nullable()
           .optional(),
         performanceOrder: z
           .number({ required_error: "Please enter performance order" })
