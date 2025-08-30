@@ -310,6 +310,7 @@ export namespace EventService {
                       performanceTime: true,
                     }
                   : undefined,
+                orderBy: asc(eventsLineUpTable.performanceOrder),
                 where: isNull(eventsLineUpTable.deletedAt),
               }
             : undefined,
