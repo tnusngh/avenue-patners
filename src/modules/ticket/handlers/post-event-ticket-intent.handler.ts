@@ -524,7 +524,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
           }
 
           const emailTemplate = await generateTicketPurchaseSuccessTemplate({
-            orderId: newTransaction.transactionNumber.toString(),
+            orderId: newTransaction.transactionNumber?.toString() ?? "",
             date: format(newTransaction.createdAt, "MM/dd/yyyy"),
             customerFirstName: newTransaction.customerFirstName,
             customerLastName: newTransaction.customerLastName ?? "",

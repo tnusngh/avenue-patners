@@ -81,7 +81,7 @@ export const postOrganizerEventEmailTicketHandler = factory.createHandlers(
 
       // Generate email template
       const { html, attachments } = await generateTicketPurchaseSuccessTemplate({
-        orderId: transaction.saleReference,
+        orderId: transaction.transactionNumber?.toString() ?? "",
         date: format(transaction.createdAt, "MM/dd/yyyy"),
         customerFirstName: transaction.customerFirstName,
         customerLastName: transaction.customerLastName || undefined,
@@ -140,16 +140,6 @@ export const postOrganizerEventEmailTicketHandler = factory.createHandlers(
         attachments,
         replyTo: organizer.email || undefined,
       });
-
-      if (organizer.email) {
-        void mailer.sendMail({
-          to: organizer.email,
-          subject: `[Partner Copy] Your Tickets for ${event.name} - Order #${transaction.saleReference}`,
-          html,
-          attachments,
-          replyTo: organizer.email || undefined,
-        });
-      }
 
       logger.info("Ticket email sent successfully", {
         module: "event",
