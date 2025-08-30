@@ -48,7 +48,7 @@ export const postEventSchema = z
     lineUps: z
       .object({
         artistName: z.string({ required_error: "please enter artist name" }).min(1).trim(),
-        artistSocial: z.string({ required_error: "Please enter artist social" }).trim(),
+        artistSocial: z.string({ required_error: "Please enter artist social" }).trim().optional(),
         artistFlyer: z
           .string()
           // .regex(REGEX_PATTERNS.ASSET_URL, "Please enter a valid url")
