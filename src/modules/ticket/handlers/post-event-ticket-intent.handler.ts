@@ -573,7 +573,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
           if (paymentIntent.customerEmail) {
             void mailer.sendMail({
               to: paymentIntent.customerEmail,
-              subject: `Your purchase of ${event.name} ticket is successful`,
+              subject: `Your Tickets for ${event.name} - Order #${newTransaction.transactionNumber?.toString() ?? ""}`,
               html: emailTemplate.html,
               attachments: emailTemplate.attachments,
               replyTo: organizer.email || undefined,

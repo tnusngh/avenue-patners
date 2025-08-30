@@ -135,7 +135,7 @@ export const postOrganizerEventEmailTicketHandler = factory.createHandlers(
       const mailer = new Mailer();
       void mailer.sendMail({
         to: email,
-        subject: `Your Tickets for ${event.name} - Order #${transaction.saleReference}`,
+        subject: `Your Tickets for ${event.name} - Order #${transaction.transactionNumber?.toString() ?? ""}`,
         html,
         attachments,
         replyTo: organizer.email || undefined,

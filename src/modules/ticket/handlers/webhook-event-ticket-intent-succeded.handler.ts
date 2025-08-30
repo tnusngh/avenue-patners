@@ -613,7 +613,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
       if (intentFromDb.customerEmail) {
         void mailer.sendMail({
           to: intentFromDb.customerEmail,
-          subject: `Your purchase of ${eventFromDb.name} ticket is successful`,
+          subject: `Your Tickets for ${eventFromDb.name} - Order #${newTransaction.transactionNumber?.toString() ?? ""}`,
           html: emailTemplate.html,
           attachments: emailTemplate.attachments,
           replyTo: organizer.email || undefined,
