@@ -48,7 +48,7 @@ export const postLoginHandler = factory.createHandlers(
         const openPhone = new OpenPhone(env.OPENPHONE_FROM_NUMBER, env.OPENPHONE_USER_ID);
 
         await openPhone.sendTextMessage(phoneNumber, {
-          content: `Your verification code for avenue tickets is ${otp}`,
+          content: `Your verification code for avenue is ${otp}`,
           inboxStatus: "done",
         });
       }
