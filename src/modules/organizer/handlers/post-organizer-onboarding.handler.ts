@@ -160,6 +160,22 @@ export const postOrganizerOnboardingHandler = factory.createHandlers(
         }
       }
 
+      if (
+        err?.cause?.code === StatusCodes.DB_FOREIGN_KEY_VIOLATION ||
+        err?.code === StatusCodes.DB_FOREIGN_KEY_VIOLATION
+      ) {
+        if (err.cause.constraint === "organizers_country_country_id_fk") {
+          throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+            res: c.json({
+              message: "Invalid country provided",
+              errors: {
+                country: "The selected country is not valid",
+              },
+            }),
+          });
+        }
+      }
+
       logger.error("Error creating connected account: ", {
         module: "organizer",
         action: "handler:postOrganizerOnboardingHandler",
