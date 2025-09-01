@@ -69,15 +69,6 @@ export const postEventTicketIntentHandler = factory.createHandlers(
         });
       }
 
-      // Check if the organizer has a stripe account
-      if (!event?.organizer?.stripeAccountId || !event?.organizer?.isStripeOnboarded) {
-        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-          res: c.json({
-            message: "Organizer is not onboarded on stripe",
-          }),
-        });
-      }
-
       // Check if we are booking ticket for past events
       // if (new Date() > event.endDate) {
       //   throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
