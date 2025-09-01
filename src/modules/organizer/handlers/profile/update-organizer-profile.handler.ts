@@ -154,6 +154,7 @@ export const updateOrganizerProfileHandler = factory.createHandlers(
         action: "handler:updateOrganizerProfileHandler",
         module: "organizer",
         organizerId,
+        error: err,
       });
 
       throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
