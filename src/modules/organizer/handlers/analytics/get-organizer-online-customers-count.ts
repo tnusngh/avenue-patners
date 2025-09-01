@@ -7,23 +7,21 @@ import { z } from "zod";
 import { EventTicketTransactionService } from "@/db/services/event-ticket-transaction.service";
 import { TicketTransactionType } from "@/db/schema";
 
-export const getOrganizerOnlineTicketsCount = factory.createHandlers(
+export const getOrganizerOnlineCustomersCount = factory.createHandlers(
   PermissionGuards.analytics.read(),
   customZValidator("param", z.object({ organizerId: z.string().uuid() })),
   async (c) => {
     const { organizerId } = c.req.valid("param");
     try {
-      const onlineTicketsCount = await EventTicketTransactionService.getCountByOrganizerId(
-        organizerId,
-        {
+      const onlineCustomersCount =
+        await EventTicketTransactionService.getCustomerCountByOrganizerId(organizerId, {
           filter: TicketTransactionType.ONLINE,
-        },
-      );
+        });
 
       return c.json({
-        message: "Organizer online tickets count fetched successfully",
+        message: "Organizer online customers count fetched successfully",
         payload: {
-          onlineTicketsCount,
+          onlineCustomersCount,
         },
       });
     } catch (err) {
@@ -31,9 +29,9 @@ export const getOrganizerOnlineTicketsCount = factory.createHandlers(
         throw err;
       }
 
-      logger.error("Error fetching organizer online tickets count", {
+      logger.error("Error fetching organizer online customers count", {
         module: "organizer",
-        action: "handler:getOrganizerOnlineTicketsCount",
+        action: "handler:getOrganizerOnlineCustomersCount",
         error: err,
       });
 
