@@ -27,7 +27,7 @@ import { Mailer } from "@/lib/mailer";
 import { generateTicketPurchaseSuccessTemplate } from "@/constants/mail-templates";
 import { format } from "date-fns";
 import { getCurrencySignFromCode } from "@/lib/helpers";
-import { triggerAutomaticRefund } from "@/lib/utils/triggerRefundUtil";
+import { triggerAutomaticRefundFromStripeIntent } from "@/lib/utils/triggerRefundUtil";
 import { EventCheckinService } from "@/db/services/event-checkin.service";
 import { EventCheckinItemService } from "@/db/services/event-checkin-item.service";
 import { OrganizerMemberService } from "@/db/services/organizer-members.service";
@@ -65,7 +65,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
 
     if (!organizer || organizer.deletedAt) {
       // Issue refund for this payment intent
-      await triggerAutomaticRefund(stripeIntentId, "organizer_not_found", {
+      await triggerAutomaticRefundFromStripeIntent(stripeIntentId, "organizer_not_found", {
         organizerId: metaData.organizerId,
       });
 
@@ -83,7 +83,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
 
     if (!eventFromDb || eventFromDb.deletedAt || !eventFromDb.isActive) {
       // Issue refund for this payment
-      await triggerAutomaticRefund(stripeIntentId, "event_not_found_or_inactive", {
+      await triggerAutomaticRefundFromStripeIntent(stripeIntentId, "event_not_found_or_inactive", {
         eventId: metaData.eventId,
       });
 
@@ -104,7 +104,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
 
     if (!intentFromDb) {
       // Issue refund for this payment intent
-      await triggerAutomaticRefund(stripeIntentId, "intent_not_found_in_db");
+      await triggerAutomaticRefundFromStripeIntent(stripeIntentId, "intent_not_found_in_db");
 
       throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
         res: c.json({
@@ -118,7 +118,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
 
     if (!cart) {
       // Issue refund for this payment intent
-      await triggerAutomaticRefund(stripeIntentId, "cart_not_found");
+      await triggerAutomaticRefundFromStripeIntent(stripeIntentId, "cart_not_found");
 
       throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
         res: c.json({
@@ -207,7 +207,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
 
       if (!ticketDetails) {
         // Issue refund for this payment intent
-        await triggerAutomaticRefund(stripeIntentId, "ticket_not_found", {
+        await triggerAutomaticRefundFromStripeIntent(stripeIntentId, "ticket_not_found", {
           ticketId: ticket.ticketId.toString(),
         });
 
@@ -222,11 +222,15 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
 
       if (currentQuantity < ticket.quantity) {
         // Issue refund if ticket is not available
-        await triggerAutomaticRefund(stripeIntentId, "insufficient_ticket_quantity", {
-          ticketId: ticket.ticketId.toString(),
-          requestedQuantity: ticket.quantity.toString(),
-          availableQuantity: currentQuantity.toString(),
-        });
+        await triggerAutomaticRefundFromStripeIntent(
+          stripeIntentId,
+          "insufficient_ticket_quantity",
+          {
+            ticketId: ticket.ticketId.toString(),
+            requestedQuantity: ticket.quantity.toString(),
+            availableQuantity: currentQuantity.toString(),
+          },
+        );
 
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           res: c.json({
@@ -645,7 +649,10 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
     // For unexpected errors, try to issue a refund
     if (stripeIntentId) {
       try {
-        await triggerAutomaticRefund(stripeIntentId, "unexpected_error_during_processing");
+        await triggerAutomaticRefundFromStripeIntent(
+          stripeIntentId,
+          "unexpected_error_during_processing",
+        );
 
         logger.audit("Issued refund due to unexpected error", {
           module: "ticket",

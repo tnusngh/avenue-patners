@@ -4,6 +4,8 @@ import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import logger from "@/lib/logger";
 import { EventTicketTransactionService } from "@/db/services/event-ticket-transaction.service";
+import { EventService } from "@/db/services/event.service";
+import { OrganizerService } from "@/db/services/organizer.service";
 import StatusCodes from "@/config/status-codes";
 import { TransactionStatus } from "@/db/schema";
 import { db } from "@/db/connection";
@@ -52,31 +54,12 @@ export const postOrganizerEventTransactionRefundHandler = factory.createHandlers
         });
       }
 
-      if (!transaction.intent || !transaction?.intent?.stripeIntentId) {
-        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-          res: c.json({
-            message: "This transaction is not refundable",
-          }),
-        });
-      }
+      // The triggerRefund function will handle both cash and Stripe transactions and validate amounts
 
-      if (
-        amount > transaction.transactionAmount ||
-        (transaction?.refundAmount || 0) + amount > transaction.transactionAmount
-      ) {
-        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-          res: c.json({
-            message: `You can only refund up to ${transaction.transactionAmount - (transaction.refundAmount || 0)} for this transaction.`,
-          }),
-        });
-      }
-
-      // Use the unified refund utility
-      const refundResult = await triggerRefund(transaction.intent.stripeIntentId, {
+      const refundResult = await triggerRefund(transaction.id, {
         amount: amount,
         reason: reason,
         refundApplicationFee: false, // Don't refund application fees for manual refunds
-        transactionId: transaction.id, // Required for manual refunds
       });
 
       if (!refundResult.success) {
@@ -87,7 +70,7 @@ export const postOrganizerEventTransactionRefundHandler = factory.createHandlers
         });
       }
 
-      // Update the transaction with the new refund amount
+      // Update the transaction with the new refund amount and stats
       await db.transaction(async (tx) => {
         const newRefundAmount = (transaction.refundAmount || 0) + amount;
         await EventTicketTransactionService.update(
@@ -96,12 +79,45 @@ export const postOrganizerEventTransactionRefundHandler = factory.createHandlers
             refundAmount: newRefundAmount,
             isCheckinAllowed: isCheckinAllowed,
             status:
-              newRefundAmount >= transaction.organizerShare
+              newRefundAmount >= transaction.transactionAmount
                 ? TransactionStatus.REFUNDED
                 : TransactionStatus.PARTIALLY_REFUNDED,
           },
           { tx },
         );
+
+        // Update event stats with refund amount
+        if (transaction.eventId) {
+          const event = await EventService.getById(transaction.eventId, { serialize: false });
+          if (event) {
+            // Update event stats with the refund amount
+            await EventService.updateBySlug(
+              event.slug,
+              {
+                stats: {
+                  totalRefundAmount: (event.stats?.totalRefundAmount || 0) + amount,
+                },
+              },
+              { tx },
+            );
+
+            // Update organizer stats with the refund amount
+            if (event.organizerId) {
+              const organizer = await OrganizerService.getById(event.organizerId);
+              if (organizer) {
+                await OrganizerService.updateById(
+                  organizer.id,
+                  {
+                    stats: {
+                      totalRefundAmount: (organizer.stats?.totalRefundAmount || 0) + amount,
+                    },
+                  },
+                  { tx },
+                );
+              }
+            }
+          }
+        }
       });
 
       return c.json(
