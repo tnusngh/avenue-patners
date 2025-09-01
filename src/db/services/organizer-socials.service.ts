@@ -5,7 +5,7 @@ import {
 } from "@/db/schema/organizer/organizer_socials.db";
 import logger from "@/lib/logger";
 import { db } from "@/db/connection";
-import { eq } from "drizzle-orm";
+import { eq, and, notInArray } from "drizzle-orm";
 
 export namespace OrganizerSocialsService {
   /**
@@ -104,14 +104,6 @@ export namespace OrganizerSocialsService {
       seenTitles.add(social.title);
       seenLinks.add(social.link);
     }
-    // Enforce at least one social if desired
-    if (socials.length === 0) {
-      throw {
-        status: 400,
-        message: "At least one social is required.",
-        error: { code: "ORGANIZER_SOCIALS_EMPTY", details: {} },
-      };
-    }
     // Count existing socials in DB
     const existingSocials = await db
       .select()
@@ -119,7 +111,9 @@ export namespace OrganizerSocialsService {
       .where(eq(organizerSocialsTable.organizerId, organizerId));
     const existingCount = existingSocials.length;
     const newSocialsCount = socials.filter((s) => !s.id).length;
-    if (existingCount + newSocialsCount > 10) {
+
+    // Check if total socials would exceed limit (only if not clearing all)
+    if (socials.length > 0 && existingCount + newSocialsCount > 10) {
       throw {
         status: 400,
         message: `Organizer cannot have more than 10 socials, you can only add ${10 - existingCount} more.`,
@@ -129,8 +123,38 @@ export namespace OrganizerSocialsService {
         },
       };
     }
+
     // Atomic upsert (update or create) using transaction
     return await db.transaction(async (tx) => {
+      // If empty array provided, delete all existing socials
+      if (socials.length === 0) {
+        await tx
+          .delete(organizerSocialsTable)
+          .where(eq(organizerSocialsTable.organizerId, organizerId));
+        return [];
+      }
+
+      // Get IDs of socials being updated to know which ones to delete
+      const socialIdsToKeep = socials.filter((s) => s.id).map((s) => s.id!);
+
+      // Delete socials that are not in the new list
+      if (socialIdsToKeep.length > 0) {
+        await tx
+          .delete(organizerSocialsTable)
+          .where(
+            and(
+              eq(organizerSocialsTable.organizerId, organizerId),
+              notInArray(organizerSocialsTable.id, socialIdsToKeep),
+            ),
+          );
+      } else {
+        // If no existing socials are being kept, delete all
+        await tx
+          .delete(organizerSocialsTable)
+          .where(eq(organizerSocialsTable.organizerId, organizerId));
+      }
+
+      // Update or create socials
       for (const social of socials) {
         if (social.id) {
           await tx
