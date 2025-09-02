@@ -104,10 +104,13 @@ export const postEventHandler = factory.createHandlers(
           successRate: 0,
           totalTicketsSold: 0,
         },
-        lineUps: lineUps?.map((lineUp) => ({
-          ...lineUp,
-          artistFlyer: lineUp.artistFlyer || "",
-        })),
+        lineUps:
+          lineUps && lineUps?.length > 0
+            ? lineUps?.map((lineUp) => ({
+                ...lineUp,
+                artistFlyer: lineUp.artistFlyer || "",
+              }))
+            : [],
         attachments,
         tickets: transformedTickets,
       });
@@ -122,13 +125,15 @@ export const postEventHandler = factory.createHandlers(
 
       return c.json({ message: "Event created successfully" }, StatusCodes.HTTP_201_CREATED);
     } catch (err: any) {
+      console.log(err);
+
       if (err instanceof HTTPException) {
         throw err;
       }
 
       if (
-        err.cause.code === StatusCodes.DB_UNIQUE_VIOLATION ||
-        err.code === StatusCodes.DB_UNIQUE_VIOLATION
+        (err?.cause && err.cause.code === StatusCodes.DB_UNIQUE_VIOLATION) ||
+        err?.code === StatusCodes.DB_UNIQUE_VIOLATION
       ) {
         throw new HTTPException(StatusCodes.HTTP_409_CONFLICT, {
           res: c.json({
