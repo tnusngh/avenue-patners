@@ -467,6 +467,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
             stats: {
               totalRevenueAmount: (organizer?.stats?.totalRevenueAmount ?? 0) + totalAmount,
               totalSaleAmount: (organizer?.stats?.totalSaleAmount ?? 0) + totalAmount,
+              totalTicketsSold: (organizer?.stats?.totalTicketsSold ?? 0) + totalTickets,
             },
           },
           {
