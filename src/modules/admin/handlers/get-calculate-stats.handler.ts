@@ -57,8 +57,10 @@ export const getCalculateStatsHandler = factory.createHandlers(
       });
 
       for (const event of eventsResult.events) {
-        // Fetch all transactions for the event
-        const eventTransactions = await EventTicketTransactionService.getByEventId(event.id, {});
+        // Fetch all transactions for the event (including refunded ones)
+        const eventTransactions = await EventTicketTransactionService.getByEventId(event.id, {
+          transactionStatusFilter: "all",
+        });
 
         let totalTicketsSold = 0;
 
