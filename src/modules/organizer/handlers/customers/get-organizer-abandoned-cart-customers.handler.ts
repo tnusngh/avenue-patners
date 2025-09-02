@@ -153,10 +153,15 @@ export const getOrganizerAbandonedCartCustomersHandler = factory.createHandlers(
           customers: paginatedCustomers.map((customer: any) => ({
             customerId: customer.id,
             eventId: eventId,
-            firstName: customer.firstName,
-            lastName: customer.lastName,
-            email: customer.email,
-            phoneNumber: customer.phoneNumber,
+            createdAt: customer.createdAt,
+            updatedAt: customer.updatedAt,
+            customer: {
+              id: customer.id,
+              email: customer.email,
+              phoneNumber: customer.phoneNumber,
+              firstName: customer.firstName,
+              lastName: customer.lastName,
+            },
           })),
           pagination: {
             page,
