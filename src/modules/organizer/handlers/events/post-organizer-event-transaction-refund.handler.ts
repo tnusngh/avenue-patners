@@ -4,8 +4,6 @@ import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import logger from "@/lib/logger";
 import { EventTicketTransactionService } from "@/db/services/event-ticket-transaction.service";
-import { EventService } from "@/db/services/event.service";
-import { OrganizerService } from "@/db/services/organizer.service";
 import StatusCodes from "@/config/status-codes";
 import { TransactionStatus } from "@/db/schema";
 import { db } from "@/db/connection";
@@ -86,38 +84,7 @@ export const postOrganizerEventTransactionRefundHandler = factory.createHandlers
           { tx },
         );
 
-        // Update event stats with refund amount
-        if (transaction.eventId) {
-          const event = await EventService.getById(transaction.eventId, { serialize: false });
-          if (event) {
-            // Update event stats with the refund amount
-            await EventService.updateBySlug(
-              event.slug,
-              {
-                stats: {
-                  totalRefundAmount: (event.stats?.totalRefundAmount || 0) + amount,
-                },
-              },
-              { tx },
-            );
-
-            // Update organizer stats with the refund amount
-            if (event.organizerId) {
-              const organizer = await OrganizerService.getById(event.organizerId);
-              if (organizer) {
-                await OrganizerService.updateById(
-                  organizer.id,
-                  {
-                    stats: {
-                      totalRefundAmount: (organizer.stats?.totalRefundAmount || 0) + amount,
-                    },
-                  },
-                  { tx },
-                );
-              }
-            }
-          }
-        }
+        // Note: Stats updates are now handled within the triggerRefund utility
       });
 
       return c.json(

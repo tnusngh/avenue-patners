@@ -2,10 +2,16 @@ import StripeService from "@/lib/stripe";
 import { EventTicketIntentService } from "@/db/services/event-ticket-intent.service";
 import { EventTicketIntentStatus } from "@/db/schema/payments/event_ticket_intent.db";
 import { EventTicketTransactionRefundService } from "@/db/services/event-ticket-transaction-refund.service";
-import { EventTicketTransactionRefundStatus, TicketTransactionPaymentMethod } from "@/db/schema";
+import {
+  EventTicketTransactionRefundStatus,
+  TicketTransactionPaymentMethod,
+  type DBTransaction,
+} from "@/db/schema";
 import { EventService } from "@/db/services/event.service";
 import { EventTicketTransactionService } from "@/db/services/event-ticket-transaction.service";
 import { OrganizerService } from "@/db/services/organizer.service";
+import { TrackingLinksService } from "@/db/services/tracking-link.service";
+
 import {
   generateManualRefundTemplate,
   generateAutomaticRefundTemplate,
@@ -136,7 +142,8 @@ export async function triggerRefund(
           { tx },
         );
 
-        // Note: Event and organizer stats updates are handled by the calling handler
+        // Update stats for cash refunds
+        await updateRefundStats(transaction, refundAmount, { tx });
       });
     } else {
       // For Stripe transactions, process through Stripe
@@ -230,7 +237,8 @@ export async function triggerRefund(
             { tx },
           );
 
-          // Note: Event and organizer stats updates are handled by the calling handler
+          // Update stats for Stripe refunds
+          await updateRefundStats(transaction, stripeRefund.amount, { tx });
         }
       });
     }
@@ -460,5 +468,89 @@ export async function triggerAutomaticRefundFromStripeIntent(
       error,
     });
     return { success: false, error: error instanceof Error ? error.message : "Unknown error" };
+  }
+}
+
+/**
+ * Updates event, organizer, and tracking link stats when a refund is processed
+ * @param transaction - The transaction being refunded
+ * @param refundAmount - The amount being refunded
+ * @param options - Database transaction options
+ */
+async function updateRefundStats(
+  transaction: NonNullable<Awaited<ReturnType<typeof EventTicketTransactionService.getById>>>,
+  refundAmount: number,
+  options: { tx?: DBTransaction } = {},
+) {
+  try {
+    // Update event stats - only add to refund amount, no platform earnings changes
+    if (transaction.eventId) {
+      const event = await EventService.getById(transaction.eventId, { serialize: false });
+      if (event) {
+        await EventService.updateBySlug(
+          event.slug,
+          {
+            stats: {
+              totalRefundAmount: (event.stats?.totalRefundAmount || 0) + refundAmount,
+              totalOrganizerEarnings: (event.stats?.totalOrganizerEarnings || 0) - refundAmount,
+            },
+          },
+          options.tx ? { tx: options.tx } : undefined,
+        );
+
+        // Update organizer stats - reduce revenue and add to refund amount
+        if (event.organizerId) {
+          const organizer = await OrganizerService.getById(event.organizerId);
+          if (organizer) {
+            await OrganizerService.updateById(
+              organizer.id,
+              {
+                stats: {
+                  totalRefundAmount: (organizer.stats?.totalRefundAmount || 0) + refundAmount,
+                  totalRevenueAmount: (organizer.stats?.totalRevenueAmount || 0) - refundAmount,
+                  totalSaleAmount: (organizer.stats?.totalSaleAmount || 0) - refundAmount,
+                },
+              },
+              options.tx ? { tx: options.tx } : undefined,
+            );
+          }
+        }
+
+        // Update tracking link stats if transaction has a tracking link
+        if (transaction.intent?.trackingLinkId) {
+          const trackingLink = await TrackingLinksService.getById(
+            transaction.intent.trackingLinkId,
+          );
+          if (trackingLink) {
+            await TrackingLinksService.updateById(
+              transaction.intent.trackingLinkId,
+              {
+                stats: {
+                  totalRevenueAmount: (trackingLink.stats?.totalRevenueAmount || 0) - refundAmount,
+                },
+              },
+              options.tx ? { tx: options.tx } : undefined,
+            );
+          }
+        }
+      }
+    }
+
+    logger.info("Refund stats updated successfully", {
+      module: "ticket",
+      action: "updateRefundStats",
+      transactionId: transaction.id,
+      refundAmount,
+    });
+  } catch (error) {
+    logger.error("Error updating refund stats", {
+      module: "ticket",
+      action: "updateRefundStats",
+      transactionId: transaction.id,
+      refundAmount,
+      error,
+    });
+
+    throw error;
   }
 }
