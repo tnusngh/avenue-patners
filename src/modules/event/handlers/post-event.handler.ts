@@ -122,8 +122,8 @@ export const postEventHandler = factory.createHandlers(
       }
 
       if (
-        err.cause.code === StatusCodes.DB_UNIQUE_VIOLATION ||
-        err.code === StatusCodes.DB_UNIQUE_VIOLATION
+        err?.cause?.code === StatusCodes.DB_UNIQUE_VIOLATION ||
+        err?.code === StatusCodes.DB_UNIQUE_VIOLATION
       ) {
         throw new HTTPException(StatusCodes.HTTP_409_CONFLICT, {
           res: c.json({
