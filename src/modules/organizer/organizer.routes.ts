@@ -13,6 +13,7 @@ import { getOrganizerPayoutSchedules } from "@/modules/organizer/handlers/wallet
 import { getOrganizerCustomersHandler } from "@/modules/organizer/handlers/customers/get-organizer-customers.handler";
 import { postOrganizerRestrictCustomer } from "@/modules/organizer/handlers/customers/post-organizer-restrict-customer";
 import { getOrganizerCustomerPurchaseHistory } from "@/modules/organizer/handlers/customers/get-organizer-customer-purchase-history";
+import { getOrganizerAbandonedCartCustomersHandler } from "@/modules/organizer/handlers/customers/get-organizer-abandoned-cart-customers.handler";
 import { getOrganizerProfileHandler } from "@/modules/organizer/handlers/profile/get-organizer-profile.handler";
 import { updateOrganizerProfileHandler } from "@/modules/organizer/handlers/profile/update-organizer-profile.handler";
 import { getOrganizerSlugAvailability } from "@/modules/organizer/handlers/get-organizer-slug-availability";
@@ -147,6 +148,10 @@ organizerRouter.get("/:organizerId/wallet/basic-stats", ...getOrganizerWalletSta
 organizerRouter.get("/:organizerId/wallet/payout-schedules", ...getOrganizerPayoutSchedules);
 // Customer management
 organizerRouter.get("/:organizerId/customers", ...getOrganizerCustomersHandler);
+organizerRouter.get(
+  "/:organizerId/events/:eventId/customer-data",
+  ...getOrganizerAbandonedCartCustomersHandler,
+);
 organizerRouter.post("/:organizerId/customers/restrict", ...postOrganizerRestrictCustomer);
 organizerRouter.get(
   "/:organizerId/customers/:customerId/purchase-history",
