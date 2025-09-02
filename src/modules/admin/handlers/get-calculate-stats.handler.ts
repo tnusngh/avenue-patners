@@ -29,6 +29,17 @@ export const getCalculateStatsHandler = factory.createHandlers(
           let ticketsSold = 0;
           if (tx.tickets && Array.isArray(tx.tickets)) {
             ticketsSold = tx.tickets.reduce((sum, ticket) => sum + ticket.quantity, 0);
+          } else {
+            // Debug: log transactions without tickets
+            logger.warn("Organizer transaction without tickets field", {
+              module: "admin",
+              action: "getCalculateStatsHandler",
+              organizerId: organizer.id,
+              transactionId: tx.id,
+              hasTickets: !!tx.tickets,
+              ticketsType: typeof tx.tickets,
+              ticketsValue: tx.tickets,
+            });
           }
 
           totalTicketsSold += ticketsSold;
@@ -68,6 +79,17 @@ export const getCalculateStatsHandler = factory.createHandlers(
           let ticketsSold = 0;
           if (tx.tickets && Array.isArray(tx.tickets)) {
             ticketsSold = tx.tickets.reduce((sum, ticket) => sum + ticket.quantity, 0);
+          } else {
+            // Debug: log transactions without tickets
+            logger.warn("Transaction without tickets field", {
+              module: "admin",
+              action: "getCalculateStatsHandler",
+              eventId: event.id,
+              transactionId: tx.id,
+              hasTickets: !!tx.tickets,
+              ticketsType: typeof tx.tickets,
+              ticketsValue: tx.tickets,
+            });
           }
 
           totalTicketsSold += ticketsSold;
