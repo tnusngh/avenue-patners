@@ -85,7 +85,7 @@ export namespace EventService {
          */
         const tasks: Promise<any>[] = [];
 
-        if (event.lineUps) {
+        if (event.lineUps && event.lineUps.length > 0) {
           tasks.push(
             tx.insert(eventsLineUpTable).values(
               event.lineUps.map((lineUp) => ({
@@ -97,7 +97,7 @@ export namespace EventService {
           );
         }
 
-        if (event.tickets) {
+        if (event.tickets && event.tickets.length > 0) {
           tasks.push(
             tx.insert(eventTicketsTable).values(
               event.tickets.map((ticket) => ({
@@ -109,7 +109,7 @@ export namespace EventService {
           );
         }
 
-        if (event.attachments) {
+        if (event.attachments && event.attachments.length > 0) {
           tasks.push(
             tx.insert(eventAttachmentsTable).values(
               event.attachments.map((attachment) => ({

@@ -99,10 +99,13 @@ export const postEventHandler = factory.createHandlers(
           successRate: 0,
           totalTicketsSold: 0,
         },
-        lineUps: lineUps?.map((lineUp) => ({
-          ...lineUp,
-          artistFlyer: lineUp.artistFlyer || "",
-        })),
+        lineUps:
+          lineUps && lineUps?.length > 0
+            ? lineUps?.map((lineUp) => ({
+                ...lineUp,
+                artistFlyer: lineUp.artistFlyer || "",
+              }))
+            : [],
         attachments,
         tickets: transformedTickets,
       });
