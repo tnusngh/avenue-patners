@@ -6,6 +6,7 @@ import logger from "@/lib/logger";
 import StatusCodes from "@/config/status-codes";
 import { OrganizerService } from "../../../db/services/organizer.service";
 import { EventTicketTransactionService } from "../../../db/services/event-ticket-transaction.service";
+import { EventService } from "../../../db/services/event.service";
 
 export const getCalculateStatsHandler = factory.createHandlers(
   enforceUserRoleMiddleware([UserRole.SUPER_ADMIN]),
@@ -47,8 +48,48 @@ export const getCalculateStatsHandler = factory.createHandlers(
         });
       }
 
+      // Calculate event stats
+      const eventsResult = await EventService.getAll({
+        liveOnly: false,
+        publicOnly: false,
+        activeOnly: false,
+        serialize: false,
+      });
+
+      for (const event of eventsResult.events) {
+        // Fetch all transactions for the event
+        const eventTransactions = await EventTicketTransactionService.getByEventId(event.id, {});
+
+        let totalTicketsSold = 0;
+
+        // Count tickets sold from actual transactions
+        for (const tx of eventTransactions.transactions) {
+          // Calculate total tickets sold for this transaction
+          let ticketsSold = 0;
+          if (tx.tickets && Array.isArray(tx.tickets)) {
+            ticketsSold = tx.tickets.reduce((sum, ticket) => sum + ticket.quantity, 0);
+          }
+
+          totalTicketsSold += ticketsSold;
+        }
+
+        await EventService.updateBySlug(event.slug, {
+          stats: {
+            totalTicketsSold,
+          },
+        });
+
+        logger.info("Updated event tickets sold count", {
+          module: "admin",
+          action: "getCalculateStatsHandler",
+          eventId: event.id,
+          eventSlug: event.slug,
+          totalTicketsSold,
+        });
+      }
+
       return c.json(
-        { message: "Organizer tickets sold calculated successfully" },
+        { message: "Organizer and event tickets sold calculated successfully" },
         StatusCodes.HTTP_200_OK,
       );
     } catch (err) {
