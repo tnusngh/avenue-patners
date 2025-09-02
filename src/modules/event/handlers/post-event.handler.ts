@@ -120,6 +120,8 @@ export const postEventHandler = factory.createHandlers(
 
       return c.json({ message: "Event created successfully" }, StatusCodes.HTTP_201_CREATED);
     } catch (err: any) {
+      console.log(err);
+
       if (err instanceof HTTPException) {
         throw err;
       }
