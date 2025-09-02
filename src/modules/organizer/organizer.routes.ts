@@ -72,6 +72,7 @@ import { getAllOrganizerEventTrackingLinksHandler } from "./handlers/events/get-
 import { postOrganizerEventEmailTicketHandler } from "./handlers/events/post-organizer-event-email-ticket.handler";
 import { getAllOrganizersHandler } from "./handlers/get-all-organizer.handler";
 import { getOrganizerOnlineCustomersCount } from "./handlers/analytics/get-organizer-online-customers-count";
+import { getOrganizerTicketSalesAnalyticsHandler } from "./handlers/analytics/get-organizer-day-ticket-sales-analytics";
 
 const organizerRouter = new Hono();
 
@@ -173,6 +174,10 @@ organizerRouter.post(
 // Analytics
 organizerRouter.post("/:organizerId/analytics/events", ...postOrganizerEventAnalytics);
 organizerRouter.get("/:organizerId/analytics/revenue", ...getOrganizerRevenueAnalyticsHandler);
+organizerRouter.get(
+  "/:organizerId/analytics/day-ticket-sales",
+  ...getOrganizerTicketSalesAnalyticsHandler,
+);
 organizerRouter.get(
   "/:organizerId/analytics/online-customers-count",
   ...getOrganizerOnlineCustomersCount,

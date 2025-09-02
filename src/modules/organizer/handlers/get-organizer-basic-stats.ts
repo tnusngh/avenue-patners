@@ -27,6 +27,7 @@ export const getOrganizerBasicStats = factory.createHandlers(
         filter: "upcoming",
         userRole: c.var.user?.role, // Pass userRole for super admin bypass
       });
+      const totalTicketsSold = organizer?.stats?.totalTicketsSold;
 
       return c.json({
         message: "Organizer basic stats card fetched successfully",
@@ -35,6 +36,7 @@ export const getOrganizerBasicStats = factory.createHandlers(
           totalEvents,
           currentEvents: currentEvents.events.length,
           totalVisits: 0,
+          totalTicketsSold,
         },
       });
     } catch (err) {

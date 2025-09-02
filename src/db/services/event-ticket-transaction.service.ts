@@ -1157,4 +1157,23 @@ export namespace EventTicketTransactionService {
       throw err;
     }
   }
+
+  export async function getTotalTicketsSoldByOrganizerId(organizerId: string) {
+    try {
+      const [{ count: totalTicketsSold }] = await db
+        .select({ count: count() })
+        .from(eventTicketTransactionTable)
+        .where(eq(eventTicketTransactionTable.organizerId, organizerId));
+
+      return totalTicketsSold;
+    } catch (err) {
+      logger.error("Error getting total tickets sold by organizerId", {
+        module: "ticket",
+        action: "service:eventTicketTransaction:getTotalTicketsSoldByOrganizerId",
+        error: err,
+        organizerId,
+      });
+      throw err;
+    }
+  }
 }

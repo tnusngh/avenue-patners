@@ -485,6 +485,16 @@ export const postEventTicketIntentHandler = factory.createHandlers(
             },
           );
 
+          await OrganizerService.updateById(
+            organizer.id,
+            {
+              stats: {
+                totalTicketsSold: (organizer?.stats?.totalTicketsSold || 0) + totalTickets,
+              },
+            },
+            { tx },
+          );
+
           if (trackingLink && existingTrackingLink) {
             await TrackingLinksService.updateByEventIdAndLink(
               event.id,
