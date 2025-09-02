@@ -1,4 +1,4 @@
-import { UserRole, TransactionStatus } from "@/db/schema";
+import { UserRole } from "@/db/schema";
 import factory from "@/lib/factory";
 import { enforceUserRoleMiddleware } from "@/middlewares/enforce-user-role.middleware";
 import { HTTPException } from "hono/http-exception";
@@ -7,7 +7,7 @@ import StatusCodes from "@/config/status-codes";
 import { OrganizerService } from "../../../db/services/organizer.service";
 import { EventTicketTransactionService } from "../../../db/services/event-ticket-transaction.service";
 
-export const getCalculateOrganizerTicketsSoldHandler = factory.createHandlers(
+export const getCalculateStatsHandler = factory.createHandlers(
   enforceUserRoleMiddleware([UserRole.SUPER_ADMIN]),
   async (c) => {
     try {
@@ -20,28 +20,14 @@ export const getCalculateOrganizerTicketsSoldHandler = factory.createHandlers(
           {},
         );
 
-        // Only include completed or partially_refunded transactions
-        const filtered = allTransactions.transactions.filter(
-          (tx) =>
-            tx.status === TransactionStatus.COMPLETED ||
-            tx.status === TransactionStatus.PARTIALLY_REFUNDED,
-        );
-
         let totalTicketsSold = 0;
 
         // Count tickets sold from actual transactions
-        for (const tx of filtered) {
+        for (const tx of allTransactions.transactions) {
           // Calculate total tickets sold for this transaction
           let ticketsSold = 0;
           if (tx.tickets && Array.isArray(tx.tickets)) {
             ticketsSold = tx.tickets.reduce((sum, ticket) => sum + ticket.quantity, 0);
-          }
-
-          // For partially refunded transactions, subtract refunded tickets
-          if (tx.status === TransactionStatus.PARTIALLY_REFUNDED && tx.refundAmount) {
-            // Estimate refunded tickets based on refund amount vs transaction amount
-            const refundRatio = tx.refundAmount / tx.transactionAmount;
-            ticketsSold = Math.floor(ticketsSold * (1 - refundRatio));
           }
 
           totalTicketsSold += ticketsSold;

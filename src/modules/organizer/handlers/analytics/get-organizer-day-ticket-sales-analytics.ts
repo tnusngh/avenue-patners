@@ -5,7 +5,6 @@ import StatusCodes from "@/config/status-codes";
 import { customZValidator } from "@/middlewares";
 import { z } from "zod";
 import { EventTicketTransactionService } from "@/db/services/event-ticket-transaction.service";
-import { TransactionStatus } from "@/db/schema";
 import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 import { Timezones } from "@/constants/timezones-enum";
 
@@ -54,13 +53,6 @@ export const getOrganizerTicketSalesAnalyticsHandler = factory.createHandlers(
       // Fetch all transactions for the organizer (no date filters)
       const allTransactions = await EventTicketTransactionService.getByOrganizerId(organizerId, {});
 
-      // Only include completed or partially_refunded transactions
-      const filtered = allTransactions.transactions.filter(
-        (tx) =>
-          tx.status === TransactionStatus.COMPLETED ||
-          tx.status === TransactionStatus.PARTIALLY_REFUNDED,
-      );
-
       // Initialize day of week map with all days set to 0
       const dayOfWeekMap: Record<string, number> = {
         sunday: 0,
@@ -73,20 +65,13 @@ export const getOrganizerTicketSalesAnalyticsHandler = factory.createHandlers(
       };
 
       // Count tickets sold by day of week
-      for (const tx of filtered) {
+      for (const tx of allTransactions.transactions) {
         const dayOfWeek = getDayOfWeek(new Date(tx.createdAt), timezone);
 
         // Calculate total tickets sold for this transaction
         let ticketsSold = 0;
         if (tx.tickets && Array.isArray(tx.tickets)) {
           ticketsSold = tx.tickets.reduce((sum, ticket) => sum + ticket.quantity, 0);
-        }
-
-        // For partially refunded transactions, subtract refunded tickets
-        if (tx.status === TransactionStatus.PARTIALLY_REFUNDED && tx.refundAmount) {
-          // Estimate refunded tickets based on refund amount vs transaction amount
-          const refundRatio = tx.refundAmount / tx.transactionAmount;
-          ticketsSold = Math.floor(ticketsSold * (1 - refundRatio));
         }
 
         dayOfWeekMap[dayOfWeek] += ticketsSold;
