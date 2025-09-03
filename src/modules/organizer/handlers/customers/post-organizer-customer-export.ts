@@ -78,11 +78,12 @@ export const postOrganizerCustomerExportHandler = factory.createHandlers(
               currentY = 50;
             }
 
-            const name = `${customer.firstName || ""} ${customer.lastName || ""}`.trim();
-            const email = customer.email || customer.customer?.email || "";
-            const phone = customer.phone || customer.customer?.phoneNumber || "";
+            const name = `${customer.firstName || ""} ${customer.lastName || ""}`.trim() || "N/A";
+            const email = customer.email || customer.customer?.email || "N/A";
+            const phone = customer.phone || customer.customer?.phoneNumber || "N/A";
             const tickets = customer.ticketsBought?.toString() || "0";
-            const amount = customer.totalTicketAmountSpent?.toString() || "0";
+            const amountInCents = customer.totalTicketAmountSpent || 0;
+            const amount = `$${(amountInCents / 100).toFixed(2)}`;
 
             doc.text(name, 50, currentY);
             doc.text(email, 200, currentY);
