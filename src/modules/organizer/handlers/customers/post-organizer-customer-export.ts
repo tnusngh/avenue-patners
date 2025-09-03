@@ -110,6 +110,56 @@ export const postOrganizerCustomerExportHandler = factory.createHandlers(
         });
       }
 
+      if (type === "csv") {
+        // CSV Header
+        const csvHeaders = [
+          "Name",
+          "Email",
+          "Phone",
+          "Tickets Bought",
+          "Total Amount Spent",
+          "Last Bought At",
+          "Created At",
+        ];
+
+        // CSV Data rows
+        const csvRows = customers.customers.map((customer) => {
+          const name = `${customer.firstName || ""} ${customer.lastName || ""}`.trim() || "N/A";
+          const email = customer.email || "N/A";
+          const phone = customer.phone || "N/A";
+          const tickets = customer.ticketsBought?.toString() || "0";
+          const amountInCents = customer.totalTicketAmountSpent || 0;
+          const amount = formatCurrency(amountInCents / 100);
+          const lastBoughtAt = customer.lastBoughtAt
+            ? new Date(customer.lastBoughtAt).toLocaleDateString()
+            : "N/A";
+          const createdAt = customer.createdAt
+            ? new Date(customer.createdAt).toLocaleDateString()
+            : "N/A";
+
+          return [name, email, phone, tickets, amount, lastBoughtAt, createdAt];
+        });
+
+        // Combine headers and data
+        const csvContent = [csvHeaders, ...csvRows]
+          .map((row) => row.map((field) => `"${field.toString().replace(/"/g, '""')}"`).join(","))
+          .join("\n");
+
+        // Add metadata at the top
+        const csvWithMetadata = [
+          `# Organizer Customers Export`,
+          `# Generated on: ${new Date().toLocaleString()}`,
+          `# Total Customers: ${customers.customers.length}`,
+          ``,
+          csvContent,
+        ].join("\n");
+
+        return c.body(csvWithMetadata, 200, {
+          "Content-Type": "text/csv",
+          "Content-Disposition": 'attachment; filename="customers.csv"',
+        });
+      }
+
       return c.json({
         message: "Organizer customers exported successfully",
         payload: {
