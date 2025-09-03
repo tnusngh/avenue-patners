@@ -1,0 +1,124 @@
+import factory from "@/lib/factory";
+import { customZValidator, PermissionGuards } from "@/middlewares";
+import { HTTPException } from "hono/http-exception";
+import logger from "@/lib/logger";
+import StatusCodes from "@/config/status-codes";
+import { z } from "zod";
+import { OrganizerCustomersService } from "../../../../db/services/organizer-customers.service";
+import PDFDocument from "pdfkit";
+
+export const postOrganizerCustomerExportHandler = factory.createHandlers(
+  customZValidator(
+    "json",
+    z.object({
+      organizerId: z.string().uuid(),
+    }),
+  ),
+  customZValidator(
+    "query",
+    z.object({
+      type: z.enum(["csv", "pdf"]),
+    }),
+  ),
+  PermissionGuards.customers.read(),
+  async (c) => {
+    try {
+      const { organizerId } = c.req.valid("json");
+      const { type } = c.req.valid("query");
+      const customers = await OrganizerCustomersService.getByOrganizerId(organizerId);
+
+      if (type === "pdf") {
+        const doc = new PDFDocument({ margin: 50 });
+        const chunks: Buffer[] = [];
+
+        doc.on("data", (chunk) => chunks.push(chunk));
+
+        return new Promise<Response>((resolve) => {
+          doc.on("end", () => {
+            const pdfBuffer = Buffer.concat(chunks);
+            resolve(
+              c.body(pdfBuffer, 200, {
+                "Content-Type": "application/pdf",
+                "Content-Disposition": 'attachment; filename="customers.pdf"',
+              }),
+            );
+          });
+
+          // PDF Header
+          doc.fontSize(20).text("Organizer Customers", 50, 50);
+          doc.fontSize(12).text(`Total Customers: ${customers.customers.length}`, 50, 80);
+
+          // Table headers
+          const tableTop = 120;
+          const itemHeight = 20;
+          const pageHeight = 700;
+          let currentY = tableTop;
+
+          // Table headers
+          doc.fontSize(10).font("Helvetica-Bold");
+          doc.text("Name", 50, currentY);
+          doc.text("Email", 200, currentY);
+          doc.text("Phone", 350, currentY);
+          doc.text("Tickets", 450, currentY);
+          doc.text("Amount", 500, currentY);
+
+          // Draw header line
+          doc
+            .moveTo(50, currentY + 15)
+            .lineTo(550, currentY + 15)
+            .stroke();
+          currentY += 25;
+
+          // Table data
+          doc.font("Helvetica").fontSize(9);
+          customers.customers.forEach((customer) => {
+            // Check if we need a new page
+            if (currentY > pageHeight) {
+              doc.addPage();
+              currentY = 50;
+            }
+
+            const name = `${customer.firstName || ""} ${customer.lastName || ""}`.trim();
+            const email = customer.email || customer.customer?.email || "";
+            const phone = customer.phone || customer.customer?.phoneNumber || "";
+            const tickets = customer.ticketsBought?.toString() || "0";
+            const amount = customer.totalTicketAmountSpent?.toString() || "0";
+
+            doc.text(name, 50, currentY);
+            doc.text(email, 200, currentY);
+            doc.text(phone, 350, currentY);
+            doc.text(tickets, 450, currentY);
+            doc.text(amount, 500, currentY);
+
+            currentY += itemHeight;
+          });
+
+          doc.end();
+        });
+      }
+
+      return c.json({
+        message: "Organizer customers exported successfully",
+        payload: {
+          customers,
+        },
+      });
+    } catch (err) {
+      if (err instanceof HTTPException) {
+        throw err;
+      }
+
+      logger.error("Error exporting organizer customers", {
+        module: "organizer",
+        action: "handler:postOrganizerCustomerExportHandler",
+        error: err,
+      });
+
+      throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
+        res: c.json({
+          message: "Internal server error",
+        }),
+      });
+    }
+  },
+);
