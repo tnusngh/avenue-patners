@@ -6,6 +6,7 @@ import StatusCodes from "@/config/status-codes";
 import { z } from "zod";
 import { OrganizerCustomersService } from "../../../../db/services/organizer-customers.service";
 import PDFDocument from "pdfkit";
+import { formatCurrency } from "@/lib/helpers";
 
 export const postOrganizerCustomerExportHandler = factory.createHandlers(
   customZValidator(
@@ -83,7 +84,7 @@ export const postOrganizerCustomerExportHandler = factory.createHandlers(
             const phone = customer.phone || customer.customer?.phoneNumber || "N/A";
             const tickets = customer.ticketsBought?.toString() || "0";
             const amountInCents = customer.totalTicketAmountSpent || 0;
-            const amount = `$${(amountInCents / 100).toFixed(2)}`;
+            const amount = formatCurrency(amountInCents);
 
             doc.text(name, 50, currentY);
             doc.text(email, 200, currentY);
