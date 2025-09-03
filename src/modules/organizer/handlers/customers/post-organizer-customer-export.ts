@@ -26,7 +26,9 @@ export const postOrganizerCustomerExportHandler = factory.createHandlers(
     try {
       const { organizerId } = c.req.valid("json");
       const { type } = c.req.valid("query");
-      const customers = await OrganizerCustomersService.getByOrganizerId(organizerId);
+      const customers = await OrganizerCustomersService.getByOrganizerId(organizerId, {
+        serialize: true,
+      });
 
       if (type === "pdf") {
         const doc = new PDFDocument({ margin: 50 });
@@ -48,12 +50,14 @@ export const postOrganizerCustomerExportHandler = factory.createHandlers(
           // PDF Header
           doc.fontSize(20).text("Organizer Customers", 50, 50);
           doc.fontSize(12).text(`Total Customers: ${customers.customers.length}`, 50, 80);
+          doc.fontSize(10).text(`Generated on: ${new Date().toLocaleString()}`, 50, 100);
 
           // Table headers
-          const tableTop = 120;
+          const tableTop = 130;
           const itemHeight = 20;
           const pageHeight = 700;
           let currentY = tableTop;
+          let pageNumber = 1;
 
           // Table headers
           doc.fontSize(10).font("Helvetica-Bold");
@@ -70,21 +74,28 @@ export const postOrganizerCustomerExportHandler = factory.createHandlers(
             .stroke();
           currentY += 25;
 
+          // Add page number to first page
+          doc.fontSize(10).text(`Page ${pageNumber}`, 50, pageHeight + 20);
+
           // Table data
           doc.font("Helvetica").fontSize(9);
           customers.customers.forEach((customer) => {
             // Check if we need a new page
             if (currentY > pageHeight) {
               doc.addPage();
+              pageNumber++;
               currentY = 50;
+
+              // Add page number to new page
+              doc.fontSize(10).text(`Page ${pageNumber}`, 50, pageHeight + 20);
             }
 
             const name = `${customer.firstName || ""} ${customer.lastName || ""}`.trim() || "N/A";
-            const email = customer.email || customer.customer?.email || "N/A";
-            const phone = customer.phone || customer.customer?.phoneNumber || "N/A";
+            const email = customer.email || "N/A";
+            const phone = customer.phone || "N/A";
             const tickets = customer.ticketsBought?.toString() || "0";
             const amountInCents = customer.totalTicketAmountSpent || 0;
-            const amount = formatCurrency(amountInCents);
+            const amount = formatCurrency(amountInCents / 100);
 
             doc.text(name, 50, currentY);
             doc.text(email, 200, currentY);
