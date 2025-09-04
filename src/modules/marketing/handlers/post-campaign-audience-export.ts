@@ -47,7 +47,14 @@ export const postCampaignAudienceExportHandler = factory.createHandlers(
       organizerId: z.string().uuid(),
       campaignIds: z.array(z.string().uuid()).optional(),
       contactListIds: z.array(z.string().uuid()).optional(),
-      eventIds: z.array(z.string().uuid()).optional(),
+      events: z
+        .array(
+          z.object({
+            eventId: z.string().uuid(),
+            targetAudience: z.nativeEnum(CampaignEventTargetAudience),
+          }),
+        )
+        .optional(),
     }),
   ),
   customZValidator(
@@ -59,14 +66,14 @@ export const postCampaignAudienceExportHandler = factory.createHandlers(
   PermissionGuards.marketing.campaigns.read(),
   async (c) => {
     try {
-      const { organizerId, campaignIds, contactListIds, eventIds } = c.req.valid("json");
+      const { organizerId, campaignIds, contactListIds, events } = c.req.valid("json");
       const { type } = c.req.valid("query");
 
       // Validate that at least one array is provided
-      if (!campaignIds?.length && !contactListIds?.length && !eventIds?.length) {
+      if (!campaignIds?.length && !contactListIds?.length && !events?.length) {
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           res: c.json({
-            message: "At least one of campaignIds, contactListIds, or eventIds must be provided",
+            message: "At least one of campaignIds, contactListIds, or events must be provided",
           }),
         });
       }
@@ -75,7 +82,7 @@ export const postCampaignAudienceExportHandler = factory.createHandlers(
       const audienceData = await collectAudienceData(organizerId, {
         campaignIds,
         contactListIds,
-        eventIds,
+        events,
       });
 
       if (type === "pdf") {
@@ -264,7 +271,7 @@ async function collectAudienceData(
   options: {
     campaignIds?: string[];
     contactListIds?: string[];
-    eventIds?: string[];
+    events?: { eventId: string; targetAudience: CampaignEventTargetAudience }[];
   },
 ) {
   // Use Sets for deduplication, same as campaign creation logic
@@ -364,35 +371,36 @@ async function collectAudienceData(
     }
   }
 
-  // 3. Collect from events directly
-  if (options.eventIds?.length) {
-    for (const eventId of options.eventIds) {
+  // 3. Collect from events with target audiences
+  if (options.events?.length) {
+    for (const { eventId, targetAudience } of options.events) {
       try {
         // Get event details first to get the event name
         const event = await EventService.getById(eventId, { serialize: true });
         const eventName = event?.name || eventId;
 
-        // Get event customers (completed transactions)
+        // Get event customers based on target audience
         const eventCustomers = await getEventCustomers(
           eventId,
-          CampaignEventTargetAudience.CUSTOMERS,
+          targetAudience,
           CampaignType.EMAIL, // Default to email for direct event export
         );
 
+        // Determine source label based on target audience
+        let sourceLabel = `Event: ${eventName}`;
+        if (targetAudience === CampaignEventTargetAudience.ABANDONED_CARTS) {
+          sourceLabel = `Event (Abandoned Carts): ${eventName}`;
+        }
+
         for (const customer of eventCustomers) {
-          addContactToCollection(
-            customer,
-            `Event: ${eventName}`,
-            mergedEmails,
-            mergedPhones,
-            contactDetails,
-          );
+          addContactToCollection(customer, sourceLabel, mergedEmails, mergedPhones, contactDetails);
         }
       } catch (error) {
-        logger.warn("Failed to get event data", {
+        logger.warn("Failed to get event data with target audience", {
           module: "marketing",
-          action: "collectAudienceData:event",
+          action: "collectAudienceData:events",
           eventId,
+          targetAudience,
           error,
         });
       }
@@ -414,6 +422,7 @@ async function collectAudienceData(
 
 /**
  * Get customers from an event based on target audience and campaign type
+ * Implements the same logic as trigger campaign with proper deduplication
  */
 async function getEventCustomers(
   eventId: string,
@@ -424,36 +433,82 @@ async function getEventCustomers(
   const isSmsCampaign = campaignType === CampaignType.SMS;
 
   if (targetAudience === CampaignEventTargetAudience.ABANDONED_CARTS) {
-    // Get abandoned carts
+    // Get abandoned carts (PENDING status, no transactions) but exclude customers
+    // who have already bought tickets for this event
     const abandonedCarts = await EventTicketCartService.getAbandonedCartsByEventId(eventId);
 
-    return abandonedCarts.map((cart: any) => ({
-      firstName: cart.customer?.firstName || "N/A",
-      lastName: cart.customer?.lastName || "N/A",
-      email:
-        isEmailCampaign && cart.customer?.email ? cart.customer.email.toLowerCase().trim() : null,
-      phone: isSmsCampaign && cart.customer?.phoneNumber ? cart.customer.phoneNumber.trim() : null,
-    }));
+    // Use Sets for deduplication like in trigger campaign logic
+    const uniqueEmails = new Set<string>();
+    const uniquePhones = new Set<string>();
+    const uniqueCustomers = new Map();
+
+    for (const cart of abandonedCarts) {
+      if (cart.customer) {
+        const email = cart.customer.email ? cart.customer.email.toLowerCase().trim() : null;
+        const phone = cart.customer.phoneNumber ? cart.customer.phoneNumber.trim() : null;
+
+        // Create unique key for deduplication - prefer email, fallback to phone, then name
+        const uniqueKey = email || phone || `${cart.customer.firstName}-${cart.customer.lastName}`;
+
+        if (!uniqueCustomers.has(uniqueKey)) {
+          // Only add if we haven't seen this email/phone before
+          if (
+            (isEmailCampaign && email && !uniqueEmails.has(email)) ||
+            (isSmsCampaign && phone && !uniquePhones.has(phone)) ||
+            (!isEmailCampaign && !isSmsCampaign)
+          ) {
+            if (email) uniqueEmails.add(email);
+            if (phone) uniquePhones.add(phone);
+
+            uniqueCustomers.set(uniqueKey, {
+              firstName: cart.customer.firstName || "N/A",
+              lastName: cart.customer.lastName || "N/A",
+              email: isEmailCampaign && email ? email : null,
+              phone: isSmsCampaign && phone ? phone : null,
+            });
+          }
+        }
+      }
+    }
+
+    return Array.from(uniqueCustomers.values());
   } else {
     // Get completed transactions (customers)
     const { transactions } = await EventTicketTransactionService.getByEventId(eventId, {
       withUsers: true,
     });
 
+    // Use Sets for deduplication like in trigger campaign logic
+    const uniqueEmails = new Set<string>();
+    const uniquePhones = new Set<string>();
     const uniqueCustomers = new Map();
 
     transactions.forEach((tx: any) => {
       if (tx.customer) {
-        const key = tx.customer.id;
-        if (!uniqueCustomers.has(key)) {
-          uniqueCustomers.set(key, {
-            firstName: tx.customer.firstName || "N/A",
-            lastName: tx.customer.lastName || "N/A",
-            email:
-              isEmailCampaign && tx.customer.email ? tx.customer.email.toLowerCase().trim() : null,
-            phone: isSmsCampaign && tx.customer.phoneNumber ? tx.customer.phoneNumber.trim() : null,
-            eventName: tx.event?.name,
-          });
+        const email = tx.customer.email ? tx.customer.email.toLowerCase().trim() : null;
+        const phone = tx.customer.phoneNumber ? tx.customer.phoneNumber.trim() : null;
+
+        // Create unique key for deduplication - prefer email, fallback to phone, then name
+        const uniqueKey = email || phone || `${tx.customer.firstName}-${tx.customer.lastName}`;
+
+        if (!uniqueCustomers.has(uniqueKey)) {
+          // Only add if we haven't seen this email/phone before
+          if (
+            (isEmailCampaign && email && !uniqueEmails.has(email)) ||
+            (isSmsCampaign && phone && !uniquePhones.has(phone)) ||
+            (!isEmailCampaign && !isSmsCampaign)
+          ) {
+            if (email) uniqueEmails.add(email);
+            if (phone) uniquePhones.add(phone);
+
+            uniqueCustomers.set(uniqueKey, {
+              firstName: tx.customer.firstName || "N/A",
+              lastName: tx.customer.lastName || "N/A",
+              email: isEmailCampaign && email ? email : null,
+              phone: isSmsCampaign && phone ? phone : null,
+              eventName: tx.event?.name,
+            });
+          }
         }
       }
     });
