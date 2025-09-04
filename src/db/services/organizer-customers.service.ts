@@ -77,21 +77,14 @@ export namespace OrganizerCustomersService {
    */
   export async function getByOrganizerId(
     organizerId: string,
-    options: {
-      serialize: boolean;
-      page: number;
-      limit: number;
+    options?: {
+      serialize?: boolean;
+      page?: number;
+      limit?: number;
       searchQuery?: string;
-    } = {
-      serialize: false,
-      page: 1,
-      limit: 10,
-      searchQuery: "",
     },
   ) {
     try {
-      const offset = (options?.page - 1) * options?.limit;
-
       // Build where conditions
       const whereConditions = [eq(organizerCustomersTable.organizerId, organizerId)];
 
@@ -154,8 +147,8 @@ export namespace OrganizerCustomersService {
         .orderBy(
           sql`COALESCE(${userTable.firstName}, '') || ' ' || COALESCE(${userTable.lastName}, '')`,
         )
-        .offset(offset)
-        .limit(options.limit);
+        .offset(options?.page && options?.limit ? (options.page - 1) * options.limit : 0)
+        .limit(options?.limit ?? totalCustomers);
 
       const transformedCustomers = customers.map((customer) => ({
         ...{
@@ -180,9 +173,9 @@ export namespace OrganizerCustomersService {
       return {
         customers: transformedCustomers,
         pagination: {
-          page: options.page,
-          limit: options.limit,
-          totalPages: Math.ceil(totalCustomers / options.limit),
+          page: options?.page,
+          limit: options?.limit,
+          totalPages: options?.limit ? Math.ceil(totalCustomers / options.limit) : 1,
           totalItems: totalCustomers,
         },
       };

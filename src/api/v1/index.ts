@@ -9,6 +9,7 @@ import webhookRouter from "@/modules/webhook/webhook.routes";
 import ticketRoutes from "@/modules/ticket/ticket.routes";
 import paymentRoutes from "@/modules/payments/payment.routes";
 import adminRoutes from "@/modules/admin/admin.routes";
+import marketingRouter from "@/modules/marketing/marketing.routes";
 import { getUserMiddleware } from "@/middlewares/get-user.middleware";
 import cartRoutes from "../../modules/cart/cart.routes";
 
@@ -27,6 +28,7 @@ v1Router.route("/webhooks", webhookRouter);
 v1Router.route("/ticket", ticketRoutes);
 v1Router.route("/payment", paymentRoutes);
 v1Router.route("/admin", adminRoutes);
+v1Router.route("/marketing", marketingRouter);
 v1Router.route("/cart", cartRoutes);
 
 export default v1Router;

@@ -28,6 +28,27 @@ export function getCurrencySignFromCode(currency: string): string {
 }
 
 /**
+ * Format currency amount from cents to proper currency format
+ * @param amountInCents amount in cents
+ * @param currency currency code (default: USD)
+ * @param locale locale for formatting (default: en-US)
+ */
+export function formatCurrency(
+  amountInCents: number,
+  currency: string = "USD",
+  locale: string = "en-US",
+): string {
+  const amountInDollars = amountInCents / 100;
+
+  return new Intl.NumberFormat(locale, {
+    style: "currency",
+    currency,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(amountInDollars);
+}
+
+/**
  * Converts a date to UTC time representing midnight in the specified timezone
  *
  * Example: For date "2025-08-11" in "Pacific/Honolulu":
