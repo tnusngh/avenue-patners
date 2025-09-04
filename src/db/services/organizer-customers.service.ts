@@ -153,7 +153,7 @@ export namespace OrganizerCustomersService {
 
             // Log the sorting parameters for debugging
             logger.info("Applying sorting to organizer customers", {
-              module: "organizer-customers",
+              module: "organizer",
               action: "service:getByOrganizerId:sorting",
               sortBy,
               sortOrder,

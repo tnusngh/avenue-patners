@@ -105,7 +105,7 @@ export namespace ContactListsService {
 
           // Log the sorting parameters for debugging
           logger.info("Applying sorting to contact lists", {
-            module: "contact-lists",
+            module: "marketing",
             action: "service:getByOrganizerId:sorting",
             sortBy,
             sortOrder,
@@ -194,7 +194,7 @@ export namespace ContactListsService {
 
                   // Log the sorting parameters for debugging
                   logger.info("Applying sorting to contact list contacts", {
-                    module: "contact-lists",
+                    module: "marketing",
                     action: "service:getById:sorting",
                     sortBy,
                     sortOrder,

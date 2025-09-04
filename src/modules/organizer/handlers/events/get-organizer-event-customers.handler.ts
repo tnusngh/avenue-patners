@@ -21,7 +21,18 @@ export const getOrganizerEventCustomersHandler = factory.createHandlers(
   customZValidator(
     "query",
     z.object({
-      sortBy: z.enum(["firstName", "lastName", "email", "phoneNumber", "createdAt"]).optional(),
+      sortBy: z
+        .enum([
+          "createdAt",
+          "transactionAmount",
+          "transactionNumber",
+          "customerFirstName",
+          "customerLastName",
+          "status",
+          "paymentMethod",
+          "checkinStatus",
+        ])
+        .optional(),
       sortOrder: z.enum(["asc", "desc"]).optional(),
     }),
   ),
