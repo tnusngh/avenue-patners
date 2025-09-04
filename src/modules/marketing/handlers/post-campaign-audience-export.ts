@@ -11,6 +11,33 @@ import { ContactListsService } from "@/db/services/contact-lists.service";
 import PDFDocument from "pdfkit";
 import { CampaignType } from "@/db/schema/marketing/campaign.db";
 import { CampaignEventTargetAudience } from "@/db/schema/marketing/campaign_events.db";
+import { format } from "date-fns";
+
+// Helper function to generate filename with dates
+function generateFilename(extension: string, fromDate?: Date, toDate?: Date) {
+  let filename = "campaign-audience";
+  if (fromDate || toDate) {
+    const fromStr = fromDate ? format(fromDate, "MM-dd-yyyy") : "start";
+    const toStr = toDate ? format(toDate, "MM-dd-yyyy") : "end";
+    filename = `campaign-audience_${fromStr}_to_${toStr}`;
+  }
+  return `${filename}.${extension}`;
+}
+
+// Helper function to transform contact data
+function transformContactData(contact: any) {
+  const name = `${contact.firstName || ""} ${contact.lastName || ""}`.trim() || "N/A";
+  const email = contact.email || "N/A";
+  const phone = contact.phone || "N/A";
+  const source = contact.source || "N/A";
+
+  return {
+    name,
+    email,
+    phone,
+    source,
+  };
+}
 
 export const postCampaignAudienceExportHandler = factory.createHandlers(
   customZValidator(
@@ -51,75 +78,90 @@ export const postCampaignAudienceExportHandler = factory.createHandlers(
       });
 
       if (type === "pdf") {
-        const doc = new PDFDocument({ margin: 50 });
+        const doc = new PDFDocument({
+          size: "LETTER",
+          layout: "portrait",
+        });
         const chunks: Buffer[] = [];
 
         doc.on("data", (chunk) => chunks.push(chunk));
 
+        // Add page numbers on each page
+        const pageWidth = 612; // Letter size width in portrait mode
+        const pageHeight = 792; // Letter size height in portrait mode
+        let pageNumber = 2; // Start from 2 since we'll add page 1 manually
+
+        // Add page number to the first page
+        doc.fontSize(8).text("Page 1", pageWidth - 60, pageHeight - 30, {
+          align: "right",
+        });
+
+        doc.on("pageAdded", () => {
+          // Add page number to the current page
+          doc.fontSize(8).text(`Page ${pageNumber}`, pageWidth - 60, pageHeight - 30, {
+            align: "right",
+          });
+          pageNumber++;
+        });
+
         return new Promise<Response>((resolve) => {
           doc.on("end", () => {
             const pdfBuffer = Buffer.concat(chunks);
+
             resolve(
               c.body(pdfBuffer, 200, {
                 "Content-Type": "application/pdf",
-                "Content-Disposition": 'attachment; filename="campaign-audience.pdf"',
+                "Content-Disposition": `attachment; filename="${generateFilename("pdf")}"`,
               }),
             );
           });
 
           // PDF Header
-          doc.fontSize(20).text("Campaign Audience Export", 50, 50);
-          doc.fontSize(12).text(`Total Contacts: ${audienceData.totalContacts}`, 50, 80);
-          doc.fontSize(10).text(`Generated on: ${new Date().toLocaleString()}`, 50, 100);
+          const leftMargin = 15;
+          const tableStartY = 120;
 
-          // Table headers
-          const tableTop = 130;
-          const itemHeight = 20;
-          const pageHeight = 700;
-          let currentY = tableTop;
-          let pageNumber = 1;
-
-          // Table headers
-          doc.fontSize(10).font("Helvetica-Bold");
-          doc.text("Name", 50, currentY);
-          doc.text("Email", 200, currentY);
-          doc.text("Phone", 350, currentY);
-          doc.text("Source", 450, currentY);
-
-          // Draw header line
+          // Header text (left-aligned) - using consistent font sizes
+          doc.fontSize(16).text("Campaign Audience Report", leftMargin, 30);
+          doc.fontSize(10).text(`Total Contacts: ${audienceData.totalContacts}`, leftMargin, 60);
           doc
-            .moveTo(50, currentY + 15)
-            .lineTo(550, currentY + 15)
-            .stroke();
-          currentY += 25;
+            .fontSize(9)
+            .text(`Generated on: ${format(new Date(), "MM/dd/yyyy hh:mm a")}`, leftMargin, 80);
 
-          // Add page number to first page
-          doc.fontSize(10).text(`Page ${pageNumber}`, 50, pageHeight + 20);
+          // Transform all contacts
+          const transformedContacts = audienceData.contacts.map(transformContactData);
 
-          // Table data
-          doc.font("Helvetica").fontSize(9);
-          audienceData.contacts.forEach((contact) => {
-            // Check if we need a new page
-            if (currentY > pageHeight) {
-              doc.addPage();
-              pageNumber++;
-              currentY = 50;
+          // Prepare table data using shared logic
+          const tableData = transformedContacts.map((c) => [c.name, c.email, c.phone, c.source]);
 
-              // Add page number to new page
-              doc.fontSize(10).text(`Page ${pageNumber}`, 50, pageHeight + 20);
-            }
+          // Create table with PDFKit native table functionality
+          const tableDataWithHeaders = [["Name", "Email", "Phone", "Source"], ...tableData];
 
-            const name = `${contact.firstName || ""} ${contact.lastName || ""}`.trim() || "N/A";
-            const email = contact.email || "N/A";
-            const phone = contact.phone || "N/A";
-            const source = contact.source || "N/A";
-
-            doc.text(name, 50, currentY);
-            doc.text(email, 200, currentY);
-            doc.text(phone, 350, currentY);
-            doc.text(source, 450, currentY);
-
-            currentY += itemHeight;
+          doc.fontSize(8).table({
+            data: tableDataWithHeaders,
+            position: { x: leftMargin, y: tableStartY },
+            columnStyles: [150, 200, 120, 120],
+            rowStyles: (i) => {
+              if (i === 0) {
+                // Header row
+                return {
+                  backgroundColor: "#f0f0f0",
+                  font: "Helvetica-Bold",
+                  border: [0, 0, 1, 0],
+                  borderColor: "black",
+                  align: { x: "left", y: "center" },
+                  minHeight: 40,
+                };
+              } else {
+                // Data rows
+                return {
+                  font: "Helvetica",
+                  border: [0, 0, 0.5, 0],
+                  borderColor: "#ccc",
+                  align: { x: "left", y: "center" },
+                  minHeight: 30,
+                };
+              }
+            },
           });
 
           doc.end();
@@ -127,18 +169,14 @@ export const postCampaignAudienceExportHandler = factory.createHandlers(
       }
 
       if (type === "csv") {
+        // Transform all contacts
+        const transformedContacts = audienceData.contacts.map(transformContactData);
+
         // CSV Header
         const csvHeaders = ["Name", "Email", "Phone", "Source"];
 
-        // CSV Data rows
-        const csvRows = audienceData.contacts.map((contact) => {
-          const name = `${contact.firstName || ""} ${contact.lastName || ""}`.trim() || "N/A";
-          const email = contact.email || "N/A";
-          const phone = contact.phone || "N/A";
-          const source = contact.source || "N/A";
-
-          return [name, email, phone, source];
-        });
+        // CSV Data rows using shared logic
+        const csvRows = transformedContacts.map((c) => [c.name, c.email, c.phone, c.source]);
 
         // Combine headers and data
         const csvContent = [csvHeaders, ...csvRows]
@@ -147,7 +185,7 @@ export const postCampaignAudienceExportHandler = factory.createHandlers(
 
         // Add metadata at the top
         const csvWithMetadata = [
-          `# Campaign Audience Export`,
+          `# Campaign Audience Report`,
           `# Generated on: ${new Date().toLocaleString()}`,
           `# Total Contacts: ${audienceData.totalContacts}`,
           ``,
@@ -156,7 +194,7 @@ export const postCampaignAudienceExportHandler = factory.createHandlers(
 
         return c.body(csvWithMetadata, 200, {
           "Content-Type": "text/csv",
-          "Content-Disposition": 'attachment; filename="campaign-audience.csv"',
+          "Content-Disposition": `attachment; filename="${generateFilename("csv")}"`,
         });
       }
 
@@ -254,7 +292,7 @@ async function collectAudienceData(
             for (const contact of contactListData.contacts) {
               addContactToCollection(
                 contact,
-                `Campaign: ${campaign.title}`,
+                `Contact List: ${contactList.title}`,
                 mergedEmails,
                 mergedPhones,
                 contactDetails,
@@ -274,7 +312,7 @@ async function collectAudienceData(
           for (const customer of eventCustomers) {
             addContactToCollection(
               customer,
-              `Campaign: ${campaign.title} - Event: ${event.name}`,
+              `Event: ${event.name}`,
               mergedEmails,
               mergedPhones,
               contactDetails,
