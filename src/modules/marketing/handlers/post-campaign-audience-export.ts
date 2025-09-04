@@ -8,6 +8,7 @@ import { EventTicketTransactionService } from "@/db/services/event-ticket-transa
 import { EventTicketCartService } from "@/db/services/event-ticket-cart.service";
 import { CampaignService } from "@/db/services/campaign.service";
 import { ContactListsService } from "@/db/services/contact-lists.service";
+import { EventService } from "@/db/services/event.service";
 import PDFDocument from "pdfkit";
 import { CampaignType } from "@/db/schema/marketing/campaign.db";
 import { CampaignEventTargetAudience } from "@/db/schema/marketing/campaign_events.db";
@@ -367,6 +368,10 @@ async function collectAudienceData(
   if (options.eventIds?.length) {
     for (const eventId of options.eventIds) {
       try {
+        // Get event details first to get the event name
+        const event = await EventService.getById(eventId, { serialize: true });
+        const eventName = event?.name || eventId;
+
         // Get event customers (completed transactions)
         const eventCustomers = await getEventCustomers(
           eventId,
@@ -377,7 +382,7 @@ async function collectAudienceData(
         for (const customer of eventCustomers) {
           addContactToCollection(
             customer,
-            `Event: ${customer.eventName || eventId}`,
+            `Event: ${eventName}`,
             mergedEmails,
             mergedPhones,
             contactDetails,
