@@ -74,6 +74,7 @@ import { getAllOrganizersHandler } from "./handlers/get-all-organizer.handler";
 import { getOrganizerOnlineCustomersCount } from "./handlers/analytics/get-organizer-online-customers-count";
 import { getOrganizerTicketSalesAnalyticsHandler } from "./handlers/analytics/get-organizer-day-ticket-sales-analytics";
 import { postOrganizerCustomerExportHandler } from "./handlers/customers/post-organizer-customer-export";
+import { postOrganizerTransactionExportHandler } from "./handlers/sales/post-organizer-sales-export";
 
 const organizerRouter = new Hono();
 
@@ -284,6 +285,8 @@ organizerRouter.post("/:organizerId/team/update-default-roles", ...updateDefault
 organizerRouter.get("/:organizerId/team/audit-log", ...getAuditLogHandler);
 
 organizerRouter.post("/customers/export", ...postOrganizerCustomerExportHandler);
+
+organizerRouter.post("/sales/export", ...postOrganizerTransactionExportHandler);
 
 organizerRouter.get("/", ...getAllOrganizersHandler);
 

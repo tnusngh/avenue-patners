@@ -344,6 +344,14 @@ export namespace EventTicketTransactionService {
               },
             },
           },
+          customer: {
+            columns: {
+              phoneNumber: true,
+              lastName: true,
+              firstName: true,
+              email: true,
+            },
+          },
         },
         where: whereClause,
         ...(options.page &&
@@ -384,9 +392,10 @@ export namespace EventTicketTransactionService {
             quantity: item.quantity,
           })) ?? [],
         customer: {
-          firstName: transaction.customerFirstName,
-          lastName: transaction.customerLastName,
-          email: transaction.customerEmail,
+          firstName: transaction.customerFirstName || transaction.customer?.firstName,
+          lastName: transaction.customerLastName || transaction.customer?.lastName,
+          email: transaction.customerEmail || transaction.customer?.email,
+          phone: transaction.customer?.phoneNumber,
         },
       }));
 
