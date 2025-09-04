@@ -1,17 +1,31 @@
 import factory from "@/lib/factory";
-import { enforceAuthMiddleware, getUserMiddleware } from "@/middlewares";
+import { enforceAuthMiddleware, getUserMiddleware, customZValidator } from "@/middlewares";
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
 import { EventTicketTransactionService } from "@/db/services/event-ticket-transaction.service";
+import { z } from "zod";
 
 export const getMyTransactionsHandler = factory.createHandlers(
   getUserMiddleware,
   enforceAuthMiddleware,
+  customZValidator(
+    "query",
+    z.object({
+      sortBy: z
+        .enum(["createdAt", "transactionAmount", "transactionNumber", "status", "paymentMethod"])
+        .optional(),
+      sortOrder: z.enum(["asc", "desc"]).optional(),
+    }),
+  ),
   async (c) => {
     try {
       const userId = c.var.user.id;
+      const { sortBy, sortOrder } = c.req.valid("query");
 
-      const transactions = await EventTicketTransactionService.getByCustomerId(userId);
+      const transactions = await EventTicketTransactionService.getByCustomerId(userId, {
+        ...(sortBy !== undefined && { sortBy }),
+        ...(sortOrder !== undefined && { sortOrder }),
+      });
 
       return c.json({
         message: "Transactions fetched successfully",

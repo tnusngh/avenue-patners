@@ -16,12 +16,22 @@ export const getOrganizerContactList = factory.createHandlers(
       contactListId: z.string().uuid(),
     }),
   ),
+  customZValidator(
+    "query",
+    z.object({
+      sortBy: z.enum(["firstName", "lastName", "email", "phone", "createdAt"]).optional(),
+      sortOrder: z.enum(["asc", "desc"]).optional(),
+    }),
+  ),
   async (c) => {
     const { organizerId, contactListId } = c.req.valid("param");
+    const { sortBy, sortOrder } = c.req.valid("query");
     try {
       const contactList = await ContactListsService.getById(contactListId, {
         serialize: true,
         withContacts: true,
+        ...(sortBy !== undefined && { sortBy }),
+        ...(sortOrder !== undefined && { sortOrder }),
       });
 
       if (!contactList) {
@@ -45,6 +55,8 @@ export const getOrganizerContactList = factory.createHandlers(
         error: err,
         organizerId,
         contactListId,
+        sortBy,
+        sortOrder,
         module: "marketing",
         action: "handler:getOrganizerContactList",
       });

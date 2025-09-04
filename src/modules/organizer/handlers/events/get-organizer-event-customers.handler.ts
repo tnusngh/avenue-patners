@@ -18,12 +18,22 @@ export const getOrganizerEventCustomersHandler = factory.createHandlers(
       eventId: z.string().uuid(),
     }),
   ),
+  customZValidator(
+    "query",
+    z.object({
+      sortBy: z.enum(["firstName", "lastName", "email", "phoneNumber", "createdAt"]).optional(),
+      sortOrder: z.enum(["asc", "desc"]).optional(),
+    }),
+  ),
   async (c) => {
     const { eventId } = c.req.valid("param");
+    const { sortBy, sortOrder } = c.req.valid("query");
     const user = c.var.user;
     try {
       const { transactions } = await EventTicketTransactionService.getByEventId(eventId, {
         withUsers: true,
+        ...(sortBy !== undefined && { sortBy }),
+        ...(sortOrder !== undefined && { sortOrder }),
       });
 
       // Return only unique customers by id
@@ -52,6 +62,8 @@ export const getOrganizerEventCustomersHandler = factory.createHandlers(
         action: "handler:getOrganizerEventCustomersHandler",
         eventId,
         userId: user.id,
+        sortBy,
+        sortOrder,
       });
 
       throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {

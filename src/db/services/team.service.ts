@@ -15,9 +15,13 @@ export namespace TeamService {
   export async function getTeamMembers({
     organizerId,
     eventId,
+    sortBy,
+    sortOrder,
   }: {
     organizerId: string;
     eventId?: string;
+    sortBy?: "firstName" | "lastName" | "phoneNumber" | "createdAt";
+    sortOrder?: "asc" | "desc";
   }) {
     try {
       // Build where clause
@@ -162,6 +166,61 @@ export namespace TeamService {
           // Update events with all assignments for this user
           member.events = Array.from(eventAssignmentsMap.values());
         }
+      }
+
+      // Apply sorting if specified
+      if (sortBy && sortOrder) {
+        // Log the sorting parameters for debugging
+        logger.info("Applying sorting to team members", {
+          module: "team",
+          action: "service:getTeamMembers:sorting",
+          sortBy,
+          sortOrder,
+        });
+
+        result.sort((a, b) => {
+          let aValue: any;
+          let bValue: any;
+
+          switch (sortBy) {
+            case "firstName":
+              aValue = a.user.firstName || "";
+              bValue = b.user.firstName || "";
+              break;
+            case "lastName":
+              aValue = a.user.lastName || "";
+              bValue = b.user.lastName || "";
+              break;
+            case "phoneNumber":
+              aValue = a.user.phoneNumber || "";
+              bValue = b.user.phoneNumber || "";
+              break;
+            case "createdAt":
+              // Use the earliest assignment date for this user
+              aValue =
+                a.events.length > 0
+                  ? Math.min(...a.events.map((e: any) => new Date(e.createdAt).getTime()))
+                  : 0;
+              bValue =
+                b.events.length > 0
+                  ? Math.min(...b.events.map((e: any) => new Date(e.createdAt).getTime()))
+                  : 0;
+              break;
+            default:
+              return 0;
+          }
+
+          // Handle string comparison
+          if (typeof aValue === "string" && typeof bValue === "string") {
+            const comparison = aValue.localeCompare(bValue);
+            return sortOrder === "asc" ? comparison : -comparison;
+          }
+
+          // Handle numeric comparison
+          if (aValue < bValue) return sortOrder === "asc" ? -1 : 1;
+          if (aValue > bValue) return sortOrder === "asc" ? 1 : -1;
+          return 0;
+        });
       }
 
       return result;

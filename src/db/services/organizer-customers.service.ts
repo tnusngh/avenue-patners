@@ -82,6 +82,8 @@ export namespace OrganizerCustomersService {
       page?: number;
       limit?: number;
       searchQuery?: string;
+      sortBy?: "name" | "contactsCount" | "subscribedCount" | "createdAt";
+      sortOrder?: "asc" | "desc";
     },
   ) {
     try {
@@ -145,7 +147,42 @@ export namespace OrganizerCustomersService {
         .leftJoin(userTable, eq(organizerCustomersTable.customerId, userTable.id))
         .where(whereClause)
         .orderBy(
-          sql`COALESCE(${userTable.firstName}, '') || ' ' || COALESCE(${userTable.lastName}, '')`,
+          (() => {
+            const sortBy = options?.sortBy || "name";
+            const sortOrder = options?.sortOrder || "asc";
+
+            // Log the sorting parameters for debugging
+            logger.info("Applying sorting to organizer customers", {
+              module: "organizer-customers",
+              action: "service:getByOrganizerId:sorting",
+              sortBy,
+              sortOrder,
+            });
+
+            // Map sortBy to actual sorting logic
+            switch (sortBy) {
+              case "name":
+                return sortOrder === "asc"
+                  ? sql`COALESCE(${userTable.firstName}, '') || ' ' || COALESCE(${userTable.lastName}, '')`
+                  : sql`COALESCE(${userTable.firstName}, '') || ' ' || COALESCE(${userTable.lastName}, '') DESC`;
+              case "contactsCount":
+                return sortOrder === "asc"
+                  ? organizerCustomersTable.ticketsBought
+                  : sql`${organizerCustomersTable.ticketsBought} DESC`;
+              case "subscribedCount":
+                // For now, we'll use ticketsBought as a proxy for subscription count
+                // You might want to add a separate field for this
+                return sortOrder === "asc"
+                  ? organizerCustomersTable.ticketsBought
+                  : sql`${organizerCustomersTable.ticketsBought} DESC`;
+              case "createdAt":
+                return sortOrder === "asc"
+                  ? organizerCustomersTable.createdAt
+                  : sql`${organizerCustomersTable.createdAt} DESC`;
+              default:
+                return sql`COALESCE(${userTable.firstName}, '') || ' ' || COALESCE(${userTable.lastName}, '')`;
+            }
+          })(),
         )
         .offset(options?.page && options?.limit ? (options.page - 1) * options.limit : 0)
         .limit(options?.limit ?? totalCustomers);

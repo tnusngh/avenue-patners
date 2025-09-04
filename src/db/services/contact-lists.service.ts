@@ -74,7 +74,14 @@ export namespace ContactListsService {
    * Get all contact lists.
    * @param options Options for fetching contact lists.
    */
-  export async function getByOrganizerId(organizerId: string, options?: { serialize?: boolean }) {
+  export async function getByOrganizerId(
+    organizerId: string,
+    options?: {
+      serialize?: boolean;
+      sortBy?: "firstName" | "lastName" | "role" | "eventsAssigned" | "createdAt";
+      sortOrder?: "asc" | "desc";
+    },
+  ) {
     try {
       return await db.query.contactListsTable.findMany({
         where: and(
@@ -91,6 +98,43 @@ export namespace ContactListsService {
               stats: true,
             }
           : undefined,
+
+        orderBy: (contactLists, { desc, asc }) => {
+          const sortBy = options?.sortBy || "createdAt";
+          const sortOrder = options?.sortOrder || "desc";
+
+          // Log the sorting parameters for debugging
+          logger.info("Applying sorting to contact lists", {
+            module: "contact-lists",
+            action: "service:getByOrganizerId:sorting",
+            sortBy,
+            sortOrder,
+          });
+
+          // Map sortBy to actual table columns and apply sorting
+          switch (sortBy) {
+            case "firstName":
+              // For contact lists, we'll sort by title as a proxy for firstName
+              return sortOrder === "asc" ? [asc(contactLists.title)] : [desc(contactLists.title)];
+            case "lastName":
+              // For contact lists, we'll sort by description as a proxy for lastName
+              return sortOrder === "asc"
+                ? [asc(contactLists.description)]
+                : [desc(contactLists.description)];
+            case "role":
+              // For contact lists, we'll sort by title as a proxy for role
+              return sortOrder === "asc" ? [asc(contactLists.title)] : [desc(contactLists.title)];
+            case "eventsAssigned":
+              // For contact lists, we'll sort by stats.totalContacts as a proxy for eventsAssigned
+              return sortOrder === "asc" ? [asc(contactLists.stats)] : [desc(contactLists.stats)];
+            case "createdAt":
+              return sortOrder === "asc"
+                ? [asc(contactLists.createdAt)]
+                : [desc(contactLists.createdAt)];
+            default:
+              return [desc(contactLists.createdAt)];
+          }
+        },
       });
     } catch (err) {
       logger.error("Error fetching all contact lists", {
@@ -111,7 +155,12 @@ export namespace ContactListsService {
    */
   export async function getById(
     id: string,
-    options?: { serialize?: boolean; withContacts?: boolean },
+    options?: {
+      serialize?: boolean;
+      withContacts?: boolean;
+      sortBy?: "firstName" | "lastName" | "email" | "phone" | "createdAt";
+      sortOrder?: "asc" | "desc";
+    },
   ) {
     try {
       return await db.query.contactListsTable.findFirst({
@@ -136,8 +185,43 @@ export namespace ContactListsService {
                       lastName: true,
                       email: true,
                       phone: true,
+                      createdAt: true,
                     }
                   : undefined,
+                orderBy: (contacts, { desc, asc }) => {
+                  const sortBy = options?.sortBy || "firstName";
+                  const sortOrder = options?.sortOrder || "asc";
+
+                  // Log the sorting parameters for debugging
+                  logger.info("Applying sorting to contact list contacts", {
+                    module: "contact-lists",
+                    action: "service:getById:sorting",
+                    sortBy,
+                    sortOrder,
+                  });
+
+                  // Map sortBy to actual table columns and apply sorting
+                  switch (sortBy) {
+                    case "firstName":
+                      return sortOrder === "asc"
+                        ? [asc(contacts.firstName)]
+                        : [desc(contacts.firstName)];
+                    case "lastName":
+                      return sortOrder === "asc"
+                        ? [asc(contacts.lastName)]
+                        : [desc(contacts.lastName)];
+                    case "email":
+                      return sortOrder === "asc" ? [asc(contacts.email)] : [desc(contacts.email)];
+                    case "phone":
+                      return sortOrder === "asc" ? [asc(contacts.phone)] : [desc(contacts.phone)];
+                    case "createdAt":
+                      return sortOrder === "asc"
+                        ? [asc(contacts.createdAt)]
+                        : [desc(contacts.createdAt)];
+                    default:
+                      return [asc(contacts.firstName)];
+                  }
+                },
               }
             : undefined,
         },

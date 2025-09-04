@@ -123,10 +123,18 @@ export namespace EventTicketTransactionService {
     }
   }
 
-  export async function getByCustomerId(customerId: string) {
+  export async function getByCustomerId(
+    customerId: string,
+    options?: {
+      sortBy?: "createdAt" | "transactionAmount" | "transactionNumber" | "status" | "paymentMethod";
+      sortOrder?: "asc" | "desc";
+    },
+  ) {
     logger.info("Getting event ticket transactions by customerId", {
       module: "ticket",
       customerId,
+      sortBy: options?.sortBy,
+      sortOrder: options?.sortOrder,
       action: "service:eventTicketTransaction:getByCustomerId",
     });
     try {
@@ -174,7 +182,42 @@ export namespace EventTicketTransactionService {
           },
         },
         where: eq(eventTicketTransactionTable.customerId, customerId),
-        orderBy: (transactions, { desc }) => [desc(transactions.createdAt)],
+        orderBy: (transactions, { desc, asc }) => {
+          const sortBy = options?.sortBy || "createdAt";
+          const sortOrder = options?.sortOrder || "desc";
+
+          // Log the sorting parameters for debugging
+          logger.info("Applying sorting to getByCustomerId", {
+            module: "ticket",
+            action: "service:eventTicketTransaction:getByCustomerId:sorting",
+            sortBy,
+            sortOrder,
+          });
+
+          // Map sortBy to actual table columns and apply sorting
+          switch (sortBy) {
+            case "createdAt":
+              return sortOrder === "asc"
+                ? [asc(transactions.createdAt)]
+                : [desc(transactions.createdAt)];
+            case "transactionAmount":
+              return sortOrder === "asc"
+                ? [asc(transactions.transactionAmount)]
+                : [desc(transactions.transactionAmount)];
+            case "transactionNumber":
+              return sortOrder === "asc"
+                ? [asc(transactions.transactionNumber)]
+                : [desc(transactions.transactionNumber)];
+            case "status":
+              return sortOrder === "asc" ? [asc(transactions.status)] : [desc(transactions.status)];
+            case "paymentMethod":
+              return sortOrder === "asc"
+                ? [asc(transactions.paymentMethod)]
+                : [desc(transactions.paymentMethod)];
+            default:
+              return [desc(transactions.createdAt)];
+          }
+        },
       });
 
       // Transform the data to match the expected output structure
@@ -217,6 +260,8 @@ export namespace EventTicketTransactionService {
         action: "service:eventTicketTransaction:getByCustomerId",
         error: err,
         customerId,
+        sortBy: options?.sortBy,
+        sortOrder: options?.sortOrder,
       });
       throw err;
     }
@@ -499,6 +544,16 @@ export namespace EventTicketTransactionService {
       withUsers?: boolean;
       transactionStatusFilter?: "completed_only" | "include_pending" | "all";
       withEvent?: boolean;
+      sortBy?:
+        | "createdAt"
+        | "transactionAmount"
+        | "transactionNumber"
+        | "customerFirstName"
+        | "customerLastName"
+        | "status"
+        | "paymentMethod"
+        | "checkinStatus";
+      sortOrder?: "asc" | "desc";
     },
   ) {
     logger.info("Getting event ticket transactions by eventId", {
@@ -510,6 +565,8 @@ export namespace EventTicketTransactionService {
       toDate: options?.toDate,
       searchQuery: options?.searchQuery,
       filter: options?.filter,
+      sortBy: options?.sortBy,
+      sortOrder: options?.sortOrder,
       action: "service:eventTicketTransaction:getByEventId",
     });
     try {
@@ -707,7 +764,54 @@ export namespace EventTicketTransactionService {
         where: whereClause,
         ...(offset !== undefined ? { offset } : {}),
         ...(limit !== undefined ? { limit } : {}),
-        orderBy: (transactions, { desc }) => [desc(transactions.createdAt)],
+        orderBy: (transactions, { desc, asc }) => {
+          const sortBy = options?.sortBy || "createdAt";
+          const sortOrder = options?.sortOrder || "desc";
+
+          // Log the sorting parameters for debugging
+          logger.info("Applying sorting to getByEventId", {
+            module: "ticket",
+            action: "service:eventTicketTransaction:getByEventId:sorting",
+            sortBy,
+            sortOrder,
+          });
+
+          // Map sortBy to actual table columns and apply sorting
+          switch (sortBy) {
+            case "createdAt":
+              return sortOrder === "asc"
+                ? [asc(transactions.createdAt)]
+                : [desc(transactions.createdAt)];
+            case "transactionAmount":
+              return sortOrder === "asc"
+                ? [asc(transactions.transactionAmount)]
+                : [desc(transactions.transactionAmount)];
+            case "transactionNumber":
+              return sortOrder === "asc"
+                ? [asc(transactions.transactionNumber)]
+                : [desc(transactions.transactionNumber)];
+            case "customerFirstName":
+              return sortOrder === "asc"
+                ? [asc(transactions.customerFirstName)]
+                : [desc(transactions.customerFirstName)];
+            case "customerLastName":
+              return sortOrder === "asc"
+                ? [asc(transactions.customerLastName)]
+                : [desc(transactions.customerLastName)];
+            case "status":
+              return sortOrder === "asc" ? [asc(transactions.status)] : [desc(transactions.status)];
+            case "paymentMethod":
+              return sortOrder === "asc"
+                ? [asc(transactions.paymentMethod)]
+                : [desc(transactions.paymentMethod)];
+            case "checkinStatus":
+              return sortOrder === "asc"
+                ? [asc(transactions.checkinStatus)]
+                : [desc(transactions.checkinStatus)];
+            default:
+              return [desc(transactions.createdAt)];
+          }
+        },
       });
 
       const groupedTransactions = transactions.map((transaction: any) => {
@@ -790,6 +894,8 @@ export namespace EventTicketTransactionService {
         toDate: options?.toDate,
         searchQuery: options?.searchQuery,
         filter: options?.filter,
+        sortBy: options?.sortBy,
+        sortOrder: options?.sortOrder,
       });
       throw err;
     }
@@ -801,11 +907,20 @@ export namespace EventTicketTransactionService {
    * @param customerId ID of the customer
    * @returns List of event ticket transactions
    */
-  export async function getByOrganizerAndCustomerId(organizerId: string, customerId: string) {
+  export async function getByOrganizerAndCustomerId(
+    organizerId: string,
+    customerId: string,
+    options?: {
+      sortBy?: "createdAt" | "transactionAmount" | "transactionNumber" | "status" | "paymentMethod";
+      sortOrder?: "asc" | "desc";
+    },
+  ) {
     logger.info("Getting event ticket transactions by organizerId and customerId", {
       module: "ticket",
       organizerId,
       customerId,
+      sortBy: options?.sortBy,
+      sortOrder: options?.sortOrder,
       action: "service:eventTicketTransaction:getByOrganizerAndCustomerId",
     });
     try {
@@ -857,7 +972,42 @@ export namespace EventTicketTransactionService {
           eq(eventTicketTransactionTable.organizerId, organizerId),
           eq(eventTicketTransactionTable.customerId, customerId),
         ),
-        orderBy: (transactions, { desc }) => [desc(transactions.createdAt)],
+        orderBy: (transactions, { desc, asc }) => {
+          const sortBy = options?.sortBy || "createdAt";
+          const sortOrder = options?.sortOrder || "desc";
+
+          // Log the sorting parameters for debugging
+          logger.info("Applying sorting to getByOrganizerAndCustomerId", {
+            module: "ticket",
+            action: "service:eventTicketTransaction:getByOrganizerAndCustomerId:sorting",
+            sortBy,
+            sortOrder,
+          });
+
+          // Map sortBy to actual table columns and apply sorting
+          switch (sortBy) {
+            case "createdAt":
+              return sortOrder === "asc"
+                ? [asc(transactions.createdAt)]
+                : [desc(transactions.createdAt)];
+            case "transactionAmount":
+              return sortOrder === "asc"
+                ? [asc(transactions.transactionAmount)]
+                : [desc(transactions.transactionAmount)];
+            case "transactionNumber":
+              return sortOrder === "asc"
+                ? [asc(transactions.transactionNumber)]
+                : [desc(transactions.transactionNumber)];
+            case "status":
+              return sortOrder === "asc" ? [asc(transactions.status)] : [desc(transactions.status)];
+            case "paymentMethod":
+              return sortOrder === "asc"
+                ? [asc(transactions.paymentMethod)]
+                : [desc(transactions.paymentMethod)];
+            default:
+              return [desc(transactions.createdAt)];
+          }
+        },
       });
 
       // Transform the data to match the expected output structure
@@ -902,6 +1052,8 @@ export namespace EventTicketTransactionService {
         error: err,
         organizerId,
         customerId,
+        sortBy: options?.sortBy,
+        sortOrder: options?.sortOrder,
       });
       throw err;
     }
