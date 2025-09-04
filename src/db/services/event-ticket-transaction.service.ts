@@ -230,6 +230,15 @@ export namespace EventTicketTransactionService {
       fromDate?: Date;
       toDate?: Date;
       searchQuery?: string;
+      sortBy?:
+        | "createdAt"
+        | "transactionAmount"
+        | "transactionNumber"
+        | "customerFirstName"
+        | "customerLastName"
+        | "status"
+        | "paymentMethod";
+      sortOrder?: "asc" | "desc";
     },
   ) {
     logger.info("Getting event ticket transactions by organizerId", {
@@ -240,6 +249,8 @@ export namespace EventTicketTransactionService {
       fromDate: options.fromDate,
       toDate: options.toDate,
       searchQuery: options.searchQuery,
+      sortBy: options.sortBy,
+      sortOrder: options.sortOrder,
       action: "service:eventTicketTransaction:getByOrganizerId",
     });
     try {
@@ -351,7 +362,34 @@ export namespace EventTicketTransactionService {
             offset: (options.page - 1) * options.limit,
             limit: options.limit,
           }),
-        orderBy: (transactions, { desc }) => [desc(transactions.createdAt)],
+        orderBy: (transactions, { desc, asc }) => {
+          const sortBy = options.sortBy || "createdAt";
+          const sortOrder = options.sortOrder || "desc";
+
+          // Map sortBy to actual table columns
+          const sortColumn = (() => {
+            switch (sortBy) {
+              case "createdAt":
+                return transactions.createdAt;
+              case "transactionAmount":
+                return transactions.transactionAmount;
+              case "transactionNumber":
+                return transactions.transactionNumber;
+              case "customerFirstName":
+                return transactions.customerFirstName;
+              case "customerLastName":
+                return transactions.customerLastName;
+              case "status":
+                return transactions.status;
+              case "paymentMethod":
+                return transactions.paymentMethod;
+              default:
+                return transactions.createdAt;
+            }
+          })();
+
+          return sortOrder === "asc" ? [asc(sortColumn)] : [desc(sortColumn)];
+        },
       });
 
       const groupedTransactions = transactions.map((transaction) => ({
@@ -425,6 +463,8 @@ export namespace EventTicketTransactionService {
         fromDate: options.fromDate,
         toDate: options.toDate,
         searchQuery: options.searchQuery,
+        sortBy: options.sortBy,
+        sortOrder: options.sortOrder,
       });
       throw err;
     }
