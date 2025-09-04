@@ -121,6 +121,7 @@ export namespace ContactListsService {
               id: true,
               title: true,
               description: true,
+              organizerId: true,
               createdAt: true,
               stats: true,
             }
