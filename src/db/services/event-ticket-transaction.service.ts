@@ -366,29 +366,37 @@ export namespace EventTicketTransactionService {
           const sortBy = options.sortBy || "createdAt";
           const sortOrder = options.sortOrder || "desc";
 
-          // Map sortBy to actual table columns
-          const sortColumn = (() => {
-            switch (sortBy) {
-              case "createdAt":
-                return transactions.createdAt;
-              case "transactionAmount":
-                return transactions.transactionAmount;
-              case "transactionNumber":
-                return transactions.transactionNumber;
-              case "customerFirstName":
-                return transactions.customerFirstName;
-              case "customerLastName":
-                return transactions.customerLastName;
-              case "status":
-                return transactions.status;
-              case "paymentMethod":
-                return transactions.paymentMethod;
-              default:
-                return transactions.createdAt;
-            }
-          })();
-
-          return sortOrder === "asc" ? [asc(sortColumn)] : [desc(sortColumn)];
+          // Map sortBy to actual table columns and apply sorting
+          switch (sortBy) {
+            case "createdAt":
+              return sortOrder === "asc"
+                ? [asc(transactions.createdAt)]
+                : [desc(transactions.createdAt)];
+            case "transactionAmount":
+              return sortOrder === "asc"
+                ? [asc(transactions.transactionAmount)]
+                : [desc(transactions.transactionAmount)];
+            case "transactionNumber":
+              return sortOrder === "asc"
+                ? [asc(transactions.transactionNumber)]
+                : [desc(transactions.transactionNumber)];
+            case "customerFirstName":
+              return sortOrder === "asc"
+                ? [asc(transactions.customerFirstName)]
+                : [desc(transactions.customerFirstName)];
+            case "customerLastName":
+              return sortOrder === "asc"
+                ? [asc(transactions.customerLastName)]
+                : [desc(transactions.customerLastName)];
+            case "status":
+              return sortOrder === "asc" ? [asc(transactions.status)] : [desc(transactions.status)];
+            case "paymentMethod":
+              return sortOrder === "asc"
+                ? [asc(transactions.paymentMethod)]
+                : [desc(transactions.paymentMethod)];
+            default:
+              return [desc(transactions.createdAt)];
+          }
         },
       });
 

@@ -70,8 +70,8 @@ export const getOrganizerSalesHandler = factory.createHandlers(
         ...(searchQuery && { searchQuery }),
         ...(fromDate && { fromDate }),
         ...(toDate && { toDate }),
-        ...(sortBy && { sortBy }),
-        ...(sortOrder && { sortOrder }),
+        ...(sortBy !== undefined && { sortBy }),
+        ...(sortOrder !== undefined && { sortOrder }),
       });
 
       return c.json({
