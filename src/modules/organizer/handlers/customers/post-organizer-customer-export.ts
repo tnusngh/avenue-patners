@@ -7,6 +7,40 @@ import { z } from "zod";
 import { OrganizerCustomersService } from "../../../../db/services/organizer-customers.service";
 import PDFDocument from "pdfkit";
 import { formatCurrency } from "@/lib/helpers";
+import { format } from "date-fns";
+
+// Helper function to generate filename with dates
+function generateFilename(extension: string, fromDate?: Date, toDate?: Date) {
+  let filename = "customers";
+  if (fromDate || toDate) {
+    const fromStr = fromDate ? format(fromDate, "MM-dd-yyyy") : "start";
+    const toStr = toDate ? format(toDate, "MM-dd-yyyy") : "end";
+    filename = `customers_${fromStr}_to_${toStr}`;
+  }
+  return `${filename}.${extension}`;
+}
+
+// Helper function to transform customer data
+function transformCustomerData(customer: any) {
+  const name = `${customer.firstName || ""} ${customer.lastName || ""}`.trim() || "N/A";
+  const email = customer.email || "N/A";
+  const phone = customer.phone || "N/A";
+  const tickets = customer.ticketsBought?.toString() || "0";
+  const amountInCents = customer.totalTicketAmountSpent || 0;
+  const amount = formatCurrency(amountInCents / 100);
+  const lastBoughtAt = customer.lastBoughtAt
+    ? `${format(customer.lastBoughtAt, "MM/dd/yyyy")} ${format(customer.lastBoughtAt, "hh:mm a")}`
+    : "N/A";
+
+  return {
+    name,
+    email,
+    phone,
+    tickets,
+    amount,
+    lastBoughtAt,
+  };
+}
 
 export const postOrganizerCustomerExportHandler = factory.createHandlers(
   customZValidator(
@@ -31,79 +65,140 @@ export const postOrganizerCustomerExportHandler = factory.createHandlers(
       });
 
       if (type === "pdf") {
-        const doc = new PDFDocument({ margin: 50 });
+        const doc = new PDFDocument({
+          size: "LETTER",
+          layout: "portrait",
+        });
         const chunks: Buffer[] = [];
 
         doc.on("data", (chunk) => chunks.push(chunk));
 
+        // Add page numbers on each page
+        const pageWidth = 612; // Letter size width in portrait mode
+        const pageHeight = 792; // Letter size height in portrait mode
+        let pageNumber = 2; // Start from 2 since we'll add page 1 manually
+
+        // Add page number to the first page
+        doc.fontSize(8).text("Page 1", pageWidth - 60, pageHeight - 30, {
+          align: "right",
+        });
+
+        doc.on("pageAdded", () => {
+          // Add page number to the current page
+          doc.fontSize(8).text(`Page ${pageNumber}`, pageWidth - 60, pageHeight - 30, {
+            align: "right",
+          });
+          pageNumber++;
+        });
+
         return new Promise<Response>((resolve) => {
           doc.on("end", () => {
             const pdfBuffer = Buffer.concat(chunks);
+
             resolve(
               c.body(pdfBuffer, 200, {
                 "Content-Type": "application/pdf",
-                "Content-Disposition": 'attachment; filename="customers.pdf"',
+                "Content-Disposition": `attachment; filename="${generateFilename("pdf")}"`,
               }),
             );
           });
 
           // PDF Header
-          doc.fontSize(20).text("Organizer Customers", 50, 50);
-          doc.fontSize(12).text(`Total Customers: ${customers.customers.length}`, 50, 80);
-          doc.fontSize(10).text(`Generated on: ${new Date().toLocaleString()}`, 50, 100);
+          const leftMargin = 15;
+          const tableStartY = 120;
 
-          // Table headers
-          const tableTop = 130;
-          const itemHeight = 20;
-          const pageHeight = 700;
-          let currentY = tableTop;
-          let pageNumber = 1;
-
-          // Table headers
-          doc.fontSize(10).font("Helvetica-Bold");
-          doc.text("Name", 50, currentY);
-          doc.text("Email", 200, currentY);
-          doc.text("Phone", 350, currentY);
-          doc.text("Tickets", 450, currentY);
-          doc.text("Amount", 500, currentY);
-
-          // Draw header line
+          // Header text (left-aligned) - using consistent font sizes
+          doc.fontSize(16).text("Customer Report", leftMargin, 30);
+          doc.fontSize(10).text(`Total Customers: ${customers.customers.length}`, leftMargin, 60);
           doc
-            .moveTo(50, currentY + 15)
-            .lineTo(550, currentY + 15)
-            .stroke();
-          currentY += 25;
+            .fontSize(9)
+            .text(`Generated on: ${format(new Date(), "MM/dd/yyyy hh:mm a")}`, leftMargin, 80);
 
-          // Add page number to first page
-          doc.fontSize(10).text(`Page ${pageNumber}`, 50, pageHeight + 20);
+          // Transform all customers
+          const transformedCustomers = customers.customers.map(transformCustomerData);
 
-          // Table data
-          doc.font("Helvetica").fontSize(9);
-          customers.customers.forEach((customer) => {
-            // Check if we need a new page
-            if (currentY > pageHeight) {
-              doc.addPage();
-              pageNumber++;
-              currentY = 50;
+          // Calculate totals
+          const totalAmount = customers.customers.reduce(
+            (sum, customer) => sum + (customer.totalTicketAmountSpent || 0),
+            0,
+          );
+          const totalTickets = customers.customers.reduce(
+            (sum, customer) => sum + (customer.ticketsBought || 0),
+            0,
+          );
 
-              // Add page number to new page
-              doc.fontSize(10).text(`Page ${pageNumber}`, 50, pageHeight + 20);
-            }
+          // Create totals row
+          const totalsRow = {
+            name: "TOTAL",
+            email: "--",
+            phone: "--",
+            tickets: totalTickets.toString(),
+            amount: formatCurrency(totalAmount / 100),
+            lastBoughtAt: "--",
+          };
 
-            const name = `${customer.firstName || ""} ${customer.lastName || ""}`.trim() || "N/A";
-            const email = customer.email || "N/A";
-            const phone = customer.phone || "N/A";
-            const tickets = customer.ticketsBought?.toString() || "0";
-            const amountInCents = customer.totalTicketAmountSpent || 0;
-            const amount = formatCurrency(amountInCents / 100);
+          // Prepare table data using shared logic
+          const tableData = transformedCustomers.map((c) => [
+            c.name,
+            c.email,
+            c.phone,
+            c.tickets,
+            c.amount,
+            c.lastBoughtAt,
+          ]);
 
-            doc.text(name, 50, currentY);
-            doc.text(email, 200, currentY);
-            doc.text(phone, 350, currentY);
-            doc.text(tickets, 450, currentY);
-            doc.text(amount, 500, currentY);
+          // Create totals row
+          const totalsRowArray = [
+            totalsRow.name,
+            totalsRow.email,
+            totalsRow.phone,
+            totalsRow.tickets,
+            totalsRow.amount,
+            totalsRow.lastBoughtAt,
+          ];
 
-            currentY += itemHeight;
+          // Create table with PDFKit native table functionality
+          const tableDataWithHeaders = [
+            ["Name", "Email", "Phone", "Tickets", "Amount", "Last Bought"],
+            totalsRowArray,
+            ...tableData,
+          ];
+
+          doc.fontSize(8).table({
+            data: tableDataWithHeaders,
+            position: { x: leftMargin, y: tableStartY },
+            columnStyles: [100, 140, 100, 60, 80, 100],
+            rowStyles: (i) => {
+              if (i === 0) {
+                // Header row
+                return {
+                  backgroundColor: "#f0f0f0",
+                  font: "Helvetica-Bold",
+                  border: [0, 0, 1, 0],
+                  borderColor: "black",
+                  align: { x: "left", y: "center" },
+                  minHeight: 40,
+                };
+              } else if (i === 1) {
+                // Totals row
+                return {
+                  font: "Helvetica-Bold",
+                  border: [0, 0, 0.5, 0],
+                  borderColor: "#ccc",
+                  align: { x: "left", y: "center" },
+                  minHeight: 30,
+                };
+              } else {
+                // Data rows
+                return {
+                  font: "Helvetica",
+                  border: [0, 0, 0.5, 0],
+                  borderColor: "#ccc",
+                  align: { x: "left", y: "center" },
+                  minHeight: 30,
+                };
+              }
+            },
           });
 
           doc.end();
@@ -111,43 +206,60 @@ export const postOrganizerCustomerExportHandler = factory.createHandlers(
       }
 
       if (type === "csv") {
+        // Transform all customers
+        const transformedCustomers = customers.customers.map(transformCustomerData);
+
+        // Calculate totals
+        const totalAmount = customers.customers.reduce(
+          (sum, customer) => sum + (customer.totalTicketAmountSpent || 0),
+          0,
+        );
+        const totalTickets = customers.customers.reduce(
+          (sum, customer) => sum + (customer.ticketsBought || 0),
+          0,
+        );
+
+        // Create totals row
+        const totalsRow = {
+          name: "TOTAL",
+          email: "--",
+          phone: "--",
+          tickets: totalTickets.toString(),
+          amount: formatCurrency(totalAmount / 100),
+          lastBoughtAt: "--",
+        };
+
         // CSV Header
-        const csvHeaders = [
-          "Name",
-          "Email",
-          "Phone",
-          "Tickets Bought",
-          "Total Amount Spent",
-          "Last Bought At",
-          "Created At",
+        const csvHeaders = ["Name", "Email", "Phone", "Tickets", "Amount", "Last Bought"];
+
+        // CSV Data rows using shared logic
+        const csvRows = transformedCustomers.map((c) => [
+          c.name,
+          c.email,
+          c.phone,
+          c.tickets,
+          c.amount,
+          c.lastBoughtAt,
+        ]);
+
+        // Create totals row
+        const totalsRowArray = [
+          totalsRow.name,
+          totalsRow.email,
+          totalsRow.phone,
+          totalsRow.tickets,
+          totalsRow.amount,
+          totalsRow.lastBoughtAt,
         ];
 
-        // CSV Data rows
-        const csvRows = customers.customers.map((customer) => {
-          const name = `${customer.firstName || ""} ${customer.lastName || ""}`.trim() || "N/A";
-          const email = customer.email || "N/A";
-          const phone = customer.phone || "N/A";
-          const tickets = customer.ticketsBought?.toString() || "0";
-          const amountInCents = customer.totalTicketAmountSpent || 0;
-          const amount = formatCurrency(amountInCents / 100);
-          const lastBoughtAt = customer.lastBoughtAt
-            ? new Date(customer.lastBoughtAt).toLocaleDateString()
-            : "N/A";
-          const createdAt = customer.createdAt
-            ? new Date(customer.createdAt).toLocaleDateString()
-            : "N/A";
-
-          return [name, email, phone, tickets, amount, lastBoughtAt, createdAt];
-        });
-
-        // Combine headers and data
-        const csvContent = [csvHeaders, ...csvRows]
+        // Combine headers, totals, and data
+        const csvContent = [csvHeaders, totalsRowArray, ...csvRows]
           .map((row) => row.map((field) => `"${field.toString().replace(/"/g, '""')}"`).join(","))
           .join("\n");
 
         // Add metadata at the top
         const csvWithMetadata = [
-          `# Organizer Customers Export`,
+          `# Customer Report`,
           `# Generated on: ${new Date().toLocaleString()}`,
           `# Total Customers: ${customers.customers.length}`,
           ``,
@@ -156,7 +268,7 @@ export const postOrganizerCustomerExportHandler = factory.createHandlers(
 
         return c.body(csvWithMetadata, 200, {
           "Content-Type": "text/csv",
-          "Content-Disposition": 'attachment; filename="customers.csv"',
+          "Content-Disposition": `attachment; filename="${generateFilename("csv")}"`,
         });
       }
 
