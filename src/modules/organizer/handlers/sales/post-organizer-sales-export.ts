@@ -14,25 +14,53 @@ import {
   TicketTransactionType,
 } from "@/db/schema/event/event_tickets_transactions.db";
 
-// Helper function to generate filename with dates
-function generateFilename(extension: string, fromDate?: Date, toDate?: Date) {
+// Helper function to generate filename with dates and event name
+function generateFilename(extension: string, fromDate?: Date, toDate?: Date, eventName?: string) {
   let filename = "sales";
+
+  // Add event name if provided
+  if (eventName) {
+    // Clean event name for filename (remove special characters)
+    const cleanEventName = eventName.replace(/[^a-zA-Z0-9\s-]/g, "").replace(/\s+/g, "_");
+    filename = `sales_${cleanEventName}`;
+  }
+
+  // Add date range if provided
   if (fromDate || toDate) {
     const fromStr = fromDate ? format(fromDate, "MM-dd-yyyy") : "start";
     const toStr = toDate ? format(toDate, "MM-dd-yyyy") : "end";
-    filename = `sales_${fromStr}_to_${toStr}`;
+    filename = eventName ? `${filename}_${fromStr}_to_${toStr}` : `sales_${fromStr}_to_${toStr}`;
   }
+
   return `${filename}.${extension}`;
 }
 
 // Helper function to transform transaction data
 function transformTransactionData(transaction: any) {
-  const customerName = transaction.customer
-    ? `${transaction.customer.firstName || ""} ${transaction.customer.lastName || ""}`.trim() ||
-      "N/A"
-    : "N/A";
-  const customerEmail = transaction.customer?.email || "N/A";
-  const customerPhone = transaction.customer?.phone || "N/A";
+  // Handle different customer data structures from getByOrganizerId vs getByEventId
+  let customerName = "N/A";
+  let customerEmail = "N/A";
+  let customerPhone = "N/A";
+
+  if (transaction.customer) {
+    // Structure from getByOrganizerId or getByEventId with withUsers: true
+    customerName =
+      `${transaction.customer.firstName || ""} ${transaction.customer.lastName || ""}`.trim() ||
+      "N/A";
+    customerEmail = transaction.customer.email || "N/A";
+    customerPhone = transaction.customer.phone || transaction.customer.phoneNumber || "N/A";
+  } else if (
+    transaction.customerFirstName ||
+    transaction.customerLastName ||
+    transaction.customerEmail
+  ) {
+    // Structure from getByEventId (direct fields only)
+    customerName =
+      `${transaction.customerFirstName || ""} ${transaction.customerLastName || ""}`.trim() ||
+      "N/A";
+    customerEmail = transaction.customerEmail || "N/A";
+    customerPhone = "N/A"; // Phone not available in getByEventId direct fields
+  }
 
   // Ticket details - handle multiple tickets in single transaction
   const ticketNames = transaction.tickets?.length
@@ -76,6 +104,7 @@ export const postOrganizerTransactionExportHandler = factory.createHandlers(
     "json",
     z.object({
       organizerId: z.string().uuid(),
+      eventId: z.string().uuid().optional(),
     }),
   ),
   customZValidator(
@@ -103,14 +132,26 @@ export const postOrganizerTransactionExportHandler = factory.createHandlers(
   PermissionGuards.sales.read({ enforceOrganizerLevel: true }),
   async (c) => {
     try {
-      const { organizerId } = c.req.valid("json");
+      const { organizerId, eventId } = c.req.valid("json");
       const { type, fromDate, toDate } = c.req.valid("query");
 
-      // Get all transactions for the organizer
-      const { transactions } = await EventTicketTransactionService.getByOrganizerId(organizerId, {
-        fromDate: fromDate ? new Date(fromDate) : undefined,
-        toDate: toDate ? new Date(toDate) : undefined,
-      });
+      // Get transactions - use getByEventId if eventId is provided, otherwise use getByOrganizerId
+      let transactions;
+      if (eventId) {
+        const result = await EventTicketTransactionService.getByEventId(eventId, {
+          fromDate: fromDate ? new Date(fromDate) : undefined,
+          toDate: toDate ? new Date(toDate) : undefined,
+          withEvent: true,
+          withUsers: true,
+        });
+        transactions = result.transactions;
+      } else {
+        const result = await EventTicketTransactionService.getByOrganizerId(organizerId, {
+          fromDate: fromDate ? new Date(fromDate) : undefined,
+          toDate: toDate ? new Date(toDate) : undefined,
+        });
+        transactions = result.transactions;
+      }
 
       // Calculate totals
       const totalAmount = transactions.reduce(
@@ -120,6 +161,10 @@ export const postOrganizerTransactionExportHandler = factory.createHandlers(
 
       // Transform all transactions
       const transformedTransactions = transactions.map(transformTransactionData);
+
+      // Get event name for filename if eventId is provided
+      const eventName =
+        eventId && transactions.length > 0 ? transactions[0].event?.name : undefined;
 
       // Create totals row
       const totalsRow = {
@@ -170,14 +215,14 @@ export const postOrganizerTransactionExportHandler = factory.createHandlers(
             resolve(
               c.body(pdfBuffer, 200, {
                 "Content-Type": "application/pdf",
-                "Content-Disposition": `attachment; filename="${generateFilename("pdf", fromDate, toDate)}"`,
+                "Content-Disposition": `attachment; filename="${generateFilename("pdf", fromDate, toDate, eventName)}"`,
               }),
             );
           });
 
           // PDF Header
           const leftMargin = 15;
-          const tableStartY = 120;
+          const tableStartY = eventName ? 140 : 120;
 
           // Header text (left-aligned) - using consistent font sizes
           doc.fontSize(16).text("Sales Report", leftMargin, 30);
@@ -186,12 +231,18 @@ export const postOrganizerTransactionExportHandler = factory.createHandlers(
             .fontSize(9)
             .text(`Generated on: ${format(new Date(), "MM/dd/yyyy hh:mm a")}`, leftMargin, 80);
 
+          // Add event name if filtering by event
+          if (eventName) {
+            doc.fontSize(9).text(`Event: ${eventName}`, leftMargin, 100);
+          }
+
           // Add date range if provided
           if (fromDate || toDate) {
             const dateRange = [];
             if (fromDate) dateRange.push(`From: ${format(fromDate, "MM/dd/yyyy")}`);
             if (toDate) dateRange.push(`To: ${format(toDate, "MM/dd/yyyy")}`);
-            doc.fontSize(9).text(`Date Range: ${dateRange.join(" - ")}`, leftMargin, 100);
+            const yPosition = eventName ? 120 : 100;
+            doc.fontSize(9).text(`Date Range: ${dateRange.join(" - ")}`, leftMargin, yPosition);
           }
 
           // Prepare table data using shared logic
@@ -340,6 +391,7 @@ export const postOrganizerTransactionExportHandler = factory.createHandlers(
           `# Sales Report`,
           `# Generated on: ${new Date().toLocaleString()}`,
           `# Total Transactions: ${transactions.length}`,
+          ...(eventName ? [`# Event: ${eventName}`] : []),
           ...(fromDate || toDate
             ? [
                 `# Date Range: ${fromDate ? new Date(fromDate).toLocaleDateString() : "Start"} - ${
@@ -353,7 +405,7 @@ export const postOrganizerTransactionExportHandler = factory.createHandlers(
 
         return c.body(csvWithMetadata, 200, {
           "Content-Type": "text/csv",
-          "Content-Disposition": `attachment; filename="${generateFilename("csv", fromDate, toDate)}"`,
+          "Content-Disposition": `attachment; filename="${generateFilename("csv", fromDate, toDate, eventName)}"`,
         });
       }
 
