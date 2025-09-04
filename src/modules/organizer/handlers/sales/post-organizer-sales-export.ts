@@ -14,6 +14,63 @@ import {
   TicketTransactionType,
 } from "@/db/schema/event/event_tickets_transactions.db";
 
+// Helper function to generate filename with dates
+function generateFilename(extension: string, fromDate?: Date, toDate?: Date) {
+  let filename = "sales";
+  if (fromDate || toDate) {
+    const fromStr = fromDate ? format(fromDate, "MM-dd-yyyy") : "start";
+    const toStr = toDate ? format(toDate, "MM-dd-yyyy") : "end";
+    filename = `sales_${fromStr}_to_${toStr}`;
+  }
+  return `${filename}.${extension}`;
+}
+
+// Helper function to transform transaction data
+function transformTransactionData(transaction: any) {
+  const customerName = transaction.customer
+    ? `${transaction.customer.firstName || ""} ${transaction.customer.lastName || ""}`.trim() ||
+      "N/A"
+    : "N/A";
+  const customerEmail = transaction.customer?.email || "N/A";
+  const customerPhone = transaction.customer?.phone || "N/A";
+
+  // Ticket details - handle multiple tickets in single transaction
+  const ticketNames = transaction.tickets?.length
+    ? transaction.tickets.map((t: any) => `${t.name} X ${t.quantity}`).join(", ")
+    : "N/A";
+
+  // Financial details - only organizer share
+  const amount = formatCurrency(transaction.organizerShare / 100);
+
+  // Payment Type - Manual Sell or Online
+  const paymentType =
+    transaction.transactionType === TicketTransactionType.MANUAL_SELL ? "Manual Sell" : "Online";
+
+  const status = transaction.status || "N/A";
+  const paymentMethod =
+    transaction.paymentMethod === TicketTransactionPaymentMethod.CARD && transaction.cardLastFour
+      ? `card - ${transaction.cardLastFour}`
+      : transaction.paymentMethod || "N/A";
+
+  const createdAt = transaction.createdAt
+    ? `${format(transaction.createdAt, "MM/dd/yyyy")} ${format(transaction.createdAt, "hh:mm a")}`
+    : "N/A";
+
+  return {
+    transactionId: `#${transaction.transactionNumber.toString()}`,
+    eventName: transaction.event?.name || "N/A",
+    customerName,
+    customerEmail,
+    customerPhone,
+    ticketNames,
+    amount,
+    paymentType,
+    paymentMethod,
+    status,
+    createdAt,
+  };
+}
+
 export const postOrganizerTransactionExportHandler = factory.createHandlers(
   customZValidator(
     "json",
@@ -55,6 +112,30 @@ export const postOrganizerTransactionExportHandler = factory.createHandlers(
         toDate: toDate ? new Date(toDate) : undefined,
       });
 
+      // Calculate totals
+      const totalAmount = transactions.reduce(
+        (sum, transaction) => sum + transaction.organizerShare,
+        0,
+      );
+
+      // Transform all transactions
+      const transformedTransactions = transactions.map(transformTransactionData);
+
+      // Create totals row
+      const totalsRow = {
+        transactionId: "TOTAL",
+        eventName: "--",
+        customerName: "--",
+        customerEmail: "--",
+        customerPhone: "--",
+        ticketNames: "--",
+        amount: formatCurrency(totalAmount / 100),
+        paymentType: "--",
+        paymentMethod: "--",
+        status: "--",
+        createdAt: "--",
+      };
+
       if (type === "pdf") {
         const doc = new PDFDocument({
           size: "LETTER",
@@ -86,18 +167,10 @@ export const postOrganizerTransactionExportHandler = factory.createHandlers(
           doc.on("end", () => {
             const pdfBuffer = Buffer.concat(chunks);
 
-            // Generate filename with dates if provided
-            let filename = "sales";
-            if (fromDate || toDate) {
-              const fromStr = fromDate ? format(new Date(fromDate), "MM-dd-yyyy") : "start";
-              const toStr = toDate ? format(new Date(toDate), "MM-dd-yyyy") : "end";
-              filename = `sales_${fromStr}_to_${toStr}`;
-            }
-
             resolve(
               c.body(pdfBuffer, 200, {
                 "Content-Type": "application/pdf",
-                "Content-Disposition": `attachment; filename="${filename}.pdf"`,
+                "Content-Disposition": `attachment; filename="${generateFilename("pdf", fromDate, toDate)}"`,
               }),
             );
           });
@@ -121,74 +194,34 @@ export const postOrganizerTransactionExportHandler = factory.createHandlers(
             doc.fontSize(9).text(`Date Range: ${dateRange.join(" - ")}`, leftMargin, 100);
           }
 
-          // Prepare table data
-          const tableData = transactions.map((transaction) => {
-            const customerName = transaction.customer
-              ? `${transaction.customer.firstName || ""} ${transaction.customer.lastName || ""}`.trim() ||
-                "N/A"
-              : "N/A";
-            const customerEmail = transaction.customer?.email || "N/A";
-            const customerPhone = transaction.customer?.phone || "N/A";
-
-            // Ticket details - handle multiple tickets in single transaction
-            const ticketNames = transaction.tickets?.length
-              ? transaction.tickets.map((t) => `${t.name} X ${t.quantity}`).join(", ")
-              : "N/A";
-
-            // Financial details - only organizer share
-            const amount = formatCurrency(transaction.organizerShare / 100);
-
-            // Payment Type - Manual Sell or Online
-            const paymentType =
-              transaction.transactionType === TicketTransactionType.MANUAL_SELL
-                ? "Manual Sell"
-                : "Online";
-
-            const status = transaction.status || "N/A";
-            const paymentMethod =
-              transaction.paymentMethod === TicketTransactionPaymentMethod.CARD &&
-              transaction.cardLastFour
-                ? `card - ${transaction.cardLastFour}`
-                : transaction.paymentMethod || "N/A";
-
-            const createdAt = transaction.createdAt
-              ? `${format(transaction.createdAt, "MM/dd/yyyy")}\n${format(transaction.createdAt, "hh:mm a")}`
-              : "N/A";
-
-            return [
-              `#${transaction.transactionNumber.toString()}`,
-              transaction.event?.name || "N/A",
-              customerName,
-              customerEmail,
-              customerPhone,
-              ticketNames,
-              amount,
-              paymentType,
-              paymentMethod,
-              status,
-              createdAt,
-            ];
-          });
-
-          // Calculate totals
-          const totalAmount = transactions.reduce(
-            (sum, transaction) => sum + transaction.organizerShare,
-            0,
-          );
+          // Prepare table data using shared logic
+          const tableData = transformedTransactions.map((t) => [
+            t.transactionId,
+            t.eventName,
+            t.customerName,
+            t.customerEmail,
+            t.customerPhone,
+            t.ticketNames,
+            t.amount,
+            t.paymentType,
+            t.paymentMethod,
+            t.status,
+            t.createdAt,
+          ]);
 
           // Create totals row
-          const totalsRow = [
-            "TOTAL",
-            "--",
-            "--",
-            "--",
-            "--",
-            "--",
-            formatCurrency(totalAmount / 100),
-            "--",
-            "--",
-            `--`,
-            "--",
+          const totalsRowArray = [
+            totalsRow.transactionId,
+            totalsRow.eventName,
+            totalsRow.customerName,
+            totalsRow.customerEmail,
+            totalsRow.customerPhone,
+            totalsRow.ticketNames,
+            totalsRow.amount,
+            totalsRow.paymentType,
+            totalsRow.paymentMethod,
+            totalsRow.status,
+            totalsRow.createdAt,
           ];
 
           // Create table with PDFKit native table functionality
@@ -206,7 +239,7 @@ export const postOrganizerTransactionExportHandler = factory.createHandlers(
               "Status",
               "Date",
             ],
-            totalsRow,
+            totalsRowArray,
             ...tableData,
           ];
 
@@ -267,74 +300,38 @@ export const postOrganizerTransactionExportHandler = factory.createHandlers(
           "Date",
         ];
 
-        // CSV Data rows
-        const csvRows = transactions.map((transaction) => {
-          const customerName = transaction.customer
-            ? `${transaction.customer.firstName || ""} ${transaction.customer.lastName || ""}`.trim() ||
-              "N/A"
-            : "N/A";
-          const customerEmail = transaction.customer?.email || "N/A";
-          const customerPhone = "N/A"; // Phone not available in current transaction data
-
-          // Ticket details - handle multiple tickets in single transaction
-          const ticketNames = transaction.tickets?.length
-            ? transaction.tickets.map((t) => `${t.name} X ${t.quantity}`).join("\n")
-            : "N/A";
-
-          // Payment Type - Manual Sell or Online
-          const paymentType =
-            transaction.transactionType === TicketTransactionType.MANUAL_SELL
-              ? "Manual Sell"
-              : "Online";
-
-          const amount = formatCurrency(transaction.organizerShare / 100);
-          const paymentMethod =
-            transaction.paymentMethod === TicketTransactionPaymentMethod.CARD &&
-            transaction.cardLastFour
-              ? `card - ${transaction.cardLastFour}`
-              : transaction.paymentMethod || "N/A";
-          const createdAt = transaction.createdAt
-            ? new Date(transaction.createdAt).toLocaleString()
-            : "N/A";
-
-          return [
-            transaction.transactionNumber,
-            transaction.event?.name || "N/A",
-            customerName,
-            customerEmail,
-            customerPhone,
-            ticketNames,
-            amount,
-            paymentType,
-            paymentMethod,
-            transaction.status || "N/A",
-            createdAt,
-          ];
-        });
-
-        // Calculate totals for CSV
-        const totalAmount = transactions.reduce(
-          (sum, transaction) => sum + transaction.organizerShare,
-          0,
-        );
+        // CSV Data rows using shared logic
+        const csvRows = transformedTransactions.map((t) => [
+          t.transactionId,
+          t.eventName,
+          t.customerName,
+          t.customerEmail,
+          t.customerPhone,
+          t.ticketNames,
+          t.amount,
+          t.paymentType,
+          t.paymentMethod,
+          t.status,
+          t.createdAt,
+        ]);
 
         // Create totals row
-        const totalsRow = [
-          "TOTAL",
-          "--",
-          "--",
-          "--",
-          "--",
-          "--",
-          formatCurrency(totalAmount / 100),
-          "--",
-          "--",
-          "--",
-          "--",
+        const totalsRowArray = [
+          totalsRow.transactionId,
+          totalsRow.eventName,
+          totalsRow.customerName,
+          totalsRow.customerEmail,
+          totalsRow.customerPhone,
+          totalsRow.ticketNames,
+          totalsRow.amount,
+          totalsRow.paymentType,
+          totalsRow.paymentMethod,
+          totalsRow.status,
+          totalsRow.createdAt,
         ];
 
         // Combine headers, totals, and data
-        const csvContent = [csvHeaders, totalsRow, ...csvRows]
+        const csvContent = [csvHeaders, totalsRowArray, ...csvRows]
           .map((row) => row.map((field) => `"${field.toString().replace(/"/g, '""')}"`).join(","))
           .join("\n");
 
@@ -354,17 +351,9 @@ export const postOrganizerTransactionExportHandler = factory.createHandlers(
           csvContent,
         ].join("\n");
 
-        // Generate filename with dates if provided
-        let filename = "sales";
-        if (fromDate || toDate) {
-          const fromStr = fromDate ? format(new Date(fromDate), "MM-dd-yyyy") : "start";
-          const toStr = toDate ? format(new Date(toDate), "MM-dd-yyyy") : "end";
-          filename = `sales_${fromStr}_to_${toStr}`;
-        }
-
         return c.body(csvWithMetadata, 200, {
           "Content-Type": "text/csv",
-          "Content-Disposition": `attachment; filename="${filename}.csv"`,
+          "Content-Disposition": `attachment; filename="${generateFilename("csv", fromDate, toDate)}"`,
         });
       }
 
