@@ -29,7 +29,8 @@ function generateFilename(extension: string, fromDate?: Date, toDate?: Date) {
 function transformContactData(contact: any) {
   const name = `${contact.firstName || ""} ${contact.lastName || ""}`.trim() || "N/A";
   const email = contact.email || "N/A";
-  const phone = contact.phone || "N/A";
+  // Handle both 'phone' (contact lists) and 'phoneNumber' (users/transactions) fields
+  const phone = contact.phone || contact.phoneNumber || "N/A";
   const source = contact.source || "N/A";
 
   return {
@@ -246,7 +247,9 @@ function addContactToCollection(
 ) {
   // Create unique key for deduplication - prefer email, fallback to phone, then name
   const email = contact.email ? contact.email.toLowerCase().trim() : null;
-  const phone = contact.phone ? contact.phone.trim() : null;
+  // Handle both 'phone' (contact lists) and 'phoneNumber' (users/transactions) fields
+  const phone =
+    contact.phone || contact.phoneNumber ? (contact.phone || contact.phoneNumber).trim() : null;
   const uniqueKey = email || phone || `${contact.firstName}-${contact.lastName}`;
 
   // Check if we already have this contact
@@ -463,8 +466,8 @@ async function getEventCustomers(
             uniqueCustomers.set(uniqueKey, {
               firstName: cart.customer.firstName || "N/A",
               lastName: cart.customer.lastName || "N/A",
-              email: isEmailCampaign && email ? email : null,
-              phone: isSmsCampaign && phone ? phone : null,
+              email: email || null,
+              phone: phone || null,
             });
           }
         }
@@ -504,8 +507,8 @@ async function getEventCustomers(
             uniqueCustomers.set(uniqueKey, {
               firstName: tx.customer.firstName || "N/A",
               lastName: tx.customer.lastName || "N/A",
-              email: isEmailCampaign && email ? email : null,
-              phone: isSmsCampaign && phone ? phone : null,
+              email: email || null,
+              phone: phone || null,
               eventName: tx.event?.name,
             });
           }
