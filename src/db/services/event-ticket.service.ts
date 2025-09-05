@@ -1,7 +1,7 @@
 import logger from "@/lib/logger";
 import { db } from "@/db/connection";
 import { eventTicketsTable, type DBTransaction } from "@/db/schema";
-import { and, eq, sql, max, inArray } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { type UpdateEventTicket } from "@/db/schema";
 
 export namespace EventTicketService {
@@ -157,35 +157,6 @@ export namespace EventTicketService {
       logger.error("Error deleting event ticket", {
         module: "ticket",
         action: "service:eventTicketService:deleteById",
-        error: err,
-      });
-
-      throw err;
-    }
-  }
-
-  /**
-   * Get the maximum ticket price for given ticket IDs
-   * @param ticketIds Array of ticket IDs to check
-   * @returns The maximum price among the tickets
-   */
-  export async function getMaxTicketPrice(ticketIds: string[]): Promise<number> {
-    if (ticketIds.length === 0) {
-      return 0;
-    }
-
-    try {
-      const result = await db
-        .select({ maxPrice: max(eventTicketsTable.price) })
-        .from(eventTicketsTable)
-        .where(and(inArray(eventTicketsTable.id, ticketIds), eq(eventTicketsTable.isActive, true)));
-
-      return Number(result[0]?.maxPrice || 0);
-    } catch (err) {
-      logger.error("Error getting max ticket price", {
-        module: "event",
-        action: "service:eventTicketService:getMaxTicketPrice",
-        ticketIds,
         error: err,
       });
 

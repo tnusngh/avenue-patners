@@ -707,7 +707,6 @@ export namespace EventTicketTransactionService {
           eventId: true,
           intentId: true,
           cardLastFour: true,
-          refundAmount: true,
         },
         with: {
           ...(options?.withEvent || options?.sortBy === "eventName"
@@ -824,7 +823,6 @@ export namespace EventTicketTransactionService {
           intentId: transaction.intentId,
           cardLastFour: transaction.cardLastFour,
           event: transaction.event,
-          refundAmount: transaction.refundAmount,
           tickets:
             transaction.cart?.items.map((item: any) => ({
               id: item.ticketId,

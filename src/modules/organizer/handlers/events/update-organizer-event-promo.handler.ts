@@ -2,14 +2,12 @@ import factory from "@/lib/factory";
 import { customZValidator } from "@/middlewares";
 import { z } from "zod";
 import { EventPromoService } from "@/db/services/event-promo.service";
-import { EventTicketService } from "@/db/services/event-ticket.service";
 import StatusCodes from "@/config/status-codes";
 import { db } from "@/db/connection";
 import { EventPromoDiscountType } from "@/db/schema";
 import { HTTPException } from "hono/http-exception";
 import logger from "@/lib/logger";
 import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
-import { formatCurrency } from "@/lib/helpers";
 
 const editPromoSchema = z.object({
   code: z.string().min(2).optional(),
@@ -59,34 +57,11 @@ export const updateOrganizerEventPromo = factory.createHandlers(
 
         const newCode = code ?? currentPromo.code;
         const newIsActive = isActive ?? currentPromo.isActive;
-        const newDiscountType = discountType ?? currentPromo.discountType;
-        const newDiscountValue = discountValue ?? currentPromo.discountValue;
 
         // Get ticket IDs to check (either provided or existing)
         const checkTicketIds =
           ticketIds ??
           (await EventPromoService.getPromoTicketIds(promoId)).map((pt) => pt.ticketId);
-
-        // Validate discount value based on type
-        if (newDiscountType === EventPromoDiscountType.FIXED) {
-          const maxTicketPrice = await EventTicketService.getMaxTicketPrice(checkTicketIds);
-
-          if (newDiscountValue > maxTicketPrice) {
-            throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-              res: c.json({
-                message: `Fixed discount value (${formatCurrency(newDiscountValue)}) cannot exceed the maximum ticket price (${formatCurrency(maxTicketPrice)}) for the selected tickets.`,
-              }),
-            });
-          }
-        } else if (newDiscountType === EventPromoDiscountType.PERCENT) {
-          if (newDiscountValue > 100) {
-            throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-              res: c.json({
-                message: `Percentage discount value (${newDiscountValue}%) cannot exceed 100%.`,
-              }),
-            });
-          }
-        }
 
         // Check for overlapping promos if this promo will be active
         if (newIsActive) {
