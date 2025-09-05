@@ -16,16 +16,20 @@ export const getTeamMembersHandler = factory.createHandlers(
     "query",
     z.object({
       eventId: z.string().uuid().optional(),
+      sortBy: z.enum(["name", "role", "eventAssigned"]).optional().default("name"),
+      sortOrder: z.enum(["asc", "desc"]).optional().default("asc"),
     }),
   ),
   async (c) => {
     try {
       const { organizerId } = c.req.valid("param");
-      const { eventId } = c.req.valid("query");
+      const { eventId, sortBy, sortOrder } = c.req.valid("query");
 
       const members = await TeamService.getTeamMembers({
         organizerId,
         eventId,
+        sortBy,
+        sortOrder,
       });
 
       return c.json({ members });
