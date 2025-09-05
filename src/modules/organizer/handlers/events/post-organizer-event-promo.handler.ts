@@ -2,6 +2,7 @@ import factory from "@/lib/factory";
 import { customZValidator } from "@/middlewares";
 import { z } from "zod";
 import { EventPromoService } from "@/db/services/event-promo.service";
+import { EventTicketService } from "@/db/services/event-ticket.service";
 import StatusCodes from "@/config/status-codes";
 import { db } from "@/db/connection";
 import { HTTPException } from "hono/http-exception";
@@ -64,6 +65,27 @@ export const postOrganizerEventPromoHandler = factory.createHandlers(
 
     try {
       await db.transaction(async (tx) => {
+        // Validate discount value based on type
+        if (discountType === EventPromoDiscountType.FIXED) {
+          const maxTicketPrice = await EventTicketService.getMaxTicketPrice(ticketIds);
+
+          if (discountValue > maxTicketPrice) {
+            throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+              res: c.json({
+                message: `Fixed discount value (${discountValue}) cannot exceed the maximum ticket price (${maxTicketPrice}) for the selected tickets.`,
+              }),
+            });
+          }
+        } else if (discountType === EventPromoDiscountType.PERCENT) {
+          if (discountValue > 100) {
+            throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+              res: c.json({
+                message: `Percentage discount value (${discountValue}%) cannot exceed 100%.`,
+              }),
+            });
+          }
+        }
+
         const existingPromos = await EventPromoService.getActivePromosByCodeAndEvent(
           organizerId,
           eventId,
