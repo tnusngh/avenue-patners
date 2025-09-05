@@ -130,7 +130,6 @@ export namespace EventTicketTransactionService {
       sortOrder?: "asc" | "desc";
     },
   ) {
- 
     try {
       const transactions = await db.query.eventTicketTransactionTable.findMany({
         columns: {
@@ -266,7 +265,8 @@ export namespace EventTicketTransactionService {
         | "transactionAmount"
         | "transactionNumber"
         | "customerFirstName"
-        | "customerLastName"
+        | "ticketName"
+        | "eventName"
         | "status"
         | "paymentMethod";
       sortOrder?: "asc" | "desc";
@@ -423,10 +423,14 @@ export namespace EventTicketTransactionService {
               return sortOrder === "asc"
                 ? [asc(transactions.customerFirstName)]
                 : [desc(transactions.customerFirstName)];
-            case "customerLastName":
-              return sortOrder === "asc"
-                ? [asc(transactions.customerLastName)]
-                : [desc(transactions.customerLastName)];
+            case "ticketName": {
+              const ticketNameSubquery = sql`(SELECT name FROM event_ticket_cart_items WHERE cart_id = ${transactions.cartId} LIMIT 1)`;
+              return sortOrder === "asc" ? [asc(ticketNameSubquery)] : [desc(ticketNameSubquery)];
+            }
+            case "eventName": {
+              const eventNameSubquery = sql`(SELECT name FROM events WHERE id = ${transactions.eventId})`;
+              return sortOrder === "asc" ? [asc(eventNameSubquery)] : [desc(eventNameSubquery)];
+            }
             case "status":
               return sortOrder === "asc" ? [asc(transactions.status)] : [desc(transactions.status)];
             case "paymentMethod":
@@ -535,7 +539,8 @@ export namespace EventTicketTransactionService {
         | "transactionAmount"
         | "transactionNumber"
         | "customerFirstName"
-        | "customerLastName"
+        | "ticketName"
+        | "eventName"
         | "status"
         | "paymentMethod"
         | "checkinStatus";
@@ -705,7 +710,7 @@ export namespace EventTicketTransactionService {
           refundAmount: true,
         },
         with: {
-          ...(options?.withEvent
+          ...(options?.withEvent || options?.sortBy === "eventName"
             ? {
                 event: {
                   columns: {
@@ -773,10 +778,14 @@ export namespace EventTicketTransactionService {
               return sortOrder === "asc"
                 ? [asc(transactions.customerFirstName)]
                 : [desc(transactions.customerFirstName)];
-            case "customerLastName":
-              return sortOrder === "asc"
-                ? [asc(transactions.customerLastName)]
-                : [desc(transactions.customerLastName)];
+            case "ticketName": {
+              const ticketNameSubquery = sql`(SELECT name FROM event_ticket_cart_items WHERE cart_id = ${transactions.cartId} LIMIT 1)`;
+              return sortOrder === "asc" ? [asc(ticketNameSubquery)] : [desc(ticketNameSubquery)];
+            }
+            case "eventName": {
+              const eventNameSubquery = sql`(SELECT name FROM events WHERE id = ${transactions.eventId})`;
+              return sortOrder === "asc" ? [asc(eventNameSubquery)] : [desc(eventNameSubquery)];
+            }
             case "status":
               return sortOrder === "asc" ? [asc(transactions.status)] : [desc(transactions.status)];
             case "paymentMethod":
