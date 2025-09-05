@@ -103,14 +103,6 @@ export namespace ContactListsService {
           const sortBy = options?.sortBy || "createdAt";
           const sortOrder = options?.sortOrder || "desc";
 
-          // Log the sorting parameters for debugging
-          logger.info("Applying sorting to contact lists", {
-            module: "marketing",
-            action: "service:getByOrganizerId:sorting",
-            sortBy,
-            sortOrder,
-          });
-
           // Map sortBy to actual table columns and apply sorting
           switch (sortBy) {
             case "firstName":
@@ -124,9 +116,6 @@ export namespace ContactListsService {
             case "role":
               // For contact lists, we'll sort by title as a proxy for role
               return sortOrder === "asc" ? [asc(contactLists.title)] : [desc(contactLists.title)];
-            case "eventsAssigned":
-              // For contact lists, we'll sort by stats.totalContacts as a proxy for eventsAssigned
-              return sortOrder === "asc" ? [asc(contactLists.stats)] : [desc(contactLists.stats)];
             case "createdAt":
               return sortOrder === "asc"
                 ? [asc(contactLists.createdAt)]

@@ -130,13 +130,7 @@ export namespace EventTicketTransactionService {
       sortOrder?: "asc" | "desc";
     },
   ) {
-    logger.info("Getting event ticket transactions by customerId", {
-      module: "ticket",
-      customerId,
-      sortBy: options?.sortBy,
-      sortOrder: options?.sortOrder,
-      action: "service:eventTicketTransaction:getByCustomerId",
-    });
+ 
     try {
       const transactions = await db.query.eventTicketTransactionTable.findMany({
         columns: {
@@ -185,14 +179,6 @@ export namespace EventTicketTransactionService {
         orderBy: (transactions, { desc, asc }) => {
           const sortBy = options?.sortBy || "createdAt";
           const sortOrder = options?.sortOrder || "desc";
-
-          // Log the sorting parameters for debugging
-          logger.info("Applying sorting to getByCustomerId", {
-            module: "ticket",
-            action: "service:eventTicketTransaction:getByCustomerId:sorting",
-            sortBy,
-            sortOrder,
-          });
 
           // Map sortBy to actual table columns and apply sorting
           switch (sortBy) {
@@ -768,14 +754,6 @@ export namespace EventTicketTransactionService {
           const sortBy = options?.sortBy || "createdAt";
           const sortOrder = options?.sortOrder || "desc";
 
-          // Log the sorting parameters for debugging
-          logger.info("Applying sorting to getByEventId", {
-            module: "ticket",
-            action: "service:eventTicketTransaction:getByEventId:sorting",
-            sortBy,
-            sortOrder,
-          });
-
           // Map sortBy to actual table columns and apply sorting
           switch (sortBy) {
             case "createdAt":
@@ -976,14 +954,6 @@ export namespace EventTicketTransactionService {
           const sortBy = options?.sortBy || "createdAt";
           const sortOrder = options?.sortOrder || "desc";
 
-          // Log the sorting parameters for debugging
-          logger.info("Applying sorting to getByOrganizerAndCustomerId", {
-            module: "ticket",
-            action: "service:eventTicketTransaction:getByOrganizerAndCustomerId:sorting",
-            sortBy,
-            sortOrder,
-          });
-
           // Map sortBy to actual table columns and apply sorting
           switch (sortBy) {
             case "createdAt":
@@ -1074,12 +1044,6 @@ export namespace EventTicketTransactionService {
       serialize?: boolean;
     },
   ) {
-    logger.info("Getting event ticket transaction by id", {
-      module: "ticket",
-      id,
-      options,
-      action: "service:eventTicketTransaction:getById",
-    });
     try {
       const transaction = await db.query.eventTicketTransactionTable.findFirst({
         where: eq(eventTicketTransactionTable.id, id),
