@@ -74,7 +74,7 @@ export const updateOrganizerEventPromo = factory.createHandlers(
           if (newDiscountValue > maxTicketPrice) {
             throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
               res: c.json({
-                message: `Fixed discount value (${formatCurrency(newDiscountValue / 100)}) cannot exceed the maximum ticket price (${formatCurrency(maxTicketPrice / 100)}) for the selected tickets.`,
+                message: `Fixed discount value (${formatCurrency(newDiscountValue)}) cannot exceed the maximum ticket price (${formatCurrency(maxTicketPrice)}) for the selected tickets.`,
               }),
             });
           }
