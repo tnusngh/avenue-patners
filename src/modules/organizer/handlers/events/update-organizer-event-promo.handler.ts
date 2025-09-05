@@ -9,6 +9,7 @@ import { EventPromoDiscountType } from "@/db/schema";
 import { HTTPException } from "hono/http-exception";
 import logger from "@/lib/logger";
 import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
+import { formatCurrency } from "@/lib/helpers";
 
 const editPromoSchema = z.object({
   code: z.string().min(2).optional(),
@@ -73,7 +74,7 @@ export const updateOrganizerEventPromo = factory.createHandlers(
           if (newDiscountValue > maxTicketPrice) {
             throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
               res: c.json({
-                message: `Fixed discount value (${newDiscountValue}) cannot exceed the maximum ticket price (${maxTicketPrice}) for the selected tickets.`,
+                message: `Fixed discount value (${formatCurrency(newDiscountValue / 100)}) cannot exceed the maximum ticket price (${formatCurrency(maxTicketPrice / 100)}) for the selected tickets.`,
               }),
             });
           }

@@ -9,6 +9,7 @@ import { HTTPException } from "hono/http-exception";
 import logger from "@/lib/logger";
 import { EventPromoDiscountType } from "@/db/schema";
 import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
+import { formatCurrency } from "@/lib/helpers";
 
 const bodySchema = z.object({
   code: z
@@ -72,7 +73,7 @@ export const postOrganizerEventPromoHandler = factory.createHandlers(
           if (discountValue > maxTicketPrice) {
             throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
               res: c.json({
-                message: `Fixed discount value (${discountValue}) cannot exceed the maximum ticket price (${maxTicketPrice}) for the selected tickets.`,
+                message: `Fixed discount value (${formatCurrency(discountValue / 100)}) cannot exceed the maximum ticket price (${formatCurrency(maxTicketPrice / 100)}) for the selected tickets.`,
               }),
             });
           }
@@ -80,7 +81,7 @@ export const postOrganizerEventPromoHandler = factory.createHandlers(
           if (discountValue > 100) {
             throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
               res: c.json({
-                message: `Percentage discount value (${discountValue}%) cannot exceed 100%.`,
+                message: `Percentage discount value (${discountValue}%) cannot exceed 100% for the selected tickets.`,
               }),
             });
           }
