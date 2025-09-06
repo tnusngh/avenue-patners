@@ -15,6 +15,7 @@ import { deleteSavedEventHandler } from "./handlers/delete-saved-event.handler";
 import { postVerifyEventPromoHandler } from "./handlers/post-verify-event-promo.handler";
 import { deleteEventLineupHandler } from "./handlers/delete-event-lineup.handler";
 import { deleteEventAttachmentHandler } from "./handlers/delete-event-attachment.handler";
+import { getEventStatsHandler } from "./handlers/get-event-stats.handler";
 
 const eventRoutes = new Hono();
 
@@ -42,5 +43,7 @@ eventRoutes.delete("/:slug", ...deleteEventHandler);
 
 eventRoutes.post("/:slug/buy/:ticketId");
 eventRoutes.post("/promo/verify", ...postVerifyEventPromoHandler);
+
+eventRoutes.post("/stats", ...getEventStatsHandler);
 
 export default eventRoutes;
