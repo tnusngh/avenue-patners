@@ -407,6 +407,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
               paymentMethod: TicketTransactionPaymentMethod.CARD,
               platformFee: 0,
               organizerShare: 0,
+              organizerShareWithoutPromo: totalBasePrice,
               status: TransactionStatus.COMPLETED,
               cartId: cart.id,
               transactionAmount: 0,

@@ -379,6 +379,7 @@ export namespace EventTicketTransactionService {
           transactionAmount: true,
           netTransactionAmount: true,
           organizerShare: true,
+          organizerShareWithoutPromo: true,
           refundAmount: true,
           currency: true,
           status: true,
@@ -395,6 +396,7 @@ export namespace EventTicketTransactionService {
           eventId: true,
           intentId: true,
           cardLastFour: true,
+          promoCode: true,
         },
         with: {
           event: {
@@ -484,6 +486,7 @@ export namespace EventTicketTransactionService {
         transactionAmount: transaction.transactionAmount,
         netTransactionAmount: transaction.netTransactionAmount,
         organizerShare: transaction.organizerShare,
+        organizerShareWithoutPromo: transaction.organizerShareWithoutPromo,
         refundAmount: transaction.refundAmount,
         transactionNumber: transaction.transactionNumber,
         currency: transaction.currency,
@@ -499,6 +502,7 @@ export namespace EventTicketTransactionService {
         paymentMethod: transaction.paymentMethod,
         intentId: transaction.intentId,
         cardLastFour: transaction.cardLastFour,
+        promoCode: transaction.promoCode,
         tickets:
           transaction.cart?.items.map((item) => ({
             id: item.ticketId,
@@ -727,6 +731,7 @@ export namespace EventTicketTransactionService {
           saleReference: true,
           transactionAmount: true,
           organizerShare: true,
+          organizerShareWithoutPromo: true,
           transactionNumber: true,
           currency: true,
           status: true,
@@ -742,6 +747,8 @@ export namespace EventTicketTransactionService {
           eventId: true,
           intentId: true,
           cardLastFour: true,
+          refundAmount: true,
+          promoCode: true,
         },
         with: {
           ...(options?.withEvent || options?.sortBy === "eventName"
@@ -842,6 +849,7 @@ export namespace EventTicketTransactionService {
           saleReference: transaction.saleReference,
           transactionAmount: transaction.transactionAmount,
           organizerShare: transaction.organizerShare,
+          organizerShareWithoutPromo: transaction.organizerShareWithoutPromo,
           transactionNumber: transaction.transactionNumber,
           currency: transaction.currency,
           status: transaction.status,
@@ -858,6 +866,8 @@ export namespace EventTicketTransactionService {
           intentId: transaction.intentId,
           cardLastFour: transaction.cardLastFour,
           event: transaction.event,
+          refundAmount: transaction.refundAmount,
+          promoCode: transaction.promoCode,
           tickets:
             transaction.cart?.items.map((item: any) => ({
               id: item.ticketId,
@@ -1393,11 +1403,17 @@ export namespace EventTicketTransactionService {
     }
   }
 
-  export async function getAll(options?: { withIntent?: boolean }) {
+  export async function getAll(options?: {
+    withIntent?: boolean;
+    withPromo?: boolean;
+    withCart?: boolean;
+  }) {
     try {
       return await db.query.eventTicketTransactionTable.findMany({
         with: {
           intent: options?.withIntent ? true : undefined,
+          promo: options?.withPromo ? true : undefined,
+          cart: options?.withCart ? true : undefined,
         },
       });
     } catch (err) {

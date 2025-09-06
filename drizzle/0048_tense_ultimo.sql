@@ -1,0 +1,1 @@
+ALTER TABLE "event"."event_ticket_transactions" ADD COLUMN "organizer_share_without_promo" integer;

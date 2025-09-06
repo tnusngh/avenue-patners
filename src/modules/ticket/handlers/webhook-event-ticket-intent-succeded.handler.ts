@@ -270,6 +270,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
           organizerId: metaData.organizerId,
           platformFee: platformFee,
           organizerShare: organizerShare,
+          organizerShareWithoutPromo: basePrice,
           status: TransactionStatus.COMPLETED,
           stripeChargeId: intentFromAPI.latest_charge.id,
           cartId: cart.id,
