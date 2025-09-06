@@ -10,20 +10,14 @@ export namespace TeamService {
    * Get team members for an organizer with optional event filtering
    * @param organizerId - The organizer ID
    * @param eventId - Optional event ID to filter by
-   * @param sortBy - Field to sort by (name, role, eventAssigned)
-   * @param sortOrder - Sort order (asc, desc)
    * @returns Array of team members with their roles and assignments
    */
   export async function getTeamMembers({
     organizerId,
     eventId,
-    sortBy = "name",
-    sortOrder = "asc",
   }: {
     organizerId: string;
     eventId?: string;
-    sortBy?: "name" | "role" | "eventAssigned";
-    sortOrder?: "asc" | "desc";
   }) {
     try {
       // Build where clause
@@ -169,41 +163,6 @@ export namespace TeamService {
           member.events = Array.from(eventAssignmentsMap.values());
         }
       }
-
-      // Apply sorting
-      result.sort((a, b) => {
-        let comparison = 0;
-
-        switch (sortBy) {
-          case "name": {
-            const aName = `${a.user.firstName || ""} ${a.user.lastName || ""}`.trim();
-            const bName = `${b.user.firstName || ""} ${b.user.lastName || ""}`.trim();
-            comparison = aName.localeCompare(bName);
-            break;
-          }
-
-          case "role": {
-            // Sort by the first role name alphabetically
-            const aRoleName = a.roles.length > 0 ? a.roles[0].name : "";
-            const bRoleName = b.roles.length > 0 ? b.roles[0].name : "";
-            comparison = aRoleName.localeCompare(bRoleName);
-            break;
-          }
-
-          case "eventAssigned": {
-            // Sort by the number of events assigned (ascending/descending)
-            const aEventCount = a.events.length;
-            const bEventCount = b.events.length;
-            comparison = aEventCount - bEventCount;
-            break;
-          }
-
-          default:
-            comparison = 0;
-        }
-
-        return sortOrder === "desc" ? -comparison : comparison;
-      });
 
       return result;
     } catch (error) {
