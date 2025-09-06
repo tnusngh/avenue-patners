@@ -20,8 +20,17 @@ export const getAllOrganizerEventTrackingLinksHandler = factory.createHandlers(
         .uuid({ message: "Please enter a valid event id" }),
     }),
   ),
+  customZValidator(
+    "query",
+    z.object({
+      searchQuery: z.string().optional(),
+      sortBy: z.enum(["title", "link", "createdAt", "totalRevenue"]).optional(),
+      sortOrder: z.enum(["asc", "desc"]).optional(),
+    }),
+  ),
   async (c) => {
     const { organizerId, eventId } = c.req.valid("param");
+    const { searchQuery, sortBy, sortOrder } = c.req.valid("query");
     try {
       const result = await TrackingLinksService.getAllByOrganizerIdAndEventId(
         organizerId,
@@ -29,6 +38,9 @@ export const getAllOrganizerEventTrackingLinksHandler = factory.createHandlers(
         {
           serialize: true,
           withStats: true,
+          ...(searchQuery !== undefined && { searchQuery }),
+          ...(sortBy !== undefined && { sortBy }),
+          ...(sortOrder !== undefined && { sortOrder }),
         },
       );
 

@@ -20,15 +20,17 @@ export const getAllOrganizerMarketingList = factory.createHandlers(
     z.object({
       sortBy: z.enum(["firstName", "lastName", "role", "eventsAssigned", "createdAt"]).optional(),
       sortOrder: z.enum(["asc", "desc"]).optional(),
+      searchQuery: z.string().optional(),
     }),
   ),
   async (c) => {
     const { organizerId } = c.req.valid("param");
-    const { sortBy, sortOrder } = c.req.valid("query");
+    const { searchQuery, sortBy, sortOrder } = c.req.valid("query");
 
     try {
       const contactsList = await ContactListsService.getByOrganizerId(organizerId, {
         serialize: true,
+        ...(searchQuery !== undefined && { searchQuery }),
         ...(sortBy !== undefined && { sortBy }),
         ...(sortOrder !== undefined && { sortOrder }),
       });

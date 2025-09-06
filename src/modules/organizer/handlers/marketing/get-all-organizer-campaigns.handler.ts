@@ -26,17 +26,19 @@ export const getAllOrganizerCampaignsHandler = factory.createHandlers(
         .string()
         .transform((val) => parseInt(val))
         .optional(),
+      searchQuery: z.string().optional(),
     }),
   ),
   async (c) => {
     const { organizerId } = c.req.valid("param");
-    const { page = 1, limit = 10 } = c.req.valid("query");
+    const { page = 1, limit = 10, searchQuery } = c.req.valid("query");
 
     try {
       const result = await CampaignService.getByOrganizerId(organizerId, {
         serialize: true,
         page,
         limit,
+        ...(searchQuery !== undefined && { searchQuery }),
       });
 
       return c.json({

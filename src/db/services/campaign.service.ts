@@ -9,7 +9,7 @@ import {
 } from "../schema/marketing/campaign.db";
 import { campaignContactListsTable } from "../schema/marketing/campaign_contact_lists.db";
 import { contactListsTable } from "../schema/marketing/contact_lists.db";
-import { eq, desc, count, and, isNull, sql, inArray } from "drizzle-orm";
+import { eq, desc, count, and, isNull, sql, inArray, or, ilike } from "drizzle-orm";
 import { type DBTransaction } from "../schema";
 import { EventTicketTransactionService } from "./event-ticket-transaction.service";
 import {
@@ -736,11 +736,30 @@ export namespace CampaignService {
       serialize?: boolean;
       page?: number;
       limit?: number;
+      searchQuery?: string;
     },
   ) {
     try {
       const { page = 1, limit = 10, serialize = false } = options || {};
       const offset = (page - 1) * limit;
+
+      // Build where conditions
+      const whereConditions = [
+        eq(campaignTable.organizerId, organizerId),
+        isNull(campaignTable.deletedAt),
+      ];
+
+      // Add search conditions if searchQuery is provided
+      if (options?.searchQuery?.trim()) {
+        const searchQuery = decodeURIComponent(options.searchQuery.trim());
+        whereConditions.push(
+          or(
+            ilike(campaignTable.title, `%${searchQuery}%`),
+            ilike(campaignTable.description, `%${searchQuery}%`),
+            ilike(campaignTable.content, `%${searchQuery}%`),
+          )!,
+        );
+      }
 
       const campaigns = await db.query.campaignTable.findMany({
         columns: serialize
@@ -754,7 +773,7 @@ export namespace CampaignService {
               sentAt: true,
             }
           : undefined,
-        where: and(eq(campaignTable.organizerId, organizerId), isNull(campaignTable.deletedAt)),
+        where: and(...whereConditions),
         orderBy: desc(campaignTable.createdAt),
         limit,
         offset,

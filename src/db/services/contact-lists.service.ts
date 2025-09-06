@@ -1,4 +1,4 @@
-import { and, eq, isNull, inArray } from "drizzle-orm";
+import { and, eq, isNull, inArray, or, ilike, sql } from "drizzle-orm";
 import logger from "../../lib/logger";
 import { db } from "../connection";
 import { type NewContactListContact, type NewContactList, contactListsTable } from "../schema";
@@ -78,16 +78,31 @@ export namespace ContactListsService {
     organizerId: string,
     options?: {
       serialize?: boolean;
+      searchQuery?: string;
       sortBy?: "firstName" | "lastName" | "role" | "eventsAssigned" | "createdAt";
       sortOrder?: "asc" | "desc";
     },
   ) {
     try {
+      // Build where conditions
+      const whereConditions = [
+        eq(contactListsTable.organizerId, organizerId),
+        isNull(contactListsTable.deletedAt),
+      ];
+
+      // Add search conditions if searchQuery is provided
+      if (options?.searchQuery?.trim()) {
+        const searchQuery = decodeURIComponent(options.searchQuery.trim());
+        whereConditions.push(
+          or(
+            ilike(contactListsTable.title, `%${searchQuery}%`),
+            ilike(contactListsTable.description, `%${searchQuery}%`),
+          )!,
+        );
+      }
+
       return await db.query.contactListsTable.findMany({
-        where: and(
-          eq(contactListsTable.organizerId, organizerId),
-          isNull(contactListsTable.deletedAt),
-        ),
+        where: and(...whereConditions),
 
         columns: options?.serialize
           ? {
@@ -147,6 +162,7 @@ export namespace ContactListsService {
     options?: {
       serialize?: boolean;
       withContacts?: boolean;
+      searchQuery?: string;
       sortBy?: "firstName" | "lastName" | "email" | "phone" | "createdAt";
       sortOrder?: "asc" | "desc";
     },
@@ -167,6 +183,19 @@ export namespace ContactListsService {
         with: {
           contacts: options?.withContacts
             ? {
+                where: options?.searchQuery?.trim()
+                  ? or(
+                      ilike(contactListsContactsTable.firstName, `%${options.searchQuery}%`),
+                      ilike(contactListsContactsTable.lastName, `%${options.searchQuery}%`),
+                      ilike(contactListsContactsTable.email, `%${options.searchQuery}%`),
+                      ilike(contactListsContactsTable.phone, `%${options.searchQuery}%`),
+                      // Search combined full name
+                      ilike(
+                        sql`COALESCE(${contactListsContactsTable.firstName}, '') || ' ' || COALESCE(${contactListsContactsTable.lastName}, '')`,
+                        `%${options.searchQuery}%`,
+                      ),
+                    )
+                  : undefined,
                 columns: options?.serialize
                   ? {
                       id: true,

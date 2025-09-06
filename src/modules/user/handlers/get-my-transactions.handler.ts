@@ -11,6 +11,7 @@ export const getMyTransactionsHandler = factory.createHandlers(
   customZValidator(
     "query",
     z.object({
+      searchQuery: z.string().optional(),
       sortBy: z
         .enum(["createdAt", "transactionAmount", "transactionNumber", "status", "paymentMethod"])
         .optional(),
@@ -20,9 +21,10 @@ export const getMyTransactionsHandler = factory.createHandlers(
   async (c) => {
     try {
       const userId = c.var.user.id;
-      const { sortBy, sortOrder } = c.req.valid("query");
+      const { searchQuery, sortBy, sortOrder } = c.req.valid("query");
 
       const transactions = await EventTicketTransactionService.getByCustomerId(userId, {
+        ...(searchQuery !== undefined && { searchQuery }),
         ...(sortBy !== undefined && { sortBy }),
         ...(sortOrder !== undefined && { sortOrder }),
       });
