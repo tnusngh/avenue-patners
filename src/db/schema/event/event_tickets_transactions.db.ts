@@ -151,6 +151,10 @@ export const eventTicketTransactionRelations = relations(
       fields: [eventTicketTransactionTable.intentId],
       references: [eventTicketIntentTable.id],
     }),
+    promo: one(eventPromosTable, {
+      fields: [eventTicketTransactionTable.promoId],
+      references: [eventPromosTable.id],
+    }),
     checkins: many(eventCheckinsTable),
     refunds: many(eventTicketTransactionRefundTable),
   }),

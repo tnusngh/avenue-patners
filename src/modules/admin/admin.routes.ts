@@ -4,6 +4,7 @@ import { postSeedPermissionsHandler } from "@/modules/admin/handlers/post-seed-p
 import { postSeedOrganizerRolesHandler } from "@/modules/admin/handlers/post-seed-organizer-roles.handler";
 import { getSyncStripeCardDetailsHandler } from "./handlers/get-sync-stripe-card-details.handler";
 import { getCalculateStatsHandler } from "./handlers/get-calculate-stats.handler";
+import { getCalculateOrganizerShareWithoutPromoHandler } from "./handlers/get-calculate-organizer-share-without-promo.handler";
 
 const adminRoutes = new Hono();
 
@@ -13,5 +14,9 @@ adminRoutes.post("/seed-permissions", ...postSeedPermissionsHandler);
 adminRoutes.post("/seed-organizer-roles", ...postSeedOrganizerRolesHandler);
 adminRoutes.get("/sync-stripe-card-details", ...getSyncStripeCardDetailsHandler);
 adminRoutes.get("/calculate-organizer-tickets-sold", ...getCalculateStatsHandler);
+adminRoutes.get(
+  "/calculate-organizer-share-without-promo",
+  ...getCalculateOrganizerShareWithoutPromoHandler,
+);
 
 export default adminRoutes;

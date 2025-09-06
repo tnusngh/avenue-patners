@@ -1200,11 +1200,17 @@ export namespace EventTicketTransactionService {
     }
   }
 
-  export async function getAll(options?: { withIntent?: boolean }) {
+  export async function getAll(options?: {
+    withIntent?: boolean;
+    withPromo?: boolean;
+    withCart?: boolean;
+  }) {
     try {
       return await db.query.eventTicketTransactionTable.findMany({
         with: {
           intent: options?.withIntent ? true : undefined,
+          promo: options?.withPromo ? true : undefined,
+          cart: options?.withCart ? true : undefined,
         },
       });
     } catch (err) {
