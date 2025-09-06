@@ -330,6 +330,7 @@ export namespace EventTicketTransactionService {
           eventId: true,
           intentId: true,
           cardLastFour: true,
+          promoCode: true,
         },
         with: {
           event: {
@@ -431,6 +432,7 @@ export namespace EventTicketTransactionService {
         paymentMethod: transaction.paymentMethod,
         intentId: transaction.intentId,
         cardLastFour: transaction.cardLastFour,
+        promoCode: transaction.promoCode,
         tickets:
           transaction.cart?.items.map((item) => ({
             id: item.ticketId,
@@ -663,6 +665,7 @@ export namespace EventTicketTransactionService {
           intentId: true,
           cardLastFour: true,
           refundAmount: true,
+          promoCode: true,
         },
         with: {
           ...(options?.withEvent
@@ -738,6 +741,7 @@ export namespace EventTicketTransactionService {
           cardLastFour: transaction.cardLastFour,
           event: transaction.event,
           refundAmount: transaction.refundAmount,
+          promoCode: transaction.promoCode,
           tickets:
             transaction.cart?.items.map((item: any) => ({
               id: item.ticketId,
