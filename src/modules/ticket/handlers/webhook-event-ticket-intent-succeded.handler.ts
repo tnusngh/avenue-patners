@@ -33,6 +33,7 @@ import { EventCheckinItemService } from "@/db/services/event-checkin-item.servic
 import { OrganizerMemberService } from "@/db/services/organizer-members.service";
 import { TrackingLinksService } from "@/db/services/tracking-link.service";
 import { io } from "@/index";
+import { formatInTimeZone } from "date-fns-tz";
 
 // WARNING: 🚨 If you are editing the logic, make sure it's in sync with free ticket logic in post-event-ticket-intent.handler.ts
 
@@ -594,10 +595,10 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
         event: {
           name: eventFromDb.name,
           flyer: eventFromDb.flyer,
-          startDate: format(eventFromDb.startDate, "MM/dd/yyyy"),
-          endDate: format(eventFromDb.endDate, "MM/dd/yyyy"),
-          startTime: format(eventFromDb.startDate, "hh:mm a"),
-          endTime: format(eventFromDb.endDate, "hh:mm a"),
+          startDate: formatInTimeZone(eventFromDb.startDate, eventFromDb.timezone, "MM/dd/yyyy"),
+          endDate: formatInTimeZone(eventFromDb.endDate, eventFromDb.timezone, "MM/dd/yyyy"),
+          startTime: formatInTimeZone(eventFromDb.startDate, eventFromDb.timezone, "hh:mm a"),
+          endTime: formatInTimeZone(eventFromDb.endDate, eventFromDb.timezone, "hh:mm a"),
           venue: eventFromDb.venueName ?? "TBA",
         },
         tickets: cart.tickets.map((ticket) => ({

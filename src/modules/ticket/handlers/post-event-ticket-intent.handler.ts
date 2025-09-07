@@ -28,6 +28,7 @@ import { generateTicketPurchaseSuccessTemplate } from "@/constants/mail-template
 import { format } from "date-fns";
 import { getCurrencySignFromCode } from "@/lib/helpers";
 import { TrackingLinksService } from "../../../db/services/tracking-link.service";
+import { formatInTimeZone } from "date-fns-tz";
 
 /**
  * Create payment intent
@@ -533,10 +534,10 @@ export const postEventTicketIntentHandler = factory.createHandlers(
             event: {
               name: event.name,
               flyer: event.flyer,
-              startDate: format(event.startDate, "MM/dd/yyyy"),
-              endDate: format(event.endDate, "MM/dd/yyyy"),
-              startTime: format(event.startDate, "hh:mm a"),
-              endTime: format(event.endDate, "hh:mm a"),
+              startDate: formatInTimeZone(event.startDate, event.timezone, "MM/dd/yyyy"),
+              endDate: formatInTimeZone(event.endDate, event.timezone, "MM/dd/yyyy"),
+              startTime: formatInTimeZone(event.startDate, event.timezone, "hh:mm a"),
+              endTime: formatInTimeZone(event.endDate, event.timezone, "hh:mm a"),
               venue: event.venueName ?? "TBA",
             },
             tickets: cart.tickets.map((ticket) => ({

@@ -36,6 +36,7 @@ import { EventCheckinService } from "@/db/services/event-checkin.service";
 import { EventCheckinItemService } from "@/db/services/event-checkin-item.service";
 import { OrganizerMemberService } from "@/db/services/organizer-members.service";
 import { io } from "@/index";
+import { formatInTimeZone } from "date-fns-tz";
 
 export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
   PermissionGuards.events.tickets.walkin({
@@ -608,10 +609,10 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
           event: {
             name: event.name,
             flyer: event.flyer,
-            startDate: format(event.startDate, "MM/dd/yyyy"),
-            endDate: format(event.endDate, "MM/dd/yyyy"),
-            startTime: format(event.startDate, "hh:mm a"),
-            endTime: format(event.endDate, "hh:mm a"),
+            startDate: formatInTimeZone(event.startDate, event.timezone, "MM/dd/yyyy"),
+            endDate: formatInTimeZone(event.endDate, event.timezone, "MM/dd/yyyy"),
+            startTime: formatInTimeZone(event.startDate, event.timezone, "hh:mm a"),
+            endTime: formatInTimeZone(event.endDate, event.timezone, "hh:mm a"),
             venue: event.venueName ?? "TBA",
           },
           tickets: cleanTickets,
