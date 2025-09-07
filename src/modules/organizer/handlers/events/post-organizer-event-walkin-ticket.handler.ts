@@ -397,7 +397,9 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
             ? TicketTransactionPaymentMethod.COMP // Use CASH for comp
             : paymentMethod === TicketTransactionPaymentMethod.CASH
               ? TicketTransactionPaymentMethod.CASH
-              : TicketTransactionPaymentMethod.CARD;
+              : paymentMethod === TicketTransactionPaymentMethod.TAP_TO_PAY
+                ? TicketTransactionPaymentMethod.TAP_TO_PAY
+                : TicketTransactionPaymentMethod.CARD;
 
         const newTransaction = await EventTicketTransactionService.create(
           {
