@@ -589,7 +589,9 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
 
       const emailTemplate = await generateTicketPurchaseSuccessTemplate({
         orderId: newTransaction.transactionNumber.toString(),
-        date: format(newTransaction.createdAt, "MM/dd/yyyy"),
+        date: intentFromDb.timezone
+          ? formatInTimeZone(newTransaction.createdAt, intentFromDb.timezone, "MM/dd/yyyy")
+          : format(newTransaction.createdAt, "MM/dd/yyyy"),
         customerFirstName: newTransaction.customerFirstName,
         customerLastName: newTransaction.customerLastName ?? "",
         event: {

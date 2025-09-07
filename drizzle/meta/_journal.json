@@ -344,6 +344,13 @@
       "when": 1757173044278,
       "tag": "0048_tense_ultimo",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1757240576018,
+      "tag": "0049_hesitant_power_pack",
+      "breakpoints": true
     }
   ]
 }

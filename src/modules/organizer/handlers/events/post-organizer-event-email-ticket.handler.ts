@@ -46,6 +46,7 @@ export const postOrganizerEventEmailTicketHandler = factory.createHandlers(
       const transaction = await EventTicketTransactionService.getById(transactionId.id, {
         withEvent: true,
         withCart: true,
+        withIntent: true,
       });
 
       if (
@@ -83,7 +84,9 @@ export const postOrganizerEventEmailTicketHandler = factory.createHandlers(
       // Generate email template
       const { html, attachments } = await generateTicketPurchaseSuccessTemplate({
         orderId: transaction.transactionNumber?.toString() ?? "",
-        date: format(transaction.createdAt, "MM/dd/yyyy"),
+        date: transaction.intent?.timezone
+          ? formatInTimeZone(transaction.createdAt, transaction.intent?.timezone, "MM/dd/yyyy")
+          : format(transaction.createdAt, "MM/dd/yyyy"),
         customerFirstName: transaction.customerFirstName,
         customerLastName: transaction.customerLastName || undefined,
         event: {

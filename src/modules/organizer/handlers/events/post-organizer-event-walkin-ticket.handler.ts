@@ -73,12 +73,22 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
         message: "Valid payment methods are: comp, cash, card, tap_to_pay",
       }),
       autoCheckin: z.boolean().optional(),
+      timezone: z.string().optional(),
     }),
   ),
   async (c) => {
     const { organizerId } = c.req.valid("param");
-    const { firstName, phone, eventId, tickets, lastName, email, paymentMethod, autoCheckin } =
-      c.req.valid("json");
+    const {
+      firstName,
+      phone,
+      eventId,
+      tickets,
+      lastName,
+      email,
+      paymentMethod,
+      autoCheckin,
+      timezone,
+    } = c.req.valid("json");
 
     try {
       // Get or create customer (phone is optional for comp tickets)
@@ -299,6 +309,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
           customerFirstName: firstName,
           customerLastName: lastName ?? null,
           customerEmail: email ?? null,
+          timezone,
         });
 
         return c.json(
@@ -372,6 +383,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
             customerLastName: lastName ?? null,
             customerEmail: email ?? null,
             succeededAt: new Date(),
+            timezone,
           },
           { tx },
         );
@@ -603,7 +615,9 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
 
         const emailTemplate = await generateTicketPurchaseSuccessTemplate({
           orderId: newTransaction.transactionNumber?.toString() ?? "",
-          date: format(newTransaction.createdAt, "MM/dd/yyyy"),
+          date: timezone
+            ? formatInTimeZone(newTransaction.createdAt, timezone, "MM/dd/yyyy")
+            : format(newTransaction.createdAt, "MM/dd/yyyy"),
           customerFirstName: newTransaction.customerFirstName,
           customerLastName: newTransaction.customerLastName ?? "",
           event: {

@@ -42,7 +42,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
   customZValidator("json", postEventTicketIntentSchema),
   async (c) => {
     try {
-      const { cartId, eventSlug, email, firstName, lastName, promoCode, trackingLink } =
+      const { cartId, eventSlug, email, firstName, lastName, promoCode, trackingLink, timezone } =
         c.req.valid("json");
       const user = c.var.user;
 
@@ -340,6 +340,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
           promoId: promoId ?? null,
           promoCode: promoCode ?? null,
           trackingLinkId: existingTrackingLink?.id ?? null,
+          timezone,
         });
 
         logger.info("Payment intent created successfully", {
@@ -386,6 +387,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
               promoCode: promoCode ?? null,
               succeededAt: new Date(),
               trackingLinkId: existingTrackingLink?.id ?? null,
+              timezone,
             },
             {
               tx,
@@ -528,7 +530,9 @@ export const postEventTicketIntentHandler = factory.createHandlers(
 
           const emailTemplate = await generateTicketPurchaseSuccessTemplate({
             orderId: newTransaction.transactionNumber?.toString() ?? "",
-            date: format(newTransaction.createdAt, "MM/dd/yyyy"),
+            date: timezone
+              ? formatInTimeZone(newTransaction.createdAt, timezone, "MM/dd/yyyy")
+              : format(newTransaction.createdAt, "MM/dd/yyyy"),
             customerFirstName: newTransaction.customerFirstName,
             customerLastName: newTransaction.customerLastName ?? "",
             event: {
