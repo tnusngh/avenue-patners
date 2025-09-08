@@ -258,7 +258,7 @@ export const postOrganizerCustomerExportHandler = factory.createHandlers(
 
         // Combine headers, totals, and data
         const csvContent = [csvHeaders, ...csvRows]
-          .map((row) => row.map((field) => `"${field.toString().replace(/"/g, '""')}"`).join(","))
+          .map((row) => row.map((field) => `"${field?.toString()?.replace(/"/g, '""')}"`).join(","))
           .join("\n");
 
         // Add metadata at the top
