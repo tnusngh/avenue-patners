@@ -61,6 +61,52 @@ export const getOrganizerAbandonedCartCustomersHandler = factory.createHandlers(
 
         const abandonedCarts = await EventTicketCartService.getAbandonedCartsByEventId(eventId);
 
+        const uniqueEmails = new Set<string>();
+        const uniquePhones = new Set<string>();
+        const uniqueCustomers = new Map<string, any>();
+
+        for (const cart of abandonedCarts) {
+          if (cart.customer) {
+            const email = cart.customer.email ? cart.customer.email.toLowerCase().trim() : null;
+            const phone = cart.customer.phoneNumber ? cart.customer.phoneNumber.trim() : null;
+
+            // Create unique key for deduplication - prefer email, fallback to phone, then name
+            const uniqueKey =
+              email || phone || `${cart.customer.firstName}-${cart.customer.lastName}`;
+
+            if (!uniqueCustomers.has(uniqueKey)) {
+              // Only add if we haven't seen this email/phone before
+              if (
+                (email && !uniqueEmails.has(email)) ||
+                (phone && !uniquePhones.has(phone)) ||
+                (!email && !phone)
+              ) {
+                if (email) uniqueEmails.add(email);
+                if (phone) uniquePhones.add(phone);
+
+                uniqueCustomers.set(uniqueKey, {
+                  cartId: cart.id,
+                  customerId: cart.customerId,
+                  eventId: cart.eventId,
+                  totalAmount: cart.totalAmount,
+                  currency: cart.currency,
+                  createdAt: cart.createdAt,
+                  updatedAt: cart.updatedAt,
+                  customer: {
+                    id: cart.customer.id,
+                    email: cart.customer.email,
+                    phoneNumber: cart.customer.phoneNumber,
+                    firstName: cart.customer.firstName,
+                    lastName: cart.customer.lastName,
+                  },
+                });
+              }
+            }
+          }
+        }
+
+        const uniqueCustomersArray = Array.from(uniqueCustomers.values());
+
         logger.info("Retrieved abandoned carts", {
           module: "organizer",
           action: "getOrganizerAbandonedCartCustomersHandler",
@@ -76,7 +122,7 @@ export const getOrganizerAbandonedCartCustomersHandler = factory.createHandlers(
         // Apply pagination
         const startIndex = (page - 1) * limit;
         const endIndex = startIndex + limit;
-        const paginatedCarts = abandonedCarts.slice(startIndex, endIndex);
+        const paginatedCarts = uniqueCustomersArray.slice(startIndex, endIndex);
 
         return c.json({
           message: "Abandoned cart customers retrieved successfully",
@@ -102,8 +148,8 @@ export const getOrganizerAbandonedCartCustomersHandler = factory.createHandlers(
             pagination: {
               page,
               limit,
-              totalPages: Math.ceil(abandonedCarts.length / limit),
-              totalItems: abandonedCarts.length,
+              totalPages: Math.ceil(uniqueCustomersArray.length / limit),
+              totalItems: uniqueCustomersArray.length,
             },
           },
         });
@@ -123,29 +169,53 @@ export const getOrganizerAbandonedCartCustomersHandler = factory.createHandlers(
         withUsers: true,
       });
 
-      // Return only unique customers by id
-      const seen = new Set<string>();
-      const customers = transactions
-        .map((tx: any) => tx.customer)
-        .filter((customer: any) => {
-          if (!customer || !customer.id) return false;
-          if (seen.has(customer.id)) return false;
-          seen.add(customer.id);
-          return true;
-        });
+      // Apply unique customer deduplication logic (same as marketing module)
+      const uniqueEmails = new Set<string>();
+      const uniquePhones = new Set<string>();
+      const uniqueCustomers = new Map<string, any>();
+
+      for (const tx of transactions) {
+        if (tx.customer) {
+          const email = tx.customer.email ? tx.customer.email.toLowerCase().trim() : null;
+          const phone = tx.customer.phoneNumber ? tx.customer.phoneNumber.trim() : null;
+
+          // Create unique key for deduplication - prefer email, fallback to phone, then name
+          const uniqueKey = email || phone || `${tx.customer.firstName}-${tx.customer.lastName}`;
+
+          if (!uniqueCustomers.has(uniqueKey)) {
+            // Only add if we haven't seen this email/phone before
+            if (
+              (email && !uniqueEmails.has(email)) ||
+              (phone && !uniquePhones.has(phone)) ||
+              (!email && !phone)
+            ) {
+              if (email) uniqueEmails.add(email);
+              if (phone) uniquePhones.add(phone);
+
+              uniqueCustomers.set(uniqueKey, {
+                customerId: tx.customer.id,
+                eventId: eventId,
+                createdAt: tx.customer.createdAt,
+                updatedAt: tx.customer.updatedAt,
+                customer: {
+                  id: tx.customer.id,
+                  email: tx.customer.email,
+                  phoneNumber: tx.customer.phoneNumber,
+                  firstName: tx.customer.firstName,
+                  lastName: tx.customer.lastName,
+                },
+              });
+            }
+          }
+        }
+      }
+
+      const uniqueCustomersArray = Array.from(uniqueCustomers.values());
 
       // Apply pagination
       const startIndex = (page - 1) * limit;
       const endIndex = startIndex + limit;
-      const paginatedCustomers = customers.slice(startIndex, endIndex);
-
-      logger.info("Retrieved regular customers", {
-        module: "organizer",
-        action: "getOrganizerAbandonedCartCustomersHandler",
-        eventId,
-        totalCustomersCount: customers.length,
-        paginatedCount: paginatedCustomers.length,
-      });
+      const paginatedCustomers = uniqueCustomersArray.slice(startIndex, endIndex);
 
       return c.json({
         message: "Regular customers retrieved successfully",
@@ -166,8 +236,8 @@ export const getOrganizerAbandonedCartCustomersHandler = factory.createHandlers(
           pagination: {
             page,
             limit,
-            totalPages: Math.ceil(customers.length / limit),
-            totalItems: customers.length,
+            totalPages: Math.ceil(uniqueCustomersArray.length / limit),
+            totalItems: uniqueCustomersArray.length,
           },
         },
       });
