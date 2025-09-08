@@ -114,9 +114,14 @@ export namespace UserService {
       lastName?: string;
       email?: string;
     },
+    options?: {
+      tx?: DBTransaction;
+    },
   ) {
+    const queryBuilder = options?.tx ?? db;
+
     try {
-      const user = await db
+      const user = await queryBuilder
         .insert(userTable)
         .values({
           phoneNumber,
