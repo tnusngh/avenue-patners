@@ -15,12 +15,24 @@ export const getAllOrganizerMarketingList = factory.createHandlers(
       organizerId: z.string().uuid(),
     }),
   ),
+  customZValidator(
+    "query",
+    z.object({
+      sortBy: z.enum(["firstName", "lastName", "role", "eventsAssigned", "createdAt"]).optional(),
+      sortOrder: z.enum(["asc", "desc"]).optional(),
+      searchQuery: z.string().optional(),
+    }),
+  ),
   async (c) => {
     const { organizerId } = c.req.valid("param");
+    const { searchQuery, sortBy, sortOrder } = c.req.valid("query");
 
     try {
       const contactsList = await ContactListsService.getByOrganizerId(organizerId, {
         serialize: true,
+        ...(searchQuery !== undefined && { searchQuery }),
+        ...(sortBy !== undefined && { sortBy }),
+        ...(sortOrder !== undefined && { sortOrder }),
       });
 
       return c.json({
@@ -35,6 +47,8 @@ export const getAllOrganizerMarketingList = factory.createHandlers(
       logger.error("Error fetching all organizer marketing lists", {
         error: err,
         organizerId,
+        sortBy,
+        sortOrder,
         module: "marketing",
         action: "handler:getAllOrganizerMarketingList",
       });

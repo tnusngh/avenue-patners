@@ -14,11 +14,25 @@ const paramsSchema = z.object({
 export const getOrganizerEventPromoHandler = factory.createHandlers(
   PermissionGuards.events.promos.read(),
   customZValidator("param", paramsSchema),
+  customZValidator(
+    "query",
+    z.object({
+      searchQuery: z.string().optional(),
+      sortBy: z
+        .enum(["code", "discountValue", "startTime", "endTime", "createdAt", "timesUsed"])
+        .optional(),
+      sortOrder: z.enum(["asc", "desc"]).optional(),
+    }),
+  ),
   async (c) => {
     const { eventId, organizerId } = c.req.valid("param");
+    const { searchQuery, sortBy, sortOrder } = c.req.valid("query");
     try {
       const promos = await EventPromoService.getPromosByEventId(eventId, {
         serialize: true,
+        ...(searchQuery !== undefined && { searchQuery }),
+        ...(sortBy !== undefined && { sortBy }),
+        ...(sortOrder !== undefined && { sortOrder }),
       });
 
       return c.json({

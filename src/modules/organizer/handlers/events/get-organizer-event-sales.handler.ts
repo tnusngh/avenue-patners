@@ -49,11 +49,34 @@ export const getOrganizerEventSalesHandler = factory.createHandlers(
           return new Date(Date.UTC(parseInt(year), parseInt(month) - 1, parseInt(day)));
         })
         .optional(),
+      sortBy: z
+        .enum([
+          "createdAt",
+          "transactionAmount",
+          "transactionNumber",
+          "customerFirstName",
+          "ticketName",
+          "eventName",
+          "status",
+          "paymentMethod",
+          "checkinStatus",
+        ])
+        .optional(),
+      sortOrder: z.enum(["asc", "desc"]).optional(),
     }),
   ),
   async (c) => {
     const { organizerId, eventId } = c.req.valid("param");
-    const { page = 1, limit = 10, searchQuery, filter, fromDate, toDate } = c.req.valid("query");
+    const {
+      page = 1,
+      limit = 10,
+      searchQuery,
+      filter,
+      fromDate,
+      toDate,
+      sortBy,
+      sortOrder,
+    } = c.req.valid("query");
 
     try {
       const sales = await EventTicketTransactionService.getByEventId(eventId, {
@@ -63,6 +86,8 @@ export const getOrganizerEventSalesHandler = factory.createHandlers(
         ...(filter && { filter }),
         fromDate,
         toDate,
+        ...(sortBy !== undefined && { sortBy }),
+        ...(sortOrder !== undefined && { sortOrder }),
         withUsers: true,
         withEvent: true,
       });
