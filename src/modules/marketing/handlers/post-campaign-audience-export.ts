@@ -200,7 +200,7 @@ export const postCampaignAudienceExportHandler = factory.createHandlers(
         // Add metadata at the top
         const csvWithMetadata = [
           `# Campaign Audience Report`,
-          `# Generated on: ${new Date().toLocaleString()}`,
+          `# Generated on: ${format(new Date(), "MM/dd/yyyy hh:mm a")}`,
           `# Total Contacts: ${audienceData.totalContacts}`,
           ``,
           csvContent,
