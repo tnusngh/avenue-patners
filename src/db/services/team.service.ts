@@ -1,6 +1,6 @@
 import { db } from "@/db/connection";
 import { organizerMembersTable, organizerRolesTable, userTable } from "@/db/schema";
-import { eq, and, isNull, inArray, or, sql } from "drizzle-orm";
+import { eq, and, isNull, inArray } from "drizzle-orm";
 import logger from "@/lib/logger";
 import { PermissionKey } from "@/constants/permissions";
 import { OrganizerService } from "./organizer.service";
@@ -15,15 +15,9 @@ export namespace TeamService {
   export async function getTeamMembers({
     organizerId,
     eventId,
-    searchQuery,
-    sortBy,
-    sortOrder,
   }: {
     organizerId: string;
     eventId?: string;
-    searchQuery?: string;
-    sortBy?: "name" | "role" | "eventAssigned";
-    sortOrder?: "asc" | "desc";
   }) {
     try {
       // Build where clause
@@ -34,45 +28,6 @@ export namespace TeamService {
       // If eventId is not provided, show all members (both organizer-level and event-specific)
       if (eventId) {
         whereClauses.push(eq(organizerMembersTable.eventId, eventId));
-      }
-
-      // Add search conditions if searchQuery is provided
-      if (searchQuery?.trim()) {
-        const searchQueryTrimmed = decodeURIComponent(searchQuery.trim());
-        whereClauses.push(
-          or(
-            // Search in user first name using EXISTS subquery
-            sql`EXISTS (
-              SELECT 1 FROM ${userTable} 
-              WHERE ${userTable.id} = ${organizerMembersTable.userId} 
-              AND ${userTable.firstName} ILIKE ${`%${searchQueryTrimmed}%`}
-            )`,
-            // Search in user last name using EXISTS subquery
-            sql`EXISTS (
-              SELECT 1 FROM ${userTable} 
-              WHERE ${userTable.id} = ${organizerMembersTable.userId} 
-              AND ${userTable.lastName} ILIKE ${`%${searchQueryTrimmed}%`}
-            )`,
-            // Search in user email using EXISTS subquery
-            sql`EXISTS (
-              SELECT 1 FROM ${userTable} 
-              WHERE ${userTable.id} = ${organizerMembersTable.userId} 
-              AND ${userTable.email} ILIKE ${`%${searchQueryTrimmed}%`}
-            )`,
-            // Search in role name using EXISTS subquery
-            sql`EXISTS (
-              SELECT 1 FROM ${organizerRolesTable} 
-              WHERE ${organizerRolesTable.id} = ${organizerMembersTable.roleId} 
-              AND ${organizerRolesTable.name} ILIKE ${`%${searchQueryTrimmed}%`}
-            )`,
-            // Search in combined full name using EXISTS subquery
-            sql`EXISTS (
-              SELECT 1 FROM ${userTable} 
-              WHERE ${userTable.id} = ${organizerMembersTable.userId} 
-              AND (${userTable.firstName} || ' ' || COALESCE(${userTable.lastName}, '')) ILIKE ${`%${searchQueryTrimmed}%`}
-            )`,
-          )!,
-        );
       }
 
       // Use Drizzle's query engine with relations
@@ -154,7 +109,7 @@ export namespace TeamService {
       }
 
       // For each user, get all their assignments (not just the filtered ones)
-      let result = Array.from(membersMap.values());
+      const result = Array.from(membersMap.values());
 
       // If we're not filtering by event, get all assignments for each user
       if (!eventId) {
@@ -207,39 +162,6 @@ export namespace TeamService {
           // Update events with all assignments for this user
           member.events = Array.from(eventAssignmentsMap.values());
         }
-      }
-
-      // Apply sorting if specified
-      if (sortBy && sortOrder) {
-        result = result.sort((a, b) => {
-          let aValue: string;
-          let bValue: string;
-
-          switch (sortBy) {
-            case "name":
-              aValue = `${a.user.firstName} ${a.user.lastName || ""}`.trim().toLowerCase();
-              bValue = `${b.user.firstName} ${b.user.lastName || ""}`.trim().toLowerCase();
-              break;
-            case "role":
-              // Sort by the first role name, or empty string if no roles
-              aValue = a.roles.length > 0 ? a.roles[0].name.toLowerCase() : "";
-              bValue = b.roles.length > 0 ? b.roles[0].name.toLowerCase() : "";
-              break;
-            case "eventAssigned":
-              // Sort by the number of events assigned
-              aValue = a.events.length.toString();
-              bValue = b.events.length.toString();
-              break;
-            default:
-              return 0;
-          }
-
-          if (sortOrder === "asc") {
-            return aValue.localeCompare(bValue);
-          } else {
-            return bValue.localeCompare(aValue);
-          }
-        });
       }
 
       return result;
