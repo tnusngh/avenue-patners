@@ -8,6 +8,7 @@ import { OrganizerCustomersService } from "../../../../db/services/organizer-cus
 import PDFDocument from "pdfkit";
 import { formatCurrency, formatPhoneNumber } from "@/lib/helpers";
 import { format } from "date-fns";
+import { formatInTimeZone } from "date-fns-tz";
 
 // Helper function to generate filename with dates
 function generateFilename(extension: string, fromDate?: Date, toDate?: Date) {
@@ -21,7 +22,7 @@ function generateFilename(extension: string, fromDate?: Date, toDate?: Date) {
 }
 
 // Helper function to transform customer data
-function transformCustomerData(customer: any) {
+function transformCustomerData(customer: any, timezone: string) {
   const name = `${customer.firstName || ""} ${customer.lastName || ""}`.trim() || "N/A";
   const email = customer.email || "N/A";
   const phone = customer.phone
@@ -33,7 +34,7 @@ function transformCustomerData(customer: any) {
   const amountInCents = customer.totalTicketAmountSpent || 0;
   const amount = formatCurrency(amountInCents);
   const lastBoughtAt = customer.lastBoughtAt
-    ? `${format(customer.lastBoughtAt, "MM/dd/yyyy")} ${format(customer.lastBoughtAt, "hh:mm a")}`
+    ? `${formatInTimeZone(customer.lastBoughtAt, timezone || "UTC", "MM/dd/yyyy")} ${formatInTimeZone(customer.lastBoughtAt, timezone || "UTC", "hh:mm a")}`
     : "N/A";
 
   return {
@@ -51,6 +52,7 @@ export const postOrganizerCustomerExportHandler = factory.createHandlers(
     "json",
     z.object({
       organizerId: z.string().uuid(),
+      timezone: z.string().optional(),
     }),
   ),
   customZValidator(
@@ -62,7 +64,7 @@ export const postOrganizerCustomerExportHandler = factory.createHandlers(
   PermissionGuards.customers.read(),
   async (c) => {
     try {
-      const { organizerId } = c.req.valid("json");
+      const { organizerId, timezone } = c.req.valid("json");
       const { type } = c.req.valid("query");
       const customers = await OrganizerCustomersService.getByOrganizerId(organizerId, {
         serialize: true,
@@ -116,10 +118,16 @@ export const postOrganizerCustomerExportHandler = factory.createHandlers(
           doc.fontSize(10).text(`Total Customers: ${customers.customers.length}`, leftMargin, 60);
           doc
             .fontSize(9)
-            .text(`Generated on: ${format(new Date(), "MM/dd/yyyy hh:mm a")}`, leftMargin, 80);
+            .text(
+              `Generated on: ${formatInTimeZone(new Date(), timezone || "UTC", "MM/dd/yyyy hh:mm a")}`,
+              leftMargin,
+              80,
+            );
 
           // Transform all customers
-          const transformedCustomers = customers.customers.map(transformCustomerData);
+          const transformedCustomers = customers.customers.map((c) =>
+            transformCustomerData(c, timezone || "UTC"),
+          );
 
           // Calculate totals
           // const totalAmount = customers.customers.reduce(
@@ -211,7 +219,9 @@ export const postOrganizerCustomerExportHandler = factory.createHandlers(
 
       if (type === "csv") {
         // Transform all customers
-        const transformedCustomers = customers.customers.map(transformCustomerData);
+        const transformedCustomers = customers.customers.map((c) =>
+          transformCustomerData(c, timezone || "UTC"),
+        );
 
         // // Calculate totals
         // const totalAmount = customers.customers.reduce(
@@ -264,7 +274,7 @@ export const postOrganizerCustomerExportHandler = factory.createHandlers(
         // Add metadata at the top
         const csvWithMetadata = [
           `# Customer Report`,
-          `# Generated on: ${format(new Date(), "MM/dd/yyyy hh:mm a")}`,
+          `# Generated on: ${formatInTimeZone(new Date(), timezone || "UTC", "MM/dd/yyyy hh:mm a")}`,
           `# Total Customers: ${customers.customers.length}`,
           ``,
           csvContent,
