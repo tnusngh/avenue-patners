@@ -22,6 +22,13 @@ export const deleteEventTicketHandler = factory.createHandlers(
       const { ticketId } = c.req.valid("json");
 
       const ticket = await EventTicketService.getById(ticketId);
+
+      if (!ticket) {
+        throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
+          res: c.json({ message: "Ticket not found" }),
+        });
+      }
+
       const event = await EventService.getById(ticket.eventId, { withTickets: true });
 
       // atleast one ticket is required for event

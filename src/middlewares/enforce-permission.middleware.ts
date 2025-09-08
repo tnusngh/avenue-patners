@@ -320,6 +320,12 @@ export const PermissionGuards = {
       requirePermission(PermissionKey.CUSTOMER_READ, options),
     restrict: (options?: Partial<PermissionMiddlewareOptions>) =>
       requirePermission(PermissionKey.CUSTOMER_RESTRICT, options),
+    create: (options?: Partial<PermissionMiddlewareOptions>) =>
+      requirePermission(PermissionKey.CUSTOMER_CREATE, options),
+    update: (options?: Partial<PermissionMiddlewareOptions>) =>
+      requirePermission(PermissionKey.CUSTOMER_UPDATE, options),
+    delete: (options?: Partial<PermissionMiddlewareOptions>) =>
+      requirePermission(PermissionKey.CUSTOMER_DELETE, options),
   },
   payments: {
     create: (options?: Partial<PermissionMiddlewareOptions>) =>
