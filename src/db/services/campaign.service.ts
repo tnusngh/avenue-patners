@@ -9,7 +9,7 @@ import {
 } from "../schema/marketing/campaign.db";
 import { campaignContactListsTable } from "../schema/marketing/campaign_contact_lists.db";
 import { contactListsTable } from "../schema/marketing/contact_lists.db";
-import { eq, desc, count, and, isNull, sql, inArray, or, ilike } from "drizzle-orm";
+import { eq, desc, asc, count, and, isNull, sql, inArray, or, ilike } from "drizzle-orm";
 import { type DBTransaction } from "../schema";
 import { EventTicketTransactionService } from "./event-ticket-transaction.service";
 import {
@@ -737,6 +737,8 @@ export namespace CampaignService {
       page?: number;
       limit?: number;
       searchQuery?: string;
+      sortBy?: "createdAt" | "title" | "type" | "status";
+      sortOrder?: "asc" | "desc";
     },
   ) {
     try {
@@ -761,6 +763,30 @@ export namespace CampaignService {
         );
       }
 
+      // Build orderBy clause based on sortBy and sortOrder
+      const sortBy = options?.sortBy || "createdAt";
+      const sortOrder = options?.sortOrder || "desc";
+
+      let orderByClause;
+      switch (sortBy) {
+        case "title":
+          orderByClause =
+            sortOrder === "asc" ? asc(campaignTable.title) : desc(campaignTable.title);
+          break;
+        case "type":
+          orderByClause = sortOrder === "asc" ? asc(campaignTable.type) : desc(campaignTable.type);
+          break;
+        case "status":
+          orderByClause =
+            sortOrder === "asc" ? asc(campaignTable.status) : desc(campaignTable.status);
+          break;
+        case "createdAt":
+        default:
+          orderByClause =
+            sortOrder === "asc" ? asc(campaignTable.createdAt) : desc(campaignTable.createdAt);
+          break;
+      }
+
       const campaigns = await db.query.campaignTable.findMany({
         columns: serialize
           ? {
@@ -774,7 +800,7 @@ export namespace CampaignService {
             }
           : undefined,
         where: and(...whereConditions),
-        orderBy: desc(campaignTable.createdAt),
+        orderBy: orderByClause,
         limit,
         offset,
       });
