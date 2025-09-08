@@ -283,6 +283,8 @@ export const postOrganizerCustomerExportHandler = factory.createHandlers(
         },
       });
     } catch (err) {
+      console.log(err);
+
       if (err instanceof HTTPException) {
         throw err;
       }
