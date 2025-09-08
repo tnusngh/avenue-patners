@@ -5,6 +5,7 @@ import StatusCodes from "@/config/status-codes";
 import { logger } from "@typegoose/typegoose/lib/logSettings";
 import { z } from "zod";
 import { EventTicketService } from "@/db/services/event-ticket.service";
+import { EventService } from "../../../db/services/event.service";
 
 export const deleteEventTicketHandler = factory.createHandlers(
   PermissionGuards.events.tickets.delete(),
@@ -19,6 +20,16 @@ export const deleteEventTicketHandler = factory.createHandlers(
   async (c) => {
     try {
       const { ticketId } = c.req.valid("json");
+
+      const ticket = await EventTicketService.getById(ticketId);
+      const event = await EventService.getById(ticket.eventId, { withTickets: true });
+
+      // atleast one ticket is required for event
+      if (event?.tickets?.length && event?.tickets?.length <= 1) {
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          res: c.json({ message: "You can't delete the last ticket for an event" }),
+        });
+      }
 
       await EventTicketService.deleteById(ticketId);
 
