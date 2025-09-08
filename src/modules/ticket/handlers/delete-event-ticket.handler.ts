@@ -22,12 +22,12 @@ export const deleteEventTicketHandler = factory.createHandlers(
       const { ticketId } = c.req.valid("json");
 
       const ticket = await EventTicketService.getById(ticketId);
-      const event = await EventService.getById(ticket.id, { withTickets: true });
+      const event = await EventService.getById(ticket.eventId, { withTickets: true });
 
       // atleast one ticket is required for event
       if (event?.tickets?.length && event?.tickets?.length <= 1) {
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-          message: "You can't delete the last ticket for an event",
+          res: c.json({ message: "You can't delete the last ticket for an event" }),
         });
       }
 
