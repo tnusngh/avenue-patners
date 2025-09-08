@@ -1,6 +1,6 @@
 import { db } from "@/db/connection";
 import { organizerMembersTable, organizerRolesTable, userTable } from "@/db/schema";
-import { eq, and, isNull, inArray, ilike, or, sql } from "drizzle-orm";
+import { eq, and, isNull, inArray, or, sql } from "drizzle-orm";
 import logger from "@/lib/logger";
 import { PermissionKey } from "@/constants/permissions";
 import { OrganizerService } from "./organizer.service";
@@ -41,19 +41,36 @@ export namespace TeamService {
         const searchQueryTrimmed = decodeURIComponent(searchQuery.trim());
         whereClauses.push(
           or(
-            // Search in user first name
-            ilike(userTable.firstName, `%${searchQueryTrimmed}%`),
-            // Search in user last name
-            ilike(userTable.lastName, `%${searchQueryTrimmed}%`),
-            // Search in user email
-            ilike(userTable.email, `%${searchQueryTrimmed}%`),
-            // Search in role name
-            ilike(organizerRolesTable.name, `%${searchQueryTrimmed}%`),
-            // Search in combined full name
-            ilike(
-              sql`${userTable.firstName} || ' ' || COALESCE(${userTable.lastName}, '')`,
-              `%${searchQueryTrimmed}%`,
-            ),
+            // Search in user first name using EXISTS subquery
+            sql`EXISTS (
+              SELECT 1 FROM ${userTable} 
+              WHERE ${userTable.id} = ${organizerMembersTable.userId} 
+              AND ${userTable.firstName} ILIKE ${`%${searchQueryTrimmed}%`}
+            )`,
+            // Search in user last name using EXISTS subquery
+            sql`EXISTS (
+              SELECT 1 FROM ${userTable} 
+              WHERE ${userTable.id} = ${organizerMembersTable.userId} 
+              AND ${userTable.lastName} ILIKE ${`%${searchQueryTrimmed}%`}
+            )`,
+            // Search in user email using EXISTS subquery
+            sql`EXISTS (
+              SELECT 1 FROM ${userTable} 
+              WHERE ${userTable.id} = ${organizerMembersTable.userId} 
+              AND ${userTable.email} ILIKE ${`%${searchQueryTrimmed}%`}
+            )`,
+            // Search in role name using EXISTS subquery
+            sql`EXISTS (
+              SELECT 1 FROM ${organizerRolesTable} 
+              WHERE ${organizerRolesTable.id} = ${organizerMembersTable.roleId} 
+              AND ${organizerRolesTable.name} ILIKE ${`%${searchQueryTrimmed}%`}
+            )`,
+            // Search in combined full name using EXISTS subquery
+            sql`EXISTS (
+              SELECT 1 FROM ${userTable} 
+              WHERE ${userTable.id} = ${organizerMembersTable.userId} 
+              AND (${userTable.firstName} || ' ' || COALESCE(${userTable.lastName}, '')) ILIKE ${`%${searchQueryTrimmed}%`}
+            )`,
           )!,
         );
       }
