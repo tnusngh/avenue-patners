@@ -122,24 +122,24 @@ export const postOrganizerCustomerExportHandler = factory.createHandlers(
           const transformedCustomers = customers.customers.map(transformCustomerData);
 
           // Calculate totals
-          const totalAmount = customers.customers.reduce(
-            (sum, customer) => sum + (customer.totalTicketAmountSpent || 0),
-            0,
-          );
-          const totalTickets = customers.customers.reduce(
-            (sum, customer) => sum + (customer.ticketsBought || 0),
-            0,
-          );
+          // const totalAmount = customers.customers.reduce(
+          //   (sum, customer) => sum + (customer.totalTicketAmountSpent || 0),
+          //   0,
+          // );
+          // const totalTickets = customers.customers.reduce(
+          //   (sum, customer) => sum + (customer.ticketsBought || 0),
+          //   0,
+          // );
 
           // Create totals row
-          const totalsRow = {
-            name: "TOTAL",
-            email: "--",
-            phone: "--",
-            tickets: totalTickets.toString(),
-            amount: formatCurrency(totalAmount),
-            lastBoughtAt: "--",
-          };
+          // const totalsRow = {
+          //   name: "TOTAL",
+          //   email: "--",
+          //   phone: "--",
+          //   tickets: totalTickets?.toString() || "0",
+          //   amount: formatCurrency(totalAmount),
+          //   lastBoughtAt: "--",
+          // };
 
           // Prepare table data using shared logic
           const tableData = transformedCustomers.map((c) => [
@@ -152,19 +152,19 @@ export const postOrganizerCustomerExportHandler = factory.createHandlers(
           ]);
 
           // Create totals row
-          const totalsRowArray = [
-            totalsRow.name,
-            totalsRow.email,
-            totalsRow.phone,
-            totalsRow.tickets,
-            totalsRow.amount,
-            totalsRow.lastBoughtAt,
-          ];
+          // const totalsRowArray = [
+          //   totalsRow.name,
+          //   totalsRow.email,
+          //   totalsRow.phone,
+          //   totalsRow.tickets,
+          //   totalsRow.amount,
+          //   totalsRow.lastBoughtAt,
+          // ];
 
           // Create table with PDFKit native table functionality
           const tableDataWithHeaders = [
             ["Name", "Email", "Phone", "Tickets", "Amount", "Last Bought"],
-            totalsRowArray,
+            // totalsRowArray,
             ...tableData,
           ];
 
@@ -213,25 +213,25 @@ export const postOrganizerCustomerExportHandler = factory.createHandlers(
         // Transform all customers
         const transformedCustomers = customers.customers.map(transformCustomerData);
 
-        // Calculate totals
-        const totalAmount = customers.customers.reduce(
-          (sum, customer) => sum + (customer.totalTicketAmountSpent || 0),
-          0,
-        );
-        const totalTickets = customers.customers.reduce(
-          (sum, customer) => sum + (customer.ticketsBought || 0),
-          0,
-        );
+        // // Calculate totals
+        // const totalAmount = customers.customers.reduce(
+        //   (sum, customer) => sum + (customer.totalTicketAmountSpent || 0),
+        //   0,
+        // );
+        // const totalTickets = customers.customers.reduce(
+        //   (sum, customer) => sum + (customer.ticketsBought || 0),
+        //   0,
+        // );
 
         // Create totals row
-        const totalsRow = {
-          name: "TOTAL",
-          email: "--",
-          phone: "--",
-          tickets: totalTickets.toString(),
-          amount: formatCurrency(totalAmount),
-          lastBoughtAt: "--",
-        };
+        // const totalsRow = {
+        //   name: "TOTAL",
+        //   email: "--",
+        //   phone: "--",
+        //   tickets: totalTickets?.toString() || "0",
+        //   amount: formatCurrency(totalAmount),
+        //   lastBoughtAt: "--",
+        // };
 
         // CSV Header
         const csvHeaders = ["Name", "Email", "Phone", "Tickets", "Amount", "Last Bought"];
@@ -247,17 +247,17 @@ export const postOrganizerCustomerExportHandler = factory.createHandlers(
         ]);
 
         // Create totals row
-        const totalsRowArray = [
-          totalsRow.name,
-          totalsRow.email,
-          totalsRow.phone,
-          totalsRow.tickets,
-          totalsRow.amount,
-          totalsRow.lastBoughtAt,
-        ];
+        // const totalsRowArray = [
+        //   totalsRow.name,
+        //   totalsRow.email,
+        //   totalsRow.phone,
+        //   totalsRow.tickets,
+        //   totalsRow.amount,
+        //   totalsRow.lastBoughtAt,
+        // ];
 
         // Combine headers, totals, and data
-        const csvContent = [csvHeaders, totalsRowArray, ...csvRows]
+        const csvContent = [csvHeaders, ...csvRows]
           .map((row) => row.map((field) => `"${field.toString().replace(/"/g, '""')}"`).join(","))
           .join("\n");
 
@@ -283,8 +283,6 @@ export const postOrganizerCustomerExportHandler = factory.createHandlers(
         },
       });
     } catch (err) {
-      console.log(err);
-
       if (err instanceof HTTPException) {
         throw err;
       }
