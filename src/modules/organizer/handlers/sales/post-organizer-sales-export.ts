@@ -50,10 +50,11 @@ function transformTransactionData(transaction: any) {
       `${transaction.customer.firstName || ""} ${transaction.customer.lastName || ""}`.trim() ||
       "N/A";
     customerEmail = transaction.customer.email || "N/A";
-    customerPhone =
-      transaction.customer.phone ||
-      formatPhoneNumber(transaction.customer.phoneNumber).international ||
-      "N/A";
+    customerPhone = transaction.customer.phone
+      ? formatPhoneNumber(transaction.customer.phone).international!
+      : transaction.customer.phoneNumber
+        ? formatPhoneNumber(transaction.customer.phoneNumber).international!
+        : "N/A";
   } else if (
     transaction.customerFirstName ||
     transaction.customerLastName ||
