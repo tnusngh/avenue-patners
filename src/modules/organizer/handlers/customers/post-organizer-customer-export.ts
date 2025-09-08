@@ -6,7 +6,7 @@ import StatusCodes from "@/config/status-codes";
 import { z } from "zod";
 import { OrganizerCustomersService } from "../../../../db/services/organizer-customers.service";
 import PDFDocument from "pdfkit";
-import { formatCurrency } from "@/lib/helpers";
+import { formatCurrency, formatPhoneNumber } from "@/lib/helpers";
 import { format } from "date-fns";
 
 // Helper function to generate filename with dates
@@ -24,7 +24,7 @@ function generateFilename(extension: string, fromDate?: Date, toDate?: Date) {
 function transformCustomerData(customer: any) {
   const name = `${customer.firstName || ""} ${customer.lastName || ""}`.trim() || "N/A";
   const email = customer.email || "N/A";
-  const phone = customer.phone || "N/A";
+  const phone = customer.phone || formatPhoneNumber(customer.phoneNumber).international || "N/A";
   const tickets = customer.ticketsBought?.toString() || "0";
   const amountInCents = customer.totalTicketAmountSpent || 0;
   const amount = formatCurrency(amountInCents);

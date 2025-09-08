@@ -13,6 +13,7 @@ import PDFDocument from "pdfkit";
 import { CampaignType } from "@/db/schema/marketing/campaign.db";
 import { CampaignEventTargetAudience } from "@/db/schema/marketing/campaign_events.db";
 import { format } from "date-fns";
+import { formatPhoneNumber } from "../../../lib/helpers";
 
 // Helper function to generate filename with dates
 function generateFilename(extension: string, fromDate?: Date, toDate?: Date) {
@@ -30,7 +31,11 @@ function transformContactData(contact: any) {
   const name = `${contact.firstName || ""} ${contact.lastName || ""}`.trim() || "N/A";
   const email = contact.email || "N/A";
   // Handle both 'phone' (contact lists) and 'phoneNumber' (users/transactions) fields
-  const phone = contact.phone || contact.phoneNumber || "N/A";
+  const phone = contact.phone
+    ? formatPhoneNumber(contact.phone).international
+    : contact.phoneNumber
+      ? formatPhoneNumber(contact.phoneNumber).international
+      : "N/A";
   const source = contact.source || "N/A";
 
   return {

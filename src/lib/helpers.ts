@@ -1,3 +1,4 @@
+import parsePhoneNumberFromString from "libphonenumber-js";
 import logger from "./logger";
 
 /**
@@ -89,4 +90,28 @@ export function convertTimezoneToUTC(date: Date, timezone: string): Date {
     });
     return date;
   }
+}
+
+export function formatPhoneNumber(phone: string) {
+  const phoneNumber = parsePhoneNumberFromString(phone);
+
+  if (!phoneNumber) {
+    return {
+      original: phone,
+      isValid: false,
+      country: null,
+      countryCode: null,
+      international: null,
+      national: null,
+    };
+  }
+
+  return {
+    original: phone,
+    isValid: phoneNumber.isValid(),
+    country: phoneNumber.country,
+    countryCode: phoneNumber.countryCallingCode ? "+" + phoneNumber.countryCallingCode : null,
+    international: phoneNumber.formatInternational(),
+    national: phoneNumber.formatNational(),
+  };
 }

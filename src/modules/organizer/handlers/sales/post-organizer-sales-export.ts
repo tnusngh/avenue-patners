@@ -6,7 +6,7 @@ import StatusCodes from "@/config/status-codes";
 import { z } from "zod";
 import { EventTicketTransactionService } from "@/db/services/event-ticket-transaction.service";
 import PDFDocument from "pdfkit";
-import { formatCurrency } from "@/lib/helpers";
+import { formatCurrency, formatPhoneNumber } from "@/lib/helpers";
 import { REGEX_PATTERNS } from "@/constants/regex-patterns";
 import { format } from "date-fns";
 import {
@@ -50,7 +50,10 @@ function transformTransactionData(transaction: any) {
       `${transaction.customer.firstName || ""} ${transaction.customer.lastName || ""}`.trim() ||
       "N/A";
     customerEmail = transaction.customer.email || "N/A";
-    customerPhone = transaction.customer.phone || transaction.customer.phoneNumber || "N/A";
+    customerPhone =
+      transaction.customer.phone ||
+      formatPhoneNumber(transaction.customer.phoneNumber).international ||
+      "N/A";
   } else if (
     transaction.customerFirstName ||
     transaction.customerLastName ||
