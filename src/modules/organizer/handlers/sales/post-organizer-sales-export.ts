@@ -15,7 +15,6 @@ import {
 } from "@/db/schema/event/event_tickets_transactions.db";
 import { OrganizerService } from "../../../../db/services/organizer.service";
 import { EventService } from "../../../../db/services/event.service";
-import { Event } from "../../../../db/schema";
 
 // Helper function to generate filename with dates and event name
 function generateFilename(extension: string, fromDate?: Date, toDate?: Date, eventName?: string) {

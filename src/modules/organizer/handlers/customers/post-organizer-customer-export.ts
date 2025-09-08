@@ -27,7 +27,7 @@ function transformCustomerData(customer: any) {
   const phone = customer.phone || "N/A";
   const tickets = customer.ticketsBought?.toString() || "0";
   const amountInCents = customer.totalTicketAmountSpent || 0;
-  const amount = formatCurrency(amountInCents / 100);
+  const amount = formatCurrency(amountInCents);
   const lastBoughtAt = customer.lastBoughtAt
     ? `${format(customer.lastBoughtAt, "MM/dd/yyyy")} ${format(customer.lastBoughtAt, "hh:mm a")}`
     : "N/A";
@@ -133,7 +133,7 @@ export const postOrganizerCustomerExportHandler = factory.createHandlers(
             email: "--",
             phone: "--",
             tickets: totalTickets.toString(),
-            amount: formatCurrency(totalAmount / 100),
+            amount: formatCurrency(totalAmount),
             lastBoughtAt: "--",
           };
 
@@ -225,7 +225,7 @@ export const postOrganizerCustomerExportHandler = factory.createHandlers(
           email: "--",
           phone: "--",
           tickets: totalTickets.toString(),
-          amount: formatCurrency(totalAmount / 100),
+          amount: formatCurrency(totalAmount),
           lastBoughtAt: "--",
         };
 
