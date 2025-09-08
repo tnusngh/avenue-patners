@@ -36,6 +36,7 @@ import { EventCheckinService } from "@/db/services/event-checkin.service";
 import { EventCheckinItemService } from "@/db/services/event-checkin-item.service";
 import { OrganizerMemberService } from "@/db/services/organizer-members.service";
 import { io } from "@/index";
+import { formatInTimeZone } from "date-fns-tz";
 
 export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
   PermissionGuards.events.tickets.walkin({
@@ -72,12 +73,22 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
         message: "Valid payment methods are: comp, cash, card, tap_to_pay",
       }),
       autoCheckin: z.boolean().optional(),
+      timezone: z.string().optional(),
     }),
   ),
   async (c) => {
     const { organizerId } = c.req.valid("param");
-    const { firstName, phone, eventId, tickets, lastName, email, paymentMethod, autoCheckin } =
-      c.req.valid("json");
+    const {
+      firstName,
+      phone,
+      eventId,
+      tickets,
+      lastName,
+      email,
+      paymentMethod,
+      autoCheckin,
+      timezone,
+    } = c.req.valid("json");
 
     try {
       // Get or create customer (phone is optional for comp tickets)
@@ -298,6 +309,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
           customerFirstName: firstName,
           customerLastName: lastName ?? null,
           customerEmail: email ?? null,
+          timezone,
         });
 
         return c.json(
@@ -371,6 +383,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
             customerLastName: lastName ?? null,
             customerEmail: email ?? null,
             succeededAt: new Date(),
+            timezone,
           },
           { tx },
         );
@@ -384,7 +397,9 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
             ? TicketTransactionPaymentMethod.COMP // Use CASH for comp
             : paymentMethod === TicketTransactionPaymentMethod.CASH
               ? TicketTransactionPaymentMethod.CASH
-              : TicketTransactionPaymentMethod.CARD;
+              : paymentMethod === TicketTransactionPaymentMethod.TAP_TO_PAY
+                ? TicketTransactionPaymentMethod.TAP_TO_PAY
+                : TicketTransactionPaymentMethod.CARD;
 
         const newTransaction = await EventTicketTransactionService.create(
           {
@@ -602,16 +617,18 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
 
         const emailTemplate = await generateTicketPurchaseSuccessTemplate({
           orderId: newTransaction.transactionNumber?.toString() ?? "",
-          date: format(newTransaction.createdAt, "MM/dd/yyyy"),
+          date: timezone
+            ? formatInTimeZone(newTransaction.createdAt, timezone, "MM/dd/yyyy")
+            : format(newTransaction.createdAt, "MM/dd/yyyy"),
           customerFirstName: newTransaction.customerFirstName,
           customerLastName: newTransaction.customerLastName ?? "",
           event: {
             name: event.name,
             flyer: event.flyer,
-            startDate: format(event.startDate, "MM/dd/yyyy"),
-            endDate: format(event.endDate, "MM/dd/yyyy"),
-            startTime: format(event.startDate, "hh:mm a"),
-            endTime: format(event.endDate, "hh:mm a"),
+            startDate: formatInTimeZone(event.startDate, event.timezone, "MM/dd/yyyy"),
+            endDate: formatInTimeZone(event.endDate, event.timezone, "MM/dd/yyyy"),
+            startTime: formatInTimeZone(event.startDate, event.timezone, "hh:mm a"),
+            endTime: formatInTimeZone(event.endDate, event.timezone, "hh:mm a"),
             venue: event.venueName ?? "TBA",
           },
           tickets: cleanTickets,

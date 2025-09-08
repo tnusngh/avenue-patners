@@ -6,8 +6,9 @@ import StatusCodes from "@/config/status-codes";
 import { z } from "zod";
 import { OrganizerCustomersService } from "../../../../db/services/organizer-customers.service";
 import PDFDocument from "pdfkit";
-import { formatCurrency } from "@/lib/helpers";
+import { formatCurrency, formatPhoneNumber } from "@/lib/helpers";
 import { format } from "date-fns";
+import { formatInTimeZone } from "date-fns-tz";
 
 // Helper function to generate filename with dates
 function generateFilename(extension: string, fromDate?: Date, toDate?: Date) {
@@ -21,15 +22,19 @@ function generateFilename(extension: string, fromDate?: Date, toDate?: Date) {
 }
 
 // Helper function to transform customer data
-function transformCustomerData(customer: any) {
+function transformCustomerData(customer: any, timezone: string) {
   const name = `${customer.firstName || ""} ${customer.lastName || ""}`.trim() || "N/A";
   const email = customer.email || "N/A";
-  const phone = customer.phone || "N/A";
+  const phone = customer.phone
+    ? formatPhoneNumber(customer.phone).international || "N/A"
+    : customer.phoneNumber
+      ? formatPhoneNumber(customer.phoneNumber).international || "N/A"
+      : "N/A";
   const tickets = customer.ticketsBought?.toString() || "0";
   const amountInCents = customer.totalTicketAmountSpent || 0;
-  const amount = formatCurrency(amountInCents / 100);
+  const amount = formatCurrency(amountInCents);
   const lastBoughtAt = customer.lastBoughtAt
-    ? `${format(customer.lastBoughtAt, "MM/dd/yyyy")} ${format(customer.lastBoughtAt, "hh:mm a")}`
+    ? `${formatInTimeZone(customer.lastBoughtAt, timezone || "UTC", "MM/dd/yyyy")} ${formatInTimeZone(customer.lastBoughtAt, timezone || "UTC", "hh:mm a")}`
     : "N/A";
 
   return {
@@ -47,6 +52,7 @@ export const postOrganizerCustomerExportHandler = factory.createHandlers(
     "json",
     z.object({
       organizerId: z.string().uuid(),
+      timezone: z.string().optional(),
     }),
   ),
   customZValidator(
@@ -58,7 +64,7 @@ export const postOrganizerCustomerExportHandler = factory.createHandlers(
   PermissionGuards.customers.read(),
   async (c) => {
     try {
-      const { organizerId } = c.req.valid("json");
+      const { organizerId, timezone } = c.req.valid("json");
       const { type } = c.req.valid("query");
       const customers = await OrganizerCustomersService.getByOrganizerId(organizerId, {
         serialize: true,
@@ -112,30 +118,36 @@ export const postOrganizerCustomerExportHandler = factory.createHandlers(
           doc.fontSize(10).text(`Total Customers: ${customers.customers.length}`, leftMargin, 60);
           doc
             .fontSize(9)
-            .text(`Generated on: ${format(new Date(), "MM/dd/yyyy hh:mm a")}`, leftMargin, 80);
+            .text(
+              `Generated on: ${formatInTimeZone(new Date(), timezone || "UTC", "MM/dd/yyyy hh:mm a")}`,
+              leftMargin,
+              80,
+            );
 
           // Transform all customers
-          const transformedCustomers = customers.customers.map(transformCustomerData);
+          const transformedCustomers = customers.customers.map((c) =>
+            transformCustomerData(c, timezone || "UTC"),
+          );
 
           // Calculate totals
-          const totalAmount = customers.customers.reduce(
-            (sum, customer) => sum + (customer.totalTicketAmountSpent || 0),
-            0,
-          );
-          const totalTickets = customers.customers.reduce(
-            (sum, customer) => sum + (customer.ticketsBought || 0),
-            0,
-          );
+          // const totalAmount = customers.customers.reduce(
+          //   (sum, customer) => sum + (customer.totalTicketAmountSpent || 0),
+          //   0,
+          // );
+          // const totalTickets = customers.customers.reduce(
+          //   (sum, customer) => sum + (customer.ticketsBought || 0),
+          //   0,
+          // );
 
           // Create totals row
-          const totalsRow = {
-            name: "TOTAL",
-            email: "--",
-            phone: "--",
-            tickets: totalTickets.toString(),
-            amount: formatCurrency(totalAmount / 100),
-            lastBoughtAt: "--",
-          };
+          // const totalsRow = {
+          //   name: "TOTAL",
+          //   email: "--",
+          //   phone: "--",
+          //   tickets: totalTickets?.toString() || "0",
+          //   amount: formatCurrency(totalAmount),
+          //   lastBoughtAt: "--",
+          // };
 
           // Prepare table data using shared logic
           const tableData = transformedCustomers.map((c) => [
@@ -148,19 +160,19 @@ export const postOrganizerCustomerExportHandler = factory.createHandlers(
           ]);
 
           // Create totals row
-          const totalsRowArray = [
-            totalsRow.name,
-            totalsRow.email,
-            totalsRow.phone,
-            totalsRow.tickets,
-            totalsRow.amount,
-            totalsRow.lastBoughtAt,
-          ];
+          // const totalsRowArray = [
+          //   totalsRow.name,
+          //   totalsRow.email,
+          //   totalsRow.phone,
+          //   totalsRow.tickets,
+          //   totalsRow.amount,
+          //   totalsRow.lastBoughtAt,
+          // ];
 
           // Create table with PDFKit native table functionality
           const tableDataWithHeaders = [
             ["Name", "Email", "Phone", "Tickets", "Amount", "Last Bought"],
-            totalsRowArray,
+            // totalsRowArray,
             ...tableData,
           ];
 
@@ -207,27 +219,29 @@ export const postOrganizerCustomerExportHandler = factory.createHandlers(
 
       if (type === "csv") {
         // Transform all customers
-        const transformedCustomers = customers.customers.map(transformCustomerData);
+        const transformedCustomers = customers.customers.map((c) =>
+          transformCustomerData(c, timezone || "UTC"),
+        );
 
-        // Calculate totals
-        const totalAmount = customers.customers.reduce(
-          (sum, customer) => sum + (customer.totalTicketAmountSpent || 0),
-          0,
-        );
-        const totalTickets = customers.customers.reduce(
-          (sum, customer) => sum + (customer.ticketsBought || 0),
-          0,
-        );
+        // // Calculate totals
+        // const totalAmount = customers.customers.reduce(
+        //   (sum, customer) => sum + (customer.totalTicketAmountSpent || 0),
+        //   0,
+        // );
+        // const totalTickets = customers.customers.reduce(
+        //   (sum, customer) => sum + (customer.ticketsBought || 0),
+        //   0,
+        // );
 
         // Create totals row
-        const totalsRow = {
-          name: "TOTAL",
-          email: "--",
-          phone: "--",
-          tickets: totalTickets.toString(),
-          amount: formatCurrency(totalAmount / 100),
-          lastBoughtAt: "--",
-        };
+        // const totalsRow = {
+        //   name: "TOTAL",
+        //   email: "--",
+        //   phone: "--",
+        //   tickets: totalTickets?.toString() || "0",
+        //   amount: formatCurrency(totalAmount),
+        //   lastBoughtAt: "--",
+        // };
 
         // CSV Header
         const csvHeaders = ["Name", "Email", "Phone", "Tickets", "Amount", "Last Bought"];
@@ -243,24 +257,24 @@ export const postOrganizerCustomerExportHandler = factory.createHandlers(
         ]);
 
         // Create totals row
-        const totalsRowArray = [
-          totalsRow.name,
-          totalsRow.email,
-          totalsRow.phone,
-          totalsRow.tickets,
-          totalsRow.amount,
-          totalsRow.lastBoughtAt,
-        ];
+        // const totalsRowArray = [
+        //   totalsRow.name,
+        //   totalsRow.email,
+        //   totalsRow.phone,
+        //   totalsRow.tickets,
+        //   totalsRow.amount,
+        //   totalsRow.lastBoughtAt,
+        // ];
 
         // Combine headers, totals, and data
-        const csvContent = [csvHeaders, totalsRowArray, ...csvRows]
-          .map((row) => row.map((field) => `"${field.toString().replace(/"/g, '""')}"`).join(","))
+        const csvContent = [csvHeaders, ...csvRows]
+          .map((row) => row.map((field) => `"${field?.toString()?.replace(/"/g, '""')}"`).join(","))
           .join("\n");
 
         // Add metadata at the top
         const csvWithMetadata = [
           `# Customer Report`,
-          `# Generated on: ${new Date().toLocaleString()}`,
+          `# Generated on: ${formatInTimeZone(new Date(), timezone || "UTC", "MM/dd/yyyy hh:mm a")}`,
           `# Total Customers: ${customers.customers.length}`,
           ``,
           csvContent,

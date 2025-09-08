@@ -13,6 +13,8 @@ import PDFDocument from "pdfkit";
 import { CampaignType } from "@/db/schema/marketing/campaign.db";
 import { CampaignEventTargetAudience } from "@/db/schema/marketing/campaign_events.db";
 import { format } from "date-fns";
+import { formatPhoneNumber } from "../../../lib/helpers";
+import { formatInTimeZone } from "date-fns-tz";
 
 // Helper function to generate filename with dates
 function generateFilename(extension: string, fromDate?: Date, toDate?: Date) {
@@ -30,7 +32,11 @@ function transformContactData(contact: any) {
   const name = `${contact.firstName || ""} ${contact.lastName || ""}`.trim() || "N/A";
   const email = contact.email || "N/A";
   // Handle both 'phone' (contact lists) and 'phoneNumber' (users/transactions) fields
-  const phone = contact.phone || contact.phoneNumber || "N/A";
+  const phone = contact.phone
+    ? formatPhoneNumber(contact.phone).international || "N/A"
+    : contact.phoneNumber
+      ? formatPhoneNumber(contact.phoneNumber).international || "N/A"
+      : "N/A";
   const source = contact.source || "N/A";
 
   return {
@@ -56,6 +62,7 @@ export const postCampaignAudienceExportHandler = factory.createHandlers(
           }),
         )
         .optional(),
+      timezone: z.string().optional(),
     }),
   ),
   customZValidator(
@@ -67,7 +74,7 @@ export const postCampaignAudienceExportHandler = factory.createHandlers(
   PermissionGuards.marketing.campaigns.read(),
   async (c) => {
     try {
-      const { organizerId, campaignIds, contactListIds, events } = c.req.valid("json");
+      const { organizerId, campaignIds, contactListIds, events, timezone } = c.req.valid("json");
       const { type } = c.req.valid("query");
 
       // Validate that at least one array is provided
@@ -134,10 +141,14 @@ export const postCampaignAudienceExportHandler = factory.createHandlers(
           doc.fontSize(10).text(`Total Contacts: ${audienceData.totalContacts}`, leftMargin, 60);
           doc
             .fontSize(9)
-            .text(`Generated on: ${format(new Date(), "MM/dd/yyyy hh:mm a")}`, leftMargin, 80);
+            .text(
+              `Generated on: ${formatInTimeZone(new Date(), timezone || "UTC", "MM/dd/yyyy hh:mm a")}`,
+              leftMargin,
+              80,
+            );
 
           // Transform all contacts
-          const transformedContacts = audienceData.contacts.map(transformContactData);
+          const transformedContacts = audienceData.contacts.map((c) => transformContactData(c));
 
           // Prepare table data using shared logic
           const tableData = transformedContacts.map((c) => [c.name, c.email, c.phone, c.source]);
@@ -179,7 +190,7 @@ export const postCampaignAudienceExportHandler = factory.createHandlers(
 
       if (type === "csv") {
         // Transform all contacts
-        const transformedContacts = audienceData.contacts.map(transformContactData);
+        const transformedContacts = audienceData.contacts.map((c) => transformContactData(c));
 
         // CSV Header
         const csvHeaders = ["Name", "Email", "Phone", "Source"];
@@ -189,13 +200,13 @@ export const postCampaignAudienceExportHandler = factory.createHandlers(
 
         // Combine headers and data
         const csvContent = [csvHeaders, ...csvRows]
-          .map((row) => row.map((field) => `"${field.toString().replace(/"/g, '""')}"`).join(","))
+          .map((row) => row.map((field) => `"${field?.toString()?.replace(/"/g, '""')}"`).join(","))
           .join("\n");
 
         // Add metadata at the top
         const csvWithMetadata = [
           `# Campaign Audience Report`,
-          `# Generated on: ${new Date().toLocaleString()}`,
+          `# Generated on: ${formatInTimeZone(new Date(), timezone || "UTC", "MM/dd/yyyy hh:mm a")}`,
           `# Total Contacts: ${audienceData.totalContacts}`,
           ``,
           csvContent,

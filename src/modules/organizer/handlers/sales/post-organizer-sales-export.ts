@@ -6,13 +6,16 @@ import StatusCodes from "@/config/status-codes";
 import { z } from "zod";
 import { EventTicketTransactionService } from "@/db/services/event-ticket-transaction.service";
 import PDFDocument from "pdfkit";
-import { formatCurrency } from "@/lib/helpers";
+import { formatCurrency, formatPhoneNumber } from "@/lib/helpers";
 import { REGEX_PATTERNS } from "@/constants/regex-patterns";
 import { format } from "date-fns";
 import {
   TicketTransactionPaymentMethod,
   TicketTransactionType,
 } from "@/db/schema/event/event_tickets_transactions.db";
+import { OrganizerService } from "../../../../db/services/organizer.service";
+import { EventService } from "../../../../db/services/event.service";
+import { formatInTimeZone } from "date-fns-tz";
 
 // Helper function to generate filename with dates and event name
 function generateFilename(extension: string, fromDate?: Date, toDate?: Date, eventName?: string) {
@@ -36,7 +39,7 @@ function generateFilename(extension: string, fromDate?: Date, toDate?: Date, eve
 }
 
 // Helper function to transform transaction data
-function transformTransactionData(transaction: any) {
+function transformTransactionData(transaction: any, timezone: string) {
   // Handle different customer data structures from getByOrganizerId vs getByEventId
   let customerName = "N/A";
   let customerEmail = "N/A";
@@ -48,7 +51,11 @@ function transformTransactionData(transaction: any) {
       `${transaction.customer.firstName || ""} ${transaction.customer.lastName || ""}`.trim() ||
       "N/A";
     customerEmail = transaction.customer.email || "N/A";
-    customerPhone = transaction.customer.phone || transaction.customer.phoneNumber || "N/A";
+    customerPhone = transaction.customer.phone
+      ? formatPhoneNumber(transaction.customer.phone).international || "N/A"
+      : transaction.customer.phoneNumber
+        ? formatPhoneNumber(transaction.customer.phoneNumber).international || "N/A"
+        : "N/A";
   } else if (
     transaction.customerFirstName ||
     transaction.customerLastName ||
@@ -68,7 +75,7 @@ function transformTransactionData(transaction: any) {
     : "N/A";
 
   // Financial details - only organizer share
-  const amount = formatCurrency(transaction.organizerShare / 100);
+  const amount = formatCurrency(transaction.organizerShare);
 
   // Payment Type - Manual Sell or Online
   const paymentType =
@@ -81,7 +88,7 @@ function transformTransactionData(transaction: any) {
       : transaction.paymentMethod || "N/A";
 
   const createdAt = transaction.createdAt
-    ? `${format(transaction.createdAt, "MM/dd/yyyy")} ${format(transaction.createdAt, "hh:mm a")}`
+    ? `${formatInTimeZone(transaction.createdAt, timezone || "UTC", "MM/dd/yyyy")} ${formatInTimeZone(transaction.createdAt, timezone || "UTC", "hh:mm a")}`
     : "N/A";
 
   return {
@@ -105,6 +112,7 @@ export const postOrganizerTransactionExportHandler = factory.createHandlers(
     z.object({
       organizerId: z.string().uuid(),
       eventId: z.string().uuid().optional(),
+      timezone: z.string().optional(),
     }),
   ),
   customZValidator(
@@ -132,8 +140,14 @@ export const postOrganizerTransactionExportHandler = factory.createHandlers(
   PermissionGuards.sales.read({ enforceOrganizerLevel: true }),
   async (c) => {
     try {
-      const { organizerId, eventId } = c.req.valid("json");
+      const { organizerId, eventId, timezone } = c.req.valid("json");
       const { type, fromDate, toDate } = c.req.valid("query");
+
+      const organizer = await OrganizerService.getById(organizerId);
+      let event;
+      if (eventId) {
+        event = await EventService.getById(eventId);
+      }
 
       // Get transactions - use getByEventId if eventId is provided, otherwise use getByOrganizerId
       let transactions;
@@ -153,14 +167,10 @@ export const postOrganizerTransactionExportHandler = factory.createHandlers(
         transactions = result.transactions;
       }
 
-      // Calculate totals
-      const totalAmount = transactions.reduce(
-        (sum, transaction) => sum + transaction.organizerShare,
-        0,
-      );
-
       // Transform all transactions
-      const transformedTransactions = transactions.map(transformTransactionData);
+      const transformedTransactions = transactions.map((t) =>
+        transformTransactionData(t, timezone || "UTC"),
+      );
 
       // Get event name for filename if eventId is provided
       const eventName =
@@ -174,7 +184,11 @@ export const postOrganizerTransactionExportHandler = factory.createHandlers(
         customerEmail: "--",
         customerPhone: "--",
         ticketNames: "--",
-        amount: formatCurrency(totalAmount / 100),
+        amount: formatCurrency(
+          eventId && event?.stats?.totalOrganizerEarnings
+            ? event?.stats?.totalOrganizerEarnings
+            : organizer?.stats?.totalRevenueAmount || 0,
+        ),
         paymentType: "--",
         paymentMethod: "--",
         status: "--",
@@ -229,7 +243,11 @@ export const postOrganizerTransactionExportHandler = factory.createHandlers(
           doc.fontSize(10).text(`Total Transactions: ${transactions.length}`, leftMargin, 60);
           doc
             .fontSize(9)
-            .text(`Generated on: ${format(new Date(), "MM/dd/yyyy hh:mm a")}`, leftMargin, 80);
+            .text(
+              `Generated on: ${formatInTimeZone(new Date(), timezone || "UTC", "MM/dd/yyyy hh:mm a")}`,
+              leftMargin,
+              80,
+            );
 
           // Add event name if filtering by event
           if (eventName) {
@@ -239,8 +257,12 @@ export const postOrganizerTransactionExportHandler = factory.createHandlers(
           // Add date range if provided
           if (fromDate || toDate) {
             const dateRange = [];
-            if (fromDate) dateRange.push(`From: ${format(fromDate, "MM/dd/yyyy")}`);
-            if (toDate) dateRange.push(`To: ${format(toDate, "MM/dd/yyyy")}`);
+            if (fromDate)
+              dateRange.push(
+                `From: ${formatInTimeZone(fromDate, timezone || "UTC", "MM/dd/yyyy")}`,
+              );
+            if (toDate)
+              dateRange.push(`To: ${formatInTimeZone(toDate, timezone || "UTC", "MM/dd/yyyy")}`);
             const yPosition = eventName ? 120 : 100;
             doc.fontSize(9).text(`Date Range: ${dateRange.join(" - ")}`, leftMargin, yPosition);
           }
@@ -383,19 +405,19 @@ export const postOrganizerTransactionExportHandler = factory.createHandlers(
 
         // Combine headers, totals, and data
         const csvContent = [csvHeaders, totalsRowArray, ...csvRows]
-          .map((row) => row.map((field) => `"${field.toString().replace(/"/g, '""')}"`).join(","))
+          .map((row) => row.map((field) => `"${field?.toString()?.replace(/"/g, '""')}"`).join(","))
           .join("\n");
 
         // Add metadata at the top
         const csvWithMetadata = [
           `# Sales Report`,
-          `# Generated on: ${new Date().toLocaleString()}`,
+          `# Generated on: ${formatInTimeZone(new Date(), timezone || "UTC", "MM/dd/yyyy hh:mm a")}`,
           `# Total Transactions: ${transactions.length}`,
           ...(eventName ? [`# Event: ${eventName}`] : []),
           ...(fromDate || toDate
             ? [
-                `# Date Range: ${fromDate ? new Date(fromDate).toLocaleDateString() : "Start"} - ${
-                  toDate ? new Date(toDate).toLocaleDateString() : "End"
+                `# Date Range: ${fromDate ? formatInTimeZone(fromDate, timezone || "UTC", "MM/dd/yyyy") : "Start"} - ${
+                  toDate ? formatInTimeZone(toDate, timezone || "UTC", "MM/dd/yyyy") : "End"
                 }`,
               ]
             : []),

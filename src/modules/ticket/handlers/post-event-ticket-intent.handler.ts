@@ -28,6 +28,7 @@ import { generateTicketPurchaseSuccessTemplate } from "@/constants/mail-template
 import { format } from "date-fns";
 import { getCurrencySignFromCode } from "@/lib/helpers";
 import { TrackingLinksService } from "../../../db/services/tracking-link.service";
+import { formatInTimeZone } from "date-fns-tz";
 
 /**
  * Create payment intent
@@ -41,7 +42,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
   customZValidator("json", postEventTicketIntentSchema),
   async (c) => {
     try {
-      const { cartId, eventSlug, email, firstName, lastName, promoCode, trackingLink } =
+      const { cartId, eventSlug, email, firstName, lastName, promoCode, trackingLink, timezone } =
         c.req.valid("json");
       const user = c.var.user;
 
@@ -339,6 +340,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
           promoId: promoId ?? null,
           promoCode: promoCode ?? null,
           trackingLinkId: existingTrackingLink?.id ?? null,
+          timezone,
         });
 
         logger.info("Payment intent created successfully", {
@@ -385,6 +387,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
               promoCode: promoCode ?? null,
               succeededAt: new Date(),
               trackingLinkId: existingTrackingLink?.id ?? null,
+              timezone,
             },
             {
               tx,
@@ -527,16 +530,18 @@ export const postEventTicketIntentHandler = factory.createHandlers(
 
           const emailTemplate = await generateTicketPurchaseSuccessTemplate({
             orderId: newTransaction.transactionNumber?.toString() ?? "",
-            date: format(newTransaction.createdAt, "MM/dd/yyyy"),
+            date: timezone
+              ? formatInTimeZone(newTransaction.createdAt, timezone, "MM/dd/yyyy")
+              : format(newTransaction.createdAt, "MM/dd/yyyy"),
             customerFirstName: newTransaction.customerFirstName,
             customerLastName: newTransaction.customerLastName ?? "",
             event: {
               name: event.name,
               flyer: event.flyer,
-              startDate: format(event.startDate, "MM/dd/yyyy"),
-              endDate: format(event.endDate, "MM/dd/yyyy"),
-              startTime: format(event.startDate, "hh:mm a"),
-              endTime: format(event.endDate, "hh:mm a"),
+              startDate: formatInTimeZone(event.startDate, event.timezone, "MM/dd/yyyy"),
+              endDate: formatInTimeZone(event.endDate, event.timezone, "MM/dd/yyyy"),
+              startTime: formatInTimeZone(event.startDate, event.timezone, "hh:mm a"),
+              endTime: formatInTimeZone(event.endDate, event.timezone, "hh:mm a"),
               venue: event.venueName ?? "TBA",
             },
             tickets: cart.tickets.map((ticket) => ({

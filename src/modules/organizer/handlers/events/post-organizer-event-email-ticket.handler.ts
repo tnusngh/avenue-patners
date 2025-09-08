@@ -11,6 +11,7 @@ import { Mailer } from "../../../../lib/mailer";
 import { generateTicketPurchaseSuccessTemplate } from "../../../../constants/mail-templates";
 import { format } from "date-fns";
 import { getCurrencySignFromCode } from "../../../../lib/helpers";
+import { formatInTimeZone } from "date-fns-tz";
 
 export const postOrganizerEventEmailTicketHandler = factory.createHandlers(
   PermissionGuards.events.read(),
@@ -45,6 +46,7 @@ export const postOrganizerEventEmailTicketHandler = factory.createHandlers(
       const transaction = await EventTicketTransactionService.getById(transactionId.id, {
         withEvent: true,
         withCart: true,
+        withIntent: true,
       });
 
       if (
@@ -82,16 +84,18 @@ export const postOrganizerEventEmailTicketHandler = factory.createHandlers(
       // Generate email template
       const { html, attachments } = await generateTicketPurchaseSuccessTemplate({
         orderId: transaction.transactionNumber?.toString() ?? "",
-        date: format(transaction.createdAt, "MM/dd/yyyy"),
+        date: transaction.intent?.timezone
+          ? formatInTimeZone(transaction.createdAt, transaction.intent?.timezone, "MM/dd/yyyy")
+          : format(transaction.createdAt, "MM/dd/yyyy"),
         customerFirstName: transaction.customerFirstName,
         customerLastName: transaction.customerLastName || undefined,
         event: {
           name: event.name,
           flyer: event.flyer || "",
-          startDate: format(event.startDate, "MM/dd/yyyy"),
-          endDate: format(event.endDate, "MM/dd/yyyy"),
-          startTime: format(event.startDate, "hh:mm a"),
-          endTime: format(event.endDate, "hh:mm a"),
+          startDate: formatInTimeZone(event.startDate, event.timezone, "MM/dd/yyyy"),
+          endDate: formatInTimeZone(event.endDate, event.timezone, "MM/dd/yyyy"),
+          startTime: formatInTimeZone(event.startDate, event.timezone, "hh:mm a"),
+          endTime: formatInTimeZone(event.endDate, event.timezone, "hh:mm a"),
           venue: event.venueName || event.venueAddress || "Venue TBD",
         },
         tickets:

@@ -1,0 +1,1 @@
+ALTER TABLE "payments"."event_ticket_intent" ADD COLUMN "timezone" text;
