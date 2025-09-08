@@ -50,12 +50,17 @@ export const postEventHandler = factory.createHandlers(
         });
       }
 
-      if (organizer && !organizer.isStripeOnboarded) {
-        throw new HTTPException(StatusCodes.HTTP_403_FORBIDDEN, {
-          res: c.json({
-            message: "You can't create event if you are not onboarded on stripe",
-          }),
-        });
+      const totalTicketPrice = tickets.reduce((acc, ticket) => acc + ticket.price, 0);
+
+      // If ticket price is greater than 0, then check if organizer is stripe onboarded
+      if (totalTicketPrice > 0) {
+        if (organizer && !organizer.isStripeOnboarded) {
+          throw new HTTPException(StatusCodes.HTTP_403_FORBIDDEN, {
+            res: c.json({
+              message: "You are not onboarded on stripe, paid tickets require stripe onboarding",
+            }),
+          });
+        }
       }
 
       const transformedTickets = await Promise.all(
@@ -120,8 +125,6 @@ export const postEventHandler = factory.createHandlers(
 
       return c.json({ message: "Event created successfully" }, StatusCodes.HTTP_201_CREATED);
     } catch (err: any) {
-      console.log(err);
-
       if (err instanceof HTTPException) {
         throw err;
       }

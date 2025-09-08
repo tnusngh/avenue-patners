@@ -52,31 +52,12 @@ export const postOrganizerEventTransactionRefundHandler = factory.createHandlers
         });
       }
 
-      if (!transaction.intent || !transaction?.intent?.stripeIntentId) {
-        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-          res: c.json({
-            message: "This transaction is not refundable",
-          }),
-        });
-      }
+      // The triggerRefund function will handle both cash and Stripe transactions and validate amounts
 
-      if (
-        amount > transaction.transactionAmount ||
-        (transaction?.refundAmount || 0) + amount > transaction.transactionAmount
-      ) {
-        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-          res: c.json({
-            message: `You can only refund up to ${transaction.transactionAmount - (transaction.refundAmount || 0)} for this transaction.`,
-          }),
-        });
-      }
-
-      // Use the unified refund utility
-      const refundResult = await triggerRefund(transaction.intent.stripeIntentId, {
+      const refundResult = await triggerRefund(transaction.id, {
         amount: amount,
         reason: reason,
         refundApplicationFee: false, // Don't refund application fees for manual refunds
-        transactionId: transaction.id, // Required for manual refunds
       });
 
       if (!refundResult.success) {
@@ -87,7 +68,7 @@ export const postOrganizerEventTransactionRefundHandler = factory.createHandlers
         });
       }
 
-      // Update the transaction with the new refund amount
+      // Update the transaction with the new refund amount and stats
       await db.transaction(async (tx) => {
         const newRefundAmount = (transaction.refundAmount || 0) + amount;
         await EventTicketTransactionService.update(
@@ -96,12 +77,14 @@ export const postOrganizerEventTransactionRefundHandler = factory.createHandlers
             refundAmount: newRefundAmount,
             isCheckinAllowed: isCheckinAllowed,
             status:
-              newRefundAmount >= transaction.organizerShare
+              newRefundAmount >= transaction.transactionAmount
                 ? TransactionStatus.REFUNDED
                 : TransactionStatus.PARTIALLY_REFUNDED,
           },
           { tx },
         );
+
+        // Note: Stats updates are now handled within the triggerRefund utility
       });
 
       return c.json(

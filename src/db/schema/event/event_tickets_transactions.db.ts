@@ -100,6 +100,7 @@ export const eventTicketTransactionTable = eventSchema.table(
     transactionAmount: integer("transaction_amount").notNull(),
     platformFee: integer("platform_fee").notNull(),
     organizerShare: integer("organizer_share").notNull(),
+    organizerShareWithoutPromo: integer("organizer_share_without_promo"),
     netTransactionAmount: integer("net_transaction_amount").notNull(),
     stripeFee: integer("stripe_fee").notNull(),
     currency: text("currency").notNull(),
@@ -149,6 +150,10 @@ export const eventTicketTransactionRelations = relations(
     intent: one(eventTicketIntentTable, {
       fields: [eventTicketTransactionTable.intentId],
       references: [eventTicketIntentTable.id],
+    }),
+    promo: one(eventPromosTable, {
+      fields: [eventTicketTransactionTable.promoId],
+      references: [eventPromosTable.id],
     }),
     checkins: many(eventCheckinsTable),
     refunds: many(eventTicketTransactionRefundTable),

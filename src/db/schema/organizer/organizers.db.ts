@@ -8,6 +8,7 @@ export interface OrganizerStats {
   totalPayoutPendingAmount?: number;
   totalPayoutPaidAmount?: number;
   totalRevenueAmount?: number;
+  totalTicketsSold?: number;
   totalSaleAmount?: number;
   totalRefundAmount?: number;
 }
@@ -42,6 +43,7 @@ export const organizersTable = organizerSchema.table(
         totalRevenueAmount: 0,
         totalSaleAmount: 0,
         totalRefundAmount: 0,
+        totalTicketsSold: 0,
       })
       .$type<OrganizerStats>()
       .notNull(),

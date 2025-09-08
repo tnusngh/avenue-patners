@@ -67,7 +67,23 @@ export const updateEventHandler = factory.createHandlers(
       }
 
       // Get existing event with tickets to calculate total quantities correctly
-      const existingEvent = await EventService.getBySlug(slug, { withTickets: true });
+      const existingEvent = await EventService.getBySlug(slug, {
+        withTickets: true,
+        withOrganizer: true,
+      });
+
+      // Check if any ticket has price > 0 and organizer is not onboarded on Stripe
+      if (tickets && existingEvent?.organizer) {
+        const hasPaidTickets = tickets.some((ticket) => ticket.price && ticket.price > 0);
+
+        if (hasPaidTickets && !existingEvent.organizer.isStripeOnboarded) {
+          throw new HTTPException(StatusCodes.HTTP_403_FORBIDDEN, {
+            res: c.json({
+              message: "You are not onboarded on stripe, paid tickets require stripe onboarding",
+            }),
+          });
+        }
+      }
 
       let totalTickets = 0;
 

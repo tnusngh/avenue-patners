@@ -230,6 +230,15 @@ export namespace EventTicketTransactionService {
       fromDate?: Date;
       toDate?: Date;
       searchQuery?: string;
+      sortBy?:
+        | "createdAt"
+        | "transactionAmount"
+        | "transactionNumber"
+        | "customerFirstName"
+        | "customerLastName"
+        | "status"
+        | "paymentMethod";
+      sortOrder?: "asc" | "desc";
     },
   ) {
     logger.info("Getting event ticket transactions by organizerId", {
@@ -240,6 +249,8 @@ export namespace EventTicketTransactionService {
       fromDate: options.fromDate,
       toDate: options.toDate,
       searchQuery: options.searchQuery,
+      sortBy: options.sortBy,
+      sortOrder: options.sortOrder,
       action: "service:eventTicketTransaction:getByOrganizerId",
     });
     try {
@@ -302,6 +313,7 @@ export namespace EventTicketTransactionService {
           transactionAmount: true,
           netTransactionAmount: true,
           organizerShare: true,
+          organizerShareWithoutPromo: true,
           refundAmount: true,
           currency: true,
           status: true,
@@ -318,6 +330,7 @@ export namespace EventTicketTransactionService {
           eventId: true,
           intentId: true,
           cardLastFour: true,
+          promoCode: true,
         },
         with: {
           event: {
@@ -344,6 +357,14 @@ export namespace EventTicketTransactionService {
               },
             },
           },
+          customer: {
+            columns: {
+              phoneNumber: true,
+              lastName: true,
+              firstName: true,
+              email: true,
+            },
+          },
         },
         where: whereClause,
         ...(options.page &&
@@ -351,7 +372,42 @@ export namespace EventTicketTransactionService {
             offset: (options.page - 1) * options.limit,
             limit: options.limit,
           }),
-        orderBy: (transactions, { desc }) => [desc(transactions.createdAt)],
+        orderBy: (transactions, { desc, asc }) => {
+          const sortBy = options.sortBy || "createdAt";
+          const sortOrder = options.sortOrder || "desc";
+
+          // Map sortBy to actual table columns and apply sorting
+          switch (sortBy) {
+            case "createdAt":
+              return sortOrder === "asc"
+                ? [asc(transactions.createdAt)]
+                : [desc(transactions.createdAt)];
+            case "transactionAmount":
+              return sortOrder === "asc"
+                ? [asc(transactions.transactionAmount)]
+                : [desc(transactions.transactionAmount)];
+            case "transactionNumber":
+              return sortOrder === "asc"
+                ? [asc(transactions.transactionNumber)]
+                : [desc(transactions.transactionNumber)];
+            case "customerFirstName":
+              return sortOrder === "asc"
+                ? [asc(transactions.customerFirstName)]
+                : [desc(transactions.customerFirstName)];
+            case "customerLastName":
+              return sortOrder === "asc"
+                ? [asc(transactions.customerLastName)]
+                : [desc(transactions.customerLastName)];
+            case "status":
+              return sortOrder === "asc" ? [asc(transactions.status)] : [desc(transactions.status)];
+            case "paymentMethod":
+              return sortOrder === "asc"
+                ? [asc(transactions.paymentMethod)]
+                : [desc(transactions.paymentMethod)];
+            default:
+              return [desc(transactions.createdAt)];
+          }
+        },
       });
 
       const groupedTransactions = transactions.map((transaction) => ({
@@ -360,6 +416,7 @@ export namespace EventTicketTransactionService {
         transactionAmount: transaction.transactionAmount,
         netTransactionAmount: transaction.netTransactionAmount,
         organizerShare: transaction.organizerShare,
+        organizerShareWithoutPromo: transaction.organizerShareWithoutPromo,
         refundAmount: transaction.refundAmount,
         transactionNumber: transaction.transactionNumber,
         currency: transaction.currency,
@@ -375,6 +432,7 @@ export namespace EventTicketTransactionService {
         paymentMethod: transaction.paymentMethod,
         intentId: transaction.intentId,
         cardLastFour: transaction.cardLastFour,
+        promoCode: transaction.promoCode,
         tickets:
           transaction.cart?.items.map((item) => ({
             id: item.ticketId,
@@ -384,9 +442,10 @@ export namespace EventTicketTransactionService {
             quantity: item.quantity,
           })) ?? [],
         customer: {
-          firstName: transaction.customerFirstName,
-          lastName: transaction.customerLastName,
-          email: transaction.customerEmail,
+          firstName: transaction.customerFirstName || transaction.customer?.firstName,
+          lastName: transaction.customerLastName || transaction.customer?.lastName,
+          email: transaction.customerEmail || transaction.customer?.email,
+          phone: transaction.customer?.phoneNumber,
         },
       }));
 
@@ -425,6 +484,8 @@ export namespace EventTicketTransactionService {
         fromDate: options.fromDate,
         toDate: options.toDate,
         searchQuery: options.searchQuery,
+        sortBy: options.sortBy,
+        sortOrder: options.sortOrder,
       });
       throw err;
     }
@@ -587,6 +648,7 @@ export namespace EventTicketTransactionService {
           saleReference: true,
           transactionAmount: true,
           organizerShare: true,
+          organizerShareWithoutPromo: true,
           transactionNumber: true,
           currency: true,
           status: true,
@@ -602,6 +664,8 @@ export namespace EventTicketTransactionService {
           eventId: true,
           intentId: true,
           cardLastFour: true,
+          refundAmount: true,
+          promoCode: true,
         },
         with: {
           ...(options?.withEvent
@@ -659,6 +723,7 @@ export namespace EventTicketTransactionService {
           saleReference: transaction.saleReference,
           transactionAmount: transaction.transactionAmount,
           organizerShare: transaction.organizerShare,
+          organizerShareWithoutPromo: transaction.organizerShareWithoutPromo,
           transactionNumber: transaction.transactionNumber,
           currency: transaction.currency,
           status: transaction.status,
@@ -675,6 +740,8 @@ export namespace EventTicketTransactionService {
           intentId: transaction.intentId,
           cardLastFour: transaction.cardLastFour,
           event: transaction.event,
+          refundAmount: transaction.refundAmount,
+          promoCode: transaction.promoCode,
           tickets:
             transaction.cart?.items.map((item: any) => ({
               id: item.ticketId,
@@ -1110,7 +1177,7 @@ export namespace EventTicketTransactionService {
     }
   }
 
-  export async function getCountByOrganizerId(
+  export async function getCustomerCountByOrganizerId(
     organizerId: string,
     options?: {
       filter?: TicketTransactionType;
@@ -1123,12 +1190,13 @@ export namespace EventTicketTransactionService {
         whereClause.push(eq(eventTicketTransactionTable.transactionType, options.filter));
       }
 
-      const [{ count: transactionCount }] = await db
-        .select({ count: count() })
+      // Count distinct customers instead of total transactions
+      const [{ count: uniqueCustomersCount }] = await db
+        .select({ count: count(sql`DISTINCT ${eventTicketTransactionTable.customerId}`) })
         .from(eventTicketTransactionTable)
         .where(and(...whereClause));
 
-      return transactionCount;
+      return uniqueCustomersCount;
     } catch (err) {
       logger.error("Error getting event ticket transaction count", {
         module: "ticket",
@@ -1140,11 +1208,17 @@ export namespace EventTicketTransactionService {
     }
   }
 
-  export async function getAll(options?: { withIntent?: boolean }) {
+  export async function getAll(options?: {
+    withIntent?: boolean;
+    withPromo?: boolean;
+    withCart?: boolean;
+  }) {
     try {
       return await db.query.eventTicketTransactionTable.findMany({
         with: {
           intent: options?.withIntent ? true : undefined,
+          promo: options?.withPromo ? true : undefined,
+          cart: options?.withCart ? true : undefined,
         },
       });
     } catch (err) {
@@ -1152,6 +1226,25 @@ export namespace EventTicketTransactionService {
         module: "ticket",
         action: "service:eventTicketTransaction:getAll",
         error: err,
+      });
+      throw err;
+    }
+  }
+
+  export async function getTotalTicketsSoldByOrganizerId(organizerId: string) {
+    try {
+      const [{ count: totalTicketsSold }] = await db
+        .select({ count: count() })
+        .from(eventTicketTransactionTable)
+        .where(eq(eventTicketTransactionTable.organizerId, organizerId));
+
+      return totalTicketsSold;
+    } catch (err) {
+      logger.error("Error getting total tickets sold by organizerId", {
+        module: "ticket",
+        action: "service:eventTicketTransaction:getTotalTicketsSoldByOrganizerId",
+        error: err,
+        organizerId,
       });
       throw err;
     }

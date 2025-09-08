@@ -842,14 +842,6 @@ export namespace EventService {
           .where(eq(eventsTable.slug, slug))
           .returning();
 
-        // if we have end date then check if it's greater than the start date
-        if (updatedEvent?.endDate < updatedEvent?.startDate) {
-          await Promise.reject({
-            message: "End date should be in future",
-            code: StatusCodes.PAST_END_DATE,
-          });
-        }
-
         // Handle lineups - update existing or create new ones
         if (event.lineUps) {
           const tasks = event.lineUps.map(async (lineUp) => {

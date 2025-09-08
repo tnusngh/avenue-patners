@@ -133,4 +133,40 @@ export namespace TrackingLinksService {
       throw err;
     }
   }
+
+  export async function updateById(
+    id: string,
+    payload: UpdateTrackingLink,
+    options?: {
+      tx?: DBTransaction;
+    },
+  ) {
+    const queryBuilder = options?.tx ?? db;
+
+    try {
+      const [updatedTrackingLink] = await queryBuilder
+        .update(trackingLinksTable)
+        .set({
+          ...payload,
+          stats: sql`COALESCE(${trackingLinksTable.stats}, '{}'::jsonb) || ${JSON.stringify(payload.stats)}::jsonb`,
+        })
+        .where(eq(trackingLinksTable.id, id))
+        .returning();
+
+      logger.audit("Tracking link updated by ID", {
+        module: "trackingLink",
+        action: "updateById",
+        trackingLink: updatedTrackingLink,
+      });
+
+      return updatedTrackingLink;
+    } catch (err) {
+      logger.error("Error updating tracking link by ID", {
+        module: "trackingLink",
+        action: "updateById",
+        error: err,
+      });
+      throw err;
+    }
+  }
 }

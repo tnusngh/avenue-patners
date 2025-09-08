@@ -4,6 +4,7 @@ enum StatusCodes {
   PAST_END_DATE = "PAST_END_DATE",
 
   DB_UNIQUE_VIOLATION = "23505",
+  DB_FOREIGN_KEY_VIOLATION = "23503",
 
   // Informational Responses
   HTTP_100_CONTINUE = 100,

@@ -1,3 +1,4 @@
+import parsePhoneNumberFromString from "libphonenumber-js";
 import logger from "./logger";
 
 /**
@@ -25,6 +26,27 @@ export function getCurrencySignFromCode(currency: string): string {
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
   }).format(0)[0];
+}
+
+/**
+ * Format currency amount from cents to proper currency format
+ * @param amountInCents amount in cents
+ * @param currency currency code (default: USD)
+ * @param locale locale for formatting (default: en-US)
+ */
+export function formatCurrency(
+  amountInCents: number,
+  currency: string = "USD",
+  locale: string = "en-US",
+): string {
+  const amountInDollars = amountInCents / 100;
+
+  return new Intl.NumberFormat(locale, {
+    style: "currency",
+    currency,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(amountInDollars);
 }
 
 /**
@@ -68,4 +90,28 @@ export function convertTimezoneToUTC(date: Date, timezone: string): Date {
     });
     return date;
   }
+}
+
+export function formatPhoneNumber(phone: string) {
+  const phoneNumber = parsePhoneNumberFromString(phone);
+
+  if (!phoneNumber) {
+    return {
+      original: phone,
+      isValid: false,
+      country: null,
+      countryCode: null,
+      international: null,
+      national: null,
+    };
+  }
+
+  return {
+    original: phone,
+    isValid: phoneNumber.isValid(),
+    country: phoneNumber.country,
+    countryCode: phoneNumber.countryCallingCode ? "+" + phoneNumber.countryCallingCode : null,
+    international: phoneNumber.formatInternational(),
+    national: phoneNumber.formatNational(),
+  };
 }

@@ -52,6 +52,7 @@ export const eventTicketIntentTable = paymentsSchema.table(
     promoId: uuid("promo_id").references(() => eventPromosTable.id),
     promoCode: text("promo_code"),
     trackingLinkId: uuid("tracking_link_id").references(() => eventTrackingLinksTable.id),
+    timezone: text("timezone"),
   },
   (table) => [
     index("event_ticket_intent_customer_id_idx").on(table.customerId),

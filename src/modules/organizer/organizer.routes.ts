@@ -13,6 +13,7 @@ import { getOrganizerPayoutSchedules } from "@/modules/organizer/handlers/wallet
 import { getOrganizerCustomersHandler } from "@/modules/organizer/handlers/customers/get-organizer-customers.handler";
 import { postOrganizerRestrictCustomer } from "@/modules/organizer/handlers/customers/post-organizer-restrict-customer";
 import { getOrganizerCustomerPurchaseHistory } from "@/modules/organizer/handlers/customers/get-organizer-customer-purchase-history";
+import { getOrganizerAbandonedCartCustomersHandler } from "@/modules/organizer/handlers/customers/get-organizer-abandoned-cart-customers.handler";
 import { getOrganizerProfileHandler } from "@/modules/organizer/handlers/profile/get-organizer-profile.handler";
 import { updateOrganizerProfileHandler } from "@/modules/organizer/handlers/profile/update-organizer-profile.handler";
 import { getOrganizerSlugAvailability } from "@/modules/organizer/handlers/get-organizer-slug-availability";
@@ -70,7 +71,10 @@ import { postOrganizerEventTrackingLinkHandler } from "./handlers/events/post-or
 import { getAllOrganizerEventTrackingLinksHandler } from "./handlers/events/get-all-organizer-event-tracking-links";
 import { postOrganizerEventEmailTicketHandler } from "./handlers/events/post-organizer-event-email-ticket.handler";
 import { getAllOrganizersHandler } from "./handlers/get-all-organizer.handler";
-import { getOrganizerOnlineTicketsCount } from "./handlers/analytics/get-organizer-online-tickets-count";
+import { getOrganizerOnlineCustomersCount } from "./handlers/analytics/get-organizer-online-customers-count";
+import { getOrganizerTicketSalesAnalyticsHandler } from "./handlers/analytics/get-organizer-day-ticket-sales-analytics";
+import { postOrganizerCustomerExportHandler } from "./handlers/customers/post-organizer-customer-export";
+import { postOrganizerTransactionExportHandler } from "./handlers/sales/post-organizer-sales-export";
 
 const organizerRouter = new Hono();
 
@@ -147,6 +151,10 @@ organizerRouter.get("/:organizerId/wallet/basic-stats", ...getOrganizerWalletSta
 organizerRouter.get("/:organizerId/wallet/payout-schedules", ...getOrganizerPayoutSchedules);
 // Customer management
 organizerRouter.get("/:organizerId/customers", ...getOrganizerCustomersHandler);
+organizerRouter.get(
+  "/:organizerId/events/:eventId/customer-data",
+  ...getOrganizerAbandonedCartCustomersHandler,
+);
 organizerRouter.post("/:organizerId/customers/restrict", ...postOrganizerRestrictCustomer);
 organizerRouter.get(
   "/:organizerId/customers/:customerId/purchase-history",
@@ -169,8 +177,12 @@ organizerRouter.post(
 organizerRouter.post("/:organizerId/analytics/events", ...postOrganizerEventAnalytics);
 organizerRouter.get("/:organizerId/analytics/revenue", ...getOrganizerRevenueAnalyticsHandler);
 organizerRouter.get(
-  "/:organizerId/analytics/online-tickets-count",
-  ...getOrganizerOnlineTicketsCount,
+  "/:organizerId/analytics/day-ticket-sales",
+  ...getOrganizerTicketSalesAnalyticsHandler,
+);
+organizerRouter.get(
+  "/:organizerId/analytics/online-customers-count",
+  ...getOrganizerOnlineCustomersCount,
 );
 
 organizerRouter.post("/:organizerId/marketing/contact-list", ...postOrganizerContactListHandler);
@@ -271,6 +283,10 @@ organizerRouter.post("/:organizerId/team/seed-default-roles", ...seedDefaultRole
 organizerRouter.post("/:organizerId/team/update-default-roles", ...updateDefaultRolesHandler);
 
 organizerRouter.get("/:organizerId/team/audit-log", ...getAuditLogHandler);
+
+organizerRouter.post("/customers/export", ...postOrganizerCustomerExportHandler);
+
+organizerRouter.post("/sales/export", ...postOrganizerTransactionExportHandler);
 
 organizerRouter.get("/", ...getAllOrganizersHandler);
 
