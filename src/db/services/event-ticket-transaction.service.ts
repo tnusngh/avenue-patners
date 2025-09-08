@@ -4,6 +4,8 @@ import {
   type NewEventTicketTransaction,
   type UpdateEventTicketTransaction,
   eventsTable,
+  eventTicketCartTable,
+  eventTicketCartItemsTable,
   TicketTransactionCheckinStatus,
   type TicketTransactionType,
   TransactionStatus,
@@ -627,6 +629,26 @@ export namespace EventTicketTransactionService {
             eq(eventTicketTransactionTable.transactionNumber, transactionNumber),
           );
         }
+
+        // Add event name and ticket name search using EXISTS subqueries
+        // Search in event name
+        searchConditions.push(
+          sql`EXISTS (
+            SELECT 1 FROM ${eventsTable} 
+            WHERE ${eventsTable.id} = ${eventTicketTransactionTable.eventId} 
+            AND ${eventsTable.name} ILIKE ${`%${searchQuery}%`}
+          )`,
+        );
+
+        // Search in ticket names (cart items)
+        searchConditions.push(
+          sql`EXISTS (
+            SELECT 1 FROM ${eventTicketCartTable} 
+            JOIN ${eventTicketCartItemsTable} ON ${eventTicketCartItemsTable.cartId} = ${eventTicketCartTable.id}
+            WHERE ${eventTicketCartTable.id} = ${eventTicketTransactionTable.cartId} 
+            AND ${eventTicketCartItemsTable.name} ILIKE ${`%${searchQuery}%`}
+          )`,
+        );
 
         whereConditions.push(or(...searchConditions)!);
       }
