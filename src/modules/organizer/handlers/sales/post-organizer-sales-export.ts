@@ -13,6 +13,9 @@ import {
   TicketTransactionPaymentMethod,
   TicketTransactionType,
 } from "@/db/schema/event/event_tickets_transactions.db";
+import { OrganizerService } from "../../../../db/services/organizer.service";
+import { EventService } from "../../../../db/services/event.service";
+import { Event } from "../../../../db/schema";
 
 // Helper function to generate filename with dates and event name
 function generateFilename(extension: string, fromDate?: Date, toDate?: Date, eventName?: string) {
@@ -68,7 +71,7 @@ function transformTransactionData(transaction: any) {
     : "N/A";
 
   // Financial details - only organizer share
-  const amount = formatCurrency(transaction.organizerShare / 100);
+  const amount = formatCurrency(transaction.organizerShare);
 
   // Payment Type - Manual Sell or Online
   const paymentType =
@@ -135,6 +138,12 @@ export const postOrganizerTransactionExportHandler = factory.createHandlers(
       const { organizerId, eventId } = c.req.valid("json");
       const { type, fromDate, toDate } = c.req.valid("query");
 
+      const organizer = await OrganizerService.getById(organizerId);
+      let event;
+      if (eventId) {
+        event = await EventService.getById(eventId);
+      }
+
       // Get transactions - use getByEventId if eventId is provided, otherwise use getByOrganizerId
       let transactions;
       if (eventId) {
@@ -153,12 +162,6 @@ export const postOrganizerTransactionExportHandler = factory.createHandlers(
         transactions = result.transactions;
       }
 
-      // Calculate totals
-      const totalAmount = transactions.reduce(
-        (sum, transaction) => sum + transaction.organizerShare,
-        0,
-      );
-
       // Transform all transactions
       const transformedTransactions = transactions.map(transformTransactionData);
 
@@ -174,7 +177,11 @@ export const postOrganizerTransactionExportHandler = factory.createHandlers(
         customerEmail: "--",
         customerPhone: "--",
         ticketNames: "--",
-        amount: formatCurrency(totalAmount / 100),
+        amount: formatCurrency(
+          eventId && event?.stats?.totalOrganizerEarnings
+            ? event?.stats?.totalOrganizerEarnings
+            : organizer?.stats?.totalRevenueAmount || 0,
+        ),
         paymentType: "--",
         paymentMethod: "--",
         status: "--",
