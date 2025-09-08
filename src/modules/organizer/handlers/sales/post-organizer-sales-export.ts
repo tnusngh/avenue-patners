@@ -51,9 +51,9 @@ function transformTransactionData(transaction: any) {
       "N/A";
     customerEmail = transaction.customer.email || "N/A";
     customerPhone = transaction.customer.phone
-      ? formatPhoneNumber(transaction.customer.phone).international!
+      ? formatPhoneNumber(transaction.customer.phone).international || "N/A"
       : transaction.customer.phoneNumber
-        ? formatPhoneNumber(transaction.customer.phoneNumber).international!
+        ? formatPhoneNumber(transaction.customer.phoneNumber).international || "N/A"
         : "N/A";
   } else if (
     transaction.customerFirstName ||

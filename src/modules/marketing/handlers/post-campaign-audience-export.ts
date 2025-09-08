@@ -32,9 +32,9 @@ function transformContactData(contact: any) {
   const email = contact.email || "N/A";
   // Handle both 'phone' (contact lists) and 'phoneNumber' (users/transactions) fields
   const phone = contact.phone
-    ? formatPhoneNumber(contact.phone).international
+    ? formatPhoneNumber(contact.phone).international || "N/A"
     : contact.phoneNumber
-      ? formatPhoneNumber(contact.phoneNumber).international
+      ? formatPhoneNumber(contact.phoneNumber).international || "N/A"
       : "N/A";
   const source = contact.source || "N/A";
 
@@ -220,8 +220,6 @@ export const postCampaignAudienceExportHandler = factory.createHandlers(
         },
       });
     } catch (err) {
-      console.log(err);
-
       if (err instanceof HTTPException) {
         throw err;
       }
