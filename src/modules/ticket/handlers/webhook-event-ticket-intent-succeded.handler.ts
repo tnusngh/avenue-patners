@@ -289,7 +289,10 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
           // For walkin card or tap to pay payments, set transaction type and payment method
           ...(isWalkinStripePayment && {
             transactionType: TicketTransactionType.MANUAL_SELL,
-            paymentMethod: TicketTransactionPaymentMethod.CARD,
+            paymentMethod:
+              metaData && metaData.paymentMethod && metaData.paymentMethod === "walkin_tap_to_pay"
+                ? TicketTransactionPaymentMethod.TAP_TO_PAY
+                : TicketTransactionPaymentMethod.CARD,
             manualSellSoldBy: metaData.manualSellSoldBy || null,
           }),
         },
