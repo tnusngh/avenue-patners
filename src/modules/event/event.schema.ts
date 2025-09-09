@@ -286,3 +286,96 @@ export const updateEventCategorySchema = z.object({
 export const postSaveEventSchema = z.object({
   eventSlug: z.string({ required_error: "Event slug is required" }),
 });
+
+export const postEventDraftSchema = z.object({
+  organizerId: z.string().uuid("Please enter a valid organizer"),
+  draftEventId: z.string().uuid("Please enter a valid draft event").optional(),
+  name: z.string().min(1, { message: "Event name is required" }).trim().optional(),
+  type: z.nativeEnum(EventType).optional(),
+  timezone: z
+    .nativeEnum(Timezones, {
+      message: "Please select a valid timezone",
+    })
+    .optional(),
+  startDate: z
+    .string()
+    .datetime({ message: "Date must be in ISO format", offset: true })
+    .transform((date) => new Date(date))
+    .optional(),
+  endDate: z
+    .string()
+    .datetime({ message: "Date must be in ISO format", offset: true })
+    .transform((date) => new Date(date))
+    .optional(),
+  openTime: z.string().optional(),
+  categoryId: z.string().uuid("Please enter a valid category").optional().nullable(),
+  venueName: z.string().trim().optional(),
+  venueAddress: z.string().trim().optional(),
+  description: z.string().trim().optional(),
+  refundPolicy: z.string().trim().optional().nullable(),
+  isShowAttendee: z.boolean().optional(),
+  isPublic: z.boolean().optional(),
+  isActive: z.boolean().optional(),
+  flyer: z.string().optional(),
+  slug: z.string().min(3, { message: "Slug must be at least 3 characters" }).optional(),
+  latitude: z.string().optional().nullable(),
+  longitude: z.string().optional().nullable(),
+
+  lineUps: z
+    .object({
+      artistName: z.string().min(1).trim().optional(),
+      artistSocial: z.string().trim().optional(),
+      artistFlyer: z.string().optional().nullable(),
+      performanceOrder: z.number().int().min(1).optional(),
+      performanceTime: z.string().optional(),
+    })
+    .array()
+    .optional(),
+
+  tickets: z
+    .object({
+      name: z.string().min(1).trim().optional(),
+      description: z.string().trim().optional(),
+      quantity: z.number().int().min(1, "Ticket quantity must be greater than 0").optional(),
+      price: z.number().optional(),
+      startDate: z
+        .string()
+        .datetime({ message: "Date must be in ISO format", offset: true })
+        .transform((date) => new Date(date))
+        .optional(),
+      endDate: z
+        .string()
+        .datetime({ message: "Date must be in ISO format", offset: true })
+        .transform((date) => new Date(date))
+        .optional(),
+      minPurchasePower: z
+        .number()
+        .int()
+        .min(1, "Ticket min purchase power must be greater than 0")
+        .optional(),
+      maxPurchasePower: z
+        .number()
+        .int()
+        .min(1, "Ticket max purchase power must be greater than 0")
+        .optional(),
+      isActive: z.boolean().optional(),
+      password: z.string().min(6, "Password must be at least 6 characters").optional(),
+      order: z.number().int().min(0).optional(),
+    })
+    .array()
+    .optional(),
+
+  attachments: z
+    .object({
+      type: z
+        .nativeEnum(EventAttachmentType, {
+          required_error: "Attachment type is required",
+          invalid_type_error: "Invalid attachment type",
+        })
+        .optional(),
+      url: z.string().optional(),
+      order: z.number().optional(),
+    })
+    .array()
+    .optional(),
+});

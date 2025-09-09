@@ -23,6 +23,12 @@ export enum EventType {
   RSVP = "rsvp",
 }
 
+export enum EventStatus {
+  DRAFT = "draft",
+  PUBLISHED = "published",
+  CANCELLED = "cancelled",
+}
+
 export interface EventStats {
   totalOrganizerEarnings?: number;
   totalPlatformEarnings?: number;
@@ -34,6 +40,7 @@ export interface EventStats {
 }
 
 export const eventTypes = eventSchema.enum("event_type", enumToPgEnum(EventType));
+export const eventStatus = eventSchema.enum("event_status", enumToPgEnum(EventStatus));
 export const eventsTable = eventSchema.table(
   "events",
   {
@@ -62,6 +69,7 @@ export const eventsTable = eventSchema.table(
     isShowAttendee: boolean("is_show_attendee").default(true).notNull(),
     isPublic: boolean("is_public").default(true).notNull(),
     isActive: boolean("is_active").default(true).notNull(),
+    status: eventStatus("status").default(EventStatus.PUBLISHED).notNull(),
     stats: jsonb("stats")
       .default({
         totalOrganizerEarnings: 0,
@@ -92,6 +100,7 @@ export const eventsTable = eventSchema.table(
     index("event_start_date_idx").on(table.startDate),
     index("event_end_date_idx").on(table.endDate),
     index("event_category_idx").on(table.categoryId),
+    index("event_status_idx").on(table.status),
   ],
 );
 

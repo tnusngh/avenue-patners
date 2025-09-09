@@ -8,6 +8,7 @@ import logger from "@/lib/logger";
 import { PermissionGuards } from "@/middlewares";
 import { hash } from "bcrypt";
 import { OrganizerService } from "@/db/services/organizer.service";
+import { EventStatus } from "@/db/schema/event/events.db";
 
 /**
  * Create a new event
@@ -96,6 +97,7 @@ export const postEventHandler = factory.createHandlers(
         createdAt: new Date(),
         latitude,
         longitude,
+        status: EventStatus.PUBLISHED,
         stats: {
           totalTicketsAmount: totalTickets,
           totalOrganizerEarnings: 0,

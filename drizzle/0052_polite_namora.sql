@@ -1,0 +1,1 @@
+ALTER TABLE "event"."events" ALTER COLUMN "slug" SET NOT NULL;
