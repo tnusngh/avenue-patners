@@ -54,6 +54,7 @@ export namespace EventTicketTransactionService {
           receiptUrl: payload.receiptUrl,
           refundAmount: payload.refundAmount,
           organizerShare: payload.organizerShare,
+          organizerShareWithoutPromo: payload.organizerShareWithoutPromo,
           status: payload.status,
           stripeChargeId: payload.stripeChargeId,
           cartId: payload.cartId,
