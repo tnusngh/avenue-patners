@@ -38,6 +38,15 @@ export const getAllOrganizerEventsHandler = factory.createHandlers(
       const { page, limit, searchQuery, filter, sortBy, sortOrder } = c.req.valid("query");
       const user = c.var.user; // Get the current user from context
 
+      // Determine the effective sort order based on filter
+      // For past events, use desc order; for others, use asc order by default
+      let effectiveSortOrder = sortOrder;
+      if (filter === "past") {
+        effectiveSortOrder = "desc";
+      } else if (filter === "upcoming" || filter === "all") {
+        effectiveSortOrder = effectiveSortOrder || "asc";
+      }
+
       const result = await EventService.getAllByOrganizerId(organizerId, {
         serialize: true,
         searchQuery,
@@ -45,7 +54,7 @@ export const getAllOrganizerEventsHandler = factory.createHandlers(
         page,
         filter,
         sortBy,
-        sortOrder,
+        sortOrder: effectiveSortOrder,
         userId: user?.id, // Pass userId for RBAC filtering
         userRole: user?.role, // Pass userRole for super admin bypass
       });
