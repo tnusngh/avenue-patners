@@ -635,19 +635,19 @@ export namespace EventTicketTransactionService {
         // Search in event name
         searchConditions.push(
           sql`EXISTS (
-            SELECT 1 FROM ${eventsTable} 
-            WHERE ${eventsTable.id} = ${eventTicketTransactionTable.eventId} 
-            AND ${eventsTable.name} ILIKE ${`%${searchQuery}%`}
+            SELECT 1 FROM ${eventsTable} e
+            WHERE e.id = ${eventTicketTransactionTable.eventId} 
+            AND e.name ILIKE ${`%${searchQuery}%`}
           )`,
         );
 
         // Search in ticket names (cart items)
         searchConditions.push(
           sql`EXISTS (
-            SELECT 1 FROM ${eventTicketCartTable} 
-            JOIN ${eventTicketCartItemsTable} ON ${eventTicketCartItemsTable.cartId} = ${eventTicketCartTable.id}
-            WHERE ${eventTicketCartTable.id} = ${eventTicketTransactionTable.cartId} 
-            AND ${eventTicketCartItemsTable.name} ILIKE ${`%${searchQuery}%`}
+            SELECT 1 FROM ${eventTicketCartTable} c
+            JOIN ${eventTicketCartItemsTable} ci ON ci.cart_id = c.id
+            WHERE c.id = ${eventTicketTransactionTable.cartId} 
+            AND ci.name ILIKE ${`%${searchQuery}%`}
           )`,
         );
 
