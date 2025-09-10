@@ -150,7 +150,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
               res: c.json({ message: `Ticket with id ${ticketItem.ticketId} not found` }),
             });
           }
-          const currentQuantity = ticket.quantity - ticket.soldQuantity;
+          const currentQuantity = (ticket.quantity || 0) - (ticket.soldQuantity || 0);
           if (currentQuantity < ticketItem.quantity) {
             throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
               res: c.json({
@@ -160,8 +160,8 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
             });
           }
           if (
-            ticketItem.quantity < ticket.minPurchasePower ||
-            ticketItem.quantity > ticket.maxPurchasePower
+            ticketItem.quantity < (ticket.minPurchasePower || 0) ||
+            ticketItem.quantity > (ticket.maxPurchasePower || 0)
           ) {
             throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
               res: c.json({
@@ -213,7 +213,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
       );
 
       // Calculate total amount
-      const totalAmount = ticketDetails.reduce((acc, t) => acc + t.price * t.quantity, 0);
+      const totalAmount = ticketDetails.reduce((acc, t) => acc + (t.price || 0) * t.quantity, 0);
 
       // For card and tap to pay payments, create Stripe payment intent
       if (
@@ -260,8 +260,8 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
           tickets: ticketDetails.map(({ ticket, quantity, price }) => ({
             ticketId: ticket.id,
             quantity,
-            price,
-            name: ticket.name,
+            price: price || 0,
+            name: ticket.name || "",
           })),
         });
 
@@ -282,7 +282,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
             customerName: `${firstName} ${lastName || ""}`,
             customerEmail: email || customer?.email || "",
             customerPhoneNumber: (customer?.phoneNumber || phone || "").toString(),
-            eventName: event.name,
+            eventName: event.name || "",
             customerId: customer?.id || "",
             eventId: event.id,
             eventSlug: event.slug,
@@ -362,8 +362,8 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
             tickets: ticketDetails.map(({ ticket, quantity, price }) => ({
               ticketId: ticket.id,
               quantity,
-              price,
-              name: ticket.name,
+              price: price || 0,
+              name: ticket.name || "",
             })),
           },
           { tx },
@@ -437,7 +437,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
             await EventTicketService.updateById(
               ticket.ticketId,
               {
-                soldQuantity: ticketDetails.soldQuantity + ticket.quantity,
+                soldQuantity: (ticketDetails.soldQuantity || 0) + ticket.quantity,
                 updatedAt: new Date(),
               },
               { tx },
@@ -623,12 +623,20 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
           customerFirstName: newTransaction.customerFirstName,
           customerLastName: newTransaction.customerLastName ?? "",
           event: {
-            name: event.name,
-            flyer: event.flyer,
-            startDate: formatInTimeZone(event.startDate, event.timezone, "MM/dd/yyyy"),
-            endDate: formatInTimeZone(event.endDate, event.timezone, "MM/dd/yyyy"),
-            startTime: formatInTimeZone(event.startDate, event.timezone, "hh:mm a"),
-            endTime: formatInTimeZone(event.endDate, event.timezone, "hh:mm a"),
+            name: event.name || "",
+            flyer: event.flyer || "",
+            startDate: event?.startDate
+              ? formatInTimeZone(event.startDate, event.timezone || "UTC", "MM/dd/yyyy")
+              : "",
+            endDate: event?.endDate
+              ? formatInTimeZone(event.endDate, event.timezone || "UTC", "MM/dd/yyyy")
+              : "",
+            startTime: event?.startDate
+              ? formatInTimeZone(event.startDate, event.timezone || "UTC", "hh:mm a")
+              : "",
+            endTime: event?.endDate
+              ? formatInTimeZone(event.endDate, event.timezone || "UTC", "hh:mm a")
+              : "",
             venue: event.venueName ?? "TBA",
           },
           tickets: cleanTickets,

@@ -49,26 +49,24 @@ export const eventsTable = eventSchema.table(
     organizerId: uuid("organizer_id")
       .notNull()
       .references(() => organizersTable.id),
-    name: text("name").notNull(),
+    name: text("name"),
     slug: text("slug").notNull().unique(),
-    type: eventTypes("type").notNull(),
-    timezone: text("timezone").notNull(),
-    startDate: timestamp("start_date", { withTimezone: true }).notNull(),
-    endDate: timestamp("end_date", { withTimezone: true }).notNull(),
-    openTime: text("open_time").notNull(),
+    type: eventTypes("type"),
+    timezone: text("timezone"),
+    startDate: timestamp("start_date", { withTimezone: true }),
+    endDate: timestamp("end_date", { withTimezone: true }),
+    openTime: text("open_time"),
     categoryId: uuid("category_id").references(() => eventCategoryTable.id),
     venueName: text("venue_name"),
     venueAddress: text("venue_address"),
     description: text("description"),
-    flyer: text("flyer").notNull(),
+    flyer: text("flyer"),
     refundPolicy: text("refund_policy"),
-    currency: text("currency").notNull(),
-    country: uuid("country")
-      .notNull()
-      .references(() => countryTable.id),
-    isShowAttendee: boolean("is_show_attendee").default(true).notNull(),
-    isPublic: boolean("is_public").default(true).notNull(),
-    isActive: boolean("is_active").default(true).notNull(),
+    currency: text("currency"),
+    country: uuid("country").references(() => countryTable.id),
+    isShowAttendee: boolean("is_show_attendee").default(true),
+    isPublic: boolean("is_public").default(true),
+    isActive: boolean("is_active").default(true),
     status: eventStatus("status").default(EventStatus.PUBLISHED).notNull(),
     stats: jsonb("stats")
       .default({

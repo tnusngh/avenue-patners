@@ -812,7 +812,7 @@ export namespace EventService {
 
         if (!event.isActive) {
           status = "deactivated";
-        } else if (event.endDate >= now) {
+        } else if (event?.endDate && event?.endDate >= now) {
           status = "upcoming";
         } else {
           status = "past";

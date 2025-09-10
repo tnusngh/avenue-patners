@@ -54,17 +54,17 @@ export const postEventDraftHandler = factory.createHandlers(
         tickets && tickets.length > 0
           ? await Promise.all(
               tickets.map(async (ticket) => ({
-                name: ticket.name || "",
-                description: ticket.description || "",
-                quantity: ticket.quantity || 0,
-                price: ticket.price || 0,
-                startDate: ticket.startDate || new Date(),
-                endDate: ticket.endDate || new Date(),
-                minPurchasePower: ticket.minPurchasePower || 1,
-                maxPurchasePower: ticket.maxPurchasePower || 1,
+                name: ticket.name,
+                description: ticket.description,
+                quantity: ticket.quantity,
+                price: ticket.price,
+                startDate: ticket.startDate,
+                endDate: ticket.endDate,
+                minPurchasePower: ticket.minPurchasePower,
+                maxPurchasePower: ticket.maxPurchasePower,
                 isActive: ticket.isActive ?? true,
                 password: ticket.password ? await hash(ticket.password, 10) : undefined,
-                order: ticket.order || 0,
+                order: ticket.order,
               })),
             )
           : [];
@@ -72,11 +72,11 @@ export const postEventDraftHandler = factory.createHandlers(
       const transformedLineUps =
         lineUps && lineUps.length > 0
           ? lineUps.map((lineUp) => ({
-              artistName: lineUp.artistName || "",
-              artistSocial: lineUp.artistSocial || "",
-              artistFlyer: lineUp.artistFlyer || "",
-              performanceOrder: lineUp.performanceOrder || 1,
-              performanceTime: lineUp.performanceTime || "",
+              artistName: lineUp.artistName,
+              artistSocial: lineUp.artistSocial,
+              artistFlyer: lineUp.artistFlyer,
+              performanceOrder: lineUp.performanceOrder,
+              performanceTime: lineUp.performanceTime,
             }))
           : [];
 
@@ -84,8 +84,8 @@ export const postEventDraftHandler = factory.createHandlers(
         attachments && attachments.length > 0
           ? attachments.map((attachment) => ({
               type: attachment.type || EventAttachmentType.IMAGE,
-              url: attachment.url || "",
-              order: attachment.order || 0,
+              url: attachment.url,
+              order: attachment.order,
             }))
           : [];
 
@@ -95,14 +95,14 @@ export const postEventDraftHandler = factory.createHandlers(
 
       // Provide default values for required fields when creating new draft
       const defaultValues = {
-        name: name || "Untitled Event",
+        name: name,
         slug: slug || `draft-event-${Date.now()}`,
-        type: type || ("ticketed" as any),
-        timezone: timezone || "UTC",
-        startDate: startDate || new Date(),
-        endDate: endDate || new Date(Date.now() + 24 * 60 * 60 * 1000), // 24 hours from now
-        openTime: openTime || "00:00",
-        flyer: flyer || "",
+        type: type,
+        timezone: timezone,
+        startDate: startDate,
+        endDate: endDate,
+        openTime: openTime,
+        flyer: flyer,
         currency: organizer.currency,
         country: organizer.country,
       };

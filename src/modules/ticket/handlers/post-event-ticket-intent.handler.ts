@@ -150,7 +150,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
             });
           }
 
-          const currentQuantity = ticket.quantity - ticket.soldQuantity;
+          const currentQuantity = (ticket.quantity || 0) - (ticket.soldQuantity || 0);
 
           // Check if the requested amount of ticket is available
           if (currentQuantity < ticketItem.quantity) {
@@ -166,8 +166,8 @@ export const postEventTicketIntentHandler = factory.createHandlers(
 
           // Check if the quantity is less than max purchase power and greater than min purchase power
           if (
-            ticketItem.quantity < ticket.minPurchasePower ||
-            ticketItem.quantity > ticket.maxPurchasePower
+            ticketItem.quantity < (ticket.minPurchasePower || 0) ||
+            ticketItem.quantity > (ticket.maxPurchasePower || 0)
           ) {
             throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
               res: c.json({
@@ -209,7 +209,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
       // Calculate total price
       let totalBasePrice = 0;
       ticketDetails.forEach(({ ticket, quantity }) => {
-        totalBasePrice += ticket.price * quantity;
+        totalBasePrice += (ticket.price || 0) * quantity;
       });
 
       // Promo code verification and discount calculation
@@ -313,7 +313,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
             customerName: `${user.firstName ?? firstName} ${user.lastName ?? lastName ?? ""}`,
             customerEmail: email ?? user.email ?? "",
             customerPhoneNumber: user.phoneNumber ?? "",
-            eventName: event.name,
+            eventName: event.name || "",
             customerId: user.id,
             eventId: event.id,
             eventSlug: event.slug,
@@ -441,7 +441,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
               await EventTicketService.updateById(
                 ticket.ticketId,
                 {
-                  soldQuantity: ticketDetails.soldQuantity + ticket.quantity,
+                  soldQuantity: (ticketDetails.soldQuantity || 0) + ticket.quantity,
                   updatedAt: new Date(),
                 },
                 {
@@ -536,12 +536,20 @@ export const postEventTicketIntentHandler = factory.createHandlers(
             customerFirstName: newTransaction.customerFirstName,
             customerLastName: newTransaction.customerLastName ?? "",
             event: {
-              name: event.name,
-              flyer: event.flyer,
-              startDate: formatInTimeZone(event.startDate, event.timezone, "MM/dd/yyyy"),
-              endDate: formatInTimeZone(event.endDate, event.timezone, "MM/dd/yyyy"),
-              startTime: formatInTimeZone(event.startDate, event.timezone, "hh:mm a"),
-              endTime: formatInTimeZone(event.endDate, event.timezone, "hh:mm a"),
+              name: event.name || "",
+              flyer: event.flyer || "",
+              startDate: event?.startDate
+                ? formatInTimeZone(event.startDate, event.timezone || "UTC", "MM/dd/yyyy")
+                : "",
+              endDate: event?.endDate
+                ? formatInTimeZone(event.endDate, event.timezone || "UTC", "MM/dd/yyyy")
+                : "",
+              startTime: event?.startDate
+                ? formatInTimeZone(event.startDate, event.timezone || "UTC", "hh:mm a")
+                : "",
+              endTime: event?.endDate
+                ? formatInTimeZone(event.endDate, event.timezone || "UTC", "hh:mm a")
+                : "",
               venue: event.venueName ?? "TBA",
             },
             tickets: cart.tickets.map((ticket) => ({
