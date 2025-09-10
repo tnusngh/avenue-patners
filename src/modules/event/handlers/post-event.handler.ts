@@ -11,7 +11,7 @@ import { OrganizerService } from "@/db/services/organizer.service";
 import { EventStatus } from "@/db/schema/event/events.db";
 
 /**
- * Create a new event
+ * Create a new event or publish a draft event
  */
 export const postEventHandler = factory.createHandlers(
   PermissionGuards.events.create(),
@@ -41,6 +41,7 @@ export const postEventHandler = factory.createHandlers(
         organizerId,
         latitude,
         longitude,
+        draftEventId,
       } = c.req.valid("json");
 
       // check if organizerId is that id which is linked to the user
@@ -74,6 +75,81 @@ export const postEventHandler = factory.createHandlers(
 
       const totalTickets = tickets.reduce((acc, ticket) => acc + ticket.quantity, 0);
 
+      // If draftEventId is provided, update the draft event and publish it
+      if (draftEventId) {
+        // Check if the draft event exists and belongs to the organizer
+        const existingEvent = await EventService.getById(draftEventId, {
+          withTickets: true,
+          withLineUps: true,
+          withAttachments: true,
+        });
+
+        if (!existingEvent || existingEvent.organizerId !== organizerId) {
+          throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
+            res: c.json({ message: "Draft event not found" }),
+          });
+        }
+
+        if (existingEvent.status !== EventStatus.DRAFT) {
+          throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+            res: c.json({ message: "Event is not in draft status" }),
+          });
+        }
+
+        // Update the draft event with new data and set status to PUBLISHED
+        const updateData = {
+          name,
+          type,
+          timezone,
+          startDate,
+          endDate,
+          openTime,
+          categoryId,
+          venueAddress,
+          venueName,
+          description,
+          slug,
+          refundPolicy,
+          flyer,
+          isActive,
+          isShowAttendee,
+          isPublic,
+          latitude,
+          longitude,
+          status: EventStatus.PUBLISHED,
+          stats: {
+            totalTicketsAmount: totalTickets,
+            totalOrganizerEarnings: 0,
+            totalPlatformEarnings: 0,
+            totalRefundAmount: 0,
+            successRate: 0,
+            totalTicketsSold: 0,
+          },
+          lineUps:
+            lineUps && lineUps?.length > 0
+              ? lineUps?.map((lineUp) => ({
+                  ...lineUp,
+                  artistFlyer: lineUp.artistFlyer,
+                }))
+              : [],
+          attachments,
+          tickets: transformedTickets,
+        };
+
+        const updatedEvent = await EventService.updateById(draftEventId, updateData);
+
+        logger.info("Draft event published successfully", {
+          module: "event",
+          action: "handler:postEventHandler",
+          eventId: updatedEvent.id,
+          userId: c.var.user.id,
+          organizerId: organizerId,
+        });
+
+        return c.json({ message: "Event published successfully" }, StatusCodes.HTTP_200_OK);
+      }
+
+      // Create new event (existing logic)
       const event = await EventService.create({
         name,
         type,

@@ -122,6 +122,12 @@ export const postEventDraftHandler = factory.createHandlers(
           });
         }
 
+        if (existingEvent.status !== EventStatus.DRAFT) {
+          throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+            res: c.json({ message: "Draft event is not in draft status" }),
+          });
+        }
+
         // Update the draft event - only include provided fields
         const updateData = Object.fromEntries(
           Object.entries({

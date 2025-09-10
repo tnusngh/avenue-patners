@@ -7,6 +7,7 @@ import { REGEX_PATTERNS } from "@/constants/regex-patterns";
 export const postEventSchema = z
   .object({
     organizerId: z.string().uuid("Please enter a valid organizer"),
+    draftEventId: z.string().uuid("Please enter a valid draft event").optional(),
     name: z
       .string({ required_error: "Event name is required" })
       .min(1, { message: "Event name is required" })
