@@ -574,7 +574,7 @@ export namespace EventService {
       limit?: number;
       searchQuery?: string;
       filter?: "upcoming" | "deactivated" | "past" | "all";
-      sortBy?: "startDate" | "revenue" | "ticketsSold";
+      sortBy?: "startDate" | "revenue" | "ticketsSold" | "eventName";
       sortOrder?: "asc" | "desc";
       userId?: string; // Add userId for RBAC filtering
       userRole?: UserRole; // Add userRole for super admin bypass
@@ -796,6 +796,8 @@ export namespace EventService {
               return options.sortOrder === "asc"
                 ? asc(sql`COALESCE((${eventsTable.stats}->>'totalTicketsSold')::numeric, 0)`)
                 : desc(sql`COALESCE((${eventsTable.stats}->>'totalTicketsSold')::numeric, 0)`);
+            case "eventName":
+              return options.sortOrder === "asc" ? asc(eventsTable.name) : desc(eventsTable.name);
             default:
               return desc(eventsTable.startDate);
           }

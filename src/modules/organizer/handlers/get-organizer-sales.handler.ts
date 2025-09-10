@@ -50,7 +50,8 @@ export const getOrganizerSalesHandler = factory.createHandlers(
           "transactionAmount",
           "transactionNumber",
           "customerFirstName",
-          "customerLastName",
+          "ticketName",
+          "eventName",
           "status",
           "paymentMethod",
         ])

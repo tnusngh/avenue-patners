@@ -30,6 +30,16 @@ export const getOrganizerAbandonedCartCustomersHandler = factory.createHandlers(
       const { organizerId, eventId } = c.req.valid("param");
       const { type, page, limit } = c.req.valid("query");
 
+      logger.info("Handler called", {
+        module: "organizer",
+        action: "getOrganizerAbandonedCartCustomersHandler",
+        organizerId,
+        eventId,
+        type,
+        page,
+        limit,
+      });
+
       // Verify the event belongs to the organizer
       const event = await EventService.getById(eventId);
       if (!event || event.organizerId !== organizerId) {
@@ -41,9 +51,16 @@ export const getOrganizerAbandonedCartCustomersHandler = factory.createHandlers(
       }
 
       if (type === "abandoned_carts") {
+        logger.info("Getting abandoned carts for event", {
+          module: "organizer",
+          action: "getOrganizerAbandonedCartCustomersHandler",
+          organizerId,
+          eventId,
+          type,
+        });
+
         const abandonedCarts = await EventTicketCartService.getAbandonedCartsByEventId(eventId);
 
-        // Apply unique customer deduplication logic (same as marketing module)
         const uniqueEmails = new Set<string>();
         const uniquePhones = new Set<string>();
         const uniqueCustomers = new Map<string, any>();
@@ -90,6 +107,18 @@ export const getOrganizerAbandonedCartCustomersHandler = factory.createHandlers(
 
         const uniqueCustomersArray = Array.from(uniqueCustomers.values());
 
+        logger.info("Retrieved abandoned carts", {
+          module: "organizer",
+          action: "getOrganizerAbandonedCartCustomersHandler",
+          eventId,
+          abandonedCartsCount: abandonedCarts.length,
+          abandonedCarts: abandonedCarts.map((cart) => ({
+            id: cart.id,
+            customerId: cart.customerId,
+            hasCustomer: !!cart.customer,
+          })),
+        });
+
         // Apply pagination
         const startIndex = (page - 1) * limit;
         const endIndex = startIndex + limit;
@@ -98,7 +127,24 @@ export const getOrganizerAbandonedCartCustomersHandler = factory.createHandlers(
         return c.json({
           message: "Abandoned cart customers retrieved successfully",
           payload: {
-            customers: paginatedCarts,
+            customers: paginatedCarts.map((cart) => ({
+              cartId: cart.id,
+              customerId: cart.customerId,
+              eventId: cart.eventId,
+              totalAmount: cart.totalAmount,
+              currency: cart.currency,
+              createdAt: cart.createdAt,
+              updatedAt: cart.updatedAt,
+              customer: cart.customer
+                ? {
+                    id: cart.customer.id,
+                    email: cart.customer.email,
+                    phoneNumber: cart.customer.phoneNumber,
+                    firstName: cart.customer.firstName,
+                    lastName: cart.customer.lastName,
+                  }
+                : null,
+            })),
             pagination: {
               page,
               limit,
@@ -108,6 +154,15 @@ export const getOrganizerAbandonedCartCustomersHandler = factory.createHandlers(
           },
         });
       }
+
+      // For "customers" type, get regular customers (completed transactions)
+      logger.info("Getting regular customers for event", {
+        module: "organizer",
+        action: "getOrganizerAbandonedCartCustomersHandler",
+        organizerId,
+        eventId,
+        type,
+      });
 
       const { transactions } = await EventTicketTransactionService.getByEventId(eventId, {
         transactionStatusFilter: "completed_only",
@@ -165,7 +220,19 @@ export const getOrganizerAbandonedCartCustomersHandler = factory.createHandlers(
       return c.json({
         message: "Regular customers retrieved successfully",
         payload: {
-          customers: paginatedCustomers,
+          customers: paginatedCustomers.map((customer: any) => ({
+            customerId: customer.id,
+            eventId: eventId,
+            createdAt: customer.createdAt,
+            updatedAt: customer.updatedAt,
+            customer: {
+              id: customer.id,
+              email: customer.email,
+              phoneNumber: customer.phoneNumber,
+              firstName: customer.firstName,
+              lastName: customer.lastName,
+            },
+          })),
           pagination: {
             page,
             limit,

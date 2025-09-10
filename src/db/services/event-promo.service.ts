@@ -5,7 +5,7 @@ import {
   type NewEventPromo,
   type EventPromoDiscountType,
 } from "@/db/schema";
-import { eq, and, inArray, not, isNull, sql } from "drizzle-orm";
+import { eq, and, inArray, not, isNull, sql, or, ilike, desc, asc } from "drizzle-orm";
 
 type CreatePromo = NewEventPromo & {
   ticketIds: string[];
@@ -64,8 +64,25 @@ export namespace EventPromoService {
     eventId: string,
     options?: {
       serialize?: boolean;
+      searchQuery?: string;
+      sortBy?: "code" | "discountValue" | "startTime" | "endTime" | "createdAt" | "timesUsed";
+      sortOrder?: "asc" | "desc";
     },
   ) {
+    // Build where conditions
+    const whereConditions = [
+      eq(eventPromosTable.eventId, eventId),
+      isNull(eventPromosTable.deletedAt),
+    ];
+
+    // Add search conditions if searchQuery is provided
+    if (options?.searchQuery?.trim()) {
+      const searchQuery = decodeURIComponent(options.searchQuery.trim());
+      whereConditions.push(or(ilike(eventPromosTable.code, `%${searchQuery}%`))!);
+    }
+
+    const whereClause = whereConditions.length > 1 ? and(...whereConditions) : whereConditions[0];
+
     const promos = await db.query.eventPromosTable.findMany({
       columns: options?.serialize
         ? {
@@ -88,7 +105,38 @@ export namespace EventPromoService {
           },
         },
       },
-      where: and(eq(eventPromosTable.eventId, eventId), isNull(eventPromosTable.deletedAt)),
+      where: whereClause,
+      orderBy: (() => {
+        const sortBy = options?.sortBy || "createdAt";
+        const sortOrder = options?.sortOrder || "desc";
+
+        switch (sortBy) {
+          case "code":
+            return sortOrder === "asc" ? asc(eventPromosTable.code) : desc(eventPromosTable.code);
+          case "discountValue":
+            return sortOrder === "asc"
+              ? asc(eventPromosTable.discountValue)
+              : desc(eventPromosTable.discountValue);
+          case "startTime":
+            return sortOrder === "asc"
+              ? asc(eventPromosTable.startTime)
+              : desc(eventPromosTable.startTime);
+          case "endTime":
+            return sortOrder === "asc"
+              ? asc(eventPromosTable.endTime)
+              : desc(eventPromosTable.endTime);
+          case "createdAt":
+            return sortOrder === "asc"
+              ? asc(eventPromosTable.createdAt)
+              : desc(eventPromosTable.createdAt);
+          case "timesUsed":
+            return sortOrder === "asc"
+              ? asc(sql`COALESCE((${eventPromosTable.stats}->>'timesUsed')::numeric, 0)`)
+              : desc(sql`COALESCE((${eventPromosTable.stats}->>'timesUsed')::numeric, 0)`);
+          default:
+            return desc(eventPromosTable.createdAt);
+        }
+      })(),
     });
 
     return promos.map((promo) => ({

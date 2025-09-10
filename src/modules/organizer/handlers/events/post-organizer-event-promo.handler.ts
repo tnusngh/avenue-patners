@@ -2,13 +2,13 @@ import factory from "@/lib/factory";
 import { customZValidator } from "@/middlewares";
 import { z } from "zod";
 import { EventPromoService } from "@/db/services/event-promo.service";
-import { EventTicketService } from "@/db/services/event-ticket.service";
 import StatusCodes from "@/config/status-codes";
 import { db } from "@/db/connection";
 import { HTTPException } from "hono/http-exception";
 import logger from "@/lib/logger";
 import { EventPromoDiscountType } from "@/db/schema";
 import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
+import { EventTicketService } from "@/db/services/event-ticket.service";
 import { formatCurrency } from "@/lib/helpers";
 
 const bodySchema = z.object({
@@ -86,7 +86,7 @@ export const postOrganizerEventPromoHandler = factory.createHandlers(
             });
           }
         }
-
+        
         const existingPromos = await EventPromoService.getActivePromosByCodeAndEvent(
           organizerId,
           eventId,
