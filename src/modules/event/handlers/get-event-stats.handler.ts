@@ -34,6 +34,7 @@ export const getEventStatsHandler = factory.createHandlers(
           totalTickets: event?.stats?.totalTicketsAmount || 0,
           totalTicketsSold: event?.stats?.totalTicketsSold || 0,
           totalPending: (event?.stats?.totalTicketsSold || 0) - (event?.stats?.totalCheckedIn || 0),
+          totalRevenue: event?.stats?.totalOrganizerEarnings || 0,
         },
       });
     } catch (err) {

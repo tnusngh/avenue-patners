@@ -292,7 +292,7 @@ export namespace EventTicketTransactionService {
 
   export async function getByOrganizerId(
     organizerId: string,
-    options: {
+    options?: {
       page?: number;
       limit?: number;
       fromDate?: Date;
@@ -313,13 +313,13 @@ export namespace EventTicketTransactionService {
     logger.info("Getting event ticket transactions by organizerId", {
       module: "ticket",
       organizerId,
-      page: options.page,
-      limit: options.limit,
-      fromDate: options.fromDate,
-      toDate: options.toDate,
-      searchQuery: options.searchQuery,
-      sortBy: options.sortBy,
-      sortOrder: options.sortOrder,
+      page: options?.page,
+      limit: options?.limit,
+      fromDate: options?.fromDate,
+      toDate: options?.toDate,
+      searchQuery: options?.searchQuery,
+      sortBy: options?.sortBy,
+      sortOrder: options?.sortOrder,
       action: "service:eventTicketTransaction:getByOrganizerId",
     });
     try {
@@ -327,7 +327,7 @@ export namespace EventTicketTransactionService {
       const whereConditions = [eq(eventTicketTransactionTable.organizerId, organizerId)];
 
       // Add search conditions for all searchable fields
-      if (options.searchQuery?.trim()) {
+      if (options?.searchQuery?.trim()) {
         const searchQuery = decodeURIComponent(options.searchQuery.trim());
 
         // Search across all relevant fields
@@ -354,11 +354,11 @@ export namespace EventTicketTransactionService {
         whereConditions.push(or(...searchConditions)!);
       }
 
-      if (options.fromDate) {
+      if (options?.fromDate) {
         whereConditions.push(gte(eventTicketTransactionTable.createdAt, options.fromDate));
       }
 
-      if (options.toDate) {
+      if (options?.toDate) {
         // Add one day to toDate to include the entire day
         const endOfDay = new Date(options.toDate);
         endOfDay.setDate(endOfDay.getDate() + 1);
@@ -436,14 +436,14 @@ export namespace EventTicketTransactionService {
           },
         },
         where: whereClause,
-        ...(options.page &&
+        ...(options?.page &&
           options.limit && {
             offset: (options.page - 1) * options.limit,
             limit: options.limit,
           }),
         orderBy: (transactions, { desc, asc }) => {
-          const sortBy = options.sortBy || "createdAt";
-          const sortOrder = options.sortOrder || "desc";
+          const sortBy = options?.sortBy || "createdAt";
+          const sortOrder = options?.sortOrder || "desc";
 
           // Map sortBy to actual table columns and apply sorting
           switch (sortBy) {
@@ -532,7 +532,7 @@ export namespace EventTicketTransactionService {
       return {
         transactions: groupedTransactions,
         pagination:
-          options.page && options.limit
+          options?.page && options.limit
             ? {
                 page: options.page,
                 limit: options.limit,
@@ -552,13 +552,13 @@ export namespace EventTicketTransactionService {
         action: "service:eventTicketTransaction:getByOrganizerId",
         error: err,
         organizerId,
-        page: options.page,
-        limit: options.limit,
-        fromDate: options.fromDate,
-        toDate: options.toDate,
-        searchQuery: options.searchQuery,
-        sortBy: options.sortBy,
-        sortOrder: options.sortOrder,
+        page: options?.page,
+        limit: options?.limit,
+        fromDate: options?.fromDate,
+        toDate: options?.toDate,
+        searchQuery: options?.searchQuery,
+        sortBy: options?.sortBy,
+        sortOrder: options?.sortOrder,
       });
       throw err;
     }
@@ -1421,6 +1421,37 @@ export namespace EventTicketTransactionService {
         action: "service:eventTicketTransaction:getCountByOrganizerId",
         error: err,
         organizerId,
+      });
+      throw err;
+    }
+  }
+
+  export async function getCustomerCountByEventId(
+    eventId: string,
+    options?: {
+      filter?: TicketTransactionType;
+    },
+  ) {
+    try {
+      const whereClause = [eq(eventTicketTransactionTable.eventId, eventId)];
+
+      if (options?.filter) {
+        whereClause.push(eq(eventTicketTransactionTable.transactionType, options.filter));
+      }
+
+      // Count distinct customers instead of total transactions
+      const [{ count: uniqueCustomersCount }] = await db
+        .select({ count: count(sql`DISTINCT ${eventTicketTransactionTable.customerId}`) })
+        .from(eventTicketTransactionTable)
+        .where(and(...whereClause));
+
+      return uniqueCustomersCount;
+    } catch (err) {
+      logger.error("Error getting event ticket transaction count", {
+        module: "ticket",
+        action: "service:eventTicketTransaction:getCountByOrganizerId",
+        error: err,
+        eventId,
       });
       throw err;
     }
