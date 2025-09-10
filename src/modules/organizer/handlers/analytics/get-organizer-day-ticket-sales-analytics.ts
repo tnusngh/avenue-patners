@@ -42,16 +42,22 @@ export const getOrganizerTicketSalesAnalyticsHandler = factory.createHandlers(
         required_error: "Timezone is required",
         message: "Please select a valid timezone",
       }),
+      eventId: z.string().uuid("eventId must be a valid UUID").optional(),
     }),
   ),
   async (c) => {
     try {
       // Get organizerId from params (validated)
       const { organizerId } = c.req.valid("param");
-      const { timezone } = c.req.valid("query");
+      const { timezone, eventId } = c.req.valid("query");
 
-      // Fetch all transactions for the organizer (no date filters)
-      const allTransactions = await EventTicketTransactionService.getByOrganizerId(organizerId, {});
+      let allTransactions;
+
+      if (eventId) {
+        allTransactions = await EventTicketTransactionService.getByEventId(eventId);
+      } else {
+        allTransactions = await EventTicketTransactionService.getByOrganizerId(organizerId);
+      }
 
       // Initialize day of week map with all days set to 0
       const dayOfWeekMap: Record<string, number> = {
