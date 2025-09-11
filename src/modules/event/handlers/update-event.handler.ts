@@ -112,14 +112,17 @@ export const updateEventHandler = factory.createHandlers(
 
         // Add quantities from remaining existing tickets not in payload
         existingTicketsMap.forEach((quantity) => {
-          totalTickets += quantity;
+          totalTickets += quantity || 0;
         });
       } else if (tickets) {
         // Fallback to original logic if no existing tickets
         totalTickets = tickets.reduce((acc, ticket) => acc + (ticket.quantity ?? 0), 0);
       } else if (existingEvent?.tickets) {
         // If no tickets in payload, use existing total
-        totalTickets = existingEvent.tickets.reduce((acc, ticket) => acc + ticket.quantity, 0);
+        totalTickets = existingEvent.tickets.reduce(
+          (acc, ticket) => acc + (ticket.quantity || 0),
+          0,
+        );
       }
 
       const event = await EventService.updateBySlug(slug, {

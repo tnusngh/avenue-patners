@@ -77,7 +77,7 @@ export const postCartHandler = factory.createHandlers(
             });
           }
 
-          const currentQuantity = ticket.quantity - ticket.soldQuantity;
+          const currentQuantity = (ticket.quantity || 0) - (ticket.soldQuantity || 0);
 
           // Check if the requested amount of ticket is available
           if (currentQuantity < ticketItem.quantity) {
@@ -93,8 +93,8 @@ export const postCartHandler = factory.createHandlers(
 
           // Check if the quantity is less than max purchase power and greater than min purchase power
           if (
-            ticketItem.quantity < ticket.minPurchasePower ||
-            ticketItem.quantity > ticket.maxPurchasePower
+            ticketItem.quantity < (ticket.minPurchasePower || 0) ||
+            ticketItem.quantity > (ticket.maxPurchasePower || 0)
           ) {
             throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
               res: c.json({
@@ -145,7 +145,7 @@ export const postCartHandler = factory.createHandlers(
       // Calculate total price
       let totalPrice = 0;
       ticketDetails.forEach(({ ticket, quantity }) => {
-        totalPrice += ticket.price * quantity;
+        totalPrice += (ticket.price || 0) * quantity;
       });
 
       // Create a cart
@@ -158,8 +158,8 @@ export const postCartHandler = factory.createHandlers(
         tickets: ticketDetails.map(({ ticket, quantity }) => ({
           ticketId: ticket.id,
           quantity: quantity,
-          price: ticket.price,
-          name: ticket.name,
+          price: ticket.price || 0,
+          name: ticket.name || "",
         })),
       });
 

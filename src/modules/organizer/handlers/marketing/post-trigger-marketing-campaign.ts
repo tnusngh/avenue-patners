@@ -32,7 +32,7 @@ async function processCampaignInBackground(
   }[],
   events: {
     id: string;
-    name: string;
+    name: string | null;
     targetAudience: CampaignEventTargetAudience;
   }[],
 ) {

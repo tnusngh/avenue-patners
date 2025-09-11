@@ -269,12 +269,20 @@ export async function triggerRefund(
             customerLastName: transaction.customerLastName || undefined,
             customerEmail: customerEmail,
             event: {
-              name: event.name,
-              flyer: event.flyer,
-              startDate: formatInTimeZone(event.startDate, event.timezone, "MM/dd/yyyy"),
-              endDate: formatInTimeZone(event.endDate, event.timezone, "MM/dd/yyyy"),
-              startTime: formatInTimeZone(event.startDate, event.timezone, "hh:mm a"),
-              endTime: formatInTimeZone(event.endDate, event.timezone, "hh:mm a"),
+              name: event.name || "",
+              flyer: event.flyer || "",
+              startDate: event?.startDate
+                ? formatInTimeZone(event.startDate, event.timezone || "UTC", "MM/dd/yyyy")
+                : "",
+              endDate: event?.endDate
+                ? formatInTimeZone(event.endDate, event.timezone || "UTC", "MM/dd/yyyy")
+                : "",
+              startTime: event?.startDate
+                ? formatInTimeZone(event.startDate, event.timezone || "UTC", "hh:mm a")
+                : "",
+              endTime: event?.endDate
+                ? formatInTimeZone(event.endDate, event.timezone || "UTC", "hh:mm a")
+                : "",
               venue: event.venueName ?? "TBA",
             },
             refund: {

@@ -1,7 +1,26 @@
 import logger from "@/lib/logger";
 import { db } from "../connection";
-import { eventsTable, type NewEvent, type UpdateEvent } from "../schema/event/events.db";
-import { and, asc, count, desc, eq, gte, isNull, like, lt, sql, inArray, or } from "drizzle-orm";
+import {
+  eventsTable,
+  EventStatus,
+  type NewEvent,
+  type UpdateEvent,
+} from "../schema/event/events.db";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  isNull,
+  like,
+  lt,
+  sql,
+  inArray,
+  or,
+  type SQL,
+} from "drizzle-orm";
 import StatusCodes from "@/config/status-codes";
 import { eventsLineUpTable, type NewEventLineUp, type UpdateEventLineUp } from "@/db/schema";
 import { eventTicketsTable, type NewEventTicket, type UpdateEventTicket } from "@/db/schema";
@@ -30,6 +49,158 @@ type UpdateEventServicePayload = UpdateEvent & { lineUps?: UpdateEventLineUp[] }
 } & {
   attachments?: UpdateEventAttachment[];
 };
+
+async function _updateEvent(
+  whereCondition: SQL,
+  event: UpdateEventServicePayload,
+  options?: {
+    tx: DBTransaction;
+  },
+) {
+  const queryBuilder = options?.tx ?? db;
+
+  const updatedEvent = await queryBuilder.transaction(async (tx) => {
+    const [updatedEvent] = await tx
+      .update(eventsTable)
+      .set({
+        ...event,
+        // only update provided stats
+        ...(event.stats && {
+          stats: sql`COALESCE(${eventsTable.stats}, '{}'::jsonb) || ${JSON.stringify(event.stats)}::jsonb`,
+        }),
+      })
+      .where(whereCondition)
+      .returning();
+
+    // Handle lineups - update existing or create new ones
+    if (event.lineUps) {
+      const tasks = event.lineUps.map(async (lineUp) => {
+        if (lineUp.id) {
+          // Update existing lineup
+          return tx
+            .update(eventsLineUpTable)
+            .set({
+              artistName: lineUp.artistName,
+              artistSocial: lineUp.artistSocial,
+              artistFlyer: lineUp.artistFlyer,
+              performanceOrder: lineUp.performanceOrder ?? 0,
+              performanceTime: lineUp.performanceTime,
+            })
+            .where(eq(eventsLineUpTable.id, lineUp.id))
+            .returning();
+        } else {
+          // Create new lineup
+          return tx
+            .insert(eventsLineUpTable)
+            .values({
+              eventId: updatedEvent.id,
+              artistName: lineUp.artistName,
+              artistSocial: lineUp.artistSocial,
+              artistFlyer: lineUp.artistFlyer,
+              performanceOrder: lineUp.performanceOrder ?? 0,
+              performanceTime: lineUp.performanceTime,
+            })
+            .returning();
+        }
+      });
+      await Promise.all(tasks);
+    }
+
+    // Handle ticket - update existing or create new ones
+    if (event.tickets) {
+      const tasks = event.tickets.map(async (ticket) => {
+        const hashedPassword = ticket.password ? await hash(ticket.password, 10) : undefined;
+
+        if (ticket?.id) {
+          // Update existing ticket
+          return tx
+            .update(eventTicketsTable)
+            .set({
+              name: ticket.name,
+              price: ticket.price,
+              quantity: ticket.quantity,
+              startDate: ticket.startDate,
+              endDate: ticket.endDate,
+              minPurchasePower: ticket.minPurchasePower,
+              maxPurchasePower: ticket.maxPurchasePower,
+              description: ticket.description,
+              isActive: ticket.isActive,
+              password: ticket.isPasswordProtected ? hashedPassword : null,
+              order: ticket.order,
+            })
+            .where(eq(eventTicketsTable.id, ticket.id))
+            .returning();
+        } else {
+          // Validate required fields for new ticket
+          if (
+            !ticket.name ||
+            ticket.price === undefined ||
+            ticket.price === null ||
+            !ticket.quantity ||
+            !ticket.startDate ||
+            !ticket.endDate ||
+            !ticket.minPurchasePower ||
+            !ticket.maxPurchasePower
+          ) {
+            throw new Error("Missing required fields for new ticket");
+          }
+
+          // Create new ticket
+          const newTicket: NewEventTicket = {
+            eventId: updatedEvent.id,
+            name: ticket.name,
+            price: ticket.price,
+            quantity: ticket.quantity,
+            startDate: ticket.startDate,
+            endDate: ticket.endDate,
+            minPurchasePower: ticket.minPurchasePower,
+            maxPurchasePower: ticket.maxPurchasePower,
+            description: ticket.description,
+            isActive: ticket.isActive ?? true,
+            soldQuantity: 0,
+            password: hashedPassword,
+            order: ticket.order,
+          };
+          return tx.insert(eventTicketsTable).values(newTicket).returning();
+        }
+      });
+      await Promise.all(tasks);
+    }
+
+    if (event.attachments) {
+      const tasks = event.attachments.map(async (attachment) => {
+        if (attachment.id) {
+          return tx
+            .update(eventAttachmentsTable)
+            .set({
+              type: attachment.type ?? EventAttachmentType.IMAGE,
+              url: attachment.url ?? "",
+              updatedAt: new Date(),
+              order: attachment.order ?? 0,
+            })
+            .where(eq(eventAttachmentsTable.id, attachment.id))
+            .returning();
+        } else {
+          return tx
+            .insert(eventAttachmentsTable)
+            .values({
+              type: attachment.type ?? EventAttachmentType.IMAGE,
+              url: attachment.url ?? "",
+              eventId: updatedEvent.id,
+              createdAt: new Date(),
+              order: attachment.order ?? 0,
+            })
+            .returning();
+        }
+      });
+
+      await Promise.all(tasks);
+    }
+    return updatedEvent;
+  });
+
+  return updatedEvent;
+}
 
 export namespace EventService {
   /**
@@ -156,11 +327,13 @@ export namespace EventService {
       limit?: number;
       searchQuery?: string;
       organizerId?: string;
+      withDrafts?: boolean;
     } = {
       liveOnly: false,
       publicOnly: true,
       activeOnly: true,
       serialize: true,
+      withDrafts: false,
     },
   ) {
     try {
@@ -170,6 +343,13 @@ export namespace EventService {
         options.searchQuery ? like(eventsTable.name, `%${options.searchQuery}%`) : undefined,
         options.organizerId ? eq(eventsTable.organizerId, options.organizerId) : undefined,
         options.liveOnly ? gte(eventsTable.endDate, new Date()) : undefined,
+        !options.withDrafts ? eq(eventsTable.status, EventStatus.PUBLISHED) : undefined,
+        options.withDrafts
+          ? or(
+              eq(eventsTable.status, EventStatus.DRAFT),
+              eq(eventsTable.status, EventStatus.PUBLISHED),
+            )
+          : undefined,
         isNull(eventsTable.deletedAt),
       );
 
@@ -407,7 +587,7 @@ export namespace EventService {
       page?: number;
       limit?: number;
       searchQuery?: string;
-      filter?: "upcoming" | "deactivated" | "past" | "all";
+      filter?: "upcoming" | "deactivated" | "past" | "all" | "drafts";
       sortBy?: "startDate" | "revenue" | "ticketsSold" | "eventName";
       sortOrder?: "asc" | "desc";
       userId?: string; // Add userId for RBAC filtering
@@ -424,14 +604,21 @@ export namespace EventService {
       const upcomingFilterClause = and(
         gte(eventsTable.endDate, now),
         eq(eventsTable.isActive, true),
+        eq(eventsTable.status, EventStatus.PUBLISHED),
       );
 
-      const deactivatedFilterClause = eq(eventsTable.isActive, false);
+      const deactivatedFilterClause = and(
+        eq(eventsTable.isActive, false),
+        eq(eventsTable.status, EventStatus.PUBLISHED),
+      );
       const pastFilterClause = and(
         eq(eventsTable.isActive, true),
         lt(eventsTable.startDate, now),
         lt(eventsTable.endDate, now),
+        eq(eventsTable.status, EventStatus.PUBLISHED),
       );
+
+      const draftsFilterClause = and(eq(eventsTable.status, EventStatus.DRAFT));
 
       // Build the where clause based on a filter
       let filterClause;
@@ -445,8 +632,11 @@ export namespace EventService {
         case "past":
           filterClause = pastFilterClause;
           break;
+        case "drafts":
+          filterClause = draftsFilterClause;
+          break;
         default: // "all"
-          filterClause = undefined;
+          filterClause = eq(eventsTable.status, EventStatus.PUBLISHED);
       }
 
       // RBAC filtering: Get events the user has access to
@@ -541,7 +731,13 @@ export namespace EventService {
       const [{ count: totalItems }] = await db
         .select({ count: count() })
         .from(eventsTable)
-        .where(whereClause);
+        .where(
+          and(
+            eventAccessFilter,
+            eq(eventsTable.organizerId, organizerId),
+            eq(eventsTable.status, EventStatus.PUBLISHED),
+          ),
+        );
 
       // upcoming events count
       const [{ count: upcomingEventsCount }] = await db
@@ -576,6 +772,18 @@ export namespace EventService {
         .where(
           and(
             pastFilterClause,
+            eq(eventsTable.organizerId, organizerId),
+            isNull(eventsTable.deletedAt),
+            eventAccessFilter, // Add RBAC filter
+          ),
+        );
+
+      const [{ count: draftsEventCount }] = await db
+        .select({ count: count() })
+        .from(eventsTable)
+        .where(
+          and(
+            draftsFilterClause,
             eq(eventsTable.organizerId, organizerId),
             isNull(eventsTable.deletedAt),
             eventAccessFilter, // Add RBAC filter
@@ -646,7 +854,7 @@ export namespace EventService {
 
         if (!event.isActive) {
           status = "deactivated";
-        } else if (event.endDate >= now) {
+        } else if (event?.endDate && event?.endDate >= now) {
           status = "upcoming";
         } else {
           status = "past";
@@ -670,7 +878,7 @@ export namespace EventService {
           upcomingEventsCount,
           deactivatedEventsCount,
           pastEventsCount,
-          draftEventsCount: 0,
+          draftEventsCount: draftsEventCount,
           totalEventsCount: totalItems,
         },
         pagination: {
@@ -829,147 +1037,7 @@ export namespace EventService {
     },
   ) {
     try {
-      const queryBuilder = options?.tx ?? db;
-
-      const updatedEvent = await queryBuilder.transaction(async (tx) => {
-        const [updatedEvent] = await tx
-          .update(eventsTable)
-          .set({
-            ...event,
-            // only update provided stats
-            ...(event.stats && {
-              stats: sql`COALESCE(${eventsTable.stats}, '{}'::jsonb) || ${JSON.stringify(event.stats)}::jsonb`,
-            }),
-          })
-          .where(eq(eventsTable.slug, slug))
-          .returning();
-
-        // Handle lineups - update existing or create new ones
-        if (event.lineUps) {
-          const tasks = event.lineUps.map(async (lineUp) => {
-            if (lineUp.id) {
-              // Update existing lineup
-              return tx
-                .update(eventsLineUpTable)
-                .set({
-                  artistName: lineUp.artistName,
-                  artistSocial: lineUp.artistSocial,
-                  artistFlyer: lineUp.artistFlyer,
-                  performanceOrder: lineUp.performanceOrder ?? 0,
-                  performanceTime: lineUp.performanceTime,
-                })
-                .where(eq(eventsLineUpTable.id, lineUp.id))
-                .returning();
-            } else {
-              // Create new lineup
-              return tx
-                .insert(eventsLineUpTable)
-                .values({
-                  eventId: updatedEvent.id,
-                  artistName: lineUp.artistName,
-                  artistSocial: lineUp.artistSocial,
-                  artistFlyer: lineUp.artistFlyer,
-                  performanceOrder: lineUp.performanceOrder ?? 0,
-                  performanceTime: lineUp.performanceTime,
-                })
-                .returning();
-            }
-          });
-          await Promise.all(tasks);
-        }
-
-        // Handle ticket - update existing or create new ones
-        if (event.tickets) {
-          const tasks = event.tickets.map(async (ticket) => {
-            const hashedPassword = ticket.password ? await hash(ticket.password, 10) : undefined;
-
-            if (ticket?.id) {
-              // Update existing ticket
-              return tx
-                .update(eventTicketsTable)
-                .set({
-                  name: ticket.name,
-                  price: ticket.price,
-                  quantity: ticket.quantity,
-                  startDate: ticket.startDate,
-                  endDate: ticket.endDate,
-                  minPurchasePower: ticket.minPurchasePower,
-                  maxPurchasePower: ticket.maxPurchasePower,
-                  description: ticket.description,
-                  isActive: ticket.isActive,
-                  password: ticket.isPasswordProtected ? hashedPassword : null,
-                  order: ticket.order,
-                })
-                .where(eq(eventTicketsTable.id, ticket.id))
-                .returning();
-            } else {
-              // Validate required fields for new ticket
-              if (
-                !ticket.name ||
-                ticket.price === undefined ||
-                ticket.price === null ||
-                !ticket.quantity ||
-                !ticket.startDate ||
-                !ticket.endDate ||
-                !ticket.minPurchasePower ||
-                !ticket.maxPurchasePower
-              ) {
-                throw new Error("Missing required fields for new ticket");
-              }
-
-              // Create new ticket
-              const newTicket: NewEventTicket = {
-                eventId: updatedEvent.id,
-                name: ticket.name,
-                price: ticket.price,
-                quantity: ticket.quantity,
-                startDate: ticket.startDate,
-                endDate: ticket.endDate,
-                minPurchasePower: ticket.minPurchasePower,
-                maxPurchasePower: ticket.maxPurchasePower,
-                description: ticket.description,
-                isActive: ticket.isActive ?? true,
-                soldQuantity: 0,
-                password: hashedPassword,
-                order: ticket.order,
-              };
-              return tx.insert(eventTicketsTable).values(newTicket).returning();
-            }
-          });
-          await Promise.all(tasks);
-        }
-
-        if (event.attachments) {
-          const tasks = event.attachments.map(async (attachment) => {
-            if (attachment.id) {
-              return tx
-                .update(eventAttachmentsTable)
-                .set({
-                  type: attachment.type ?? EventAttachmentType.IMAGE,
-                  url: attachment.url ?? "",
-                  updatedAt: new Date(),
-                  order: attachment.order ?? 0,
-                })
-                .where(eq(eventAttachmentsTable.id, attachment.id))
-                .returning();
-            } else {
-              return tx
-                .insert(eventAttachmentsTable)
-                .values({
-                  type: attachment.type ?? EventAttachmentType.IMAGE,
-                  url: attachment.url ?? "",
-                  eventId: updatedEvent.id,
-                  createdAt: new Date(),
-                  order: attachment.order ?? 0,
-                })
-                .returning();
-            }
-          });
-
-          await Promise.all(tasks);
-        }
-        return updatedEvent;
-      });
+      const updatedEvent = await _updateEvent(eq(eventsTable.slug, slug), event, options);
 
       if (!updatedEvent) {
         return Promise.reject({
@@ -980,15 +1048,60 @@ export namespace EventService {
 
       logger.audit(`Event updated: ${updatedEvent.id}`, {
         module: "event",
-        action: "service:update",
+        action: "service:updateBySlug",
         organizerId: updatedEvent.organizerId,
       });
 
       return updatedEvent;
     } catch (error) {
-      logger.error("Error updating event:", {
+      logger.error("Error updating event by slug:", {
         module: "event",
-        action: "service:update",
+        action: "service:updateBySlug",
+        error: error,
+      });
+      throw error;
+    }
+  }
+
+  /**
+   * @description Update an event by ID
+   *
+   * @param id - The ID of the event
+   * @param event - The event data to update
+   * @param options - Optional transaction instance
+   * @returns The updated event
+   */
+  export async function updateById(
+    id: string,
+    event: UpdateEventServicePayload,
+    options?: {
+      /**
+       * Transaction instance
+       */
+      tx: DBTransaction;
+    },
+  ) {
+    try {
+      const updatedEvent = await _updateEvent(eq(eventsTable.id, id), event, options);
+
+      if (!updatedEvent) {
+        return Promise.reject({
+          code: StatusCodes.EVENT_NOT_FOUND,
+          message: "Event not found",
+        });
+      }
+
+      logger.audit(`Event updated: ${updatedEvent.id}`, {
+        module: "event",
+        action: "service:updateById",
+        organizerId: updatedEvent.organizerId,
+      });
+
+      return updatedEvent;
+    } catch (error) {
+      logger.error("Error updating event by ID:", {
+        module: "event",
+        action: "service:updateById",
         error: error,
       });
       throw error;

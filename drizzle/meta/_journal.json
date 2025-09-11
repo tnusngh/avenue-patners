@@ -351,6 +351,48 @@
       "when": 1757240576018,
       "tag": "0049_hesitant_power_pack",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1757426442122,
+      "tag": "0050_illegal_exodus",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1757430045137,
+      "tag": "0051_overconfident_chat",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1757430206137,
+      "tag": "0052_polite_namora",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1757432077575,
+      "tag": "0053_wonderful_changeling",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1757486341011,
+      "tag": "0054_lively_matthew_murdock",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1757487346508,
+      "tag": "0055_aspiring_justin_hammer",
+      "breakpoints": true
     }
   ]
 }
