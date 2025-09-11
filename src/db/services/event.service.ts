@@ -1109,6 +1109,116 @@ export namespace EventService {
   }
 
   /**
+   * @description Atomically increment the totalCheckedIn count for an event
+   * This prevents race conditions when multiple check-ins happen simultaneously
+   *
+   * @param slug - The slug of the event
+   * @param incrementBy - The amount to increment by
+   * @param options - Optional transaction instance
+   * @returns The updated event
+   */
+  export async function incrementCheckedInCount(
+    slug: string,
+    incrementBy: number,
+    options?: {
+      tx: DBTransaction;
+    },
+  ) {
+    try {
+      const queryBuilder = options?.tx ?? db;
+
+      const [updatedEvent] = await queryBuilder
+        .update(eventsTable)
+        .set({
+          stats: sql`COALESCE(${eventsTable.stats}, '{}'::jsonb) || jsonb_build_object('totalCheckedIn', COALESCE((${eventsTable.stats}->>'totalCheckedIn')::integer, 0) + ${incrementBy})`,
+          updatedAt: new Date(),
+        })
+        .where(eq(eventsTable.slug, slug))
+        .returning();
+
+      if (!updatedEvent) {
+        return Promise.reject({
+          code: StatusCodes.EVENT_NOT_FOUND,
+          message: "Event not found",
+        });
+      }
+
+      logger.audit(`Event totalCheckedIn incremented: ${updatedEvent.id} (+${incrementBy})`, {
+        module: "event",
+        action: "service:incrementCheckedInCount",
+        organizerId: updatedEvent.organizerId,
+        incrementBy,
+      });
+
+      return updatedEvent;
+    } catch (error) {
+      logger.error("Error incrementing event checked-in count:", {
+        module: "event",
+        action: "service:incrementCheckedInCount",
+        error: error,
+        slug,
+        incrementBy,
+      });
+      throw error;
+    }
+  }
+
+  /**
+   * @description Atomically decrement the totalCheckedIn count for an event
+   * This prevents race conditions and ensures the count never goes below 0
+   *
+   * @param slug - The slug of the event
+   * @param decrementBy - The amount to decrement by
+   * @param options - Optional transaction instance
+   * @returns The updated event
+   */
+  export async function decrementCheckedInCount(
+    slug: string,
+    decrementBy: number,
+    options?: {
+      tx: DBTransaction;
+    },
+  ) {
+    try {
+      const queryBuilder = options?.tx ?? db;
+
+      const [updatedEvent] = await queryBuilder
+        .update(eventsTable)
+        .set({
+          stats: sql`COALESCE(${eventsTable.stats}, '{}'::jsonb) || jsonb_build_object('totalCheckedIn', GREATEST(COALESCE((${eventsTable.stats}->>'totalCheckedIn')::integer, 0) - ${decrementBy}, 0))`,
+          updatedAt: new Date(),
+        })
+        .where(eq(eventsTable.slug, slug))
+        .returning();
+
+      if (!updatedEvent) {
+        return Promise.reject({
+          code: StatusCodes.EVENT_NOT_FOUND,
+          message: "Event not found",
+        });
+      }
+
+      logger.audit(`Event totalCheckedIn decremented: ${updatedEvent.id} (-${decrementBy})`, {
+        module: "event",
+        action: "service:decrementCheckedInCount",
+        organizerId: updatedEvent.organizerId,
+        decrementBy,
+      });
+
+      return updatedEvent;
+    } catch (error) {
+      logger.error("Error decrementing event checked-in count:", {
+        module: "event",
+        action: "service:decrementCheckedInCount",
+        error: error,
+        slug,
+        decrementBy,
+      });
+      throw error;
+    }
+  }
+
+  /**
    * @description Soft delete an event
    *
    * @param slug - The slug of the event

@@ -493,19 +493,10 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
             },
           );
 
-          // Update event checkin stats
-          const newCheckedIn = (eventFromDb?.stats?.totalCheckedIn || 0) + totalTickets;
-          await EventService.updateBySlug(
-            eventFromDb.slug,
-            {
-              stats: {
-                totalCheckedIn: newCheckedIn,
-              },
-            },
-            {
-              tx,
-            },
-          );
+          // Update event checkin stats using atomic increment
+          await EventService.incrementCheckedInCount(eventFromDb.slug, totalTickets, {
+            tx,
+          });
 
           // Emit socket event to organizer and all team members
           try {

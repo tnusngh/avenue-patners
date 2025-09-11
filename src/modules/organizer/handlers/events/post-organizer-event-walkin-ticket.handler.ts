@@ -538,19 +538,10 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
             },
           );
 
-          // Update event checkin stats
-          const newCheckedIn = (event?.stats?.totalCheckedIn || 0) + totalTickets;
-          await EventService.updateBySlug(
-            event.slug,
-            {
-              stats: {
-                totalCheckedIn: newCheckedIn,
-              },
-            },
-            {
-              tx,
-            },
-          );
+          // Update event checkin stats using atomic increment
+          await EventService.incrementCheckedInCount(event.slug, totalTickets, {
+            tx,
+          });
 
           // Emit socket event to organizer and all team members
           try {
