@@ -1,6 +1,11 @@
 import logger from "@/lib/logger";
 import { db } from "../connection";
-import { eventsTable, type NewEvent, type UpdateEvent } from "../schema/event/events.db";
+import {
+  eventsTable,
+  EventStatus,
+  type NewEvent,
+  type UpdateEvent,
+} from "../schema/event/events.db";
 import {
   and,
   asc,
@@ -322,11 +327,13 @@ export namespace EventService {
       limit?: number;
       searchQuery?: string;
       organizerId?: string;
+      withDrafts?: boolean;
     } = {
       liveOnly: false,
       publicOnly: true,
       activeOnly: true,
       serialize: true,
+      withDrafts: false,
     },
   ) {
     try {
@@ -336,6 +343,13 @@ export namespace EventService {
         options.searchQuery ? like(eventsTable.name, `%${options.searchQuery}%`) : undefined,
         options.organizerId ? eq(eventsTable.organizerId, options.organizerId) : undefined,
         options.liveOnly ? gte(eventsTable.endDate, new Date()) : undefined,
+        !options.withDrafts ? eq(eventsTable.status, EventStatus.PUBLISHED) : undefined,
+        options.withDrafts
+          ? or(
+              eq(eventsTable.status, EventStatus.DRAFT),
+              eq(eventsTable.status, EventStatus.PUBLISHED),
+            )
+          : undefined,
         isNull(eventsTable.deletedAt),
       );
 
@@ -573,7 +587,7 @@ export namespace EventService {
       page?: number;
       limit?: number;
       searchQuery?: string;
-      filter?: "upcoming" | "deactivated" | "past" | "all";
+      filter?: "upcoming" | "deactivated" | "past" | "all" | "drafts";
       sortBy?: "startDate" | "revenue" | "ticketsSold" | "eventName";
       sortOrder?: "asc" | "desc";
       userId?: string; // Add userId for RBAC filtering
@@ -590,14 +604,21 @@ export namespace EventService {
       const upcomingFilterClause = and(
         gte(eventsTable.endDate, now),
         eq(eventsTable.isActive, true),
+        eq(eventsTable.status, EventStatus.PUBLISHED),
       );
 
-      const deactivatedFilterClause = eq(eventsTable.isActive, false);
+      const deactivatedFilterClause = and(
+        eq(eventsTable.isActive, false),
+        eq(eventsTable.status, EventStatus.PUBLISHED),
+      );
       const pastFilterClause = and(
         eq(eventsTable.isActive, true),
         lt(eventsTable.startDate, now),
         lt(eventsTable.endDate, now),
+        eq(eventsTable.status, EventStatus.PUBLISHED),
       );
+
+      const draftsFilterClause = and(eq(eventsTable.status, EventStatus.DRAFT));
 
       // Build the where clause based on a filter
       let filterClause;
@@ -611,8 +632,11 @@ export namespace EventService {
         case "past":
           filterClause = pastFilterClause;
           break;
+        case "drafts":
+          filterClause = draftsFilterClause;
+          break;
         default: // "all"
-          filterClause = undefined;
+          filterClause = eq(eventsTable.status, EventStatus.PUBLISHED);
       }
 
       // RBAC filtering: Get events the user has access to
@@ -707,7 +731,13 @@ export namespace EventService {
       const [{ count: totalItems }] = await db
         .select({ count: count() })
         .from(eventsTable)
-        .where(whereClause);
+        .where(
+          and(
+            eventAccessFilter,
+            eq(eventsTable.organizerId, organizerId),
+            eq(eventsTable.status, EventStatus.PUBLISHED),
+          ),
+        );
 
       // upcoming events count
       const [{ count: upcomingEventsCount }] = await db
@@ -742,6 +772,18 @@ export namespace EventService {
         .where(
           and(
             pastFilterClause,
+            eq(eventsTable.organizerId, organizerId),
+            isNull(eventsTable.deletedAt),
+            eventAccessFilter, // Add RBAC filter
+          ),
+        );
+
+      const [{ count: draftsEventCount }] = await db
+        .select({ count: count() })
+        .from(eventsTable)
+        .where(
+          and(
+            draftsFilterClause,
             eq(eventsTable.organizerId, organizerId),
             isNull(eventsTable.deletedAt),
             eventAccessFilter, // Add RBAC filter
@@ -836,7 +878,7 @@ export namespace EventService {
           upcomingEventsCount,
           deactivatedEventsCount,
           pastEventsCount,
-          draftEventsCount: 0,
+          draftEventsCount: draftsEventCount,
           totalEventsCount: totalItems,
         },
         pagination: {
