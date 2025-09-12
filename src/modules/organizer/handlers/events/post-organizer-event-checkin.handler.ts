@@ -266,7 +266,7 @@ export const postOrganizerEventCheckinHandler = factory.createHandlers(
         });
 
         // Get updated event stats for socket emission
-        const updatedEvent = await EventService.getById(transaction.eventId);
+        const updatedEvent = await EventService.getById(transaction.eventId, { tx });
         const totalCheckedIn = updatedEvent?.stats?.totalCheckedIn || 0;
         const totalTicketsSold = updatedEvent?.stats?.totalTicketsSold || 0;
         const totalPending = totalTicketsSold - totalCheckedIn;
