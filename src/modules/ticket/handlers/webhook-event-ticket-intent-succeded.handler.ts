@@ -24,7 +24,10 @@ import { db } from "@/db/connection";
 import { EventPromoService } from "@/db/services/event-promo.service";
 import { EventPromoDiscountType, CartStatus } from "@/db/schema";
 import { Mailer } from "@/lib/mailer";
-import { generateTicketPurchaseSuccessTemplate } from "@/constants/mail-templates";
+import {
+  generateTicketPurchaseSuccessTemplate,
+  generateIndividualTicketQRs,
+} from "@/constants/mail-templates";
 import { format } from "date-fns";
 import { getCurrencySignFromCode } from "@/lib/helpers";
 import { triggerAutomaticRefundFromStripeIntent } from "@/lib/utils/triggerRefundUtil";
@@ -581,6 +584,9 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
         totalTickets: totalTickets,
       };
 
+      // Generate individual ticket QR codes
+      const individualTicketQRs = generateIndividualTicketQRs(qrData);
+
       const emailTemplate = await generateTicketPurchaseSuccessTemplate({
         orderId: newTransaction.transactionNumber.toString(),
         date: intentFromDb.timezone
@@ -618,6 +624,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
           email: organizer.email || undefined,
         },
         qrData: qrData,
+        individualTicketQRs: individualTicketQRs,
       });
 
       const mailer = new Mailer();

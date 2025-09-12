@@ -24,7 +24,10 @@ import {
 import { EventPromoService } from "@/db/services/event-promo.service";
 import { EventPromoDiscountType, TicketTransactionPaymentMethod } from "@/db/schema";
 import { Mailer } from "@/lib/mailer";
-import { generateTicketPurchaseSuccessTemplate } from "@/constants/mail-templates";
+import {
+  generateTicketPurchaseSuccessTemplate,
+  generateIndividualTicketQRs,
+} from "@/constants/mail-templates";
 import { format } from "date-fns";
 import { getCurrencySignFromCode } from "@/lib/helpers";
 import { TrackingLinksService } from "../../../db/services/tracking-link.service";
@@ -581,6 +584,23 @@ export const postEventTicketIntentHandler = factory.createHandlers(
                 })) || [],
               totalTickets: totalTickets,
             },
+            individualTicketQRs: generateIndividualTicketQRs({
+              transactionId: newTransaction.id,
+              organizerId: newTransaction.organizerId,
+              eventId: newTransaction.eventId,
+              eventSlug: event.slug,
+              customerId: newTransaction.customerId || "",
+              customerEmail: newTransaction.customerEmail || "",
+              customerFirstName: newTransaction.customerFirstName,
+              customerLastName: newTransaction.customerLastName || undefined,
+              tickets:
+                cart?.tickets.map((ticket) => ({
+                  id: ticket.ticketId,
+                  name: ticket.name,
+                  quantity: ticket.quantity,
+                })) || [],
+              totalTickets: totalTickets,
+            }),
           });
 
           const mailer = new Mailer();

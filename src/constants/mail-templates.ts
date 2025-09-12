@@ -1,5 +1,93 @@
 import qrcode from "qrcode";
 
+/**
+ * Helper function to generate individual ticket QR data from transaction data
+ */
+export function generateIndividualTicketQRs(data: {
+  transactionId: string;
+  organizerId: string;
+  eventId: string;
+  eventSlug: string;
+  customerId: string;
+  customerEmail: string;
+  customerFirstName: string;
+  customerLastName?: string;
+  tickets: Array<{
+    id: string;
+    name: string;
+    quantity: number;
+  }>;
+  totalTickets: number;
+}): Array<{
+  ticketId: string;
+  ticketName: string;
+  ticketIndex: number;
+  qrData: {
+    transactionId: string;
+    organizerId: string;
+    eventId: string;
+    eventSlug: string;
+    customerId: string;
+    customerEmail: string;
+    customerFirstName: string;
+    customerLastName?: string;
+    ticketId: string;
+    ticketName: string;
+    ticketIndex: number;
+    totalTicketsInTransaction: number;
+  };
+}> {
+  const individualTickets: Array<{
+    ticketId: string;
+    ticketName: string;
+    ticketIndex: number;
+    qrData: {
+      transactionId: string;
+      organizerId: string;
+      eventId: string;
+      eventSlug: string;
+      customerId: string;
+      customerEmail: string;
+      customerFirstName: string;
+      customerLastName?: string;
+      ticketId: string;
+      ticketName: string;
+      ticketIndex: number;
+      totalTicketsInTransaction: number;
+    };
+  }> = [];
+
+  let ticketCounter = 1;
+
+  // Generate individual QR codes for each ticket based on quantity
+  data.tickets.forEach((ticket) => {
+    for (let i = 0; i < ticket.quantity; i++) {
+      individualTickets.push({
+        ticketId: ticket.id,
+        ticketName: ticket.name,
+        ticketIndex: ticketCounter,
+        qrData: {
+          transactionId: data.transactionId,
+          organizerId: data.organizerId,
+          eventId: data.eventId,
+          eventSlug: data.eventSlug,
+          customerId: data.customerId,
+          customerEmail: data.customerEmail,
+          customerFirstName: data.customerFirstName,
+          customerLastName: data.customerLastName,
+          ticketId: ticket.id,
+          ticketName: ticket.name,
+          ticketIndex: ticketCounter,
+          totalTicketsInTransaction: data.totalTickets,
+        },
+      });
+      ticketCounter++;
+    }
+  });
+
+  return individualTickets;
+}
+
 export interface TicketPurchaseEmailData {
   // Order information
   orderId: string;
@@ -40,7 +128,7 @@ export interface TicketPurchaseEmailData {
     email?: string;
   };
 
-  // QR code data (optional - if provided, will generate QR code)
+  // QR code data (optional - if provided, will generate QR codes)
   qrData?: {
     transactionId: string;
     organizerId: string;
@@ -57,6 +145,27 @@ export interface TicketPurchaseEmailData {
     }>;
     totalTickets: number;
   };
+
+  // Individual ticket QR codes - new field for multiple QR codes
+  individualTicketQRs?: Array<{
+    ticketId: string;
+    ticketName: string;
+    ticketIndex: number; // 1, 2, 3, etc. for display purposes
+    qrData: {
+      transactionId: string;
+      organizerId: string;
+      eventId: string;
+      eventSlug: string;
+      customerId: string;
+      customerEmail: string;
+      customerFirstName: string;
+      customerLastName?: string;
+      ticketId: string;
+      ticketName: string;
+      ticketIndex: number;
+      totalTicketsInTransaction: number;
+    };
+  }>;
 }
 
 export async function generateTicketPurchaseSuccessTemplate(
@@ -82,10 +191,11 @@ export async function generateTicketPurchaseSuccessTemplate(
     platformFee,
     organizer,
     qrData,
+    individualTicketQRs,
   } = data;
 
-  // Generate QR code if data is provided
-  let qrAttachment:
+  // Generate QR codes - support both old single QR and new multiple QRs
+  let qrAttachments:
     | Array<{
         filename: string;
         content: string;
@@ -95,11 +205,35 @@ export async function generateTicketPurchaseSuccessTemplate(
     | undefined;
 
   let qrImageSrc = "";
+  const individualQRImages: Array<{ src: string; ticketName: string; ticketIndex: number }> = [];
 
-  if (qrData) {
+  // Generate individual QR codes if provided
+  if (individualTicketQRs && individualTicketQRs.length > 0) {
+    qrAttachments = [];
+
+    for (const ticketQR of individualTicketQRs) {
+      const qrDataUrl = await qrcode.toDataURL(JSON.stringify(ticketQR.qrData));
+      const cidName = `qrcode-${ticketQR.ticketIndex}`;
+
+      qrAttachments.push({
+        filename: `qrcode-ticket-${ticketQR.ticketIndex}.png`,
+        content: qrDataUrl.split(",")[1], // Remove data:image/png;base64, prefix
+        encoding: "base64",
+        cid: cidName,
+      });
+
+      individualQRImages.push({
+        src: `cid:${cidName}`,
+        ticketName: ticketQR.ticketName,
+        ticketIndex: ticketQR.ticketIndex,
+      });
+    }
+  }
+  // Fallback to old single QR code logic for backward compatibility
+  else if (qrData) {
     const qrDataUrl = await qrcode.toDataURL(JSON.stringify(qrData));
     qrImageSrc = "cid:qrcode";
-    qrAttachment = [
+    qrAttachments = [
       {
         filename: "qrcode.png",
         content: qrDataUrl.split(",")[1], // Remove data:image/png;base64, prefix
@@ -135,7 +269,7 @@ export async function generateTicketPurchaseSuccessTemplate(
 
                     <!-- Message -->
                     <div style="font-size: 18px; color: black; font-weight: 500; margin-bottom: 4px;">
-                        Thank you for your order! QR code is attached below.
+                        Thank you for your order! ${individualQRImages.length > 0 ? `${individualQRImages.length} QR codes are` : "QR code is"} attached below.
                     </div>
 
                     <!-- Order Number -->
@@ -377,8 +511,33 @@ export async function generateTicketPurchaseSuccessTemplate(
 
                 <!-- QR Code Section -->
                 ${
-                  qrImageSrc
+                  individualQRImages.length > 0
                     ? `
+                <div style="background-color: #111; border-radius: 12px; overflow: hidden; margin: 20px 0; display: flex; justify-content: center;">
+                    <div style="padding: 24px; background-color: #111; color: #fff; font-family: Arial, sans-serif; width: 100%; max-width: 600px; text-align: center;">
+                        <h2 style="font-size: 18px; margin: 0 0 20px; color: #fff; border-bottom: 1px solid #333; padding-bottom: 10px;">Your Ticket QR Codes</h2>
+                        <p style="font-size: 14px; margin: 0 0 20px; color: #888;">Present these QR codes at the event entrance - each code represents one ticket</p>
+                        
+                        ${individualQRImages
+                          .map(
+                            (qrImg) => `
+                        <div style="margin-bottom: 30px; padding: 20px; border: 1px solid #333; border-radius: 12px;">
+                            <h3 style="font-size: 16px; margin: 0 0 15px; color: #fff;">Ticket ${qrImg.ticketIndex} - ${qrImg.ticketName}</h3>
+                            <div style="background-color: #fff; border-radius: 12px; padding: 20px; display: inline-block; margin: 0 auto;">
+                                <img src="${qrImg.src}" alt="QR Code for Ticket ${qrImg.ticketIndex}" style="max-width: 200px; height: auto; display: block;">
+                            </div>
+                            <p style="font-size: 12px; margin: 15px 0 0; color: #888;">Ticket ${qrImg.ticketIndex} of ${individualQRImages.length}</p>
+                        </div>
+                        `,
+                          )
+                          .join("")}
+                        
+                        <p style="font-size: 12px; margin: 20px 0 0; color: #888;">Scan each code individually for entry verification</p>
+                    </div>
+                </div>
+                `
+                    : qrImageSrc
+                      ? `
                 <div style="background-color: #111; border-radius: 12px; overflow: hidden; margin: 20px 0; display: flex; justify-content: center;">
                     <div style="padding: 24px; background-color: #111; color: #fff; font-family: Arial, sans-serif; width: 100%; max-width: 600px; text-align: center;">
                         <h2 style="font-size: 18px; margin: 0 0 20px; color: #fff; border-bottom: 1px solid #333; padding-bottom: 10px;">Your Ticket QR Code</h2>
@@ -390,7 +549,7 @@ export async function generateTicketPurchaseSuccessTemplate(
                     </div>
                 </div>
                 `
-                    : ""
+                      : ""
                 }
 
                 <!-- Footer -->
@@ -415,7 +574,7 @@ export async function generateTicketPurchaseSuccessTemplate(
 
   return {
     html: htmlContent,
-    attachments: qrAttachment,
+    attachments: qrAttachments,
   };
 }
 

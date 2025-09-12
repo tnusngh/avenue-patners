@@ -26,7 +26,10 @@ import {
 } from "@/db/schema";
 import { OrganizerCustomersService } from "@/db/services/organizer-customers.service";
 import { Mailer } from "@/lib/mailer";
-import { generateTicketPurchaseSuccessTemplate } from "@/constants/mail-templates";
+import {
+  generateTicketPurchaseSuccessTemplate,
+  generateIndividualTicketQRs,
+} from "@/constants/mail-templates";
 import { format } from "date-fns";
 import { getCurrencySignFromCode } from "@/lib/helpers";
 import { OrganizerService } from "@/db/services/organizer.service";
@@ -650,6 +653,18 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
             tickets: cleanQrTickets,
             totalTickets: totalTickets,
           },
+          individualTicketQRs: generateIndividualTicketQRs({
+            transactionId: newTransaction.id,
+            organizerId: newTransaction.organizerId,
+            eventId: newTransaction.eventId,
+            eventSlug: event.slug,
+            customerId: newTransaction.customerId || "",
+            customerEmail: newTransaction.customerEmail || "",
+            customerFirstName: newTransaction.customerFirstName,
+            customerLastName: newTransaction.customerLastName || undefined,
+            tickets: cleanQrTickets,
+            totalTickets: totalTickets,
+          }),
         });
 
         const mailer = new Mailer();

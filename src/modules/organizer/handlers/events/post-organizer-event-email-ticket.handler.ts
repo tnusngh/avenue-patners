@@ -8,7 +8,10 @@ import { EventTicketTransactionService } from "../../../../db/services/event-tic
 import { OrganizerService } from "../../../../db/services/organizer.service";
 import { EventService } from "../../../../db/services/event.service";
 import { Mailer } from "../../../../lib/mailer";
-import { generateTicketPurchaseSuccessTemplate } from "../../../../constants/mail-templates";
+import {
+  generateTicketPurchaseSuccessTemplate,
+  generateIndividualTicketQRs,
+} from "../../../../constants/mail-templates";
 import { format } from "date-fns";
 import { getCurrencySignFromCode } from "../../../../lib/helpers";
 import { formatInTimeZone } from "date-fns-tz";
@@ -141,6 +144,27 @@ export const postOrganizerEventEmailTicketHandler = factory.createHandlers(
               0,
             ) || 0,
         },
+        individualTicketQRs: generateIndividualTicketQRs({
+          transactionId: transaction.id,
+          organizerId: transaction.organizerId,
+          eventId: transaction.eventId,
+          eventSlug: event.slug,
+          customerId: transaction.customerId || "",
+          customerEmail: transaction.customerEmail || "",
+          customerFirstName: transaction.customerFirstName,
+          customerLastName: transaction.customerLastName || undefined,
+          tickets:
+            (transaction as any)?.tickets?.map((ticket: any) => ({
+              id: ticket.id,
+              name: ticket.name,
+              quantity: ticket.quantity,
+            })) || [],
+          totalTickets:
+            (transaction as any)?.tickets?.reduce(
+              (sum: number, ticket: any) => sum + ticket.quantity,
+              0,
+            ) || 0,
+        }),
       });
 
       // Send email
