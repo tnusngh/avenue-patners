@@ -297,16 +297,15 @@ export const postOrganizerEventUndoCheckinHandler = factory.createHandlers(
           tx,
         });
 
+        // Get updated event stats for socket emission
+        const updatedEvent = await EventService.getById(transaction.eventId, { tx });
+        const totalCheckedIn = updatedEvent?.stats?.totalCheckedIn || 0;
+        const totalTicketsSold = updatedEvent?.stats?.totalTicketsSold || 0;
+        const totalPending = totalTicketsSold - totalCheckedIn;
+
         // Emit socket event to organizer and all team members
         try {
           const teamUserIds = await OrganizerMemberService.getUserIdsByOrganizerId(organizerId);
-
-          // Get updated event stats for socket emission
-          const updatedEvent = await EventService.getById(transaction.eventId);
-          const totalCheckedIn = updatedEvent?.stats?.totalCheckedIn || 0;
-          const totalTicketsSold = updatedEvent?.stats?.totalTicketsSold || 0;
-          const totalPending = totalTicketsSold - totalCheckedIn;
-
           io.to(`organizer:${organizerId}`).emit("checkin:updated", {
             organizerId,
             eventId: transaction.eventId,

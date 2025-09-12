@@ -909,10 +909,13 @@ export namespace EventService {
       withTickets?: boolean;
       withLineUps?: boolean;
       withAttachments?: boolean;
+      tx?: DBTransaction;
     },
   ) {
+    const queryBuilder = options?.tx ?? db;
+
     try {
-      return await db.query.eventsTable.findFirst({
+      return await queryBuilder.query.eventsTable.findFirst({
         columns: options?.serialize
           ? {
               id: true,
