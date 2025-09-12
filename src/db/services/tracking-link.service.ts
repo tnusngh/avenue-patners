@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, sql, or, ilike, desc, asc } from "drizzle-orm";
 import logger from "../../lib/logger";
 import { db } from "../connection";
 import {
@@ -48,8 +48,31 @@ export namespace TrackingLinksService {
     options?: {
       serialize?: boolean;
       withStats?: boolean;
+      searchQuery?: string;
+      sortBy?: "title" | "link" | "createdAt" | "totalRevenue";
+      sortOrder?: "asc" | "desc";
     },
   ) {
+    // Build where conditions
+    const whereConditions = [
+      eq(trackingLinksTable.organizerId, organizerId),
+      eq(trackingLinksTable.eventId, eventId),
+    ];
+
+    // Add search conditions if searchQuery is provided
+    if (options?.searchQuery?.trim()) {
+      const searchQuery = decodeURIComponent(options.searchQuery.trim());
+      whereConditions.push(
+        or(
+          ilike(trackingLinksTable.title, `%${searchQuery}%`),
+          ilike(trackingLinksTable.link, `%${searchQuery}%`),
+          ilike(trackingLinksTable.description, `%${searchQuery}%`),
+        )!,
+      );
+    }
+
+    const whereClause = whereConditions.length > 1 ? and(...whereConditions) : whereConditions[0];
+
     const trackingLinks = await db.query.trackingLinksTable.findMany({
       columns: options?.serialize
         ? {
@@ -62,10 +85,34 @@ export namespace TrackingLinksService {
             createdAt: true,
           }
         : undefined,
-      where: and(
-        eq(trackingLinksTable.organizerId, organizerId),
-        eq(trackingLinksTable.eventId, eventId),
-      ),
+      where: whereClause,
+      orderBy: (() => {
+        const sortBy = options?.sortBy || "createdAt";
+        const sortOrder = options?.sortOrder || "desc";
+
+        switch (sortBy) {
+          case "title":
+            return sortOrder === "asc"
+              ? asc(trackingLinksTable.title)
+              : desc(trackingLinksTable.title);
+          case "link":
+            return sortOrder === "asc"
+              ? asc(trackingLinksTable.link)
+              : desc(trackingLinksTable.link);
+          case "createdAt":
+            return sortOrder === "asc"
+              ? asc(trackingLinksTable.createdAt)
+              : desc(trackingLinksTable.createdAt);
+          case "totalRevenue":
+            return sortOrder === "asc"
+              ? asc(sql`COALESCE((${trackingLinksTable.stats}->>'totalRevenueAmount')::numeric, 0)`)
+              : desc(
+                  sql`COALESCE((${trackingLinksTable.stats}->>'totalRevenueAmount')::numeric, 0)`,
+                );
+          default:
+            return desc(trackingLinksTable.createdAt);
+        }
+      })(),
     });
 
     let stats;

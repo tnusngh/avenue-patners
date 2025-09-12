@@ -48,17 +48,17 @@ export const updateEventTicketQuantityHandler = factory.createHandlers(
         });
       }
 
-      let newTicketAmount: number = ticket.quantity;
+      let newTicketAmount: number = ticket.quantity || 0;
       let newTotalEventTicketsAmount: number = event?.stats?.totalTicketsAmount || 0; // total amount of tickets available in event
       if (operationType === "add") {
-        newTicketAmount = ticket.quantity + amount;
+        newTicketAmount = (ticket.quantity || 0) + amount;
         newTotalEventTicketsAmount = (event?.stats?.totalTicketsAmount || 0) + amount;
       } else if (operationType === "remove") {
-        newTicketAmount = ticket.quantity - amount;
+        newTicketAmount = (ticket.quantity || 0) - amount;
         newTotalEventTicketsAmount = (event?.stats?.totalTicketsAmount || 0) - amount;
       }
 
-      if (!newTicketAmount || newTicketAmount < ticket.soldQuantity) {
+      if (!newTicketAmount || newTicketAmount < (ticket.soldQuantity || 0)) {
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           res: c.json({
             message: "New amount can't be less than sold tickets",

@@ -140,4 +140,30 @@ export namespace EventCheckinService {
       throw err;
     }
   }
+
+  export async function getAllByEventId(
+    eventId: string,
+    options?: {
+      withItems?: boolean;
+      tx?: DBTransaction;
+    },
+  ) {
+    try {
+      const queryBuilder = options?.tx ?? db;
+
+      return await queryBuilder.query.eventCheckinsTable.findMany({
+        where: eq(eventCheckinsTable.eventId, eventId),
+        with: { items: !!options?.withItems || undefined },
+      });
+    } catch (err) {
+      logger.error("Error getting event checkins", {
+        module: "organizer",
+        action: "service:eventCheckinService:getAllByEventId",
+        error: err,
+        eventId,
+      });
+
+      throw err;
+    }
+  }
 }

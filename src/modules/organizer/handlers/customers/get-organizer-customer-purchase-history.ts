@@ -15,12 +15,28 @@ export const getOrganizerCustomerPurchaseHistory = factory.createHandlers(
       customerId: z.string().uuid(),
     }),
   ),
+  customZValidator(
+    "query",
+    z.object({
+      searchQuery: z.string().optional(),
+      sortBy: z
+        .enum(["createdAt", "transactionAmount", "transactionNumber", "status", "paymentMethod"])
+        .optional(),
+      sortOrder: z.enum(["asc", "desc"]).optional(),
+    }),
+  ),
   async (c) => {
     const { organizerId, customerId } = c.req.valid("param");
+    const { searchQuery, sortBy, sortOrder } = c.req.valid("query");
     try {
       const transactions = await EventTicketTransactionService.getByOrganizerAndCustomerId(
         organizerId,
         customerId,
+        {
+          ...(searchQuery !== undefined && { searchQuery }),
+          ...(sortBy !== undefined && { sortBy }),
+          ...(sortOrder !== undefined && { sortOrder }),
+        },
       );
 
       return c.json({
@@ -37,6 +53,8 @@ export const getOrganizerCustomerPurchaseHistory = factory.createHandlers(
         action: "handler:getOrganizerCustomerPurchaseHistory",
         customerId,
         organizerId,
+        sortBy,
+        sortOrder,
       });
 
       throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {

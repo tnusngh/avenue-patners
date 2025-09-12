@@ -2,7 +2,6 @@ import factory from "@/lib/factory";
 import { customZValidator } from "@/middlewares";
 import { z } from "zod";
 import { EventPromoService } from "@/db/services/event-promo.service";
-import { EventTicketService } from "@/db/services/event-ticket.service";
 import StatusCodes from "@/config/status-codes";
 import { db } from "@/db/connection";
 import { EventPromoDiscountType } from "@/db/schema";
@@ -10,6 +9,7 @@ import { HTTPException } from "hono/http-exception";
 import logger from "@/lib/logger";
 import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 import { formatCurrency } from "@/lib/helpers";
+import { EventTicketService } from "@/db/services/event-ticket.service";
 
 const editPromoSchema = z.object({
   code: z.string().min(2).optional(),
@@ -57,16 +57,15 @@ export const updateOrganizerEventPromo = factory.createHandlers(
           });
         }
 
-        const newCode = code ?? currentPromo.code;
-        const newIsActive = isActive ?? currentPromo.isActive;
         const newDiscountType = discountType ?? currentPromo.discountType;
         const newDiscountValue = discountValue ?? currentPromo.discountValue;
+        const newCode = code ?? currentPromo.code;
+        const newIsActive = isActive ?? currentPromo.isActive;
 
         // Get ticket IDs to check (either provided or existing)
         const checkTicketIds =
           ticketIds ??
           (await EventPromoService.getPromoTicketIds(promoId)).map((pt) => pt.ticketId);
-
         // Validate discount value based on type
         if (newDiscountType === EventPromoDiscountType.FIXED) {
           const maxTicketPrice = await EventTicketService.getMaxTicketPrice(checkTicketIds);

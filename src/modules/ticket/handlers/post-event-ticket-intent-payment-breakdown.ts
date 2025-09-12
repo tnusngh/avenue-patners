@@ -82,7 +82,7 @@ export const postEventTicketIntentPaymentBreakdown = factory.createHandlers(
           });
         }
 
-        const currentQuantity = ticket.quantity - ticket.soldQuantity;
+        const currentQuantity = (ticket.quantity || 0) - (ticket.soldQuantity || 0);
 
         // Check if the requested amount of ticket is available
         if (currentQuantity < ticketItem.quantity) {
@@ -98,8 +98,8 @@ export const postEventTicketIntentPaymentBreakdown = factory.createHandlers(
 
         // Check if quantity is within purchase limits
         if (
-          ticketItem.quantity < ticket.minPurchasePower ||
-          ticketItem.quantity > ticket.maxPurchasePower
+          ticketItem.quantity < (ticket.minPurchasePower || 0) ||
+          ticketItem.quantity > (ticket.maxPurchasePower || 0)
         ) {
           throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
             res: c.json({
@@ -142,7 +142,7 @@ export const postEventTicketIntentPaymentBreakdown = factory.createHandlers(
         const resolvedPrice =
           paymentMethod === TicketTransactionPaymentMethod.COMP ? 0 : ticket.price;
 
-        const basePrice = resolvedPrice * ticketItem.quantity;
+        const basePrice = (resolvedPrice || 0) * ticketItem.quantity;
         totalBasePrice += basePrice;
 
         ticketBreakdown.push({

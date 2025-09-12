@@ -27,17 +27,21 @@ export const getOrganizerCustomersHandler = factory.createHandlers(
         .transform((val) => parseInt(val))
         .optional(),
       searchQuery: z.string().optional(),
+      sortBy: z.enum(["name", "contactsCount", "subscribedCount", "createdAt"]).optional(),
+      sortOrder: z.enum(["asc", "desc"]).optional(),
     }),
   ),
   async (c) => {
     const { organizerId } = c.req.valid("param");
-    const { page = 1, limit = 10, searchQuery } = c.req.valid("query");
+    const { page = 1, limit = 10, searchQuery, sortBy, sortOrder } = c.req.valid("query");
     try {
       const result = await OrganizerCustomersService.getByOrganizerId(organizerId, {
         serialize: true,
         page,
         limit,
         searchQuery,
+        ...(sortBy !== undefined && { sortBy }),
+        ...(sortOrder !== undefined && { sortOrder }),
       });
 
       return c.json({

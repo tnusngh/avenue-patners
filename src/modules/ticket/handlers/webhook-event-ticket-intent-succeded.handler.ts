@@ -219,7 +219,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
         });
       }
 
-      const currentQuantity = ticketDetails.quantity - ticketDetails.soldQuantity;
+      const currentQuantity = (ticketDetails.quantity || 0) - (ticketDetails.soldQuantity || 0);
 
       if (currentQuantity < ticket.quantity) {
         // Issue refund if ticket is not available
@@ -342,7 +342,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
           await EventTicketService.updateById(
             ticket.ticketId,
             {
-              soldQuantity: ticketDetails.soldQuantity + ticket.quantity,
+              soldQuantity: (ticketDetails.soldQuantity || 0) + ticket.quantity,
               updatedAt: new Date(),
             },
             {
@@ -493,19 +493,10 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
             },
           );
 
-          // Update event checkin stats
-          const newCheckedIn = (eventFromDb?.stats?.totalCheckedIn || 0) + totalTickets;
-          await EventService.updateBySlug(
-            eventFromDb.slug,
-            {
-              stats: {
-                totalCheckedIn: newCheckedIn,
-              },
-            },
-            {
-              tx,
-            },
-          );
+          // Update event checkin stats using atomic increment
+          await EventService.incrementCheckedInCount(eventFromDb.slug, totalTickets, {
+            tx,
+          });
 
           // Emit socket event to organizer and all team members
           try {
@@ -598,12 +589,20 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
         customerFirstName: newTransaction.customerFirstName,
         customerLastName: newTransaction.customerLastName ?? "",
         event: {
-          name: eventFromDb.name,
-          flyer: eventFromDb.flyer,
-          startDate: formatInTimeZone(eventFromDb.startDate, eventFromDb.timezone, "MM/dd/yyyy"),
-          endDate: formatInTimeZone(eventFromDb.endDate, eventFromDb.timezone, "MM/dd/yyyy"),
-          startTime: formatInTimeZone(eventFromDb.startDate, eventFromDb.timezone, "hh:mm a"),
-          endTime: formatInTimeZone(eventFromDb.endDate, eventFromDb.timezone, "hh:mm a"),
+          name: eventFromDb.name || "",
+          flyer: eventFromDb.flyer || "",
+          startDate: eventFromDb.startDate
+            ? formatInTimeZone(eventFromDb.startDate, eventFromDb.timezone || "UTC", "MM/dd/yyyy")
+            : "",
+          endDate: eventFromDb.endDate
+            ? formatInTimeZone(eventFromDb.endDate, eventFromDb.timezone || "UTC", "MM/dd/yyyy")
+            : "",
+          startTime: eventFromDb.startDate
+            ? formatInTimeZone(eventFromDb.startDate, eventFromDb.timezone || "UTC", "hh:mm a")
+            : "",
+          endTime: eventFromDb.endDate
+            ? formatInTimeZone(eventFromDb.endDate, eventFromDb.timezone || "UTC", "hh:mm a")
+            : "",
           venue: eventFromDb.venueName ?? "TBA",
         },
         tickets: cart.tickets.map((ticket) => ({

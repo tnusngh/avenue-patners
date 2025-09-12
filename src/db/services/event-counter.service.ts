@@ -17,10 +17,12 @@ export namespace EventCounterService {
       }
 
       const initials = event.name
-        .split(/\s+/)
-        .map((word: string) => word.charAt(0).toUpperCase())
-        .join("")
-        .substring(0, 3);
+        ? event?.name
+            .split(/\s+/)
+            .map((word: string) => word.charAt(0).toUpperCase())
+            .join("")
+            .substring(0, 3)
+        : "";
 
       const ref = await db.transaction(async (tx) => {
         // Try to get existing counter

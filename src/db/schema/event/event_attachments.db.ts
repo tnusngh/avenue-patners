@@ -20,9 +20,9 @@ export const eventAttachmentsTable = eventSchema.table("event_attachments", {
   eventId: uuid("event_id")
     .notNull()
     .references(() => eventsTable.id),
-  type: eventAttachmentType("type").notNull(),
-  url: text("url").notNull(),
-  order: integer("order").default(0).notNull(),
+  type: eventAttachmentType("type"),
+  url: text("url"),
+  order: integer("order").default(0),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   deletedAt: timestamp("deleted_at", { withTimezone: true }),

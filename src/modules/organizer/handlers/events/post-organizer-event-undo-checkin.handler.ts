@@ -275,7 +275,7 @@ export const postOrganizerEventUndoCheckinHandler = factory.createHandlers(
           },
         );
 
-        // Update event checkin stats (subtract the undone quantity)
+        // Update event checkin stats using atomic decrement
         const event = await EventService.getById(transaction.eventId);
         if (!event) {
           const ticketDetails = await getTicketDetails(tickets);
@@ -292,19 +292,10 @@ export const postOrganizerEventUndoCheckinHandler = factory.createHandlers(
           });
         }
 
-        const newCheckedIn = (event.stats.totalCheckedIn || 0) - undoQuantity;
-
-        await EventService.updateBySlug(
-          event.slug,
-          {
-            stats: {
-              totalCheckedIn: newCheckedIn,
-            },
-          },
-          {
-            tx,
-          },
-        );
+        // Use atomic decrement to prevent race conditions and ensure non-negative values
+        await EventService.decrementCheckedInCount(event.slug, undoQuantity, {
+          tx,
+        });
 
         // Emit socket event to organizer and all team members
         try {

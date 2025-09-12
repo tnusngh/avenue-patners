@@ -5,6 +5,7 @@ import { postSeedOrganizerRolesHandler } from "@/modules/admin/handlers/post-see
 import { getSyncStripeCardDetailsHandler } from "./handlers/get-sync-stripe-card-details.handler";
 import { getCalculateStatsHandler } from "./handlers/get-calculate-stats.handler";
 import { getCalculateOrganizerShareWithoutPromoHandler } from "./handlers/get-calculate-organizer-share-without-promo.handler";
+import { getCalculateEventCheckinsHandler } from "./handlers/get-calculate-event-checkins.handler";
 
 const adminRoutes = new Hono();
 
@@ -18,5 +19,6 @@ adminRoutes.get(
   "/calculate-organizer-share-without-promo",
   ...getCalculateOrganizerShareWithoutPromoHandler,
 );
+adminRoutes.get("/calculate-event-checkins", ...getCalculateEventCheckinsHandler);
 
 export default adminRoutes;

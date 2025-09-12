@@ -15,7 +15,7 @@ export const eventsLineUpTable = eventSchema.table(
     artistName: text("artist_name"),
     artistSocial: text("artist_social"),
     artistFlyer: text("artist_flyer"),
-    performanceOrder: numeric("performance_order", { mode: "number" }).notNull(),
+    performanceOrder: numeric("performance_order", { mode: "number" }),
     performanceTime: text("performance_time"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),

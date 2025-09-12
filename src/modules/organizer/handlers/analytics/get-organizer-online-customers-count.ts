@@ -10,13 +10,31 @@ import { TicketTransactionType } from "@/db/schema";
 export const getOrganizerOnlineCustomersCount = factory.createHandlers(
   PermissionGuards.analytics.read(),
   customZValidator("param", z.object({ organizerId: z.string().uuid() })),
+  customZValidator(
+    "query",
+    z.object({ eventId: z.string().uuid("eventId must be a valid UUID").optional() }),
+  ),
   async (c) => {
     const { organizerId } = c.req.valid("param");
+    const { eventId } = c.req.valid("query");
+
     try {
-      const onlineCustomersCount =
-        await EventTicketTransactionService.getCustomerCountByOrganizerId(organizerId, {
-          filter: TicketTransactionType.ONLINE,
-        });
+      let onlineCustomersCount;
+      if (eventId) {
+        onlineCustomersCount = await EventTicketTransactionService.getCustomerCountByEventId(
+          eventId,
+          {
+            filter: TicketTransactionType.ONLINE,
+          },
+        );
+      } else {
+        onlineCustomersCount = await EventTicketTransactionService.getCustomerCountByOrganizerId(
+          organizerId,
+          {
+            filter: TicketTransactionType.ONLINE,
+          },
+        );
+      }
 
       return c.json({
         message: "Organizer online customers count fetched successfully",

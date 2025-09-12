@@ -242,7 +242,7 @@ export const postOrganizerEventCheckinHandler = factory.createHandlers(
           },
         );
 
-        // Update event checkin stats
+        // Update event checkin stats using atomic increment
         const event = await EventService.getById(transaction.eventId);
 
         if (!event) {
@@ -260,19 +260,10 @@ export const postOrganizerEventCheckinHandler = factory.createHandlers(
           });
         }
 
-        const newCheckedIn = (event.stats.totalCheckedIn || 0) + checkinQuantity;
-
-        await EventService.updateBySlug(
-          event.slug,
-          {
-            stats: {
-              totalCheckedIn: newCheckedIn,
-            },
-          },
-          {
-            tx,
-          },
-        );
+        // Use atomic increment to prevent race conditions
+        await EventService.incrementCheckedInCount(event.slug, checkinQuantity, {
+          tx,
+        });
 
         // Emit socket event to organizer and all team members
         try {

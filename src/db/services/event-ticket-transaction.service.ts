@@ -4,6 +4,8 @@ import {
   type NewEventTicketTransaction,
   type UpdateEventTicketTransaction,
   eventsTable,
+  eventTicketCartTable,
+  eventTicketCartItemsTable,
   TicketTransactionCheckinStatus,
   type TicketTransactionType,
   TransactionStatus,
@@ -124,13 +126,49 @@ export namespace EventTicketTransactionService {
     }
   }
 
-  export async function getByCustomerId(customerId: string) {
-    logger.info("Getting event ticket transactions by customerId", {
-      module: "ticket",
-      customerId,
-      action: "service:eventTicketTransaction:getByCustomerId",
-    });
+  export async function getByCustomerId(
+    customerId: string,
+    options?: {
+      searchQuery?: string;
+      sortBy?: "createdAt" | "transactionAmount" | "transactionNumber" | "status" | "paymentMethod";
+      sortOrder?: "asc" | "desc";
+    },
+  ) {
     try {
+      // Build where conditions
+      const whereConditions = [eq(eventTicketTransactionTable.customerId, customerId)];
+
+      // Add search conditions if searchQuery is provided
+      if (options?.searchQuery?.trim()) {
+        const searchQuery = decodeURIComponent(options.searchQuery.trim());
+
+        // Search across all relevant fields
+        const searchConditions = [
+          ilike(eventTicketTransactionTable.customerFirstName as any, `%${searchQuery}%`),
+          ilike(eventTicketTransactionTable.customerLastName as any, `%${searchQuery}%`),
+          ilike(eventTicketTransactionTable.customerEmail as any, `%${searchQuery}%`),
+          // Search combined full name
+          ilike(
+            sql`${eventTicketTransactionTable.customerFirstName} || ' ' || COALESCE(${eventTicketTransactionTable.customerLastName}, '')`,
+            `%${searchQuery}%`,
+          ),
+        ];
+
+        // Add transaction number search if query is numeric or starts with #
+        if (/^\d+$/.test(searchQuery) || /^#\d+$/.test(searchQuery)) {
+          const transactionNumber = searchQuery.startsWith("#")
+            ? parseInt(searchQuery.substring(1))
+            : parseInt(searchQuery);
+          searchConditions.push(
+            eq(eventTicketTransactionTable.transactionNumber, transactionNumber),
+          );
+        }
+
+        whereConditions.push(or(...searchConditions)!);
+      }
+
+      const whereClause = whereConditions.length > 1 ? and(...whereConditions) : whereConditions[0];
+
       const transactions = await db.query.eventTicketTransactionTable.findMany({
         columns: {
           id: true,
@@ -174,8 +212,35 @@ export namespace EventTicketTransactionService {
             },
           },
         },
-        where: eq(eventTicketTransactionTable.customerId, customerId),
-        orderBy: (transactions, { desc }) => [desc(transactions.createdAt)],
+        where: whereClause,
+        orderBy: (transactions, { desc, asc }) => {
+          const sortBy = options?.sortBy || "createdAt";
+          const sortOrder = options?.sortOrder || "desc";
+
+          // Map sortBy to actual table columns and apply sorting
+          switch (sortBy) {
+            case "createdAt":
+              return sortOrder === "asc"
+                ? [asc(transactions.createdAt)]
+                : [desc(transactions.createdAt)];
+            case "transactionAmount":
+              return sortOrder === "asc"
+                ? [asc(transactions.transactionAmount)]
+                : [desc(transactions.transactionAmount)];
+            case "transactionNumber":
+              return sortOrder === "asc"
+                ? [asc(transactions.transactionNumber)]
+                : [desc(transactions.transactionNumber)];
+            case "status":
+              return sortOrder === "asc" ? [asc(transactions.status)] : [desc(transactions.status)];
+            case "paymentMethod":
+              return sortOrder === "asc"
+                ? [asc(transactions.paymentMethod)]
+                : [desc(transactions.paymentMethod)];
+            default:
+              return [desc(transactions.createdAt)];
+          }
+        },
       });
 
       // Transform the data to match the expected output structure
@@ -218,6 +283,8 @@ export namespace EventTicketTransactionService {
         action: "service:eventTicketTransaction:getByCustomerId",
         error: err,
         customerId,
+        sortBy: options?.sortBy,
+        sortOrder: options?.sortOrder,
       });
       throw err;
     }
@@ -225,7 +292,7 @@ export namespace EventTicketTransactionService {
 
   export async function getByOrganizerId(
     organizerId: string,
-    options: {
+    options?: {
       page?: number;
       limit?: number;
       fromDate?: Date;
@@ -236,7 +303,8 @@ export namespace EventTicketTransactionService {
         | "transactionAmount"
         | "transactionNumber"
         | "customerFirstName"
-        | "customerLastName"
+        | "ticketName"
+        | "eventName"
         | "status"
         | "paymentMethod";
       sortOrder?: "asc" | "desc";
@@ -245,13 +313,13 @@ export namespace EventTicketTransactionService {
     logger.info("Getting event ticket transactions by organizerId", {
       module: "ticket",
       organizerId,
-      page: options.page,
-      limit: options.limit,
-      fromDate: options.fromDate,
-      toDate: options.toDate,
-      searchQuery: options.searchQuery,
-      sortBy: options.sortBy,
-      sortOrder: options.sortOrder,
+      page: options?.page,
+      limit: options?.limit,
+      fromDate: options?.fromDate,
+      toDate: options?.toDate,
+      searchQuery: options?.searchQuery,
+      sortBy: options?.sortBy,
+      sortOrder: options?.sortOrder,
       action: "service:eventTicketTransaction:getByOrganizerId",
     });
     try {
@@ -259,7 +327,7 @@ export namespace EventTicketTransactionService {
       const whereConditions = [eq(eventTicketTransactionTable.organizerId, organizerId)];
 
       // Add search conditions for all searchable fields
-      if (options.searchQuery?.trim()) {
+      if (options?.searchQuery?.trim()) {
         const searchQuery = decodeURIComponent(options.searchQuery.trim());
 
         // Search across all relevant fields
@@ -286,11 +354,11 @@ export namespace EventTicketTransactionService {
         whereConditions.push(or(...searchConditions)!);
       }
 
-      if (options.fromDate) {
+      if (options?.fromDate) {
         whereConditions.push(gte(eventTicketTransactionTable.createdAt, options.fromDate));
       }
 
-      if (options.toDate) {
+      if (options?.toDate) {
         // Add one day to toDate to include the entire day
         const endOfDay = new Date(options.toDate);
         endOfDay.setDate(endOfDay.getDate() + 1);
@@ -368,14 +436,14 @@ export namespace EventTicketTransactionService {
           },
         },
         where: whereClause,
-        ...(options.page &&
+        ...(options?.page &&
           options.limit && {
             offset: (options.page - 1) * options.limit,
             limit: options.limit,
           }),
         orderBy: (transactions, { desc, asc }) => {
-          const sortBy = options.sortBy || "createdAt";
-          const sortOrder = options.sortOrder || "desc";
+          const sortBy = options?.sortBy || "createdAt";
+          const sortOrder = options?.sortOrder || "desc";
 
           // Map sortBy to actual table columns and apply sorting
           switch (sortBy) {
@@ -395,10 +463,14 @@ export namespace EventTicketTransactionService {
               return sortOrder === "asc"
                 ? [asc(transactions.customerFirstName)]
                 : [desc(transactions.customerFirstName)];
-            case "customerLastName":
-              return sortOrder === "asc"
-                ? [asc(transactions.customerLastName)]
-                : [desc(transactions.customerLastName)];
+            case "ticketName": {
+              const ticketNameSubquery = sql`(SELECT name FROM event_ticket_cart_items WHERE cart_id = ${eventTicketTransactionTable.cartId} LIMIT 1)`;
+              return sortOrder === "asc" ? [asc(ticketNameSubquery)] : [desc(ticketNameSubquery)];
+            }
+            case "eventName": {
+              const eventNameSubquery = sql`(SELECT name FROM events WHERE id = ${eventTicketTransactionTable.eventId})`;
+              return sortOrder === "asc" ? [asc(eventNameSubquery)] : [desc(eventNameSubquery)];
+            }
             case "status":
               return sortOrder === "asc" ? [asc(transactions.status)] : [desc(transactions.status)];
             case "paymentMethod":
@@ -460,7 +532,7 @@ export namespace EventTicketTransactionService {
       return {
         transactions: groupedTransactions,
         pagination:
-          options.page && options.limit
+          options?.page && options.limit
             ? {
                 page: options.page,
                 limit: options.limit,
@@ -480,13 +552,13 @@ export namespace EventTicketTransactionService {
         action: "service:eventTicketTransaction:getByOrganizerId",
         error: err,
         organizerId,
-        page: options.page,
-        limit: options.limit,
-        fromDate: options.fromDate,
-        toDate: options.toDate,
-        searchQuery: options.searchQuery,
-        sortBy: options.sortBy,
-        sortOrder: options.sortOrder,
+        page: options?.page,
+        limit: options?.limit,
+        fromDate: options?.fromDate,
+        toDate: options?.toDate,
+        searchQuery: options?.searchQuery,
+        sortBy: options?.sortBy,
+        sortOrder: options?.sortOrder,
       });
       throw err;
     }
@@ -504,6 +576,17 @@ export namespace EventTicketTransactionService {
       withUsers?: boolean;
       transactionStatusFilter?: "completed_only" | "include_pending" | "all";
       withEvent?: boolean;
+      sortBy?:
+        | "createdAt"
+        | "transactionAmount"
+        | "transactionNumber"
+        | "customerFirstName"
+        | "ticketName"
+        | "eventName"
+        | "status"
+        | "paymentMethod"
+        | "checkinStatus";
+      sortOrder?: "asc" | "desc";
     },
   ) {
     logger.info("Getting event ticket transactions by eventId", {
@@ -515,6 +598,8 @@ export namespace EventTicketTransactionService {
       toDate: options?.toDate,
       searchQuery: options?.searchQuery,
       filter: options?.filter,
+      sortBy: options?.sortBy,
+      sortOrder: options?.sortOrder,
       action: "service:eventTicketTransaction:getByEventId",
     });
     try {
@@ -545,6 +630,26 @@ export namespace EventTicketTransactionService {
             eq(eventTicketTransactionTable.transactionNumber, transactionNumber),
           );
         }
+
+        // Add event name and ticket name search using EXISTS subqueries
+        // Search in event name
+        searchConditions.push(
+          sql`EXISTS (
+            SELECT 1 FROM ${eventsTable} e
+            WHERE e.id = ${eventTicketTransactionTable.eventId} 
+            AND e.name ILIKE ${`%${searchQuery}%`}
+          )`,
+        );
+
+        // Search in ticket names (cart items)
+        searchConditions.push(
+          sql`EXISTS (
+            SELECT 1 FROM ${eventTicketCartTable} c
+            JOIN ${eventTicketCartItemsTable} ci ON ci.cart_id = c.id
+            WHERE c.id = ${eventTicketTransactionTable.cartId} 
+            AND ci.name ILIKE ${`%${searchQuery}%`}
+          )`,
+        );
 
         whereConditions.push(or(...searchConditions)!);
       }
@@ -669,7 +774,7 @@ export namespace EventTicketTransactionService {
           promoCode: true,
         },
         with: {
-          ...(options?.withEvent
+          ...(options?.withEvent || options?.sortBy === "eventName"
             ? {
                 event: {
                   columns: {
@@ -715,7 +820,50 @@ export namespace EventTicketTransactionService {
         where: whereClause,
         ...(offset !== undefined ? { offset } : {}),
         ...(limit !== undefined ? { limit } : {}),
-        orderBy: (transactions, { desc }) => [desc(transactions.createdAt)],
+        orderBy: (transactions, { desc, asc }) => {
+          const sortBy = options?.sortBy || "createdAt";
+          const sortOrder = options?.sortOrder || "desc";
+
+          // Map sortBy to actual table columns and apply sorting
+          switch (sortBy) {
+            case "createdAt":
+              return sortOrder === "asc"
+                ? [asc(transactions.createdAt)]
+                : [desc(transactions.createdAt)];
+            case "transactionAmount":
+              return sortOrder === "asc"
+                ? [asc(transactions.transactionAmount)]
+                : [desc(transactions.transactionAmount)];
+            case "transactionNumber":
+              return sortOrder === "asc"
+                ? [asc(transactions.transactionNumber)]
+                : [desc(transactions.transactionNumber)];
+            case "customerFirstName":
+              return sortOrder === "asc"
+                ? [asc(transactions.customerFirstName)]
+                : [desc(transactions.customerFirstName)];
+            case "ticketName": {
+              const ticketNameSubquery = sql`(SELECT name FROM event_ticket_cart_items WHERE cart_id = ${eventTicketTransactionTable.cartId} LIMIT 1)`;
+              return sortOrder === "asc" ? [asc(ticketNameSubquery)] : [desc(ticketNameSubquery)];
+            }
+            case "eventName": {
+              const eventNameSubquery = sql`(SELECT name FROM events WHERE id = ${eventTicketTransactionTable.eventId})`;
+              return sortOrder === "asc" ? [asc(eventNameSubquery)] : [desc(eventNameSubquery)];
+            }
+            case "status":
+              return sortOrder === "asc" ? [asc(transactions.status)] : [desc(transactions.status)];
+            case "paymentMethod":
+              return sortOrder === "asc"
+                ? [asc(transactions.paymentMethod)]
+                : [desc(transactions.paymentMethod)];
+            case "checkinStatus":
+              return sortOrder === "asc"
+                ? [asc(transactions.checkinStatus)]
+                : [desc(transactions.checkinStatus)];
+            default:
+              return [desc(transactions.createdAt)];
+          }
+        },
       });
 
       const groupedTransactions = transactions.map((transaction: any) => {
@@ -801,6 +949,8 @@ export namespace EventTicketTransactionService {
         toDate: options?.toDate,
         searchQuery: options?.searchQuery,
         filter: options?.filter,
+        sortBy: options?.sortBy,
+        sortOrder: options?.sortOrder,
       });
       throw err;
     }
@@ -812,14 +962,61 @@ export namespace EventTicketTransactionService {
    * @param customerId ID of the customer
    * @returns List of event ticket transactions
    */
-  export async function getByOrganizerAndCustomerId(organizerId: string, customerId: string) {
+  export async function getByOrganizerAndCustomerId(
+    organizerId: string,
+    customerId: string,
+    options?: {
+      searchQuery?: string;
+      sortBy?: "createdAt" | "transactionAmount" | "transactionNumber" | "status" | "paymentMethod";
+      sortOrder?: "asc" | "desc";
+    },
+  ) {
     logger.info("Getting event ticket transactions by organizerId and customerId", {
       module: "ticket",
       organizerId,
       customerId,
+      sortBy: options?.sortBy,
+      sortOrder: options?.sortOrder,
       action: "service:eventTicketTransaction:getByOrganizerAndCustomerId",
     });
     try {
+      // Build where conditions
+      const whereConditions = [
+        eq(eventTicketTransactionTable.organizerId, organizerId),
+        eq(eventTicketTransactionTable.customerId, customerId),
+      ];
+
+      // Add search conditions if searchQuery is provided
+      if (options?.searchQuery?.trim()) {
+        const searchQuery = decodeURIComponent(options.searchQuery.trim());
+
+        // Search across all relevant fields
+        const searchConditions = [
+          ilike(eventTicketTransactionTable.customerFirstName as any, `%${searchQuery}%`),
+          ilike(eventTicketTransactionTable.customerLastName as any, `%${searchQuery}%`),
+          ilike(eventTicketTransactionTable.customerEmail as any, `%${searchQuery}%`),
+          // Search combined full name
+          ilike(
+            sql`${eventTicketTransactionTable.customerFirstName} || ' ' || COALESCE(${eventTicketTransactionTable.customerLastName}, '')`,
+            `%${searchQuery}%`,
+          ),
+        ];
+
+        // Add transaction number search if query is numeric or starts with #
+        if (/^\d+$/.test(searchQuery) || /^#\d+$/.test(searchQuery)) {
+          const transactionNumber = searchQuery.startsWith("#")
+            ? parseInt(searchQuery.substring(1))
+            : parseInt(searchQuery);
+          searchConditions.push(
+            eq(eventTicketTransactionTable.transactionNumber, transactionNumber),
+          );
+        }
+
+        whereConditions.push(or(...searchConditions)!);
+      }
+
+      const whereClause = whereConditions.length > 1 ? and(...whereConditions) : whereConditions[0];
+
       const transactions = await db.query.eventTicketTransactionTable.findMany({
         columns: {
           id: true,
@@ -864,11 +1061,35 @@ export namespace EventTicketTransactionService {
             },
           },
         },
-        where: and(
-          eq(eventTicketTransactionTable.organizerId, organizerId),
-          eq(eventTicketTransactionTable.customerId, customerId),
-        ),
-        orderBy: (transactions, { desc }) => [desc(transactions.createdAt)],
+        where: whereClause,
+        orderBy: (transactions, { desc, asc }) => {
+          const sortBy = options?.sortBy || "createdAt";
+          const sortOrder = options?.sortOrder || "desc";
+
+          // Map sortBy to actual table columns and apply sorting
+          switch (sortBy) {
+            case "createdAt":
+              return sortOrder === "asc"
+                ? [asc(transactions.createdAt)]
+                : [desc(transactions.createdAt)];
+            case "transactionAmount":
+              return sortOrder === "asc"
+                ? [asc(transactions.transactionAmount)]
+                : [desc(transactions.transactionAmount)];
+            case "transactionNumber":
+              return sortOrder === "asc"
+                ? [asc(transactions.transactionNumber)]
+                : [desc(transactions.transactionNumber)];
+            case "status":
+              return sortOrder === "asc" ? [asc(transactions.status)] : [desc(transactions.status)];
+            case "paymentMethod":
+              return sortOrder === "asc"
+                ? [asc(transactions.paymentMethod)]
+                : [desc(transactions.paymentMethod)];
+            default:
+              return [desc(transactions.createdAt)];
+          }
+        },
       });
 
       // Transform the data to match the expected output structure
@@ -913,6 +1134,8 @@ export namespace EventTicketTransactionService {
         error: err,
         organizerId,
         customerId,
+        sortBy: options?.sortBy,
+        sortOrder: options?.sortOrder,
       });
       throw err;
     }
@@ -933,12 +1156,6 @@ export namespace EventTicketTransactionService {
       serialize?: boolean;
     },
   ) {
-    logger.info("Getting event ticket transaction by id", {
-      module: "ticket",
-      id,
-      options,
-      action: "service:eventTicketTransaction:getById",
-    });
     try {
       const transaction = await db.query.eventTicketTransactionTable.findFirst({
         where: eq(eventTicketTransactionTable.id, id),
@@ -1204,6 +1421,37 @@ export namespace EventTicketTransactionService {
         action: "service:eventTicketTransaction:getCountByOrganizerId",
         error: err,
         organizerId,
+      });
+      throw err;
+    }
+  }
+
+  export async function getCustomerCountByEventId(
+    eventId: string,
+    options?: {
+      filter?: TicketTransactionType;
+    },
+  ) {
+    try {
+      const whereClause = [eq(eventTicketTransactionTable.eventId, eventId)];
+
+      if (options?.filter) {
+        whereClause.push(eq(eventTicketTransactionTable.transactionType, options.filter));
+      }
+
+      // Count distinct customers instead of total transactions
+      const [{ count: uniqueCustomersCount }] = await db
+        .select({ count: count(sql`DISTINCT ${eventTicketTransactionTable.customerId}`) })
+        .from(eventTicketTransactionTable)
+        .where(and(...whereClause));
+
+      return uniqueCustomersCount;
+    } catch (err) {
+      logger.error("Error getting event ticket transaction count", {
+        module: "ticket",
+        action: "service:eventTicketTransaction:getCountByOrganizerId",
+        error: err,
+        eventId,
       });
       throw err;
     }

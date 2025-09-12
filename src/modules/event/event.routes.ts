@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { postEventHandler } from "./handlers/post-event.handler";
+import { postEventDraftHandler } from "./handlers/post-event-draft.handler";
 import { getAllEventsHandler } from "./handlers/get-all-events.handler";
 import { getEventBySlugHandler } from "./handlers/get-event-by-slug.handler";
 import { updateEventHandler } from "./handlers/update-event.handler";
@@ -38,6 +39,7 @@ eventRoutes.delete("/save/:slug", ...deleteSavedEventHandler);
 eventRoutes.get("/:slug", ...getEventBySlugHandler);
 
 eventRoutes.post("/", ...postEventHandler);
+eventRoutes.post("/draft", ...postEventDraftHandler);
 eventRoutes.patch("/:slug", ...updateEventHandler);
 eventRoutes.delete("/:slug", ...deleteEventHandler);
 

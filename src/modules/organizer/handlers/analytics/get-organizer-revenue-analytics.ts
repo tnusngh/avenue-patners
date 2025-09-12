@@ -78,13 +78,14 @@ export const getOrganizerRevenueAnalyticsHandler = factory.createHandlers(
         required_error: "Timezone is required",
         message: "Please select a valid timezone",
       }),
+      eventId: z.string().uuid("eventId must be a valid UUID").optional(),
     }),
   ),
   async (c) => {
     try {
       // Get organizerId from params (validated)
       const { organizerId } = c.req.valid("param");
-      const { fromDate, toDate, type, timezone } = c.req.valid("query");
+      const { fromDate, toDate, type, timezone, eventId } = c.req.valid("query");
 
       /**
        * UTC time is -> 12th Aug
@@ -104,11 +105,20 @@ export const getOrganizerRevenueAnalyticsHandler = factory.createHandlers(
       const utcFromDate = convertTimezoneToUTC(fromDate, timezone);
       const utcToDate = convertTimezoneToUTC(toDate, timezone);
 
-      // Fetch all transactions for the organizer in the date range with correct statuses
-      const allTransactions = await EventTicketTransactionService.getByOrganizerId(organizerId, {
-        fromDate: utcFromDate,
-        toDate: utcToDate,
-      });
+      let allTransactions;
+
+      if (eventId) {
+        allTransactions = await EventTicketTransactionService.getByEventId(eventId, {
+          fromDate: utcFromDate,
+          toDate: utcToDate,
+        });
+      } else {
+        // Fetch all transactions for the organizer in the date range with correct statuses
+        allTransactions = await EventTicketTransactionService.getByOrganizerId(organizerId, {
+          fromDate: utcFromDate,
+          toDate: utcToDate,
+        });
+      }
 
       // Only include completed or partially_refunded
       const filtered = allTransactions.transactions.filter(
