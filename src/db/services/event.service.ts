@@ -727,17 +727,11 @@ export namespace EventService {
         eventAccessFilter, // Add RBAC filter
       );
 
-      // total events count
+      // total events count - use the same filter as the main query
       const [{ count: totalItems }] = await db
         .select({ count: count() })
         .from(eventsTable)
-        .where(
-          and(
-            eventAccessFilter,
-            eq(eventsTable.organizerId, organizerId),
-            eq(eventsTable.status, EventStatus.PUBLISHED),
-          ),
-        );
+        .where(whereClause);
 
       // upcoming events count
       const [{ count: upcomingEventsCount }] = await db
