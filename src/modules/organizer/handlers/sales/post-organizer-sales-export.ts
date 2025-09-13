@@ -39,7 +39,13 @@ function generateFilename(extension: string, fromDate?: Date, toDate?: Date, eve
 }
 
 // Helper function to transform transaction data
-function transformTransactionData(transaction: any, timezone: string) {
+function transformTransactionData(
+  transaction: any,
+  timezone: string,
+  options?: {
+    showOnlySaleRefNumber?: boolean;
+  },
+) {
   // Handle different customer data structures from getByOrganizerId vs getByEventId
   let customerName = "N/A";
   let customerEmail = "N/A";
@@ -92,6 +98,11 @@ function transformTransactionData(transaction: any, timezone: string) {
     : "N/A";
 
   return {
+    transactionRef: `#${transaction.transactionNumber.toString()}`,
+    salesId:
+      (options?.showOnlySaleRefNumber
+        ? transaction.saleReference.split("_")[1]
+        : transaction.saleReference) || "N/A",
     transactionId: `#${transaction.transactionNumber.toString()}`,
     eventName: transaction.event?.name || "N/A",
     customerName,
@@ -169,7 +180,9 @@ export const postOrganizerTransactionExportHandler = factory.createHandlers(
 
       // Transform all transactions
       const transformedTransactions = transactions.map((t) =>
-        transformTransactionData(t, timezone || "UTC"),
+        transformTransactionData(t, timezone || "UTC", {
+          showOnlySaleRefNumber: eventId ? true : false,
+        }),
       );
 
       // Get event name for filename if eventId is provided
@@ -178,7 +191,9 @@ export const postOrganizerTransactionExportHandler = factory.createHandlers(
 
       // Create totals row
       const totalsRow = {
-        transactionId: "TOTAL",
+        transactionRef: "TOTAL",
+        salesId: "--",
+        transactionId: "--",
         eventName: "--",
         customerName: "--",
         customerEmail: "--",
@@ -269,7 +284,8 @@ export const postOrganizerTransactionExportHandler = factory.createHandlers(
 
           // Prepare table data using shared logic
           const tableData = transformedTransactions.map((t) => [
-            t.transactionId,
+            t.transactionRef,
+            t.salesId,
             t.eventName,
             t.customerName,
             t.customerEmail,
@@ -284,7 +300,8 @@ export const postOrganizerTransactionExportHandler = factory.createHandlers(
 
           // Create totals row
           const totalsRowArray = [
-            totalsRow.transactionId,
+            totalsRow.transactionRef,
+            totalsRow.salesId,
             totalsRow.eventName,
             totalsRow.customerName,
             totalsRow.customerEmail,
@@ -300,7 +317,8 @@ export const postOrganizerTransactionExportHandler = factory.createHandlers(
           // Create table with PDFKit native table functionality
           const tableDataWithHeaders = [
             [
-              "Tnx Id",
+              "Tnx Ref",
+              "Sales Id",
               "Event Name",
               "Customer",
               "Email",
@@ -319,7 +337,7 @@ export const postOrganizerTransactionExportHandler = factory.createHandlers(
           doc.fontSize(8).table({
             data: tableDataWithHeaders,
             position: { x: leftMargin, y: tableStartY },
-            columnStyles: [45, 90, 70, 120, 80, 68, 50, 60, 50, 55, 70],
+            columnStyles: [40, 50, 80, 60, 100, 70, 65, 45, 55, 45, 50, 65],
             rowStyles: (i) => {
               if (i === 0) {
                 // Header row
@@ -360,7 +378,8 @@ export const postOrganizerTransactionExportHandler = factory.createHandlers(
       if (type === "csv") {
         // CSV Header
         const csvHeaders = [
-          "Tnx Id",
+          "Tnx Ref",
+          "Sales Id",
           "Event Name",
           "Customer",
           "Email",
@@ -375,7 +394,8 @@ export const postOrganizerTransactionExportHandler = factory.createHandlers(
 
         // CSV Data rows using shared logic
         const csvRows = transformedTransactions.map((t) => [
-          t.transactionId,
+          t.transactionRef,
+          t.salesId,
           t.eventName,
           t.customerName,
           t.customerEmail,
@@ -390,7 +410,8 @@ export const postOrganizerTransactionExportHandler = factory.createHandlers(
 
         // Create totals row
         const totalsRowArray = [
-          totalsRow.transactionId,
+          totalsRow.transactionRef,
+          totalsRow.salesId,
           totalsRow.eventName,
           totalsRow.customerName,
           totalsRow.customerEmail,
