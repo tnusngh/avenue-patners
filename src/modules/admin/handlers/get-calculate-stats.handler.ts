@@ -7,6 +7,7 @@ import StatusCodes from "@/config/status-codes";
 import { OrganizerService } from "../../../db/services/organizer.service";
 import { EventTicketTransactionService } from "../../../db/services/event-ticket-transaction.service";
 import { EventService } from "../../../db/services/event.service";
+import { EventTicketService } from "../../../db/services/event-ticket.service";
 
 export const getCalculateStatsHandler = factory.createHandlers(
   enforceUserRoleMiddleware([UserRole.SUPER_ADMIN]),
@@ -101,11 +102,21 @@ export const getCalculateStatsHandler = factory.createHandlers(
         // Fetch all transactions for the event (including refunded ones)
         const eventTransactions = await EventTicketTransactionService.getByEventId(event.id);
 
+        // Get event tickets to calculate total capacity
+        const eventTickets = await EventTicketService.getByEventId(event.id, { serialize: false });
+
+        // Calculate total tickets amount (capacity) from event tickets
+        let totalTicketsAmount = 0;
+        if (eventTickets && Array.isArray(eventTickets)) {
+          totalTicketsAmount = eventTickets.reduce((sum, ticket) => {
+            return sum + (ticket.quantity || 0);
+          }, 0);
+        }
+
         let totalTicketsSold = 0;
         let totalOrganizerEarnings = 0;
         let totalPlatformEarnings = 0;
         let totalRefundAmount = 0;
-        let totalTicketsAmount = 0;
 
         // Count tickets sold and calculate revenue from actual transactions
         for (const tx of eventTransactions.transactions) {
@@ -137,9 +148,6 @@ export const getCalculateStatsHandler = factory.createHandlers(
           // This is a simplification since we don't have platformFee in the query results
           // TODO: Consider adding platformFee to the query if more accurate platform revenue is needed
           const platformFee = Math.max(0, transactionAmount - organizerShare);
-
-          // Add to total ticket amount (gross sales including refunded)
-          totalTicketsAmount += transactionAmount;
 
           // Add to refund amount
           totalRefundAmount += refundAmount;
