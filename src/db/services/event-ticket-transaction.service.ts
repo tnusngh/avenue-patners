@@ -164,6 +164,18 @@ export namespace EventTicketTransactionService {
           );
         }
 
+        // Add sale reference search - both full reference and numeric part
+        searchConditions.push(
+          ilike(eventTicketTransactionTable.saleReference as any, `%${searchQuery}%`),
+        );
+
+        // If search query is numeric, also search for sale references ending with that number
+        if (/^\d+$/.test(searchQuery)) {
+          searchConditions.push(
+            ilike(eventTicketTransactionTable.saleReference as any, `%_${searchQuery}`),
+          );
+        }
+
         whereConditions.push(or(...searchConditions)!);
       }
 
@@ -348,6 +360,18 @@ export namespace EventTicketTransactionService {
             : parseInt(searchQuery);
           searchConditions.push(
             eq(eventTicketTransactionTable.transactionNumber, transactionNumber),
+          );
+        }
+
+        // Add sale reference search - both full reference and numeric part
+        searchConditions.push(
+          ilike(eventTicketTransactionTable.saleReference as any, `%${searchQuery}%`),
+        );
+
+        // If search query is numeric, also search for sale references ending with that number
+        if (/^\d+$/.test(searchQuery)) {
+          searchConditions.push(
+            ilike(eventTicketTransactionTable.saleReference as any, `%_${searchQuery}`),
           );
         }
 
@@ -628,6 +652,18 @@ export namespace EventTicketTransactionService {
             : parseInt(searchQuery);
           searchConditions.push(
             eq(eventTicketTransactionTable.transactionNumber, transactionNumber),
+          );
+        }
+
+        // Add sale reference search - both full reference and numeric part
+        searchConditions.push(
+          ilike(eventTicketTransactionTable.saleReference as any, `%${searchQuery}%`),
+        );
+
+        // If search query is numeric, also search for sale references ending with that number
+        if (/^\d+$/.test(searchQuery)) {
+          searchConditions.push(
+            ilike(eventTicketTransactionTable.saleReference as any, `%_${searchQuery}`),
           );
         }
 
@@ -1009,6 +1045,18 @@ export namespace EventTicketTransactionService {
             : parseInt(searchQuery);
           searchConditions.push(
             eq(eventTicketTransactionTable.transactionNumber, transactionNumber),
+          );
+        }
+
+        // Add sale reference search - both full reference and numeric part
+        searchConditions.push(
+          ilike(eventTicketTransactionTable.saleReference as any, `%${searchQuery}%`),
+        );
+
+        // If search query is numeric, also search for sale references ending with that number
+        if (/^\d+$/.test(searchQuery)) {
+          searchConditions.push(
+            ilike(eventTicketTransactionTable.saleReference as any, `%_${searchQuery}`),
           );
         }
 
