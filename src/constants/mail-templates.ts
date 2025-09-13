@@ -142,7 +142,7 @@ export async function generateTicketPurchaseSuccessTemplate(
 
                     <!-- Transaction Details -->
                     <div style="font-size: 12px; color: rgba(0, 0, 0, 0.7);">
-                        Tnx Ref: ${transactionNumber.toString().trim()}
+                        Tnx Ref: #${transactionNumber.toString().trim()}
                     </div>
 
                     <div style="font-size: 12px; color: rgba(0, 0, 0, 0.7);">
@@ -215,12 +215,12 @@ export async function generateTicketPurchaseSuccessTemplate(
                     ">
                         <h2 style="font-size: 18px; margin: 0 0 15px; color: #fff; border-bottom: 1px solid #333; padding-bottom: 0px;">Order Summary</h2>
                         <div style="display: flex; justify-content: space-between; margin-bottom: 16px;">
-                            <div style="flex: 1;">
+                            <div style="flex: 1; padding-right: 16px;">
                                 <h3 style="font-size: 14px; margin: 0 0 8px; color: #888;">Tnx Ref</h3>
                                 <p style="font-size: 12px; margin: 0; color: #fff;">${transactionNumber.toString().trim()}</p>
                             </div>
 
-                            <div style="flex: 1;">
+                            <div style="flex: 1; padding-left: 16px;">
                                 <h3 style="font-size: 14px; margin: 0 0 8px; color: #888;">Sale Id</h3>
                                 <p style="font-size: 12px; margin: 0; color: #fff;">${saleReference ? saleReference.split("_")[1]?.trim() || saleReference.trim() : "N/A"}</p>
                             </div>
