@@ -105,12 +105,14 @@ export const getCalculateStatsHandler = factory.createHandlers(
         // Get event tickets to calculate total capacity
         const eventTickets = await EventTicketService.getByEventId(event.id, { serialize: false });
 
-        // Calculate total tickets amount (capacity) from event tickets
+        // Calculate total tickets amount (capacity) from active, non-deleted event tickets
         let totalTicketsAmount = 0;
         if (eventTickets && Array.isArray(eventTickets)) {
-          totalTicketsAmount = eventTickets.reduce((sum, ticket) => {
-            return sum + (ticket.quantity || 0);
-          }, 0);
+          totalTicketsAmount = eventTickets
+            .filter((ticket) => !ticket.deletedAt)
+            .reduce((sum, ticket) => {
+              return sum + (ticket.quantity || 0);
+            }, 0);
         }
 
         let totalTicketsSold = 0;
