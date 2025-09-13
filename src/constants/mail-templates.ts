@@ -217,7 +217,7 @@ export async function generateTicketPurchaseSuccessTemplate(
                         <div style="display: flex; justify-content: space-between; margin-bottom: 16px;">
                             <div style="flex: 1; padding-right: 16px;">
                                 <h3 style="font-size: 14px; margin: 0 0 8px; color: #888;">Tnx Ref</h3>
-                                <p style="font-size: 12px; margin: 0; color: #fff;">${transactionNumber.toString().trim()}</p>
+                                <p style="font-size: 12px; margin: 0; color: #fff;">#${transactionNumber.toString().trim()}</p>
                             </div>
 
                             <div style="flex: 1; padding-left: 16px;">
