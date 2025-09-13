@@ -1,4 +1,4 @@
-import { UserRole } from "@/db/schema";
+import { UserRole, TransactionStatus } from "@/db/schema";
 import factory from "@/lib/factory";
 import { enforceUserRoleMiddleware } from "@/middlewares/enforce-user-role.middleware";
 import { HTTPException } from "hono/http-exception";
@@ -22,8 +22,11 @@ export const getCalculateStatsHandler = factory.createHandlers(
         );
 
         let totalTicketsSold = 0;
+        let totalRevenueAmount = 0;
+        let totalSaleAmount = 0;
+        let totalRefundAmount = 0;
 
-        // Count tickets sold from actual transactions
+        // Count tickets sold and calculate revenue from actual transactions
         for (const tx of allTransactions.transactions) {
           // Calculate total tickets sold for this transaction
           let ticketsSold = 0;
@@ -43,19 +46,46 @@ export const getCalculateStatsHandler = factory.createHandlers(
           }
 
           totalTicketsSold += ticketsSold;
+
+          // Calculate revenue based on transaction status and refund amounts
+          const transactionAmount = tx.transactionAmount || 0;
+          const refundAmount = tx.refundAmount || 0;
+          const organizerShare = tx.organizerShare || 0;
+
+          // Add to total sale amount (gross sales including refunded)
+          totalSaleAmount += transactionAmount;
+
+          // Add to refund amount
+          totalRefundAmount += refundAmount;
+
+          // Calculate net revenue (organizer's actual earnings after refunds)
+          if (tx.status === TransactionStatus.COMPLETED) {
+            // Full transaction revenue
+            totalRevenueAmount += organizerShare;
+          } else if (tx.status === TransactionStatus.PARTIALLY_REFUNDED) {
+            // For partially refunded, add the organizer share and subtract the refund amount
+            totalRevenueAmount += organizerShare - refundAmount;
+          }
+          // For TransactionStatus.REFUNDED, we don't add any revenue (full refund)
         }
 
         await OrganizerService.updateById(organizer.id, {
           stats: {
             totalTicketsSold,
+            totalRevenueAmount: Math.round(totalRevenueAmount),
+            totalSaleAmount,
+            totalRefundAmount,
           },
         });
 
-        logger.info("Updated organizer tickets sold count", {
+        logger.info("Updated organizer stats", {
           module: "admin",
-          action: "getCalculateOrganizerTicketsSoldHandler",
+          action: "getCalculateStatsHandler",
           organizerId: organizer.id,
           totalTicketsSold,
+          totalRevenueAmount: Math.round(totalRevenueAmount),
+          totalSaleAmount,
+          totalRefundAmount,
         });
       }
 
@@ -72,8 +102,12 @@ export const getCalculateStatsHandler = factory.createHandlers(
         const eventTransactions = await EventTicketTransactionService.getByEventId(event.id);
 
         let totalTicketsSold = 0;
+        let totalOrganizerEarnings = 0;
+        let totalPlatformEarnings = 0;
+        let totalRefundAmount = 0;
+        let totalTicketsAmount = 0;
 
-        // Count tickets sold from actual transactions
+        // Count tickets sold and calculate revenue from actual transactions
         for (const tx of eventTransactions.transactions) {
           // Calculate total tickets sold for this transaction
           let ticketsSold = 0;
@@ -93,25 +127,65 @@ export const getCalculateStatsHandler = factory.createHandlers(
           }
 
           totalTicketsSold += ticketsSold;
+
+          // Calculate revenue based on transaction status and refund amounts
+          const transactionAmount = tx.transactionAmount || 0;
+          const refundAmount = tx.refundAmount || 0;
+          const organizerShare = tx.organizerShare || 0;
+
+          // For now, we'll approximate platform fee as the difference between transaction amount and organizer share
+          // This is a simplification since we don't have platformFee in the query results
+          // TODO: Consider adding platformFee to the query if more accurate platform revenue is needed
+          const platformFee = Math.max(0, transactionAmount - organizerShare);
+
+          // Add to total ticket amount (gross sales including refunded)
+          totalTicketsAmount += transactionAmount;
+
+          // Add to refund amount
+          totalRefundAmount += refundAmount;
+
+          // Calculate net revenue based on transaction status
+          if (tx.status === TransactionStatus.COMPLETED) {
+            // Full transaction revenue
+            totalOrganizerEarnings += organizerShare;
+            totalPlatformEarnings += platformFee;
+          } else if (tx.status === TransactionStatus.PARTIALLY_REFUNDED) {
+            // For partially refunded, add organizer share minus their portion of the refund
+            // Platform gets the rest of the non-refunded amount
+            totalOrganizerEarnings += organizerShare - refundAmount;
+            totalPlatformEarnings += platformFee;
+          }
+          // For TransactionStatus.REFUNDED, we don't add any revenue (full refund)
         }
 
         await EventService.updateBySlug(event.slug, {
           stats: {
             totalTicketsSold,
+            totalOrganizerEarnings: Math.round(totalOrganizerEarnings),
+            totalPlatformEarnings: Math.round(totalPlatformEarnings),
+            totalRefundAmount,
+            totalTicketsAmount,
           },
         });
 
-        logger.info("Updated event tickets sold count", {
+        logger.info("Updated event stats", {
           module: "admin",
           action: "getCalculateStatsHandler",
           eventId: event.id,
           eventSlug: event.slug,
           totalTicketsSold,
+          totalOrganizerEarnings: Math.round(totalOrganizerEarnings),
+          totalPlatformEarnings: Math.round(totalPlatformEarnings),
+          totalRefundAmount,
+          totalTicketsAmount,
         });
       }
 
       return c.json(
-        { message: "Organizer and event tickets sold calculated successfully" },
+        {
+          message:
+            "Organizer and event stats calculated successfully (tickets sold, revenue, refunds)",
+        },
         StatusCodes.HTTP_200_OK,
       );
     } catch (err) {
