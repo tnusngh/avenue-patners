@@ -2,7 +2,8 @@ import qrcode from "qrcode";
 
 export interface TicketPurchaseEmailData {
   // Order information
-  orderId: string;
+  transactionNumber: string;
+  saleReference: string;
   date: string;
 
   // Customer information
@@ -71,7 +72,8 @@ export async function generateTicketPurchaseSuccessTemplate(
   }>;
 }> {
   const {
-    orderId,
+    transactionNumber,
+    saleReference,
     date,
     customerFirstName,
     customerLastName,
@@ -138,9 +140,13 @@ export async function generateTicketPurchaseSuccessTemplate(
                         Thank you for your order! QR code is attached below.
                     </div>
 
-                    <!-- Order Number -->
+                    <!-- Transaction Number -->
                     <div style="font-size: 12px; color: rgba(0, 0, 0, 0.7);">
-                        #${orderId}
+                        #${transactionNumber}
+                    </div>
+
+                    <div style="font-size: 12px; color: rgba(0, 0, 0, 0.7);">
+                       Sale Id: ${saleReference.split("_")[1]}
                     </div>
                 </div>
 
@@ -211,7 +217,12 @@ export async function generateTicketPurchaseSuccessTemplate(
                         <div style="display: flex; justify-content: space-between; margin-bottom: 16px;">
                             <div style="flex: 1;">
                                 <h3 style="font-size: 14px; margin: 0 0 8px; color: #888;">Order</h3>
-                                <p style="font-size: 12px; margin: 0; color: #fff;">#${orderId}</p>
+                                <p style="font-size: 12px; margin: 0; color: #fff;">#${transactionNumber}</p>
+                            </div>
+
+                            <div style="flex: 1;">
+                                <h3 style="font-size: 14px; margin: 0 0 8px; color: #888;">Sale Id</h3>
+                                <p style="font-size: 12px; margin: 0; color: #fff;">${saleReference.split("_")[1]}</p>
                             </div>
                         </div>
                         <div style="display: flex; justify-content: space-between; margin-top: 16px;">

@@ -607,7 +607,8 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
         }));
 
         const emailTemplate = await generateTicketPurchaseSuccessTemplate({
-          orderId: newTransaction.transactionNumber?.toString() ?? "",
+          transactionNumber: newTransaction.transactionNumber?.toString() ?? "",
+          saleReference: newTransaction.saleReference || "",
           date: timezone
             ? formatInTimeZone(newTransaction.createdAt, timezone, "MM/dd/yyyy")
             : format(newTransaction.createdAt, "MM/dd/yyyy"),
