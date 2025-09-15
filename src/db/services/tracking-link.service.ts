@@ -242,7 +242,7 @@ export namespace TrackingLinksService {
       const [updatedTrackingLink] = await queryBuilder
         .update(trackingLinksTable)
         .set({
-          stats: sql`COALESCE(${trackingLinksTable.stats}, '{}'::jsonb) || jsonb_build_object(${statKey}, COALESCE((${trackingLinksTable.stats}->>${statKey})::numeric, 0) + ${incrementBy}::numeric)`,
+          stats: sql`COALESCE(${trackingLinksTable.stats}, '{}'::jsonb) || jsonb_build_object(${sql.raw(`'${statKey}'`)}, COALESCE((${trackingLinksTable.stats}->>${sql.raw(`'${statKey}'`)})::numeric, 0) + ${incrementBy}::numeric)`,
           updatedAt: new Date(),
         })
         .where(eq(trackingLinksTable.id, trackingLinkId))
@@ -298,7 +298,7 @@ export namespace TrackingLinksService {
       const [updatedTrackingLink] = await queryBuilder
         .update(trackingLinksTable)
         .set({
-          stats: sql`COALESCE(${trackingLinksTable.stats}, '{}'::jsonb) || jsonb_build_object(${statKey}, GREATEST(COALESCE((${trackingLinksTable.stats}->>${statKey})::numeric, 0) - ${decrementBy}::numeric, 0))`,
+          stats: sql`COALESCE(${trackingLinksTable.stats}, '{}'::jsonb) || jsonb_build_object(${sql.raw(`'${statKey}'`)}, GREATEST(COALESCE((${trackingLinksTable.stats}->>${sql.raw(`'${statKey}'`)})::numeric, 0) - ${decrementBy}::numeric, 0))`,
           updatedAt: new Date(),
         })
         .where(eq(trackingLinksTable.id, trackingLinkId))
