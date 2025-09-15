@@ -32,17 +32,8 @@ export const postOrganizerCampaignUnsubscribeHandler = factory.createHandlers(
         );
 
         if (campaignId) {
-          const campaign = await CampaignService.getById(campaignId);
-
-          await CampaignService.update(
-            campaignId,
-            {
-              stats: { totalSubscribed: (campaign?.stats?.totalSubscribed || 0) - 1 },
-            },
-            {
-              tx,
-            },
-          );
+          // Use atomic decrement for campaign stats
+          await CampaignService.decrementStat(campaignId, "totalSubscribed", 1, { tx });
         }
       });
 

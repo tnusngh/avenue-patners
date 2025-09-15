@@ -308,28 +308,14 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
           intentFromDb.promoCode,
         );
         if (promoFromDb) {
-          // Use the discount amount and discounted price calculated above
-          // Get current promo to calculate new stats
-          const currentPromo = await EventPromoService.getPromoById(promoFromDb.id, { tx });
-          if (currentPromo) {
-            const currentStats = currentPromo.stats || {
-              totalRedeemed: 0,
-              timesUsed: 0,
-            };
-
-            const updatedStats = {
-              totalRedeemed: (currentStats.totalRedeemed || 0) + discountedBasePrice,
-              timesUsed: (currentStats.timesUsed || 0) + totalTickets,
-            };
-
-            await EventPromoService.updatePromo(
-              promoFromDb.id,
-              {
-                stats: updatedStats,
-              },
-              { tx },
-            );
-          }
+          // Use atomic increment for promo stats
+          await EventPromoService.incrementStat(
+            promoFromDb.id,
+            "totalRedeemed",
+            discountedBasePrice,
+            { tx },
+          );
+          await EventPromoService.incrementStat(promoFromDb.id, "timesUsed", totalTickets, { tx });
         }
       }
 
@@ -355,51 +341,43 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
       // Mark cart as purchased
       await EventTicketCartService.update(cart.id, { status: CartStatus.PURCHASED }, { tx });
 
-      // Update organizer revenue and sales
-      await OrganizerService.updateById(
+      // Update organizer stats using atomic increment
+      await OrganizerService.incrementStat(organizer.id, "totalRevenueAmount", organizerShare, {
+        tx,
+      });
+      await OrganizerService.incrementStat(
         organizer.id,
-        {
-          stats: {
-            totalRevenueAmount: (organizer?.stats?.totalRevenueAmount ?? 0) + organizerShare,
-            totalSaleAmount: (organizer?.stats?.totalSaleAmount ?? 0) + intentFromDb.totalAmount,
-            totalTicketsSold: (organizer?.stats?.totalTicketsSold ?? 0) + totalTickets,
-          },
-        },
-        {
-          tx,
-        },
+        "totalSaleAmount",
+        intentFromDb.totalAmount,
+        { tx },
       );
+      await OrganizerService.incrementStat(organizer.id, "totalTicketsSold", totalTickets, { tx });
 
-      // update event total earnings
-      await EventService.updateBySlug(
-        eventFromDb.slug,
-        {
-          stats: {
-            totalOrganizerEarnings:
-              (eventFromDb?.stats?.totalOrganizerEarnings || 0) + organizerShare,
-            totalPlatformEarnings: (eventFromDb?.stats?.totalPlatformEarnings || 0) + platformShare,
-            totalTicketsSold: (eventFromDb?.stats?.totalTicketsSold || 0) + totalTickets,
-          },
-        },
-        {
-          tx,
-        },
-      );
+      // Update event stats using atomic increment
+      await EventService.incrementStat(eventFromDb.id, "totalOrganizerEarnings", organizerShare, {
+        tx,
+      });
+      await EventService.incrementStat(eventFromDb.id, "totalPlatformEarnings", platformShare, {
+        tx,
+      });
+      await EventService.incrementStat(eventFromDb.id, "totalTicketsSold", totalTickets, { tx });
 
       // Update tracking link stats if tracking link was used
       if (intentFromDb.trackingLinkId) {
         const trackingLink = await TrackingLinksService.getById(intentFromDb.trackingLinkId);
 
         if (trackingLink) {
-          await TrackingLinksService.updateByEventIdAndLink(
-            eventFromDb.id,
-            trackingLink.link,
-            {
-              stats: {
-                totalTicketsSold: (trackingLink.stats?.totalTicketsSold || 0) + totalTickets,
-                totalRevenueAmount: (trackingLink.stats?.totalRevenueAmount || 0) + organizerShare,
-              },
-            },
+          // Use atomic increment for tracking link stats
+          await TrackingLinksService.incrementStat(
+            trackingLink.id,
+            "totalTicketsSold",
+            totalTickets,
+            { tx },
+          );
+          await TrackingLinksService.incrementStat(
+            trackingLink.id,
+            "totalRevenueAmount",
+            organizerShare,
             { tx },
           );
         }

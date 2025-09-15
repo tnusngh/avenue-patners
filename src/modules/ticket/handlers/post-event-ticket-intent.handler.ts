@@ -453,65 +453,28 @@ export const postEventTicketIntentHandler = factory.createHandlers(
 
           // Update promo stats if promo was used
           if (promoId && validatedPromo) {
-            // Get current promo to calculate new stats
-            const currentPromo = await EventPromoService.getPromoById(promoId, { tx });
-            if (currentPromo) {
-              const currentStats = currentPromo.stats || {
-                totalRedeemed: 0,
-                timesUsed: 0,
-              };
-
-              const updatedStats = {
-                totalRedeemed: (currentStats.totalRedeemed || 0) + discountedBasePrice,
-                timesUsed: (currentStats.timesUsed || 0) + totalTickets,
-              };
-
-              await EventPromoService.updatePromo(
-                promoId,
-                {
-                  stats: updatedStats,
-                },
-                { tx },
-              );
-            }
+            // Use atomic increment for promo stats
+            await EventPromoService.incrementStat(promoId, "totalRedeemed", discountedBasePrice, {
+              tx,
+            });
+            await EventPromoService.incrementStat(promoId, "timesUsed", totalTickets, { tx });
           }
 
-          // update event total earnings
-          await EventService.updateBySlug(
-            event.slug,
-            {
-              stats: {
-                totalTicketsSold: (event?.stats?.totalTicketsSold || 0) + totalTickets,
-              },
-            },
-            {
-              tx,
-            },
-          );
-
-          await OrganizerService.updateById(
-            organizer.id,
-            {
-              stats: {
-                totalTicketsSold: (organizer?.stats?.totalTicketsSold || 0) + totalTickets,
-              },
-            },
-            { tx },
-          );
+          // Update event and organizer stats using atomic increment
+          await EventService.incrementStat(event.id, "totalTicketsSold", totalTickets, { tx });
+          await OrganizerService.incrementStat(organizer.id, "totalTicketsSold", totalTickets, {
+            tx,
+          });
 
           if (trackingLink && existingTrackingLink) {
-            await TrackingLinksService.updateByEventIdAndLink(
-              event.id,
-              trackingLink,
-              {
-                stats: {
-                  totalTicketsSold:
-                    (existingTrackingLink?.stats?.totalTicketsSold || 0) + totalTickets,
-                  totalRevenueAmount: (existingTrackingLink?.stats?.totalRevenueAmount || 0) + 0, // Free tickets have 0 revenue
-                },
-              },
+            // Use atomic increment for tracking link stats
+            await TrackingLinksService.incrementStat(
+              existingTrackingLink.id,
+              "totalTicketsSold",
+              totalTickets,
               { tx },
             );
+            // Note: Free tickets have 0 revenue, so no revenue increment needed
           }
 
           if (existingCustomer && existingCustomer.customerId) {
