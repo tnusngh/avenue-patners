@@ -394,7 +394,7 @@ export namespace EventPromoService {
       const [updatedPromo] = await queryBuilder
         .update(eventPromosTable)
         .set({
-          stats: sql`COALESCE(${eventPromosTable.stats}, '{}'::jsonb) || jsonb_build_object(${statKey}, COALESCE((${eventPromosTable.stats}->>${statKey})::numeric, 0) + ${incrementBy})`,
+          stats: sql`COALESCE(${eventPromosTable.stats}, '{}'::jsonb) || jsonb_build_object(${statKey}, COALESCE((${eventPromosTable.stats}->>${statKey})::numeric, 0) + ${incrementBy}::numeric)`,
           updatedAt: new Date(),
         })
         .where(eq(eventPromosTable.id, promoId))
@@ -450,7 +450,7 @@ export namespace EventPromoService {
       const [updatedPromo] = await queryBuilder
         .update(eventPromosTable)
         .set({
-          stats: sql`COALESCE(${eventPromosTable.stats}, '{}'::jsonb) || jsonb_build_object(${statKey}, GREATEST(COALESCE((${eventPromosTable.stats}->>${statKey})::numeric, 0) - ${decrementBy}, 0))`,
+          stats: sql`COALESCE(${eventPromosTable.stats}, '{}'::jsonb) || jsonb_build_object(${statKey}, GREATEST(COALESCE((${eventPromosTable.stats}->>${statKey})::numeric, 0) - ${decrementBy}::numeric, 0))`,
           updatedAt: new Date(),
         })
         .where(eq(eventPromosTable.id, promoId))

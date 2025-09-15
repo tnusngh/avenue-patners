@@ -671,7 +671,7 @@ export namespace OrganizerService {
       const [updatedOrganizer] = await queryBuilder
         .update(organizersTable)
         .set({
-          stats: sql`COALESCE(${organizersTable.stats}, '{}'::jsonb) || jsonb_build_object(${statKey}, COALESCE((${organizersTable.stats}->>${statKey})::numeric, 0) + ${incrementBy})`,
+          stats: sql`COALESCE(${organizersTable.stats}, '{}'::jsonb) || jsonb_build_object(${statKey}, COALESCE((${organizersTable.stats}->>${statKey})::numeric, 0) + ${incrementBy}::numeric)`,
           updatedAt: new Date(),
         })
         .where(eq(organizersTable.id, organizerId))
@@ -727,7 +727,7 @@ export namespace OrganizerService {
       const [updatedOrganizer] = await queryBuilder
         .update(organizersTable)
         .set({
-          stats: sql`COALESCE(${organizersTable.stats}, '{}'::jsonb) || jsonb_build_object(${statKey}, GREATEST(COALESCE((${organizersTable.stats}->>${statKey})::numeric, 0) - ${decrementBy}, 0))`,
+          stats: sql`COALESCE(${organizersTable.stats}, '{}'::jsonb) || jsonb_build_object(${statKey}, GREATEST(COALESCE((${organizersTable.stats}->>${statKey})::numeric, 0) - ${decrementBy}::numeric, 0))`,
           updatedAt: new Date(),
         })
         .where(eq(organizersTable.id, organizerId))
