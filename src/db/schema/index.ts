@@ -190,6 +190,7 @@ export {
 export {
   Campaign,
   CampaignStatus,
+  CampaignStats,
   NewCampaign,
   UpdateCampaign,
   campaignRelations,
@@ -223,6 +224,7 @@ export {
   TrackingLink,
   NewTrackingLink,
   UpdateTrackingLink,
+  EventTrackingLinkStats,
 } from "./event/event_tracking_links.db";
 
 export {

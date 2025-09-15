@@ -539,7 +539,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
           );
 
           // Update event checkin stats using atomic increment
-          await EventService.incrementCheckedInCount(event.slug, totalTickets, {
+          await EventService.incrementStat(event.id, "totalCheckedIn", totalTickets, {
             tx,
           });
 

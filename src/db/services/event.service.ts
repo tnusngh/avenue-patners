@@ -2,6 +2,7 @@ import logger from "@/lib/logger";
 import { db } from "../connection";
 import {
   eventsTable,
+  type EventStats,
   EventStatus,
   type NewEvent,
   type UpdateEvent,
@@ -1106,61 +1107,6 @@ export namespace EventService {
   }
 
   /**
-   * @description Atomically increment the totalCheckedIn count for an event
-   * This prevents race conditions when multiple check-ins happen simultaneously
-   *
-   * @param slug - The slug of the event
-   * @param incrementBy - The amount to increment by
-   * @param options - Optional transaction instance
-   * @returns The updated event
-   */
-  export async function incrementCheckedInCount(
-    slug: string,
-    incrementBy: number,
-    options?: {
-      tx: DBTransaction;
-    },
-  ) {
-    try {
-      const queryBuilder = options?.tx ?? db;
-
-      const [updatedEvent] = await queryBuilder
-        .update(eventsTable)
-        .set({
-          stats: sql`COALESCE(${eventsTable.stats}, '{}'::jsonb) || jsonb_build_object('totalCheckedIn', COALESCE((${eventsTable.stats}->>'totalCheckedIn')::integer, 0) + ${incrementBy})`,
-          updatedAt: new Date(),
-        })
-        .where(eq(eventsTable.slug, slug))
-        .returning();
-
-      if (!updatedEvent) {
-        return Promise.reject({
-          code: StatusCodes.EVENT_NOT_FOUND,
-          message: "Event not found",
-        });
-      }
-
-      logger.audit(`Event totalCheckedIn incremented: ${updatedEvent.id} (+${incrementBy})`, {
-        module: "event",
-        action: "service:incrementCheckedInCount",
-        organizerId: updatedEvent.organizerId,
-        incrementBy,
-      });
-
-      return updatedEvent;
-    } catch (error) {
-      logger.error("Error incrementing event checked-in count:", {
-        module: "event",
-        action: "service:incrementCheckedInCount",
-        error: error,
-        slug,
-        incrementBy,
-      });
-      throw error;
-    }
-  }
-
-  /**
    * @description Atomically decrement the totalCheckedIn count for an event
    * This prevents race conditions and ensures the count never goes below 0
    *
@@ -1343,6 +1289,112 @@ export namespace EventService {
         eventId,
       });
       throw err;
+    }
+  }
+
+  /**
+   * @description Atomically increment any stat value for an event
+   * This prevents race conditions when multiple operations happen simultaneously
+   *
+   * @param eventId - The ID of the event
+   * @param statKey - The key of the stat to increment
+   * @param incrementBy - The amount to increment by
+   * @param options - Optional transaction instance
+   * @returns The updated event
+   */
+  export async function incrementStat(
+    eventId: string,
+    statKey: keyof EventStats,
+    incrementBy: number,
+    options?: {
+      tx: DBTransaction;
+    },
+  ) {
+    try {
+      const queryBuilder = options?.tx ?? db;
+
+      const [updatedEvent] = await queryBuilder
+        .update(eventsTable)
+        .set({
+          stats: sql`COALESCE(${eventsTable.stats}, '{}'::jsonb) || jsonb_build_object(${statKey}, COALESCE((${eventsTable.stats}->>${statKey})::numeric, 0) + ${incrementBy})`,
+          updatedAt: new Date(),
+        })
+        .where(eq(eventsTable.id, eventId))
+        .returning();
+
+      logger.audit(`Event stat incremented: ${updatedEvent.id} (${statKey} +${incrementBy})`, {
+        module: "event",
+        action: "service:incrementStat",
+        organizerId: updatedEvent.organizerId,
+        eventId,
+        statKey,
+        incrementBy,
+      });
+
+      return updatedEvent;
+    } catch (error) {
+      logger.error("Error incrementing event stat:", {
+        module: "event",
+        action: "service:incrementStat",
+        error: error,
+        eventId,
+        statKey,
+        incrementBy,
+      });
+      throw error;
+    }
+  }
+
+  /**
+   * @description Atomically decrement any stat value for an event
+   * This prevents race conditions and ensures the count never goes below 0
+   *
+   * @param eventId - The ID of the event
+   * @param statKey - The key of the stat to decrement
+   * @param decrementBy - The amount to decrement by
+   * @param options - Optional transaction instance
+   * @returns The updated event
+   */
+  export async function decrementStat(
+    eventId: string,
+    statKey: keyof EventStats,
+    decrementBy: number,
+    options?: {
+      tx: DBTransaction;
+    },
+  ) {
+    try {
+      const queryBuilder = options?.tx ?? db;
+
+      const [updatedEvent] = await queryBuilder
+        .update(eventsTable)
+        .set({
+          stats: sql`COALESCE(${eventsTable.stats}, '{}'::jsonb) || jsonb_build_object(${statKey}, GREATEST(COALESCE((${eventsTable.stats}->>${statKey})::numeric, 0) - ${decrementBy}, 0))`,
+          updatedAt: new Date(),
+        })
+        .where(eq(eventsTable.id, eventId))
+        .returning();
+
+      logger.audit(`Event stat decremented: ${updatedEvent.id} (${statKey} -${decrementBy})`, {
+        module: "event",
+        action: "service:decrementStat",
+        organizerId: updatedEvent.organizerId,
+        eventId,
+        statKey,
+        decrementBy,
+      });
+
+      return updatedEvent;
+    } catch (error) {
+      logger.error("Error decrementing event stat:", {
+        module: "event",
+        action: "service:decrementStat",
+        error: error,
+        eventId,
+        statKey,
+        decrementBy,
+      });
+      throw error;
     }
   }
 }

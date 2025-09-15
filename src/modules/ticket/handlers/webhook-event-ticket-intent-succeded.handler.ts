@@ -494,7 +494,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
           );
 
           // Update event checkin stats using atomic increment
-          await EventService.incrementCheckedInCount(eventFromDb.slug, totalTickets, {
+          await EventService.incrementStat(eventFromDb.id, "totalCheckedIn", totalTickets, {
             tx,
           });
 

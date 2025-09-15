@@ -4,8 +4,11 @@ import {
   eventPromosEventTicketsTable,
   type NewEventPromo,
   type EventPromoDiscountType,
+  type EventPromoStats,
 } from "@/db/schema";
 import { eq, and, inArray, not, isNull, sql, or, ilike, desc, asc } from "drizzle-orm";
+import logger from "@/lib/logger";
+import { type DBTransaction } from "@/db/schema";
 
 type CreatePromo = NewEventPromo & {
   ticketIds: string[];
@@ -365,5 +368,117 @@ export namespace EventPromoService {
         validUntil: promo.endTime,
       },
     };
+  }
+
+  /**
+   * @description Atomically increment any stat value for an event promo
+   * This prevents race conditions when multiple operations happen simultaneously
+   *
+   * @param promoId - The ID of the promo
+   * @param statKey - The key of the stat to increment
+   * @param incrementBy - The amount to increment by
+   * @param options - Optional transaction instance
+   * @returns The updated promo
+   */
+  export async function incrementStat(
+    promoId: string,
+    statKey: keyof EventPromoStats,
+    incrementBy: number,
+    options?: {
+      tx: DBTransaction;
+    },
+  ) {
+    try {
+      const queryBuilder = options?.tx ?? db;
+
+      const [updatedPromo] = await queryBuilder
+        .update(eventPromosTable)
+        .set({
+          stats: sql`COALESCE(${eventPromosTable.stats}, '{}'::jsonb) || jsonb_build_object(${statKey}, COALESCE((${eventPromosTable.stats}->>${statKey})::numeric, 0) + ${incrementBy})`,
+          updatedAt: new Date(),
+        })
+        .where(eq(eventPromosTable.id, promoId))
+        .returning();
+
+      logger.audit(
+        `Event promo stat incremented: ${updatedPromo.id} (${statKey} +${incrementBy})`,
+        {
+          module: "event",
+          action: "service:incrementStat",
+          organizerId: updatedPromo.organizerId,
+          promoId,
+          statKey,
+          incrementBy,
+        },
+      );
+
+      return updatedPromo;
+    } catch (error) {
+      logger.error("Error incrementing event promo stat:", {
+        module: "event",
+        action: "service:incrementStat",
+        error: error,
+        promoId,
+        statKey,
+        incrementBy,
+      });
+      throw error;
+    }
+  }
+
+  /**
+   * @description Atomically decrement any stat value for an event promo
+   * This prevents race conditions and ensures the count never goes below 0
+   *
+   * @param promoId - The ID of the promo
+   * @param statKey - The key of the stat to decrement
+   * @param decrementBy - The amount to decrement by
+   * @param options - Optional transaction instance
+   * @returns The updated promo
+   */
+  export async function decrementStat(
+    promoId: string,
+    statKey: keyof EventPromoStats,
+    decrementBy: number,
+    options?: {
+      tx: DBTransaction;
+    },
+  ) {
+    try {
+      const queryBuilder = options?.tx ?? db;
+
+      const [updatedPromo] = await queryBuilder
+        .update(eventPromosTable)
+        .set({
+          stats: sql`COALESCE(${eventPromosTable.stats}, '{}'::jsonb) || jsonb_build_object(${statKey}, GREATEST(COALESCE((${eventPromosTable.stats}->>${statKey})::numeric, 0) - ${decrementBy}, 0))`,
+          updatedAt: new Date(),
+        })
+        .where(eq(eventPromosTable.id, promoId))
+        .returning();
+
+      logger.audit(
+        `Event promo stat decremented: ${updatedPromo.id} (${statKey} -${decrementBy})`,
+        {
+          module: "event",
+          action: "service:decrementStat",
+          organizerId: updatedPromo.organizerId,
+          promoId,
+          statKey,
+          decrementBy,
+        },
+      );
+
+      return updatedPromo;
+    } catch (error) {
+      logger.error("Error decrementing event promo stat:", {
+        module: "event",
+        action: "service:decrementStat",
+        error: error,
+        promoId,
+        statKey,
+        decrementBy,
+      });
+      throw error;
+    }
   }
 }

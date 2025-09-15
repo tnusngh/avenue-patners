@@ -3,6 +3,7 @@ import {
   type NewOrganizer,
   organizersTable,
   type UpdateOrganizer,
+  type OrganizerStats,
 } from "../schema/organizer/organizers.db";
 import logger from "@/lib/logger";
 import { generateSlug } from "@/lib";
@@ -643,6 +644,118 @@ export namespace OrganizerService {
       });
 
       throw err;
+    }
+  }
+
+  /**
+   * @description Atomically increment any stat value for an organizer
+   * This prevents race conditions when multiple operations happen simultaneously
+   *
+   * @param organizerId - The ID of the organizer
+   * @param statKey - The key of the stat to increment
+   * @param incrementBy - The amount to increment by
+   * @param options - Optional transaction instance
+   * @returns The updated organizer
+   */
+  export async function incrementStat(
+    organizerId: string,
+    statKey: keyof OrganizerStats,
+    incrementBy: number,
+    options?: {
+      tx: DBTransaction;
+    },
+  ) {
+    try {
+      const queryBuilder = options?.tx ?? db;
+
+      const [updatedOrganizer] = await queryBuilder
+        .update(organizersTable)
+        .set({
+          stats: sql`COALESCE(${organizersTable.stats}, '{}'::jsonb) || jsonb_build_object(${statKey}, COALESCE((${organizersTable.stats}->>${statKey})::numeric, 0) + ${incrementBy})`,
+          updatedAt: new Date(),
+        })
+        .where(eq(organizersTable.id, organizerId))
+        .returning();
+
+      logger.audit(
+        `Organizer stat incremented: ${updatedOrganizer.id} (${statKey} +${incrementBy})`,
+        {
+          module: "organizer",
+          action: "service:incrementStat",
+          userId: updatedOrganizer.userId,
+          organizerId,
+          statKey,
+          incrementBy,
+        },
+      );
+
+      return updatedOrganizer;
+    } catch (error) {
+      logger.error("Error incrementing organizer stat:", {
+        module: "organizer",
+        action: "service:incrementStat",
+        error: error,
+        organizerId,
+        statKey,
+        incrementBy,
+      });
+      throw error;
+    }
+  }
+
+  /**
+   * @description Atomically decrement any stat value for an organizer
+   * This prevents race conditions and ensures the count never goes below 0
+   *
+   * @param organizerId - The ID of the organizer
+   * @param statKey - The key of the stat to decrement
+   * @param decrementBy - The amount to decrement by
+   * @param options - Optional transaction instance
+   * @returns The updated organizer
+   */
+  export async function decrementStat(
+    organizerId: string,
+    statKey: keyof OrganizerStats,
+    decrementBy: number,
+    options?: {
+      tx: DBTransaction;
+    },
+  ) {
+    try {
+      const queryBuilder = options?.tx ?? db;
+
+      const [updatedOrganizer] = await queryBuilder
+        .update(organizersTable)
+        .set({
+          stats: sql`COALESCE(${organizersTable.stats}, '{}'::jsonb) || jsonb_build_object(${statKey}, GREATEST(COALESCE((${organizersTable.stats}->>${statKey})::numeric, 0) - ${decrementBy}, 0))`,
+          updatedAt: new Date(),
+        })
+        .where(eq(organizersTable.id, organizerId))
+        .returning();
+
+      logger.audit(
+        `Organizer stat decremented: ${updatedOrganizer.id} (${statKey} -${decrementBy})`,
+        {
+          module: "organizer",
+          action: "service:decrementStat",
+          userId: updatedOrganizer.userId,
+          organizerId,
+          statKey,
+          decrementBy,
+        },
+      );
+
+      return updatedOrganizer;
+    } catch (error) {
+      logger.error("Error decrementing organizer stat:", {
+        module: "organizer",
+        action: "service:decrementStat",
+        error: error,
+        organizerId,
+        statKey,
+        decrementBy,
+      });
+      throw error;
     }
   }
 }

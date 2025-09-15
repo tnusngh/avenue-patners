@@ -13,7 +13,7 @@ export enum CampaignStatus {
   FAILED = "failed",
 }
 
-interface CampaignStats {
+export interface CampaignStats {
   emailsSent?: number;
   smsSent?: number;
   totalContacts?: number;
