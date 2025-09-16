@@ -33,8 +33,13 @@ export const getOrganizerEventHandler = factory.createHandlers(
         });
       }
 
+      const tickets = event?.tickets?.map((ticket) => ({
+        ...ticket,
+        isDeleteable: ticket.soldQuantity === 0,
+      }));
+
       return c.json(
-        { message: "Organizer event fetched successfully", payload: event },
+        { message: "Organizer event fetched successfully", payload: { ...event, tickets } },
         StatusCodes.HTTP_200_OK,
       );
     } catch (err) {

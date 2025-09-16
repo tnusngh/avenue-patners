@@ -1374,6 +1374,81 @@ export namespace EventTicketTransactionService {
   }
 
   /**
+   * Get transactions by ticket ID
+   * @param ticketId ID of the ticket
+   * @param options extra options to configure the query
+   */
+  export async function getByTicketId(
+    ticketId: string,
+    options?: {
+      withIntent?: boolean;
+      withEvent?: boolean;
+      withCart?: boolean;
+      withCheckins?: boolean;
+      serialize?: boolean;
+      limit?: number;
+    },
+  ) {
+    try {
+      const transactions = await db.query.eventTicketTransactionTable.findMany({
+        where: sql`EXISTS (
+          SELECT 1 FROM ${eventTicketCartTable} c
+          JOIN ${eventTicketCartItemsTable} ci ON ci.cart_id = c.id
+          WHERE c.id = ${eventTicketTransactionTable.cartId} 
+          AND ci.ticket_id = ${ticketId}
+        )`,
+        with: {
+          event: options?.withEvent
+            ? {
+                columns: {
+                  name: true,
+                  flyer: true,
+                },
+              }
+            : undefined,
+          cart: options?.withCart
+            ? {
+                with: {
+                  items: {
+                    columns: {
+                      id: true,
+                      name: true,
+                      quantity: true,
+                      price: true,
+                      description: true,
+                      ticketId: true,
+                    },
+                  },
+                },
+              }
+            : undefined,
+          checkins: options?.withCheckins
+            ? {
+                columns: {
+                  id: true,
+                  checkinQuantity: true,
+                  createdAt: true,
+                },
+              }
+            : undefined,
+          intent: options?.withIntent || undefined,
+        },
+        limit: options?.limit,
+      });
+
+      return transactions;
+    } catch (err) {
+      logger.error("Error getting event ticket transactions by ticketId", {
+        module: "ticket",
+        action: "service:eventTicketTransaction:getByTicketId",
+        error: err,
+        ticketId,
+      });
+      throw err;
+    }
+  }
+
+  /**
    * Updates the event ticket transaction with the given transaction ID using the provided payload.
    *
    * @param transactionId The unique identifier of the transaction to be updated.
