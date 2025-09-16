@@ -21,7 +21,7 @@ export const getOrganizerOnlineCustomersCount = factory.createHandlers(
     try {
       let onlineCustomersCount;
       if (eventId) {
-        onlineCustomersCount = await EventTicketTransactionService.getCustomerCountByEventId(
+        onlineCustomersCount = await EventTicketTransactionService.getTransactionAmountByEventId(
           eventId,
           {
             filter: TicketTransactionType.ONLINE,
