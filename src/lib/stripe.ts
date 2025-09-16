@@ -572,6 +572,46 @@ class StripeService {
   }
 
   /**
+   * Update payout schedule information for a connected account
+   * @param stripeConnectAccountId - The ID of the connected account
+   * @returns stripe payout schedule
+   */
+  public async updateConnectAccountPayoutSchedule(
+    stripeConnectAccountId: string,
+    schedule: "manual" | "daily"
+  ) {
+    try {
+      const payoutSchedule = await this.stripe.accounts.update(
+        stripeConnectAccountId,
+        {
+          settings: {
+            payouts: {
+              schedule: { interval: schedule },
+            },
+          },
+        }
+      );
+  
+      logger.audit("Payout schedule updated:", {
+        module: "stripe",
+        action: "stripe:updateConnectAccountPayoutSchedule",
+        stripeConnectAccountId,
+      });
+  
+      return payoutSchedule;
+    } catch (err) {
+      logger.error("Error updating payout schedule:", {
+        module: "stripe",
+        action: "stripe:updateConnectAccountPayoutSchedule",
+        error: err,
+        stripeConnectAccountId,
+      });
+      throw err;
+    }
+  }
+  
+
+  /**
    * @description
    * Updates a customer's details in Stripe
    * Stripe docs: https://stripe.com/docs/api/customers/update

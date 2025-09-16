@@ -76,6 +76,7 @@ import { getOrganizerTicketSalesAnalyticsHandler } from "./handlers/analytics/ge
 import { postOrganizerCustomerExportHandler } from "./handlers/customers/post-organizer-customer-export";
 import { postOrganizerTransactionExportHandler } from "./handlers/sales/post-organizer-sales-export";
 import { postOrganizerCustomerHandler } from "./handlers/customers/post-organizer-customer.handler";
+import { updateOrganizerPayoutScheduleHandlerPause } from "./handlers/wallet/update-organizer-payout-schedule";
 
 const organizerRouter = new Hono();
 
@@ -148,6 +149,7 @@ organizerRouter.get("/:organizerId/sales", ...getOrganizerSalesHandler);
 
 // Wallet and payout information - highly sensitive
 organizerRouter.get("/:organizerId/wallet/payouts", ...getOrganizerPayoutsHandler);
+organizerRouter.put("/:organizerId/wallet/update-payout-schedule-pause", ...updateOrganizerPayoutScheduleHandlerPause);
 organizerRouter.get("/:organizerId/wallet/basic-stats", ...getOrganizerWalletStats);
 organizerRouter.get("/:organizerId/wallet/payout-schedules", ...getOrganizerPayoutSchedules);
 // Customer management
