@@ -195,6 +195,7 @@ export namespace EventTicketTransactionService {
           customerLastName: true,
           customerEmail: true,
           paymentMethod: true,
+          promoCode: true,
         },
         with: {
           event: {
@@ -267,6 +268,7 @@ export namespace EventTicketTransactionService {
         event: transaction.event,
         createdAt: transaction.createdAt,
         paymentMethod: transaction.paymentMethod,
+        promoCode: transaction.promoCode,
         customer: {
           firstName: transaction.customerFirstName,
           lastName: transaction.customerLastName,
