@@ -3,7 +3,7 @@ import {
   organizerRolesTable,
   organizerRolePermissionsTable,
 } from "@/db/schema/organizer/organizer_roles.db";
-import { organizerMembersTable } from "@/db/schema/organizer/organizer_members.db";
+import { organizerMembersTable } from "@/db/schema/organizer/organizer_members_events.db";
 import { eq, and, isNull } from "drizzle-orm";
 import logger from "@/lib/logger";
 import { enforceAuthMiddleware } from "@/middlewares/enforce-auth-middleware";

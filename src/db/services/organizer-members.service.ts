@@ -1,5 +1,5 @@
 import { db } from "@/db/connection";
-import { organizerMembersTable } from "@/db/schema/organizer/organizer_members.db";
+import { organizerMembersEventsTable } from "@/db/schema/organizer/organizer_members_events.db";
 import { organizerRolesTable } from "@/db/schema/organizer/organizer_roles.db";
 import { eq, and, inArray, isNull } from "drizzle-orm";
 
@@ -35,15 +35,15 @@ export namespace OrganizerMemberService {
     // Prevent duplicate assignments
     const existing = await db
       .select()
-      .from(organizerMembersTable)
+      .from(organizerMembersEventsTable)
       .where(
         and(
-          eq(organizerMembersTable.userId, userId),
-          eq(organizerMembersTable.organizerId, organizerId),
+          eq(organizerMembersEventsTable.userId, userId),
+          eq(organizerMembersEventsTable.organizerId, organizerId),
           eventId
-            ? eq(organizerMembersTable.eventId, eventId)
-            : isNull(organizerMembersTable.eventId),
-          inArray(organizerMembersTable.roleId, roleIds),
+            ? eq(organizerMembersEventsTable.eventId, eventId)
+            : isNull(organizerMembersEventsTable.eventId),
+          inArray(organizerMembersEventsTable.roleId, roleIds),
         ),
       );
     const existingRoleIds = new Set(existing.map((m) => m.roleId));
@@ -52,7 +52,7 @@ export namespace OrganizerMemberService {
     if (toAssign.length === 0) return [];
 
     const inserted = await db
-      .insert(organizerMembersTable)
+      .insert(organizerMembersEventsTable)
       .values(
         toAssign.map((roleId) => ({
           userId,
@@ -68,9 +68,9 @@ export namespace OrganizerMemberService {
 
   export async function getUserIdsByOrganizerId(organizerId: string): Promise<string[]> {
     const members = await db
-      .select({ userId: organizerMembersTable.userId })
-      .from(organizerMembersTable)
-      .where(eq(organizerMembersTable.organizerId, organizerId));
+      .select({ userId: organizerMembersEventsTable.userId })
+      .from(organizerMembersEventsTable)
+      .where(eq(organizerMembersEventsTable.organizerId, organizerId));
 
     return members.map((m) => m.userId);
   }

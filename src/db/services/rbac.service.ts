@@ -1,5 +1,5 @@
 import { db } from "@/db/connection";
-import { organizerMembersTable } from "@/db/schema/organizer/organizer_members.db";
+import { organizerMembersTable } from "@/db/schema/organizer/organizer_members_events.db";
 import {
   organizerRolesTable,
   organizerRolePermissionsTable,

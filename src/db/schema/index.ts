@@ -42,9 +42,9 @@ export {
   NewEventCategory,
 } from "./event/event_category.db";
 export {
-  organizerMembersTable,
-  organizerMembersTableRelations,
-} from "./organizer/organizer_members.db";
+  organizerMembersEventsTable,
+  organizerMembersEventsTableRelations,
+} from "./organizer/organizer_members_events.db";
 export {
   organizerRolesTable,
   NewOrganizerRole,

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { db } from "@/db/connection";
-import { organizerMembersTable } from "@/db/schema/organizer/organizer_members.db";
+import { organizerMembersTable } from "@/db/schema/organizer/organizer_members_events.db";
 import { organizerRolesTable } from "@/db/schema/organizer/organizer_roles.db";
 import { userTable } from "@/db/schema/user/users.db";
 import { eq, and, isNull, desc } from "drizzle-orm";

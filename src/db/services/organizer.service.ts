@@ -13,7 +13,7 @@ import {
   organizerRolesTable,
   organizerRolePermissionsTable,
 } from "@/db/schema/organizer/organizer_roles.db";
-import { organizerMembersTable } from "@/db/schema/organizer/organizer_members.db";
+import { organizerMembersEventsTable } from "@/db/schema/organizer/organizer_members_events.db";
 import { eventsTable } from "@/db/schema/event/events.db";
 import { defaultRoles } from "@/constants/default-roles";
 import { UserRole } from "../schema/user/users.db";
@@ -354,13 +354,13 @@ export namespace OrganizerService {
         if (adminRoleId) {
           // Check if this user is already an admin for this organizer
           const existingAdmin = await tx
-            .select({ id: organizerMembersTable.id })
-            .from(organizerMembersTable)
+            .select({ id: organizerMembersEventsTable.id })
+            .from(organizerMembersEventsTable)
             .where(
-              sql`${organizerMembersTable.userId} = ${payload.userId} and ${organizerMembersTable.organizerId} = ${organizer[0].id} and ${organizerMembersTable.roleId} = ${adminRoleId}`,
+              sql`${organizerMembersEventsTable.userId} = ${payload.userId} and ${organizerMembersEventsTable.organizerId} = ${organizer[0].id} and ${organizerMembersEventsTable.roleId} = ${adminRoleId}`,
             );
           if (!existingAdmin.length) {
-            await tx.insert(organizerMembersTable).values({
+            await tx.insert(organizerMembersEventsTable).values({
               userId: payload.userId,
               organizerId: organizer[0].id,
               roleId: adminRoleId,
@@ -556,9 +556,9 @@ export namespace OrganizerService {
       .select({
         organizer: organizersTable,
       })
-      .from(organizerMembersTable)
-      .innerJoin(organizersTable, eq(organizerMembersTable.organizerId, organizersTable.id))
-      .where(and(eq(organizerMembersTable.userId, userId)));
+      .from(organizerMembersEventsTable)
+      .innerJoin(organizersTable, eq(organizerMembersEventsTable.organizerId, organizersTable.id))
+      .where(and(eq(organizerMembersEventsTable.userId, userId)));
 
     // Get unique organizer IDs to avoid duplicates
     const ownedOrganizerIds = new Set(ownedOrganizers.map((org) => org.id));
