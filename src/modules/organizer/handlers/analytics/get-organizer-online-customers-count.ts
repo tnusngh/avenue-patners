@@ -28,12 +28,10 @@ export const getOrganizerOnlineCustomersCount = factory.createHandlers(
           },
         );
       } else {
-        onlineCustomersCount = await EventTicketTransactionService.getCustomerCountByOrganizerId(
-          organizerId,
-          {
+        onlineCustomersCount =
+          await EventTicketTransactionService.getTransactionAmountByOrganizerId(organizerId, {
             filter: TicketTransactionType.ONLINE,
-          },
-        );
+          });
       }
 
       return c.json({

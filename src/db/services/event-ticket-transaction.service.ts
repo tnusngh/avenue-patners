@@ -1443,7 +1443,7 @@ export namespace EventTicketTransactionService {
     }
   }
 
-  export async function getCustomerCountByOrganizerId(
+  export async function getTransactionAmountByOrganizerId(
     organizerId: string,
     options?: {
       filter?: TicketTransactionType;
@@ -1456,13 +1456,13 @@ export namespace EventTicketTransactionService {
         whereClause.push(eq(eventTicketTransactionTable.transactionType, options.filter));
       }
 
-      // Count distinct customers instead of total transactions
-      const [{ count: uniqueCustomersCount }] = await db
-        .select({ count: count(sql`DISTINCT ${eventTicketTransactionTable.customerId}`) })
+      // Count all transactions
+      const [{ count: transactionCount }] = await db
+        .select({ count: count() })
         .from(eventTicketTransactionTable)
         .where(and(...whereClause));
 
-      return uniqueCustomersCount;
+      return transactionCount;
     } catch (err) {
       logger.error("Error getting event ticket transaction count", {
         module: "ticket",
