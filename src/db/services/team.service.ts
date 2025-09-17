@@ -1,6 +1,11 @@
 import { db } from "@/db/connection";
-import { organizerMembersTable, organizerRolesTable, userTable } from "@/db/schema";
-import { eq, and, isNull, inArray } from "drizzle-orm";
+import {
+  organizerMembersTable,
+  organizerMembersEventsTable,
+  organizerRolesTable,
+  userTable,
+} from "@/db/schema";
+import { eq, and, inArray } from "drizzle-orm";
 import logger from "@/lib/logger";
 import { PermissionKey } from "@/constants/permissions";
 import { OrganizerService } from "./organizer.service";
@@ -20,151 +25,120 @@ export namespace TeamService {
     eventId?: string;
   }) {
     try {
-      // Build where clause
-      const whereClauses = [eq(organizerMembersTable.organizerId, organizerId)];
       const organizer = await OrganizerService.getById(organizerId);
 
-      // If eventId is provided, filter to that specific event
-      // If eventId is not provided, show all members (both organizer-level and event-specific)
-      if (eventId) {
-        whereClauses.push(eq(organizerMembersTable.eventId, eventId));
-      }
-
-      // Use Drizzle's query engine with relations
-      const rows = await db.query.organizerMembersTable.findMany({
-        where: and(...whereClauses),
+      // Get all active members of the organizer (parent table)
+      const members = await db.query.organizerMembersTable.findMany({
+        where: and(
+          eq(organizerMembersTable.organizerId, organizerId),
+          eq(organizerMembersTable.isActive, true),
+        ),
         with: {
           user: true,
           role: true,
-          event: true,
         },
       });
 
-      // Group by user and event, aggregate roles for each event
       const membersMap = new Map();
-      for (const row of rows) {
-        const userId = row.user.id;
+
+      // Process each member
+      for (const member of members) {
+        const userId = member.user.id;
 
         if (!membersMap.has(userId)) {
           membersMap.set(userId, {
             user: {
-              id: row.user.id,
-              firstName: row.user.firstName,
-              lastName: row.user.lastName,
-              email: row.user.email,
-              phoneNumber: row.user.phoneNumber,
-              isOwner: organizer?.userId === row.user.id ? true : undefined,
+              id: member.user.id,
+              firstName: member.user.firstName,
+              lastName: member.user.lastName,
+              email: member.user.email,
+              phoneNumber: member.user.phoneNumber,
+              isOwner: organizer?.userId === member.user.id ? true : undefined,
             },
             roles: [],
             events: [],
+            memberInfo: {
+              id: member.id,
+              phone: member.phone,
+              email: member.email,
+              name: member.name,
+              description: member.description,
+              isStripeOnboarded: member.isStripeOnboarded,
+              stats: member.stats,
+              lastPayoutDate: member.lastPayoutDate,
+              createdAt: member.createdAt,
+              updatedAt: member.updatedAt,
+            },
           });
         }
 
-        // Add role if it's active and not already added to user's roles
-        if (row.role && row.role.state === "active") {
+        // Add organizer-level role if it's active
+        if (member.role && member.role.state === "active") {
           const existingRoles = membersMap.get(userId).roles;
           const roleExists = existingRoles.some(
-            (existingRole: any) => existingRole.id === row.role.id,
+            (existingRole: any) => existingRole.id === member.role.id,
           );
           if (!roleExists) {
             membersMap.get(userId).roles.push({
-              id: row.role.id,
-              name: row.role.name,
-              description: row.role.description,
+              id: member.role.id,
+              name: member.role.name,
+              description: member.role.description,
             });
           }
         }
 
-        // Find or create assignment for this event
-        let assignment = membersMap
-          .get(userId)
-          .events.find((a: any) => a.eventData?.id === row.eventId);
+        // Get event-specific assignments for this member
+        const eventAssignments = await db.query.organizerMembersEventsTable.findMany({
+          where: and(
+            eq(organizerMembersEventsTable.userId, userId),
+            eq(organizerMembersEventsTable.organizerId, organizerId),
+            eventId ? eq(organizerMembersEventsTable.eventId, eventId) : undefined,
+          ),
+          with: {
+            role: true,
+            event: true,
+          },
+        });
 
-        if (!assignment) {
-          assignment = {
-            eventData: row.event
-              ? {
-                  id: row.event.id,
-                  name: row.event.name,
-                }
-              : null,
-            roles: [],
-            createdAt: row.createdAt,
-            updatedAt: row.updatedAt,
-          };
-          membersMap.get(userId).events.push(assignment);
-        }
+        // Process event assignments
+        for (const assignment of eventAssignments) {
+          // Find or create assignment for this event
+          let eventAssignment = membersMap
+            .get(userId)
+            .events.find((a: any) => a.eventData?.id === assignment.eventId);
 
-        // Add role to this event's roles if it's active
-        if (row.role && row.role.state === "active") {
-          const roleExists = assignment.roles.some((role: any) => role.id === row.role.id);
-          if (!roleExists) {
-            assignment.roles.push({
-              id: row.role.id,
-              name: row.role.name,
-              description: row.role.description,
-            });
+          if (!eventAssignment) {
+            eventAssignment = {
+              eventData: assignment.event
+                ? {
+                    id: assignment.event.id,
+                    name: assignment.event.name,
+                  }
+                : null,
+              roles: [],
+              createdAt: assignment.createdAt,
+              updatedAt: assignment.updatedAt,
+            };
+            membersMap.get(userId).events.push(eventAssignment);
           }
-        }
-      }
 
-      // For each user, get all their assignments (not just the filtered ones)
-      const result = Array.from(membersMap.values());
-
-      // If we're not filtering by event, get all assignments for each user
-      if (!eventId) {
-        for (const member of result) {
-          const allAssignments = await db.query.organizerMembersTable.findMany({
-            where: and(
-              eq(organizerMembersTable.userId, member.user.id),
-              eq(organizerMembersTable.organizerId, organizerId),
-            ),
-            with: {
-              role: true,
-              event: true,
-            },
-          });
-
-          // Group assignments by event
-          const eventAssignmentsMap = new Map();
-          for (const row of allAssignments) {
-            const eventKey = row.eventId || "organizer-level";
-
-            if (!eventAssignmentsMap.has(eventKey)) {
-              eventAssignmentsMap.set(eventKey, {
-                eventData: row.event
-                  ? {
-                      id: row.event.id,
-                      name: row.event.name,
-                    }
-                  : null,
-                roles: [],
-                createdAt: row.createdAt,
-                updatedAt: row.updatedAt,
+          // Add role to this event's roles if it's active
+          if (assignment.role && assignment.role.state === "active") {
+            const roleExists = eventAssignment.roles.some(
+              (role: any) => role.id === assignment.role.id,
+            );
+            if (!roleExists) {
+              eventAssignment.roles.push({
+                id: assignment.role.id,
+                name: assignment.role.name,
+                description: assignment.role.description,
               });
             }
-
-            // Add role to this event's roles if it's active
-            if (row.role && row.role.state === "active") {
-              const roleExists = eventAssignmentsMap
-                .get(eventKey)
-                .roles.some((role: any) => role.id === row.role.id);
-              if (!roleExists) {
-                eventAssignmentsMap.get(eventKey).roles.push({
-                  id: row.role.id,
-                  name: row.role.name,
-                  description: row.role.description,
-                });
-              }
-            }
           }
-
-          // Update events with all assignments for this user
-          member.events = Array.from(eventAssignmentsMap.values());
         }
       }
 
-      return result;
+      return Array.from(membersMap.values());
     } catch (error) {
       logger.error("Error getting team members:", {
         module: "team",
@@ -230,69 +204,95 @@ export namespace TeamService {
           email: newUser.email,
         };
       }
-      // Note: We don't update existing users as per requirement
 
-      // Check for existing assignments to avoid duplicates using query engine
-      const whereConditions = [
-        eq(organizerMembersTable.userId, user.id),
-        eq(organizerMembersTable.organizerId, organizerId),
-      ];
+      // Check if user is already a member of this organizer
+      const existingMember = await db.query.organizerMembersTable.findFirst({
+        where: and(
+          eq(organizerMembersTable.userId, user.id),
+          eq(organizerMembersTable.organizerId, organizerId),
+        ),
+      });
 
+      let memberRecord = existingMember;
+
+      // If not a member, create the member record (parent table)
+      if (!existingMember) {
+        // Get a default role for the organizer (e.g., first available role)
+        const defaultRole = await db.query.organizerRolesTable.findFirst({
+          where: eq(organizerRolesTable.organizerId, organizerId),
+        });
+
+        if (!defaultRole) {
+          throw new Error("No roles found for this organizer");
+        }
+
+        const [newMember] = await db
+          .insert(organizerMembersTable)
+          .values({
+            userId: user.id,
+            organizerId,
+            roleId: defaultRole.id,
+            phone: phoneNumber || "",
+            email: user.email,
+            name: user.firstName ? `${user.firstName} ${user.lastName || ""}`.trim() : undefined,
+          })
+          .returning();
+
+        memberRecord = newMember;
+      }
+
+      // If eventId is provided, create event-specific assignments (child table)
+      let eventAssignments: any[] = [];
       if (eventId) {
-        whereConditions.push(eq(organizerMembersTable.eventId, eventId));
-      } else {
-        whereConditions.push(isNull(organizerMembersTable.eventId));
+        // Get all available roles for this organizer
+        const availableRoles = await db.query.organizerRolesTable.findMany({
+          where: eq(organizerRolesTable.organizerId, organizerId),
+        });
+
+        // Check for existing event assignments
+        const existingEventAssignments = await db.query.organizerMembersEventsTable.findMany({
+          where: and(
+            eq(organizerMembersEventsTable.userId, user.id),
+            eq(organizerMembersEventsTable.organizerId, organizerId),
+            eq(organizerMembersEventsTable.eventId, eventId),
+          ),
+        });
+
+        const existingEventRoleIds = existingEventAssignments.map(
+          (assignment) => assignment.roleId,
+        );
+        const newEventRoleIds = availableRoles
+          .map((role) => role.id)
+          .filter((roleId) => !existingEventRoleIds.includes(roleId));
+
+        if (newEventRoleIds.length > 0) {
+          const newEventAssignments = newEventRoleIds.map((roleId) => ({
+            userId: user.id,
+            organizerId,
+            eventId,
+            roleId,
+          }));
+
+          eventAssignments = await db
+            .insert(organizerMembersEventsTable)
+            .values(newEventAssignments)
+            .returning();
+        }
       }
-
-      const existingAssignments = await db.query.organizerMembersTable.findMany({
-        where: and(...whereConditions),
-      });
-
-      const existingRoleIds = existingAssignments.map((assignment) => assignment.roleId);
-
-      // Get all available roles for this organizer
-      const availableRoles = await db.query.organizerRolesTable.findMany({
-        where: eq(organizerRolesTable.organizerId, organizerId),
-      });
-
-      const availableRoleIds = availableRoles.map((role) => role.id);
-      const newRoleIds = availableRoleIds.filter((roleId) => !existingRoleIds.includes(roleId));
-
-      if (newRoleIds.length === 0) {
-        return {
-          assignments: [],
-          skippedRoles: existingRoleIds.length,
-          message: "User is already assigned to all available roles",
-        };
-      }
-
-      // Create new team member assignments
-      const newAssignments = newRoleIds.map((roleId) => ({
-        userId: user.id,
-        organizerId,
-        roleId,
-        eventId: eventId || null,
-      }));
-
-      const insertedAssignments = await db
-        .insert(organizerMembersTable)
-        .values(newAssignments)
-        .returning();
 
       logger.audit("Team member added successfully", {
         module: "team",
         action: "service:addTeamMemberByPhone",
         userId: user.id,
         organizerId,
-        roleIds: newRoleIds,
         eventId,
-        assignedCount: insertedAssignments.length,
+        memberCreated: !existingMember,
+        eventAssignmentsCount: eventAssignments.length,
       });
 
       return {
-        assignments: insertedAssignments,
-        skippedRoles: existingRoleIds.length,
-        assignedRoles: newRoleIds.length,
+        member: memberRecord,
+        eventAssignments,
         user: {
           id: user.id,
           firstName: user.firstName,
@@ -336,7 +336,7 @@ export namespace TeamService {
       // Check if user exists using query engine
       const user = await db.query.userTable.findFirst({
         where: eq(userTable.id, userId),
-        columns: { id: true, firstName: true, lastName: true, email: true },
+        columns: { id: true, firstName: true, lastName: true, email: true, phoneNumber: true },
       });
 
       if (!user) {
@@ -355,62 +355,82 @@ export namespace TeamService {
         throw new Error("One or more roles not found or do not belong to this organizer");
       }
 
-      // Check for existing assignments to avoid duplicates using query engine
-      const whereConditions = [
-        eq(organizerMembersTable.userId, userId),
-        eq(organizerMembersTable.organizerId, organizerId),
-        inArray(organizerMembersTable.roleId, roleIds),
-      ];
-
-      if (eventId) {
-        whereConditions.push(eq(organizerMembersTable.eventId, eventId));
-      } else {
-        whereConditions.push(isNull(organizerMembersTable.eventId));
-      }
-
-      const existingAssignments = await db.query.organizerMembersTable.findMany({
-        where: and(...whereConditions),
+      // Check if user is already a member of this organizer
+      const existingMember = await db.query.organizerMembersTable.findFirst({
+        where: and(
+          eq(organizerMembersTable.userId, userId),
+          eq(organizerMembersTable.organizerId, organizerId),
+        ),
       });
 
-      const existingRoleIds = existingAssignments.map((assignment) => assignment.roleId);
-      const newRoleIds = roleIds.filter((roleId) => !existingRoleIds.includes(roleId));
+      let memberRecord = existingMember;
 
-      // If no new roles to assign, return early
-      if (newRoleIds.length === 0) {
-        return {
-          assignments: [],
-          skippedRoles: existingRoleIds.length,
-          assignedRoles: 0,
-        };
+      // If not a member, create the member record (parent table)
+      if (!existingMember) {
+        // Use the first role as the organizer-level role
+        const [newMember] = await db
+          .insert(organizerMembersTable)
+          .values({
+            userId,
+            organizerId,
+            roleId: roleIds[0], // Use first role as organizer-level role
+            phone: user.phoneNumber || "",
+            email: user.email,
+            name: `${user.firstName} ${user.lastName || ""}`.trim(),
+          })
+          .returning();
+
+        memberRecord = newMember;
       }
 
-      // Create new team member assignments
-      const newAssignments = newRoleIds.map((roleId) => ({
-        userId,
-        organizerId,
-        roleId,
-        eventId: eventId || null,
-      }));
+      // If eventId is provided, create event-specific assignments (child table)
+      let eventAssignments: any[] = [];
+      if (eventId) {
+        // Check for existing event assignments
+        const existingEventAssignments = await db.query.organizerMembersEventsTable.findMany({
+          where: and(
+            eq(organizerMembersEventsTable.userId, userId),
+            eq(organizerMembersEventsTable.organizerId, organizerId),
+            eq(organizerMembersEventsTable.eventId, eventId),
+            inArray(organizerMembersEventsTable.roleId, roleIds),
+          ),
+        });
 
-      const insertedAssignments = await db
-        .insert(organizerMembersTable)
-        .values(newAssignments)
-        .returning();
+        const existingEventRoleIds = existingEventAssignments.map(
+          (assignment) => assignment.roleId,
+        );
+        const newEventRoleIds = roleIds.filter((roleId) => !existingEventRoleIds.includes(roleId));
+
+        if (newEventRoleIds.length > 0) {
+          const newEventAssignments = newEventRoleIds.map((roleId) => ({
+            userId,
+            organizerId,
+            eventId,
+            roleId,
+          }));
+
+          eventAssignments = await db
+            .insert(organizerMembersEventsTable)
+            .values(newEventAssignments)
+            .returning();
+        }
+      }
 
       logger.audit("Team member added successfully", {
         module: "team",
         action: "service:addTeamMember",
         userId,
         organizerId,
-        roleIds: newRoleIds,
+        roleIds,
         eventId,
-        assignedCount: insertedAssignments.length,
+        memberCreated: !existingMember,
+        eventAssignmentsCount: eventAssignments.length,
       });
 
       return {
-        assignments: insertedAssignments,
-        skippedRoles: existingRoleIds.length,
-        assignedRoles: newRoleIds.length,
+        member: memberRecord,
+        eventAssignments,
+        assignedRoles: eventAssignments.length,
       };
     } catch (error) {
       logger.error("Error adding team member:", {
@@ -460,39 +480,59 @@ export namespace TeamService {
 
       // Begin transaction to update team member roles
       const result = await db.transaction(async (tx) => {
-        // First, delete all existing assignments for this user/organizer/event combination
-        const whereConditions = [
-          eq(organizerMembersTable.userId, userId),
-          eq(organizerMembersTable.organizerId, organizerId),
-        ];
+        let deletedCount = 0;
+        let newAssignments: any[] = [];
 
         if (eventId) {
-          whereConditions.push(eq(organizerMembersTable.eventId, eventId));
+          // Update event-specific assignments (child table)
+          const deletedEventAssignments = await tx
+            .delete(organizerMembersEventsTable)
+            .where(
+              and(
+                eq(organizerMembersEventsTable.userId, userId),
+                eq(organizerMembersEventsTable.organizerId, organizerId),
+                eq(organizerMembersEventsTable.eventId, eventId),
+              ),
+            )
+            .returning();
+
+          deletedCount = deletedEventAssignments.length;
+
+          // Create new event assignments
+          const newEventAssignments = roleIds.map((roleId) => ({
+            userId,
+            organizerId,
+            eventId,
+            roleId,
+          }));
+
+          newAssignments = await tx
+            .insert(organizerMembersEventsTable)
+            .values(newEventAssignments)
+            .returning();
         } else {
-          whereConditions.push(isNull(organizerMembersTable.eventId));
+          // Update organizer-level role (parent table)
+          const updatedMember = await tx
+            .update(organizerMembersTable)
+            .set({
+              roleId: roleIds[0], // Use first role as organizer-level role
+              updatedAt: new Date(),
+            })
+            .where(
+              and(
+                eq(organizerMembersTable.userId, userId),
+                eq(organizerMembersTable.organizerId, organizerId),
+              ),
+            )
+            .returning();
+
+          deletedCount = updatedMember.length;
+          newAssignments = updatedMember;
         }
 
-        const deletedAssignments = await tx
-          .delete(organizerMembersTable)
-          .where(and(...whereConditions))
-          .returning();
-
-        // Then, create new assignments with the specified roles
-        const newAssignments = roleIds.map((roleId) => ({
-          userId,
-          organizerId,
-          roleId,
-          eventId: eventId || null,
-        }));
-
-        const insertedAssignments = await tx
-          .insert(organizerMembersTable)
-          .values(newAssignments)
-          .returning();
-
         return {
-          deletedCount: deletedAssignments.length,
-          newAssignments: insertedAssignments,
+          deletedCount,
+          newAssignments,
         };
       });
 
@@ -532,7 +572,7 @@ export namespace TeamService {
       const systemAdmins = await db.query.organizerMembersTable.findMany({
         where: and(
           eq(organizerMembersTable.organizerId, organizerId),
-          isNull(organizerMembersTable.eventId), // Only organizer-level roles
+          eq(organizerMembersTable.isActive, true), // Only active members
         ),
         with: {
           user: true,
@@ -581,21 +621,51 @@ export namespace TeamService {
     eventId?: string;
   }) {
     try {
-      const whereConditions = [
-        eq(organizerMembersTable.userId, userId),
-        eq(organizerMembersTable.organizerId, organizerId),
-      ];
+      let removedAssignments: any[] = [];
 
       if (eventId) {
-        whereConditions.push(eq(organizerMembersTable.eventId, eventId));
-      } else {
-        whereConditions.push(isNull(organizerMembersTable.eventId));
-      }
+        // Remove event-specific assignments (child table)
+        const eventRemoved = await db
+          .delete(organizerMembersEventsTable)
+          .where(
+            and(
+              eq(organizerMembersEventsTable.userId, userId),
+              eq(organizerMembersEventsTable.organizerId, organizerId),
+              eq(organizerMembersEventsTable.eventId, eventId),
+            ),
+          )
+          .returning();
 
-      const removedAssignments = await db
-        .delete(organizerMembersTable)
-        .where(and(...whereConditions))
-        .returning();
+        removedAssignments = [...removedAssignments, ...eventRemoved];
+      } else {
+        // Remove organizer-level membership (parent table) - deactivate the member
+        const organizerRemoved = await db
+          .update(organizerMembersTable)
+          .set({
+            isActive: false,
+            updatedAt: new Date(),
+          })
+          .where(
+            and(
+              eq(organizerMembersTable.userId, userId),
+              eq(organizerMembersTable.organizerId, organizerId),
+            ),
+          )
+          .returning();
+
+        // Also remove all event-specific assignments
+        const eventRemoved = await db
+          .delete(organizerMembersEventsTable)
+          .where(
+            and(
+              eq(organizerMembersEventsTable.userId, userId),
+              eq(organizerMembersEventsTable.organizerId, organizerId),
+            ),
+          )
+          .returning();
+
+        removedAssignments = [...removedAssignments, ...organizerRemoved, ...eventRemoved];
+      }
 
       logger.audit("Team member removed successfully", {
         module: "team",
@@ -640,27 +710,43 @@ export namespace TeamService {
     eventId?: string;
   }) {
     try {
-      const whereConditions = [
-        eq(organizerMembersTable.userId, userId),
-        eq(organizerMembersTable.organizerId, organizerId),
-      ];
+      const roles: any[] = [];
 
-      if (eventId) {
-        whereConditions.push(eq(organizerMembersTable.eventId, eventId));
-      } else {
-        whereConditions.push(isNull(organizerMembersTable.eventId));
-      }
-
-      // Use Drizzle's query engine with relations
-      const userRoles = await db.query.organizerMembersTable.findMany({
-        where: and(...whereConditions),
+      // Get organizer-level role (parent table)
+      const memberRecord = await db.query.organizerMembersTable.findFirst({
+        where: and(
+          eq(organizerMembersTable.userId, userId),
+          eq(organizerMembersTable.organizerId, organizerId),
+          eq(organizerMembersTable.isActive, true),
+        ),
         with: {
           role: true,
         },
       });
 
-      // Filter out inactive roles
-      return userRoles.filter((member) => member.role && member.role.state === "active");
+      if (memberRecord && memberRecord.role && memberRecord.role.state === "active") {
+        roles.push(memberRecord);
+      }
+
+      // If eventId is provided, also get event-specific roles
+      if (eventId) {
+        const eventAssignments = await db.query.organizerMembersEventsTable.findMany({
+          where: and(
+            eq(organizerMembersEventsTable.userId, userId),
+            eq(organizerMembersEventsTable.organizerId, organizerId),
+            eq(organizerMembersEventsTable.eventId, eventId),
+          ),
+          with: {
+            role: true,
+          },
+        });
+
+        eventAssignments
+          .filter((assignment) => assignment.role && assignment.role.state === "active")
+          .forEach((assignment) => roles.push(assignment));
+      }
+
+      return roles;
     } catch (error) {
       logger.error("Error getting user roles:", {
         module: "team",
@@ -704,49 +790,69 @@ export namespace TeamService {
 
       // Case 1: roleId provided and eventId provided - remove specific role from specific event
       if (roleId && eventId) {
-        removedAssignments = await db
-          .delete(organizerMembersTable)
+        const eventRemoved = await db
+          .delete(organizerMembersEventsTable)
           .where(
             and(
-              eq(organizerMembersTable.userId, userId),
-              eq(organizerMembersTable.organizerId, organizerId),
-              eq(organizerMembersTable.eventId, eventId),
-              eq(organizerMembersTable.roleId, roleId),
+              eq(organizerMembersEventsTable.userId, userId),
+              eq(organizerMembersEventsTable.organizerId, organizerId),
+              eq(organizerMembersEventsTable.eventId, eventId),
+              eq(organizerMembersEventsTable.roleId, roleId),
             ),
           )
           .returning();
+        removedAssignments = [...removedAssignments, ...eventRemoved];
       }
       // Case 2: roleId provided but no eventId - remove specific role from organizer level only
       else if (roleId && !eventId) {
-        removedAssignments = await db
-          .delete(organizerMembersTable)
+        const organizerRemoved = await db
+          .update(organizerMembersTable)
+          .set({
+            isActive: false, // Deactivate member instead of removing roleId
+            updatedAt: new Date(),
+          })
           .where(
             and(
               eq(organizerMembersTable.userId, userId),
               eq(organizerMembersTable.organizerId, organizerId),
-              isNull(organizerMembersTable.eventId),
               eq(organizerMembersTable.roleId, roleId),
             ),
           )
           .returning();
+        removedAssignments = [...removedAssignments, ...organizerRemoved];
       }
       // Case 3: no roleId but eventId provided - remove all roles from specific event
       else if (!roleId && eventId) {
-        removedAssignments = await db
-          .delete(organizerMembersTable)
+        const eventRemoved = await db
+          .delete(organizerMembersEventsTable)
           .where(
             and(
-              eq(organizerMembersTable.userId, userId),
-              eq(organizerMembersTable.organizerId, organizerId),
-              eq(organizerMembersTable.eventId, eventId),
+              eq(organizerMembersEventsTable.userId, userId),
+              eq(organizerMembersEventsTable.organizerId, organizerId),
+              eq(organizerMembersEventsTable.eventId, eventId),
             ),
           )
           .returning();
+        removedAssignments = [...removedAssignments, ...eventRemoved];
       }
       // Case 4: no roleId and no eventId - remove all roles from organizer (both organizer-level and event-specific)
       else if (!roleId && !eventId) {
-        removedAssignments = await db
-          .delete(organizerMembersTable)
+        const eventRemoved = await db
+          .delete(organizerMembersEventsTable)
+          .where(
+            and(
+              eq(organizerMembersEventsTable.userId, userId),
+              eq(organizerMembersEventsTable.organizerId, organizerId),
+            ),
+          )
+          .returning();
+
+        const organizerRemoved = await db
+          .update(organizerMembersTable)
+          .set({
+            isActive: false,
+            updatedAt: new Date(),
+          })
           .where(
             and(
               eq(organizerMembersTable.userId, userId),
@@ -754,10 +860,8 @@ export namespace TeamService {
             ),
           )
           .returning();
-      }
-      // Default case (shouldn't happen with proper validation)
-      else {
-        removedAssignments = [];
+
+        removedAssignments = [...removedAssignments, ...eventRemoved, ...organizerRemoved];
       }
 
       logger.audit("Role assignments removed successfully", {

@@ -5,6 +5,7 @@ import logger from "@/lib/logger";
 import factory from "@/lib/factory";
 import { customZValidator } from "@/middlewares";
 import { UserService } from "@/db/services/user.service";
+import { TeamService } from "@/db/services/team.service";
 import { REGEX_PATTERNS } from "@/constants/regex-patterns";
 import { PermissionGuards } from "../../../../middlewares/enforce-permission.middleware";
 
@@ -16,6 +17,11 @@ const addTeamMemberSchema = z.object({
   firstName: z.string().min(1, "First name is required for new users").optional(),
   lastName: z.string().optional(),
   email: z.string().email("Invalid email address").optional(),
+  roleIds: z
+    .array(z.string().uuid("Invalid role ID format"))
+    .min(1, "At least one role is required")
+    .optional(),
+  eventId: z.string().uuid("Invalid event ID format").optional(),
 });
 
 const addTeamMemberParamSchema = z.object({
@@ -27,10 +33,10 @@ export const addTeamMemberHandler = factory.createHandlers(
   customZValidator("param", addTeamMemberParamSchema),
   customZValidator("json", addTeamMemberSchema),
   async (c) => {
-    let phoneNumber, firstName, lastName, email, organizerId;
+    let phoneNumber, firstName, lastName, email, organizerId, roleIds, eventId;
     try {
       organizerId = c.req.valid("param").organizerId;
-      ({ phoneNumber, firstName, lastName, email } = c.req.valid("json"));
+      ({ phoneNumber, firstName, lastName, email, roleIds, eventId } = c.req.valid("json"));
 
       // Check if user exists by phone number using UserService
       let user = await UserService.getByPhoneNumber(phoneNumber);
@@ -55,10 +61,13 @@ export const addTeamMemberHandler = factory.createHandlers(
         });
 
         user = newUser;
+      }
 
+      // If no roleIds provided, we can't add to team
+      if (!roleIds || roleIds.length === 0) {
         return c.json(
           {
-            message: "New user created successfully",
+            message: "User created successfully, but no roles provided",
             payload: {
               id: user.id,
               firstName: user.firstName,
@@ -66,34 +75,53 @@ export const addTeamMemberHandler = factory.createHandlers(
               email: user.email,
               phoneNumber: user.phoneNumber,
             },
+            note: "Please use the assign-roles endpoint to add this user to the team with specific roles",
           },
           StatusCodes.HTTP_201_CREATED,
         );
       }
 
+      // Add user to organizer team with roles
+      const result = await TeamService.addTeamMember({
+        userId: user.id,
+        organizerId,
+        roleIds,
+        eventId,
+      });
+
       return c.json(
         {
-          message: "User already exists",
-          payload: {
-            id: user.id,
-            firstName: user.firstName,
-            lastName: user.lastName,
-            email: user.email,
-            phoneNumber: user.phoneNumber,
-          },
+          message: "Team member added successfully",
+          member: result.member,
+          eventAssignments: result.eventAssignments,
+          assignedRoles: result.assignedRoles,
         },
-        StatusCodes.HTTP_200_OK,
+        StatusCodes.HTTP_201_CREATED,
       );
     } catch (err: any) {
       if (err instanceof HTTPException) {
         throw err;
       }
 
+      if (err.message === "User not found") {
+        throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
+          res: c.json({ message: "User not found" }),
+        });
+      }
+
+      if (err.message === "One or more roles not found or do not belong to this organizer") {
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          res: c.json({
+            message: "One or more roles not found or do not belong to this organizer",
+          }),
+        });
+      }
+
       logger.error("Failed to add team member", {
         module: "organizer",
         action: "handler:addTeamMemberHandler",
         error: err,
-        input: { phoneNumber, firstName, lastName, email, organizerId },
+        input: { phoneNumber, firstName, lastName, email, organizerId, roleIds, eventId },
       });
 
       throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {

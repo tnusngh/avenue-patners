@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { db } from "@/db/connection";
-import { organizerMembersTable } from "@/db/schema/organizer/organizer_members_events.db";
+import { organizerMembersTable } from "@/db/schema/organizer/organizer_members.db";
+import { organizerMembersEventsTable } from "@/db/schema/organizer/organizer_members_events.db";
 import { organizerRolesTable } from "@/db/schema/organizer/organizer_roles.db";
 import { userTable } from "@/db/schema/user/users.db";
 import { eq, and, isNull, desc } from "drizzle-orm";
@@ -25,43 +26,93 @@ export const getAuditLogHandler = factory.createHandlers(
     try {
       const { organizerId, eventId, limit, offset } = c.req.valid("query");
 
-      // Build where clause
-      const whereClauses = [eq(organizerMembersTable.organizerId, organizerId)];
+      let auditLog: any[] = [];
+      let totalCount = 0;
 
       if (eventId) {
-        whereClauses.push(eq(organizerMembersTable.eventId, eventId));
+        // Get event-specific assignments
+        const eventAssignments = await db
+          .select({
+            assignment: organizerMembersEventsTable,
+            role: organizerRolesTable,
+            user: {
+              id: userTable.id,
+              firstName: userTable.firstName,
+              lastName: userTable.lastName,
+              email: userTable.email,
+              phoneNumber: userTable.phoneNumber,
+            },
+          })
+          .from(organizerMembersEventsTable)
+          .innerJoin(
+            organizerRolesTable,
+            eq(organizerMembersEventsTable.roleId, organizerRolesTable.id),
+          )
+          .innerJoin(userTable, eq(organizerMembersEventsTable.userId, userTable.id))
+          .where(
+            and(
+              eq(organizerMembersEventsTable.organizerId, organizerId),
+              eq(organizerMembersEventsTable.eventId, eventId),
+            ),
+          )
+          .orderBy(desc(organizerMembersEventsTable.createdAt))
+          .limit(limit)
+          .offset(offset);
+
+        // Get total count for pagination
+        const totalCountResult = await db
+          .select({ count: organizerMembersEventsTable.id })
+          .from(organizerMembersEventsTable)
+          .where(
+            and(
+              eq(organizerMembersEventsTable.organizerId, organizerId),
+              eq(organizerMembersEventsTable.eventId, eventId),
+            ),
+          );
+
+        totalCount = totalCountResult.length;
+        auditLog = eventAssignments;
       } else {
-        whereClauses.push(isNull(organizerMembersTable.eventId));
+        // Get organizer-level assignments
+        const organizerAssignments = await db
+          .select({
+            assignment: organizerMembersTable,
+            role: organizerRolesTable,
+            user: {
+              id: userTable.id,
+              firstName: userTable.firstName,
+              lastName: userTable.lastName,
+              email: userTable.email,
+              phoneNumber: userTable.phoneNumber,
+            },
+          })
+          .from(organizerMembersTable)
+          .innerJoin(organizerRolesTable, eq(organizerMembersTable.roleId, organizerRolesTable.id))
+          .innerJoin(userTable, eq(organizerMembersTable.userId, userTable.id))
+          .where(
+            and(
+              eq(organizerMembersTable.organizerId, organizerId),
+              eq(organizerMembersTable.isActive, true),
+            ),
+          )
+          .orderBy(desc(organizerMembersTable.createdAt))
+          .limit(limit)
+          .offset(offset);
+
+        // Get total count for pagination
+        const totalCountResult = await db
+          .select({ count: organizerMembersTable.id })
+          .from(organizerMembersTable)
+          .where(
+            and(
+              eq(organizerMembersTable.organizerId, organizerId),
+              eq(organizerMembersTable.isActive, true),
+            ),
+          );
+
+        totalCount = totalCountResult.length;
+        auditLog = organizerAssignments;
       }
-
-      // Fetch audit log (role assignments/changes)
-      const auditLog = await db
-        .select({
-          assignment: organizerMembersTable,
-          role: organizerRolesTable,
-          user: {
-            id: userTable.id,
-            firstName: userTable.firstName,
-            lastName: userTable.lastName,
-            email: userTable.email,
-            phoneNumber: userTable.phoneNumber,
-          },
-        })
-        .from(organizerMembersTable)
-        .innerJoin(organizerRolesTable, eq(organizerMembersTable.roleId, organizerRolesTable.id))
-        .innerJoin(userTable, eq(organizerMembersTable.userId, userTable.id))
-        .where(and(...whereClauses))
-        .orderBy(desc(organizerMembersTable.createdAt))
-        .limit(limit)
-        .offset(offset);
-
-      // Get total count for pagination
-      const totalCountResult = await db
-        .select({ count: organizerMembersTable.id })
-        .from(organizerMembersTable)
-        .where(and(...whereClauses));
-
-      const totalCount = totalCountResult.length;
 
       const auditEntries = auditLog.map((entry) => ({
         id: entry.assignment.id,
@@ -78,7 +129,7 @@ export const getAuditLogHandler = factory.createHandlers(
         updatedAt: entry.assignment.updatedAt,
         scope: {
           organizerId: entry.assignment.organizerId,
-          eventId: entry.assignment.eventId,
+          eventId: "eventId" in entry.assignment ? entry.assignment.eventId : null,
         },
       }));
 

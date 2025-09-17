@@ -38,8 +38,8 @@ export const assignRolesHandler = factory.createHandlers(
         {
           message: "Roles assigned successfully",
           assignedRoles: result.assignedRoles,
-          skippedRoles: result.skippedRoles,
-          assignments: result.assignments,
+          member: result.member,
+          eventAssignments: result.eventAssignments,
         },
         StatusCodes.HTTP_201_CREATED,
       );

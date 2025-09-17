@@ -1,7 +1,7 @@
 import { uuid, text, boolean, timestamp, index } from "drizzle-orm/pg-core";
 import { organizerSchema } from ".";
 import { relations } from "drizzle-orm";
-import { organizerMembersEventsTable } from "./organizer_members_events.db";
+import { organizerMembersTable } from "./organizer_members.db";
 import { enumToPgEnum } from "@/lib";
 import { PermissionKey } from "@/constants/permissions";
 
@@ -44,7 +44,7 @@ export const organizerRolePermissionsTable = organizerSchema.table(
 
 export const organizerRolesTableRelations = relations(organizerRolesTable, ({ many }) => ({
   permissions: many(organizerRolePermissionsTable),
-  members: many(organizerMembersEventsTable),
+  members: many(organizerMembersTable),
 }));
 
 export const organizerRolePermissionsTableRelations = relations(

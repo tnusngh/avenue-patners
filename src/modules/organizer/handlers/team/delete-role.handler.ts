@@ -3,8 +3,8 @@ import {
   organizerRolesTable,
   organizerRolePermissionsTable,
 } from "@/db/schema/organizer/organizer_roles.db";
-import { organizerMembersTable } from "@/db/schema/organizer/organizer_members_events.db";
-import { eq, and, isNull } from "drizzle-orm";
+import { organizerMembersTable } from "@/db/schema/organizer/organizer_members.db";
+import { eq, and } from "drizzle-orm";
 import logger from "@/lib/logger";
 import { enforceAuthMiddleware } from "@/middlewares/enforce-auth-middleware";
 import factory from "@/lib/factory";
@@ -35,7 +35,8 @@ export const deleteRoleHandler = factory.createHandlers(
           where: and(
             eq(organizerMembersTable.roleId, roleId),
             eq(organizerMembersTable.userId, currentUser.id),
-            isNull(organizerMembersTable.eventId),
+
+            eq(organizerMembersTable.isActive, true),
           ),
         });
         if (assignment) {

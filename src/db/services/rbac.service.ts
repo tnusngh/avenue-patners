@@ -1,10 +1,7 @@
 import { db } from "@/db/connection";
-import { organizerMembersTable } from "@/db/schema/organizer/organizer_members_events.db";
-import {
-  organizerRolesTable,
-  organizerRolePermissionsTable,
-} from "@/db/schema/organizer/organizer_roles.db";
-import { eq, and, inArray, isNull, or } from "drizzle-orm";
+import { organizerMembersTable } from "@/db/schema/organizer/organizer_members.db";
+import { organizerMembersEventsTable } from "@/db/schema/organizer/organizer_members_events.db";
+import { eq, and, inArray } from "drizzle-orm";
 import logger from "@/lib/logger";
 import type { PermissionKey } from "@/constants/permissions";
 
@@ -45,68 +42,61 @@ export namespace RBACService {
     organizerId,
     eventId,
   }: GetUserEffectivePermissionsParams): Promise<PermissionKey[]> {
-    const whereClauses: any[] = [
-      eq(organizerMembersTable.userId, userId),
-      eq(organizerMembersTable.organizerId, organizerId),
-      eq(organizerRolesTable.state, "active"),
-      eq(organizerRolePermissionsTable.state, "active"),
-    ];
+    // First, check if user is a member of the organizer (parent table)
+    const memberRecord = await db.query.organizerMembersTable.findFirst({
+      where: and(
+        eq(organizerMembersTable.userId, userId),
+        eq(organizerMembersTable.organizerId, organizerId),
+        eq(organizerMembersTable.isActive, true),
+      ),
+      with: {
+        role: {
+          with: {
+            permissions: true,
+          },
+        },
+      },
+    });
 
-    if (eventId === null) {
-      // When eventId is explicitly null (enforceOrganizerLevel: true), only check organizer-level permissions
-      whereClauses.push(isNull(organizerMembersTable.eventId));
-    } else if (eventId !== undefined) {
-      // When eventId is provided, check both event-specific and organizer-level permissions
-      whereClauses.push(
-        or(eq(organizerMembersTable.eventId, eventId), isNull(organizerMembersTable.eventId)),
-      );
+    if (!memberRecord || !memberRecord.role || memberRecord.role.state !== "active") {
+      return [];
     }
-    // When eventId is undefined, don't add any eventId filter - this allows both organizer-level and event-specific permissions
 
-    // Debug: Check if user has any members records
-    await db
-      .select()
-      .from(organizerMembersTable)
-      .where(
-        and(
-          eq(organizerMembersTable.userId, userId),
-          eq(organizerMembersTable.organizerId, organizerId),
+    const permissions = new Set<PermissionKey>();
+
+    // Add organizer-level permissions (from parent table)
+    memberRecord.role.permissions
+      .filter((perm: any) => perm.state === "active")
+      .forEach((perm: any) => permissions.add(perm.permissionKey));
+
+    // If eventId is provided, also check event-specific permissions
+    if (eventId !== undefined && eventId !== null) {
+      const eventAssignments = await db.query.organizerMembersEventsTable.findMany({
+        where: and(
+          eq(organizerMembersEventsTable.userId, userId),
+          eq(organizerMembersEventsTable.organizerId, organizerId),
+          eq(organizerMembersEventsTable.eventId, eventId),
         ),
-      );
+        with: {
+          role: {
+            with: {
+              permissions: true,
+            },
+          },
+        },
+      });
 
-    // Debug: Check roles for this organizer
-    const roles = await db
-      .select()
-      .from(organizerRolesTable)
-      .where(eq(organizerRolesTable.organizerId, organizerId));
-
-    // Debug: Check permissions for these roles
-    if (roles.length > 0) {
-      const roleIds = roles.map((r) => r.id);
-      await db
-        .select()
-        .from(organizerRolePermissionsTable)
-        .where(inArray(organizerRolePermissionsTable.roleId, roleIds));
+      // Add event-specific permissions
+      eventAssignments
+        .filter((assignment) => assignment.role && assignment.role.state === "active")
+        .forEach((assignment) => {
+          assignment.role.permissions
+            .filter((perm: any) => perm.state === "active")
+            .forEach((perm: any) => permissions.add(perm.permissionKey));
+        });
     }
 
-    const filteredWhereClauses = whereClauses.filter(Boolean);
-    if (filteredWhereClauses.length === 0) {
-      throw new Error("RBACService: whereClauses must not be empty");
-    }
-    const permissions = await db
-      .select({
-        permissionKey: organizerRolePermissionsTable.permissionKey,
-      })
-      .from(organizerMembersTable)
-      .innerJoin(organizerRolesTable, eq(organizerMembersTable.roleId, organizerRolesTable.id))
-      .innerJoin(
-        organizerRolePermissionsTable,
-        eq(organizerRolesTable.id, organizerRolePermissionsTable.roleId),
-      )
-      .where(and(...filteredWhereClauses));
-
-    // Return unique permissions
-    return [...new Set(permissions.map((p) => p.permissionKey as PermissionKey))];
+    return Array.from(permissions);
   }
 
   /**
@@ -141,36 +131,51 @@ export namespace RBACService {
    * Get all roles assigned to a user
    */
   export async function getUserRoles({ userId, organizerId, eventId }: GetUserRolesParams) {
-    const whereClauses: any[] = [
-      eq(organizerMembersTable.userId, userId),
-      eq(organizerMembersTable.organizerId, organizerId),
-      eq(organizerRolesTable.state, "active"),
-    ];
+    const roles: Array<{ role: any; assignment: any }> = [];
 
-    if (eventId === null) {
-      // When eventId is explicitly null (enforceOrganizerLevel: true), only check organizer-level permissions
-      whereClauses.push(isNull(organizerMembersTable.eventId));
-    } else if (eventId !== undefined) {
-      // When eventId is provided, check both event-specific and organizer-level permissions
-      whereClauses.push(
-        or(eq(organizerMembersTable.eventId, eventId), isNull(organizerMembersTable.eventId)),
-      );
-    }
-    // When eventId is undefined, don't add any eventId filter - this allows both organizer-level and event-specific permissions
+    // Get organizer-level role (from parent table)
+    const memberRecord = await db.query.organizerMembersTable.findFirst({
+      where: and(
+        eq(organizerMembersTable.userId, userId),
+        eq(organizerMembersTable.organizerId, organizerId),
+        eq(organizerMembersTable.isActive, true),
+      ),
+      with: {
+        role: true,
+      },
+    });
 
-    const filteredWhereClauses = whereClauses.filter(Boolean);
-    if (filteredWhereClauses.length === 0) {
-      throw new Error("RBACService: whereClauses must not be empty");
+    if (memberRecord && memberRecord.role && memberRecord.role.state === "active") {
+      roles.push({
+        role: memberRecord.role,
+        assignment: memberRecord,
+      });
     }
-    const rolesQuery = db
-      .select({
-        role: organizerRolesTable,
-        assignment: organizerMembersTable,
-      })
-      .from(organizerMembersTable)
-      .innerJoin(organizerRolesTable, eq(organizerMembersTable.roleId, organizerRolesTable.id))
-      .where(and(...filteredWhereClauses));
-    return await rolesQuery;
+
+    // If eventId is provided, also get event-specific roles
+    if (eventId !== undefined && eventId !== null) {
+      const eventAssignments = await db.query.organizerMembersEventsTable.findMany({
+        where: and(
+          eq(organizerMembersEventsTable.userId, userId),
+          eq(organizerMembersEventsTable.organizerId, organizerId),
+          eq(organizerMembersEventsTable.eventId, eventId),
+        ),
+        with: {
+          role: true,
+        },
+      });
+
+      eventAssignments
+        .filter((assignment) => assignment.role && assignment.role.state === "active")
+        .forEach((assignment) => {
+          roles.push({
+            role: assignment.role,
+            assignment: assignment,
+          });
+        });
+    }
+
+    return roles;
   }
 
   /**
@@ -182,29 +187,42 @@ export namespace RBACService {
     roleIds,
     eventId,
   }: RemoveUserRoleAssignmentsParams) {
-    const whereClauses: any[] = [
-      eq(organizerMembersTable.userId, userId),
-      eq(organizerMembersTable.organizerId, organizerId),
-      inArray(organizerMembersTable.roleId, roleIds),
-    ];
+    let removedAssignments: any[] = [];
 
     if (eventId) {
-      whereClauses.push(
-        or(eq(organizerMembersTable.eventId, eventId), isNull(organizerMembersTable.eventId)),
-      );
-    } else {
-      whereClauses.push(isNull(organizerMembersTable.eventId));
-    }
+      // Remove from event-specific assignments (child table)
+      const eventRemoved = await db
+        .delete(organizerMembersEventsTable)
+        .where(
+          and(
+            eq(organizerMembersEventsTable.userId, userId),
+            eq(organizerMembersEventsTable.organizerId, organizerId),
+            eq(organizerMembersEventsTable.eventId, eventId),
+            inArray(organizerMembersEventsTable.roleId, roleIds),
+          ),
+        )
+        .returning();
 
-    const filteredWhereClauses = whereClauses.filter(Boolean);
-    if (filteredWhereClauses.length === 0) {
-      throw new Error("RBACService: whereClauses must not be empty");
+      removedAssignments = [...removedAssignments, ...eventRemoved];
+    } else {
+      // Remove from organizer-level assignments (parent table) - deactivate member
+      const organizerRemoved = await db
+        .update(organizerMembersTable)
+        .set({
+          isActive: false, // Deactivate the member instead of removing roleId
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(organizerMembersTable.userId, userId),
+            eq(organizerMembersTable.organizerId, organizerId),
+            inArray(organizerMembersTable.roleId, roleIds),
+          ),
+        )
+        .returning();
+
+      removedAssignments = [...removedAssignments, ...organizerRemoved];
     }
-    const updatedAssignments = await db
-      .update(organizerMembersTable)
-      .set({ updatedAt: new Date() })
-      .where(and(...filteredWhereClauses))
-      .returning();
 
     logger.audit("Role assignments removed via RBAC service", {
       module: "organizer",
@@ -212,42 +230,78 @@ export namespace RBACService {
       organizerId,
       roleIds,
       eventId,
-      removedCount: updatedAssignments.length,
+      removedCount: removedAssignments.length,
       action: "service:rbac:removeUserRoleAssignments",
     });
 
-    return updatedAssignments;
+    return removedAssignments;
   }
 
   /**
    * Remove all role assignments for a user (team member removal)
    */
   export async function removeTeamMember({ userId, organizerId, eventId }: RemoveTeamMemberParams) {
-    const whereClauses: any[] = [
-      eq(organizerMembersTable.userId, userId),
-      eq(organizerMembersTable.organizerId, organizerId),
-    ];
+    let removedAssignments: any[] = [];
 
     if (eventId === null) {
-      // When eventId is explicitly null (enforceOrganizerLevel: true), only check organizer-level permissions
-      whereClauses.push(isNull(organizerMembersTable.eventId));
-    } else if (eventId !== undefined) {
-      // When eventId is provided, check both event-specific and organizer-level permissions
-      whereClauses.push(
-        or(eq(organizerMembersTable.eventId, eventId), isNull(organizerMembersTable.eventId)),
-      );
-    }
-    // When eventId is undefined, don't add any eventId filter - this allows both organizer-level and event-specific permissions
+      // Remove organizer-level membership (parent table) - deactivate the member
+      const organizerRemoved = await db
+        .update(organizerMembersTable)
+        .set({
+          isActive: false,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(organizerMembersTable.userId, userId),
+            eq(organizerMembersTable.organizerId, organizerId),
+          ),
+        )
+        .returning();
 
-    const filteredWhereClauses = whereClauses.filter(Boolean);
-    if (filteredWhereClauses.length === 0) {
-      throw new Error("RBACService: whereClauses must not be empty");
+      removedAssignments = [...removedAssignments, ...organizerRemoved];
+    } else if (eventId !== undefined) {
+      // Remove event-specific assignments (child table)
+      const eventRemoved = await db
+        .delete(organizerMembersEventsTable)
+        .where(
+          and(
+            eq(organizerMembersEventsTable.userId, userId),
+            eq(organizerMembersEventsTable.organizerId, organizerId),
+            eq(organizerMembersEventsTable.eventId, eventId),
+          ),
+        )
+        .returning();
+
+      removedAssignments = [...removedAssignments, ...eventRemoved];
+    } else {
+      // Remove all assignments (both organizer-level and event-specific)
+      const eventRemoved = await db
+        .delete(organizerMembersEventsTable)
+        .where(
+          and(
+            eq(organizerMembersEventsTable.userId, userId),
+            eq(organizerMembersEventsTable.organizerId, organizerId),
+          ),
+        )
+        .returning();
+
+      const organizerRemoved = await db
+        .update(organizerMembersTable)
+        .set({
+          isActive: false,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(organizerMembersTable.userId, userId),
+            eq(organizerMembersTable.organizerId, organizerId),
+          ),
+        )
+        .returning();
+
+      removedAssignments = [...removedAssignments, ...eventRemoved, ...organizerRemoved];
     }
-    const removedAssignments = await db
-      .update(organizerMembersTable)
-      .set({ updatedAt: new Date() })
-      .where(and(...filteredWhereClauses))
-      .returning();
 
     logger.audit("Team member removed via RBAC service", {
       module: "organizer",

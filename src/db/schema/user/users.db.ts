@@ -2,7 +2,7 @@ import { uuid, text, boolean, timestamp, uniqueIndex, index } from "drizzle-orm/
 import userSchema from ".";
 import { enumToPgEnum } from "@/lib";
 import { relations } from "drizzle-orm";
-import { organizerMembersEventsTable } from "../organizer/organizer_members_events.db";
+import { organizerMembersTable } from "../organizer/organizer_members.db";
 
 export enum UserRole {
   SUPER_ADMIN = "super_admin",
@@ -42,7 +42,7 @@ export const userTable = userSchema.table(
 );
 
 export const userTableRelations = relations(userTable, ({ many }) => ({
-  organizerMembers: many(organizerMembersEventsTable),
+  organizerMembers: many(organizerMembersTable),
 }));
 
 export type User = typeof userTable.$inferSelect;

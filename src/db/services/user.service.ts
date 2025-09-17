@@ -124,7 +124,7 @@ export namespace UserService {
       const user = await queryBuilder
         .insert(userTable)
         .values({
-          phoneNumber,
+          phoneNumber: phoneNumber,
           firstName: data?.firstName || null,
           lastName: data?.lastName || null,
           email: data?.email || null,
