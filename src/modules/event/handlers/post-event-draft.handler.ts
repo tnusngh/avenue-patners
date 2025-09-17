@@ -137,6 +137,7 @@ export const postEventDraftHandler = factory.createHandlers(
         // Update the draft event - only include provided fields
         const updateData = Object.fromEntries(
           Object.entries({
+            ...existingEvent,
             name,
             type,
             timezone,
