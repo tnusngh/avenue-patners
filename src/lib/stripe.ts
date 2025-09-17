@@ -37,6 +37,28 @@ class StripeService {
     }
   }
 
+  async getConnectedAccountDetails(accountId: string) {
+    try {
+      const account = await this.stripe.accounts.retrieve(accountId);
+
+      logger.info("Connected account retrieved:", {
+        module: "stripe",
+        action: "stripe:getConnectedAccountDetails",
+        accountId,
+        account,
+      });
+
+      return account;
+    } catch (error) {
+      logger.error("Error retrieving connected account:", {
+        module: "stripe",
+        action: "stripe:getConnectedAccountDetails",
+        error: error,
+      });
+      throw error;
+    }
+  }
+
   async createConnectedAccount(
     type: "standard" | "express" = "express",
     {

@@ -33,7 +33,10 @@ export const updateOrganizerPayoutScheduleHandlerPause = factory.createHandlers(
             await stripe.updateConnectAccountPayoutSchedule(organizer.stripeAccountId, "manual");
 
             return c.json({
-                message: "Organizer payout schedule paused successfully"
+                status: "success",
+                payload: {
+                    message: "Organizer payout schedule paused successfully",
+                },
             });
         } catch (err) {
             if (err instanceof HTTPException) { 
@@ -43,6 +46,104 @@ export const updateOrganizerPayoutScheduleHandlerPause = factory.createHandlers(
             logger.error("Error getting organizer payouts:", {
                 module: "organizer",
                 action: "handler:updateOrganizerPayoutScheduleHandlerPause",
+                error: err,
+                organizerId: organizerId,
+            });
+
+            throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
+                message: "Internal server error",
+            });
+        }
+    },
+);
+
+export const updateOrganizerPayoutScheduleHandlerResume = factory.createHandlers(
+    PermissionGuards.payments.payouts.read(),
+    customZValidator(
+        "param",
+        z.object({
+            organizerId: z.string().uuid(),
+        }),
+    ),
+    async (c) => {
+        const { organizerId } = c.req.valid("param");
+        try {
+
+            const organizer = await OrganizerService.getById(organizerId);
+
+            if (!organizer) {
+                throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
+                    res: c.json({ message: "Organizer not found" }),
+                });
+            }
+
+            const stripe = new Stripe();
+
+            await stripe.updateConnectAccountPayoutSchedule(organizer.stripeAccountId, "daily");
+
+            return c.json({
+                status: "success",
+                payload: {
+                    message: "Organizer payout schedule resumed successfully",
+                },
+            });
+        } catch (err) {
+            if (err instanceof HTTPException) { 
+                throw err;
+            }
+
+            logger.error("Error getting organizer payouts:", {
+                module: "organizer",
+                action: "handler:updateOrganizerPayoutScheduleHandlerResume",
+                error: err,
+                organizerId: organizerId,
+            });
+
+            throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
+                message: "Internal server error",
+            });
+        }
+    },
+);
+
+export const getOrganizerPayoutScheduleConfig = factory.createHandlers(
+    PermissionGuards.payments.payouts.read(),
+    customZValidator(
+        "param",
+        z.object({
+            organizerId: z.string().uuid(),
+        }),
+    ),
+    async (c) => {
+        const { organizerId } = c.req.valid("param");
+        try {
+
+            const organizer = await OrganizerService.getById(organizerId);
+
+            if (!organizer) {
+                throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
+                    res: c.json({ message: "Organizer not found" }),
+                });
+            }
+
+            const stripe = new Stripe();
+
+            const accountDetails = await stripe.getConnectedAccountDetails(organizer.stripeAccountId);
+
+            return c.json({
+                message: "success",
+                payload: {
+                    pause: accountDetails.settings?.payouts?.schedule?.interval === "manual",
+                },
+            });
+        } catch (err) {
+            if (err instanceof HTTPException) { 
+                throw err;
+            }
+
+            logger.error("Error getting organizer account details:", {
+                module: "organizer",
+                action: "handler:getOrganizerPayoutScheduleConfig",
                 error: err,
                 organizerId: organizerId,
             });
