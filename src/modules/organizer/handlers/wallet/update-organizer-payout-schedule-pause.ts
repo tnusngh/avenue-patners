@@ -30,7 +30,7 @@ export const updateOrganizerPayoutScheduleHandlerPause = factory.createHandlers(
 
             const stripe = new Stripe();
 
-            await stripe.updateConnectAccountPayoutSchedule("acct_1QnwMdR75WTdb9xt", "manual");
+            await stripe.updateConnectAccountPayoutSchedule(organizer.stripeAccountId, "manual");
 
             return c.json({
                 status: "success",

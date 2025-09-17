@@ -30,7 +30,7 @@ export const getOrganizerPayoutScheduleConfig = factory.createHandlers(
 
             const stripe = new Stripe();
 
-            const accountDetails = await stripe.getConnectedAccountDetails("acct_1QnwMdR75WTdb9xt");
+            const accountDetails = await stripe.getConnectedAccountDetails(organizer.stripeAccountId);
 
             return c.json({
                 message: "success",
