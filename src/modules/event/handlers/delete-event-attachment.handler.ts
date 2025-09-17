@@ -8,6 +8,9 @@ import { createEventIdExtractor } from "@/middlewares";
 import { EventAttachmentService } from "@/db/services/event-attachment.service";
 
 export const deleteEventAttachmentHandler = factory.createHandlers(
+  PermissionGuards.events.update({
+    getEventId: createEventIdExtractor("body"),
+  }),
   customZValidator(
     "json",
     z.object({
@@ -16,7 +19,7 @@ export const deleteEventAttachmentHandler = factory.createHandlers(
       attachmentId: z.string().uuid(),
     }),
   ),
-  PermissionGuards.events.update({ getEventId: createEventIdExtractor("body") }),
+
   async (c) => {
     try {
       const { attachmentId } = c.req.valid("json");
