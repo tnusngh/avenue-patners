@@ -6,6 +6,7 @@ import logger from "@/lib/logger";
 import StatusCodes from "@/config/status-codes";
 import { EventService } from "@/db/services/event.service";
 import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
+import { EventStatus } from "@/db/schema/event/events.db";
 
 export const getOrganizerEventHandler = factory.createHandlers(
   PermissionGuards.events.read(),
@@ -39,7 +40,10 @@ export const getOrganizerEventHandler = factory.createHandlers(
       }));
 
       return c.json(
-        { message: "Organizer event fetched successfully", payload: { ...event, tickets } },
+        {
+          message: "Organizer event fetched successfully",
+          payload: { ...event, isDraft: event.status === EventStatus.DRAFT, tickets },
+        },
         StatusCodes.HTTP_200_OK,
       );
     } catch (err) {

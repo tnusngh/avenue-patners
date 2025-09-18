@@ -923,6 +923,7 @@ export namespace EventService {
         columns: options?.serialize
           ? {
               id: true,
+              status: true,
               name: true,
               venueName: true,
               venueAddress: true,
