@@ -7,6 +7,8 @@ import StatusCodes from "@/config/status-codes";
 import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 import { OrganizerService } from "@/db/services/organizer.service";
 import Stripe from "@/lib/stripe";
+import { PayoutScheduleType } from "@/db/schema/organizer/organizer_settings.db";
+import { OrganizerSettingsService } from "@/db/services/organizer-settings.service";
 
 export const updateOrganizerPayoutScheduleHandlerResume = factory.createHandlers(
     PermissionGuards.payments.wallet.update(),
@@ -30,7 +32,14 @@ export const updateOrganizerPayoutScheduleHandlerResume = factory.createHandlers
 
             const stripe = new Stripe();
 
-            await stripe.updateConnectAccountPayoutSchedule(organizer.stripeAccountId, "daily");
+            await stripe.updateConnectAccountPayoutSchedule("acct_1QnwMdR75WTdb9xt", PayoutScheduleType.DAILY);
+
+            const updatedOrganizerSetings = await OrganizerSettingsService.updateByOrganizerId(
+                organizerId,
+                {
+                    payoutSchedule: PayoutScheduleType.DAILY,
+                }
+            );
 
             return c.json({
                 status: "success",

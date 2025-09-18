@@ -6,6 +6,8 @@ import logger from "@/lib/logger";
 import StatusCodes from "@/config/status-codes";
 import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 import { OrganizerService } from "@/db/services/organizer.service";
+import { OrganizerSettingsService } from "@/db/services/organizer-settings.service";
+import { PayoutScheduleType } from "@/db/schema/organizer/organizer_settings.db";
 import Stripe from "@/lib/stripe";
 
 export const updateOrganizerPayoutScheduleHandlerPause = factory.createHandlers(
@@ -30,7 +32,14 @@ export const updateOrganizerPayoutScheduleHandlerPause = factory.createHandlers(
 
             const stripe = new Stripe();
 
-            await stripe.updateConnectAccountPayoutSchedule(organizer.stripeAccountId, "manual");
+            await stripe.updateConnectAccountPayoutSchedule("acct_1QnwMdR75WTdb9xt", PayoutScheduleType.MANUAL);
+
+            const updatedOrganizerSetings = await OrganizerSettingsService.updateByOrganizerId(
+                organizerId,
+                {
+                    payoutSchedule: PayoutScheduleType.MANUAL,
+                }
+            );
 
             return c.json({
                 status: "success",
@@ -39,7 +48,7 @@ export const updateOrganizerPayoutScheduleHandlerPause = factory.createHandlers(
                 },
             });
         } catch (err) {
-            if (err instanceof HTTPException) { 
+            if (err instanceof HTTPException) {
                 throw err;
             }
 
