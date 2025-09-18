@@ -106,8 +106,8 @@ class StripeService {
     try {
       const accountLink = await this.stripe.accountLinks.create({
         account: accountId,
-        refresh_url: `${env.PARTNERS_BASE_URL}/`,
-        return_url: `${env.PARTNERS_BASE_URL}/`,
+        refresh_url: `${env.PARTNERS_BASE_URL}/?redirected=true`,
+        return_url: `${env.PARTNERS_BASE_URL}/?redirected=true`,
         type: linkType,
       });
 
