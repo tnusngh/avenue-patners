@@ -9,6 +9,7 @@ import { PermissionGuards } from "@/middlewares";
 import { hash } from "bcrypt";
 import { OrganizerService } from "@/db/services/organizer.service";
 import { EventStatus } from "@/db/schema/event/events.db";
+import timezones from "../../../constants/timezones";
 
 /**
  * Create a new event or publish a draft event
@@ -74,6 +75,9 @@ export const postEventHandler = factory.createHandlers(
       );
 
       const totalTickets = tickets.reduce((acc, ticket) => acc + ticket.quantity, 0);
+      const timezoneAbbreviation = timezones.find(
+        (tz) => tz.tzCode === (timezone as string),
+      )?.abbreviation;
 
       // If draftEventId is provided, update the draft event and publish it
       if (draftEventId) {
@@ -101,6 +105,7 @@ export const postEventHandler = factory.createHandlers(
           name,
           type,
           timezone,
+          timezoneAbbreviation,
           startDate,
           endDate,
           openTime,
@@ -154,6 +159,7 @@ export const postEventHandler = factory.createHandlers(
         name,
         type,
         timezone,
+        timezoneAbbreviation,
         startDate,
         endDate,
         openTime,

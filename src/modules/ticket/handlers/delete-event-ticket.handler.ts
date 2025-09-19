@@ -29,6 +29,12 @@ export const deleteEventTicketHandler = factory.createHandlers(
         });
       }
 
+      if (ticket?.soldQuantity && ticket?.soldQuantity > 0) {
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          res: c.json({ message: "This ticket has already been sold, you can't delete it" }),
+        });
+      }
+
       const event = await EventService.getById(ticket.eventId, { withTickets: true });
 
       // atleast one ticket is required for event

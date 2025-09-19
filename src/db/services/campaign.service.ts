@@ -6,6 +6,7 @@ import {
   type NewCampaign,
   CampaignStatus,
   CampaignType,
+  type CampaignStats,
 } from "../schema/marketing/campaign.db";
 import { campaignContactListsTable } from "../schema/marketing/campaign_contact_lists.db";
 import { contactListsTable } from "../schema/marketing/contact_lists.db";
@@ -1169,6 +1170,118 @@ export namespace CampaignService {
       });
 
       throw err;
+    }
+  }
+
+  /**
+   * @description Atomically increment any stat value for a campaign
+   * This prevents race conditions when multiple operations happen simultaneously
+   *
+   * @param campaignId - The ID of the campaign
+   * @param statKey - The key of the stat to increment
+   * @param incrementBy - The amount to increment by
+   * @param options - Optional transaction instance
+   * @returns The updated campaign
+   */
+  export async function incrementStat(
+    campaignId: string,
+    statKey: keyof CampaignStats,
+    incrementBy: number,
+    options?: {
+      tx: DBTransaction;
+    },
+  ) {
+    try {
+      const queryBuilder = options?.tx ?? db;
+
+      const [updatedCampaign] = await queryBuilder
+        .update(campaignTable)
+        .set({
+          stats: sql`COALESCE(${campaignTable.stats}, '{}'::jsonb) || jsonb_build_object(${sql.raw(`'${statKey}'`)}, COALESCE((${campaignTable.stats}->>${sql.raw(`'${statKey}'`)})::numeric, 0) + ${incrementBy}::numeric)`,
+          updatedAt: new Date(),
+        })
+        .where(eq(campaignTable.id, campaignId))
+        .returning();
+
+      logger.audit(
+        `Campaign stat incremented: ${updatedCampaign.id} (${String(statKey)} +${incrementBy})`,
+        {
+          module: "marketing",
+          action: "service:incrementStat",
+          organizerId: updatedCampaign.organizerId,
+          campaignId,
+          statKey,
+          incrementBy,
+        },
+      );
+
+      return updatedCampaign;
+    } catch (error) {
+      logger.error("Error incrementing campaign stat:", {
+        module: "marketing",
+        action: "service:incrementStat",
+        error: error,
+        campaignId,
+        statKey,
+        incrementBy,
+      });
+      throw error;
+    }
+  }
+
+  /**
+   * @description Atomically decrement any stat value for a campaign
+   * This prevents race conditions and ensures the count never goes below 0
+   *
+   * @param campaignId - The ID of the campaign
+   * @param statKey - The key of the stat to decrement
+   * @param decrementBy - The amount to decrement by
+   * @param options - Optional transaction instance
+   * @returns The updated campaign
+   */
+  export async function decrementStat(
+    campaignId: string,
+    statKey: keyof CampaignStats,
+    decrementBy: number,
+    options?: {
+      tx: DBTransaction;
+    },
+  ) {
+    try {
+      const queryBuilder = options?.tx ?? db;
+
+      const [updatedCampaign] = await queryBuilder
+        .update(campaignTable)
+        .set({
+          stats: sql`COALESCE(${campaignTable.stats}, '{}'::jsonb) || jsonb_build_object(${sql.raw(`'${statKey}'`)}, GREATEST(COALESCE((${campaignTable.stats}->>${sql.raw(`'${statKey}'`)})::numeric, 0) - ${decrementBy}::numeric, 0))`,
+          updatedAt: new Date(),
+        })
+        .where(eq(campaignTable.id, campaignId))
+        .returning();
+
+      logger.audit(
+        `Campaign stat decremented: ${updatedCampaign.id} (${String(statKey)} -${decrementBy})`,
+        {
+          module: "marketing",
+          action: "service:decrementStat",
+          organizerId: updatedCampaign.organizerId,
+          campaignId,
+          statKey,
+          decrementBy,
+        },
+      );
+
+      return updatedCampaign;
+    } catch (error) {
+      logger.error("Error decrementing campaign stat:", {
+        module: "marketing",
+        action: "service:decrementStat",
+        error: error,
+        campaignId,
+        statKey,
+        decrementBy,
+      });
+      throw error;
     }
   }
 }

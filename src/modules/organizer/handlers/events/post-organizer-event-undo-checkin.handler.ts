@@ -293,9 +293,15 @@ export const postOrganizerEventUndoCheckinHandler = factory.createHandlers(
         }
 
         // Use atomic decrement to prevent race conditions and ensure non-negative values
-        await EventService.decrementCheckedInCount(event.slug, undoQuantity, {
+        await EventService.decrementStat(event.id, "totalCheckedIn", undoQuantity, {
           tx,
         });
+
+        // Get updated event stats for socket emission
+        const updatedEvent = await EventService.getById(transaction.eventId, { tx });
+        const totalCheckedIn = updatedEvent?.stats?.totalCheckedIn || 0;
+        const totalTicketsSold = updatedEvent?.stats?.totalTicketsSold || 0;
+        const totalPending = totalTicketsSold - totalCheckedIn;
 
         // Emit socket event to organizer and all team members
         try {
@@ -308,6 +314,9 @@ export const postOrganizerEventUndoCheckinHandler = factory.createHandlers(
             quantity: undoQuantity,
             tickets,
             action: "undone",
+            totalCheckedIn,
+            totalTicketsSold,
+            totalPending,
           });
 
           logger.info("Emitting checkin updated event to organizer", {
@@ -327,6 +336,9 @@ export const postOrganizerEventUndoCheckinHandler = factory.createHandlers(
               quantity: undoQuantity,
               tickets,
               action: "undone",
+              totalCheckedIn,
+              totalTicketsSold,
+              totalPending,
             });
 
             logger.info("Emitting checkin updated event to team member", {

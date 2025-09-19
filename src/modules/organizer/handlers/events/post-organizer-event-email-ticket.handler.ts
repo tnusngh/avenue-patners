@@ -86,7 +86,8 @@ export const postOrganizerEventEmailTicketHandler = factory.createHandlers(
 
       // Generate email template
       const { html, attachments } = await generateTicketPurchaseSuccessTemplate({
-        orderId: transaction.transactionNumber?.toString() ?? "",
+        transactionNumber: transaction.transactionNumber?.toString() ?? "",
+        saleReference: transaction.saleReference || "",
         date: transaction.intent?.timezone
           ? formatInTimeZone(transaction.createdAt, transaction.intent?.timezone, "MM/dd/yyyy")
           : format(transaction.createdAt, "MM/dd/yyyy"),
