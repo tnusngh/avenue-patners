@@ -21,7 +21,9 @@ export const organizerSettingsTable = organizerSchema.table(
     organizerId: uuid("organizer_id")
       .notNull()
       .references(() => organizersTable.id),
-    payoutSchedule: payoutScheduleTypeEnum("payout_schedule").notNull(),
+    payoutSchedule: payoutScheduleTypeEnum("payout_schedule")
+      .notNull()
+      .default(PayoutScheduleType.DAILY),    
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).defaultNow().notNull(),
   },

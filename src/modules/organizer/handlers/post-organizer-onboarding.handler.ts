@@ -8,6 +8,8 @@ import { enforceAuthMiddleware, getUserMiddleware } from "@/middlewares";
 import { postOnboardingSchema } from "../organizer.schema";
 import { customZValidator } from "@/middlewares/validate-request.middleware";
 import { UserService } from "../../../db/services/user.service";
+import { OrganizerSettingsService } from "../../../db/services/organizer-settings.service";
+import { PayoutScheduleType } from "../../../db/schema/organizer/organizer_settings.db";
 
 export const postOrganizerOnboardingHandler = factory.createHandlers(
   getUserMiddleware,
@@ -91,6 +93,20 @@ export const postOrganizerOnboardingHandler = factory.createHandlers(
         userId: user.id,
         stripeAccountId: account.id,
       });
+
+      // Create default organizer settings
+      await OrganizerSettingsService.create({
+        organizerId: organizer.id,
+        payoutSchedule: PayoutScheduleType.DAILY,
+      });
+
+      logger.info("Organizer settings created successfully", {
+        module: "organizer",
+        action: "handler:postOrganizerOnboardingHandler",
+        organizerId: organizer.id,
+        payoutSchedule: PayoutScheduleType.DAILY,
+      });
+
       const accountLink = await stripeService.createAccountLink(account.id);
 
       const organizers = await OrganizerService.getAllAccessibleByUserId(user.id, {
