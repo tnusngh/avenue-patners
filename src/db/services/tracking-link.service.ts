@@ -6,6 +6,7 @@ import {
   type NewTrackingLink,
   trackingLinksTable,
   type UpdateTrackingLink,
+  type EventTrackingLinkStats,
 } from "../schema";
 
 export namespace TrackingLinksService {
@@ -214,6 +215,118 @@ export namespace TrackingLinksService {
         error: err,
       });
       throw err;
+    }
+  }
+
+  /**
+   * @description Atomically increment any stat value for a tracking link
+   * This prevents race conditions when multiple operations happen simultaneously
+   *
+   * @param trackingLinkId - The ID of the tracking link
+   * @param statKey - The key of the stat to increment
+   * @param incrementBy - The amount to increment by
+   * @param options - Optional transaction instance
+   * @returns The updated tracking link
+   */
+  export async function incrementStat(
+    trackingLinkId: string,
+    statKey: keyof EventTrackingLinkStats,
+    incrementBy: number,
+    options?: {
+      tx: DBTransaction;
+    },
+  ) {
+    try {
+      const queryBuilder = options?.tx ?? db;
+
+      const [updatedTrackingLink] = await queryBuilder
+        .update(trackingLinksTable)
+        .set({
+          stats: sql`COALESCE(${trackingLinksTable.stats}, '{}'::jsonb) || jsonb_build_object(${sql.raw(`'${statKey}'`)}, COALESCE((${trackingLinksTable.stats}->>${sql.raw(`'${statKey}'`)})::numeric, 0) + ${incrementBy}::numeric)`,
+          updatedAt: new Date(),
+        })
+        .where(eq(trackingLinksTable.id, trackingLinkId))
+        .returning();
+
+      logger.audit(
+        `Tracking link stat incremented: ${updatedTrackingLink.id} (${String(statKey)} +${incrementBy})`,
+        {
+          module: "trackingLink",
+          action: "service:incrementStat",
+          organizerId: updatedTrackingLink.organizerId,
+          trackingLinkId,
+          statKey,
+          incrementBy,
+        },
+      );
+
+      return updatedTrackingLink;
+    } catch (error) {
+      logger.error("Error incrementing tracking link stat:", {
+        module: "trackingLink",
+        action: "service:incrementStat",
+        error: error,
+        trackingLinkId,
+        statKey,
+        incrementBy,
+      });
+      throw error;
+    }
+  }
+
+  /**
+   * @description Atomically decrement any stat value for a tracking link
+   * This prevents race conditions and ensures the count never goes below 0
+   *
+   * @param trackingLinkId - The ID of the tracking link
+   * @param statKey - The key of the stat to decrement
+   * @param decrementBy - The amount to decrement by
+   * @param options - Optional transaction instance
+   * @returns The updated tracking link
+   */
+  export async function decrementStat(
+    trackingLinkId: string,
+    statKey: keyof EventTrackingLinkStats,
+    decrementBy: number,
+    options?: {
+      tx: DBTransaction;
+    },
+  ) {
+    try {
+      const queryBuilder = options?.tx ?? db;
+
+      const [updatedTrackingLink] = await queryBuilder
+        .update(trackingLinksTable)
+        .set({
+          stats: sql`COALESCE(${trackingLinksTable.stats}, '{}'::jsonb) || jsonb_build_object(${sql.raw(`'${statKey}'`)}, GREATEST(COALESCE((${trackingLinksTable.stats}->>${sql.raw(`'${statKey}'`)})::numeric, 0) - ${decrementBy}::numeric, 0))`,
+          updatedAt: new Date(),
+        })
+        .where(eq(trackingLinksTable.id, trackingLinkId))
+        .returning();
+
+      logger.audit(
+        `Tracking link stat decremented: ${updatedTrackingLink.id} (${String(statKey)} -${decrementBy})`,
+        {
+          module: "trackingLink",
+          action: "service:decrementStat",
+          organizerId: updatedTrackingLink.organizerId,
+          trackingLinkId,
+          statKey,
+          decrementBy,
+        },
+      );
+
+      return updatedTrackingLink;
+    } catch (error) {
+      logger.error("Error decrementing tracking link stat:", {
+        module: "trackingLink",
+        action: "service:decrementStat",
+        error: error,
+        trackingLinkId,
+        statKey,
+        decrementBy,
+      });
+      throw error;
     }
   }
 }

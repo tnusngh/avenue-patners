@@ -1,8 +1,9 @@
 import qrcode from "qrcode";
 
 export interface TicketPurchaseEmailData {
-  // Order information
-  orderId: string;
+  // Transaction information
+  transactionNumber: string;
+  saleReference: string;
   date: string;
 
   // Customer information
@@ -71,7 +72,8 @@ export async function generateTicketPurchaseSuccessTemplate(
   }>;
 }> {
   const {
-    orderId,
+    transactionNumber,
+    saleReference,
     date,
     customerFirstName,
     customerLastName,
@@ -138,9 +140,13 @@ export async function generateTicketPurchaseSuccessTemplate(
                         Thank you for your order! QR code is attached below.
                     </div>
 
-                    <!-- Order Number -->
+                    <!-- Transaction Details -->
                     <div style="font-size: 12px; color: rgba(0, 0, 0, 0.7);">
-                        #${orderId}
+                        Tnx Ref: #${transactionNumber.toString().trim()}
+                    </div>
+
+                    <div style="font-size: 12px; color: rgba(0, 0, 0, 0.7);">
+                       Sale Id: ${saleReference ? saleReference.split("_")[1]?.trim() || saleReference.trim() : "N/A"}
                     </div>
                 </div>
 
@@ -209,9 +215,14 @@ export async function generateTicketPurchaseSuccessTemplate(
                     ">
                         <h2 style="font-size: 18px; margin: 0 0 15px; color: #fff; border-bottom: 1px solid #333; padding-bottom: 0px;">Order Summary</h2>
                         <div style="display: flex; justify-content: space-between; margin-bottom: 16px;">
-                            <div style="flex: 1;">
-                                <h3 style="font-size: 14px; margin: 0 0 8px; color: #888;">Order</h3>
-                                <p style="font-size: 12px; margin: 0; color: #fff;">#${orderId}</p>
+                            <div style="flex: 1; padding-right: 16px;">
+                                <h3 style="font-size: 14px; margin: 0 0 8px; color: #888;">Tnx Ref</h3>
+                                <p style="font-size: 12px; margin: 0; color: #fff;">#${transactionNumber.toString().trim()}</p>
+                            </div>
+
+                            <div style="flex: 1; padding-left: 16px;">
+                                <h3 style="font-size: 14px; margin: 0 0 8px; color: #888;">Sale Id</h3>
+                                <p style="font-size: 12px; margin: 0; color: #fff;">${saleReference ? saleReference.split("_")[1]?.trim() || saleReference.trim() : "N/A"}</p>
                             </div>
                         </div>
                         <div style="display: flex; justify-content: space-between; margin-top: 16px;">
@@ -504,7 +515,7 @@ export function generateManualRefundTemplate(data: RefundEmailData): { html: str
         <div style="background-color: #e8f5e8; padding: 20px; border-radius: 8px; margin-bottom: 25px;">
           <h4 style="color: #333; margin: 0 0 15px 0;">Refund Details</h4>
           <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
-            <span style="color: #666;">Order ID:</span>
+            <span style="color: #666;">Tnx Ref:</span>
             <strong style="color: #333;">#${refund.orderId}</strong>
           </div>
           <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
@@ -631,7 +642,7 @@ export function generateAutomaticRefundTemplate(data: RefundEmailData): { html: 
         <div style="background-color: #fee2e2; padding: 20px; border-radius: 8px; margin-bottom: 25px;">
           <h4 style="color: #333; margin: 0 0 15px 0;">Refund Details</h4>
           <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
-            <span style="color: #666;">Order ID:</span>
+            <span style="color: #666;">Tnx Ref:</span>
             <strong style="color: #333;">#${refund.orderId}</strong>
           </div>
           <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">

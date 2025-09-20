@@ -475,35 +475,19 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
           );
         }
 
-        // Update organizer revenue and sales stats
-        await OrganizerService.updateById(
-          organizer.id,
-          {
-            stats: {
-              totalRevenueAmount: (organizer?.stats?.totalRevenueAmount ?? 0) + totalAmount,
-              totalSaleAmount: (organizer?.stats?.totalSaleAmount ?? 0) + totalAmount,
-              totalTicketsSold: (organizer?.stats?.totalTicketsSold ?? 0) + totalTickets,
-            },
-          },
-          {
-            tx,
-          },
-        );
+        // Update organizer stats using atomic increment
+        await OrganizerService.incrementStat(organizer.id, "totalRevenueAmount", totalAmount, {
+          tx,
+        });
+        await OrganizerService.incrementStat(organizer.id, "totalSaleAmount", totalAmount, { tx });
+        await OrganizerService.incrementStat(organizer.id, "totalTicketsSold", totalTickets, {
+          tx,
+        });
 
-        // Update event total earnings and tickets sold stats
-        await EventService.updateBySlug(
-          event.slug,
-          {
-            stats: {
-              totalOrganizerEarnings: (event?.stats?.totalOrganizerEarnings || 0) + totalAmount,
-              totalPlatformEarnings: (event?.stats?.totalPlatformEarnings || 0) + 0, // No platform fee for cash/comp
-              totalTicketsSold: (event?.stats?.totalTicketsSold || 0) + totalTickets,
-            },
-          },
-          {
-            tx,
-          },
-        );
+        // Update event stats using atomic increment
+        await EventService.incrementStat(event.id, "totalOrganizerEarnings", totalAmount, { tx });
+        // No platform fee for cash/comp tickets, so no platform earnings increment
+        await EventService.incrementStat(event.id, "totalTicketsSold", totalTickets, { tx });
 
         // auto checkin if enabled
         if (autoCheckin) {
@@ -539,7 +523,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
           );
 
           // Update event checkin stats using atomic increment
-          await EventService.incrementCheckedInCount(event.slug, totalTickets, {
+          await EventService.incrementStat(event.id, "totalCheckedIn", totalTickets, {
             tx,
           });
 
@@ -607,7 +591,8 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
         }));
 
         const emailTemplate = await generateTicketPurchaseSuccessTemplate({
-          orderId: newTransaction.transactionNumber?.toString() ?? "",
+          transactionNumber: newTransaction.transactionNumber?.toString() ?? "",
+          saleReference: newTransaction.saleReference || "",
           date: timezone
             ? formatInTimeZone(newTransaction.createdAt, timezone, "MM/dd/yyyy")
             : format(newTransaction.createdAt, "MM/dd/yyyy"),

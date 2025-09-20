@@ -48,6 +48,7 @@ function transformContactData(contact: any) {
 }
 
 export const postCampaignAudienceExportHandler = factory.createHandlers(
+  PermissionGuards.marketing.campaigns.read(),
   customZValidator(
     "json",
     z.object({
@@ -71,7 +72,6 @@ export const postCampaignAudienceExportHandler = factory.createHandlers(
       type: z.enum(["csv", "pdf"]),
     }),
   ),
-  PermissionGuards.marketing.campaigns.read(),
   async (c) => {
     try {
       const { organizerId, campaignIds, contactListIds, events, timezone } = c.req.valid("json");

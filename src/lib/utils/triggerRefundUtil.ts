@@ -492,34 +492,44 @@ async function updateRefundStats(
   options: { tx?: DBTransaction } = {},
 ) {
   try {
-    // Update event stats - only add to refund amount, no platform earnings changes
+    // Update event stats using atomic increment/decrement
     if (transaction.eventId) {
       const event = await EventService.getById(transaction.eventId, { serialize: false });
       if (event) {
-        await EventService.updateBySlug(
-          event.slug,
-          {
-            stats: {
-              totalRefundAmount: (event.stats?.totalRefundAmount || 0) + refundAmount,
-              totalOrganizerEarnings: (event.stats?.totalOrganizerEarnings || 0) - refundAmount,
-            },
-          },
+        // Increment refund amount and decrement organizer earnings
+        await EventService.incrementStat(
+          event.id,
+          "totalRefundAmount",
+          refundAmount,
+          options.tx ? { tx: options.tx } : undefined,
+        );
+        await EventService.decrementStat(
+          event.id,
+          "totalOrganizerEarnings",
+          refundAmount,
           options.tx ? { tx: options.tx } : undefined,
         );
 
-        // Update organizer stats - reduce revenue and add to refund amount
+        // Update organizer stats - increment refund amount and decrement revenue/sale amounts
         if (event.organizerId) {
           const organizer = await OrganizerService.getById(event.organizerId);
           if (organizer) {
-            await OrganizerService.updateById(
+            await OrganizerService.incrementStat(
               organizer.id,
-              {
-                stats: {
-                  totalRefundAmount: (organizer.stats?.totalRefundAmount || 0) + refundAmount,
-                  totalRevenueAmount: (organizer.stats?.totalRevenueAmount || 0) - refundAmount,
-                  totalSaleAmount: (organizer.stats?.totalSaleAmount || 0) - refundAmount,
-                },
-              },
+              "totalRefundAmount",
+              refundAmount,
+              options.tx ? { tx: options.tx } : undefined,
+            );
+            await OrganizerService.decrementStat(
+              organizer.id,
+              "totalRevenueAmount",
+              refundAmount,
+              options.tx ? { tx: options.tx } : undefined,
+            );
+            await OrganizerService.decrementStat(
+              organizer.id,
+              "totalSaleAmount",
+              refundAmount,
               options.tx ? { tx: options.tx } : undefined,
             );
           }
@@ -531,13 +541,10 @@ async function updateRefundStats(
             transaction.intent.trackingLinkId,
           );
           if (trackingLink) {
-            await TrackingLinksService.updateById(
+            await TrackingLinksService.decrementStat(
               transaction.intent.trackingLinkId,
-              {
-                stats: {
-                  totalRevenueAmount: (trackingLink.stats?.totalRevenueAmount || 0) - refundAmount,
-                },
-              },
+              "totalRevenueAmount",
+              refundAmount,
               options.tx ? { tx: options.tx } : undefined,
             );
           }

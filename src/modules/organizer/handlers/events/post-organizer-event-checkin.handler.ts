@@ -261,7 +261,7 @@ export const postOrganizerEventCheckinHandler = factory.createHandlers(
         }
 
         // Use atomic increment to prevent race conditions
-        await EventService.incrementCheckedInCount(event.slug, checkinQuantity, {
+        await EventService.incrementStat(event.id, "totalCheckedIn", checkinQuantity, {
           tx,
         });
 

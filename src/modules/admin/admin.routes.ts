@@ -14,7 +14,7 @@ adminRoutes.post("/change-user-role", ...postChangeUserRoleHandler);
 adminRoutes.post("/seed-permissions", ...postSeedPermissionsHandler);
 adminRoutes.post("/seed-organizer-roles", ...postSeedOrganizerRolesHandler);
 adminRoutes.get("/sync-stripe-card-details", ...getSyncStripeCardDetailsHandler);
-adminRoutes.get("/calculate-organizer-tickets-sold", ...getCalculateStatsHandler);
+adminRoutes.get("/calculate-organizer-stats", ...getCalculateStatsHandler);
 adminRoutes.get(
   "/calculate-organizer-share-without-promo",
   ...getCalculateOrganizerShareWithoutPromoHandler,

@@ -293,7 +293,7 @@ export const postOrganizerEventUndoCheckinHandler = factory.createHandlers(
         }
 
         // Use atomic decrement to prevent race conditions and ensure non-negative values
-        await EventService.decrementCheckedInCount(event.slug, undoQuantity, {
+        await EventService.decrementStat(event.id, "totalCheckedIn", undoQuantity, {
           tx,
         });
 

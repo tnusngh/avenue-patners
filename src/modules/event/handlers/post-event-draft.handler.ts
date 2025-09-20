@@ -9,6 +9,7 @@ import { EventStatus } from "@/db/schema/event/events.db";
 import { EventAttachmentType } from "@/db/schema";
 import { postEventDraftSchema } from "../event.schema";
 import { hash } from "bcrypt";
+import timezones from "../../../constants/timezones";
 
 export const postEventDraftHandler = factory.createHandlers(
   PermissionGuards.events.create(),
@@ -93,12 +94,17 @@ export const postEventDraftHandler = factory.createHandlers(
         ? tickets.reduce((acc, ticket) => acc + (ticket.quantity || 0), 0)
         : 0;
 
+      const timezoneAbbreviation = timezones.find(
+        (tz) => tz.tzCode === (timezone as string),
+      )?.abbreviation;
+
       // Provide default values for required fields when creating new draft
       const defaultValues = {
         name: name,
         slug: slug || `draft-event-${Date.now()}`,
         type: type,
         timezone: timezone,
+        timezoneAbbreviation: timezoneAbbreviation,
         startDate: startDate,
         endDate: endDate,
         openTime: openTime,
@@ -131,6 +137,7 @@ export const postEventDraftHandler = factory.createHandlers(
         // Update the draft event - only include provided fields
         const updateData = Object.fromEntries(
           Object.entries({
+            ...existingEvent,
             name,
             type,
             timezone,

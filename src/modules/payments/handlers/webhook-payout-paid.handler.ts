@@ -75,12 +75,8 @@ export async function webhookPayoutPaidHandler(c: WebhookContext) {
       status: PayoutStatus.SUCCEEDED,
     });
 
-    // update payout in organizer stats
-    await OrganizerService.updateById(organizer.id, {
-      stats: {
-        totalPayoutPaidAmount: (organizer?.stats?.totalPayoutPaidAmount ?? 0) + eventObj.amount,
-      },
-    });
+    // Update payout in organizer stats using atomic increment
+    await OrganizerService.incrementStat(organizer.id, "totalPayoutPaidAmount", eventObj.amount);
 
     return c.json({
       message: "Payout saved in db successfully",
