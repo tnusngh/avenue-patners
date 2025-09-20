@@ -37,6 +37,7 @@ import { OrganizerMemberService } from "@/db/services/organizer-members.service"
 import { TrackingLinksService } from "@/db/services/tracking-link.service";
 import { io } from "@/index";
 import { formatInTimeZone } from "date-fns-tz";
+import { EventTicketTransactionsQrsService } from "../../../db/services/event-ticket-transactions-qr.service";
 
 // WARNING: 🚨 If you are editing the logic, make sure it's in sync with free ticket logic in post-event-ticket-intent.handler.ts
 
@@ -420,6 +421,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
 
       // Auto checkin if enabled in metadata (for walkin card or tap to pay payments)
       const shouldAutoCheckin = metaData.autoCheckin === "true";
+
       if (shouldAutoCheckin && isWalkinStripePayment && metaData.manualSellSoldBy) {
         const checkinItems: Omit<NewEventCheckinsItem, "checkinId">[] = [];
 
@@ -538,6 +540,20 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
         }
       }
 
+      // create qrs for the transaction
+
+      const qrs = await EventTicketTransactionsQrsService.create(
+        cart.tickets.map((ticket) => ({
+          transactionId: newTransaction.id,
+          ticketId: ticket.ticketId,
+          cartItemId: ticket.id,
+          ticketQuantity: ticket.quantity,
+          isCheckedIn: shouldAutoCheckin,
+          checkedInBy: metaData.manualSellSoldBy || null,
+        })),
+        { tx },
+      );
+
       // add sale ref in stripe
       await stripeService.updateConnectedAccountPaymentIntent(stripeIntentId!, {
         metadata: {
@@ -554,11 +570,15 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
         customerEmail: intentFromDb.customerEmail || "",
         customerFirstName: intentFromDb.customerFirstName,
         customerLastName: intentFromDb.customerLastName ?? undefined,
-        tickets: cart.tickets.map((ticket) => ({
-          id: ticket.ticketId,
-          name: ticket.name,
-          quantity: ticket.quantity,
-        })),
+        tickets: cart.tickets.map((ticket) => {
+          const qrRecord = qrs.find((qr) => qr.cartItemId === ticket.id);
+          return {
+            id: ticket.ticketId,
+            name: ticket.name,
+            quantity: ticket.quantity,
+            qrId: qrRecord?.id,
+          };
+        }),
         totalTickets: totalTickets,
       };
 

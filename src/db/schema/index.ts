@@ -237,6 +237,14 @@ export {
   campaignEventTargetAudienceEnum,
 } from "./marketing/campaign_events.db";
 
+export {
+  eventTicketsTransactionsQrsTable,
+  eventTicketsTransactionsQrsRelations,
+  EventTicketsTransactionsQrs,
+  NewEventTicketsTransactionsQrs,
+  UpdateEventTicketsTransactionsQrs,
+} from "./event/event_tickets_transactions_qrs.db";
+
 export type DBTransaction = PgTransaction<
   NodePgQueryResultHKT,
   // eslint-disable-next-line @typescript-eslint/consistent-type-imports

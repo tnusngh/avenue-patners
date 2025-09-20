@@ -32,6 +32,7 @@ import { format } from "date-fns";
 import { getCurrencySignFromCode } from "@/lib/helpers";
 import { TrackingLinksService } from "../../../db/services/tracking-link.service";
 import { formatInTimeZone } from "date-fns-tz";
+import { EventTicketTransactionsQrsService } from "../../../db/services/event-ticket-transactions-qr.service";
 
 /**
  * Create payment intent
@@ -494,6 +495,19 @@ export const postEventTicketIntentHandler = factory.createHandlers(
             );
           }
 
+          // Create QR records for the transaction
+          const qrs = await EventTicketTransactionsQrsService.create(
+            cart.tickets.map((ticket) => ({
+              transactionId: newTransaction.id,
+              ticketId: ticket.ticketId,
+              cartItemId: ticket.id,
+              ticketQuantity: ticket.quantity,
+              isCheckedIn: false,
+              isAllowedToCheckin: true,
+            })),
+            { tx },
+          );
+
           const emailTemplate = await generateTicketPurchaseSuccessTemplate({
             transactionNumber: newTransaction.transactionNumber?.toString() ?? "",
             saleReference: newTransaction.saleReference || "",
@@ -541,11 +555,15 @@ export const postEventTicketIntentHandler = factory.createHandlers(
               customerFirstName: newTransaction.customerFirstName,
               customerLastName: newTransaction.customerLastName || undefined,
               tickets:
-                cart?.tickets.map((ticket) => ({
-                  id: ticket.ticketId,
-                  name: ticket.name,
-                  quantity: ticket.quantity,
-                })) || [],
+                cart?.tickets.map((ticket) => {
+                  const qrRecord = qrs.find((qr) => qr.cartItemId === ticket.id);
+                  return {
+                    id: ticket.ticketId,
+                    name: ticket.name,
+                    quantity: ticket.quantity,
+                    qrId: qrRecord?.id,
+                  };
+                }) || [],
               totalTickets: totalTickets,
             },
             individualTicketQRs: generateIndividualTicketQRs({
@@ -558,11 +576,15 @@ export const postEventTicketIntentHandler = factory.createHandlers(
               customerFirstName: newTransaction.customerFirstName,
               customerLastName: newTransaction.customerLastName || undefined,
               tickets:
-                cart?.tickets.map((ticket) => ({
-                  id: ticket.ticketId,
-                  name: ticket.name,
-                  quantity: ticket.quantity,
-                })) || [],
+                cart?.tickets.map((ticket) => {
+                  const qrRecord = qrs.find((qr) => qr.cartItemId === ticket.id);
+                  return {
+                    id: ticket.ticketId,
+                    name: ticket.name,
+                    quantity: ticket.quantity,
+                    qrId: qrRecord?.id,
+                  };
+                }) || [],
               totalTickets: totalTickets,
             }),
           });

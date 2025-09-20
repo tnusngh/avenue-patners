@@ -15,6 +15,26 @@ import {
 import { format } from "date-fns";
 import { getCurrencySignFromCode } from "../../../../lib/helpers";
 import { formatInTimeZone } from "date-fns-tz";
+import { EventTicketTransactionsQrsService } from "../../../../db/services/event-ticket-transactions-qr.service";
+
+// Helper function to get tickets data with fallback for different transaction structures
+function getTicketsFromTransaction(transaction: any) {
+  // First try the new tickets array structure
+  if (transaction.tickets && Array.isArray(transaction.tickets)) {
+    return transaction.tickets;
+  }
+  // Fallback to cart items structure if available
+  if (transaction.cart?.items && Array.isArray(transaction.cart.items)) {
+    return transaction.cart.items.map((item: any) => ({
+      id: item.ticketId,
+      name: item.name,
+      quantity: item.quantity,
+      cost: item.price,
+      price: item.price,
+    }));
+  }
+  return [];
+}
 
 export const postOrganizerEventEmailTicketHandler = factory.createHandlers(
   PermissionGuards.events.read(),
@@ -50,6 +70,7 @@ export const postOrganizerEventEmailTicketHandler = factory.createHandlers(
         withEvent: true,
         withCart: true,
         withIntent: true,
+        serialize: true, // This should give us both tickets array and cart object
       });
 
       if (
@@ -84,6 +105,11 @@ export const postOrganizerEventEmailTicketHandler = factory.createHandlers(
         });
       }
 
+      // Get QR records for this transaction
+      const qrRecords = await EventTicketTransactionsQrsService.getByTransactionId(transaction.id);
+
+      const ticketsData = getTicketsFromTransaction(transaction);
+
       // Generate email template
       const { html, attachments } = await generateTicketPurchaseSuccessTemplate({
         transactionNumber: transaction.transactionNumber?.toString() ?? "",
@@ -110,14 +136,13 @@ export const postOrganizerEventEmailTicketHandler = factory.createHandlers(
             : "",
           venue: event.venueName || event.venueAddress || "Venue TBD",
         },
-        tickets:
-          (transaction as any)?.tickets?.map((ticket: any) => ({
-            id: ticket.id,
-            name: ticket.name,
-            quantity: ticket.quantity,
-            price: ticket.price / 100,
-          })) || [],
-        totalQty: transaction?.cart?.items.reduce((sum, ticket) => sum + ticket.quantity, 0) || 0,
+        tickets: ticketsData.map((ticket: any) => ({
+          id: ticket.id,
+          name: ticket.name,
+          quantity: ticket.quantity,
+          price: (ticket.cost || ticket.price || 0) / 100,
+        })),
+        totalQty: ticketsData.reduce((sum: number, ticket: any) => sum + ticket.quantity, 0),
         platformFee: `${getCurrencySignFromCode(transaction.currency)}${transaction.platformFee / 100 || 0}`,
         totalPrice: `${getCurrencySignFromCode(transaction.currency)}${transaction.transactionAmount / 100 || 0}`,
         organizer: {
@@ -133,17 +158,21 @@ export const postOrganizerEventEmailTicketHandler = factory.createHandlers(
           customerEmail: transaction.customerEmail || "",
           customerFirstName: transaction.customerFirstName,
           customerLastName: transaction.customerLastName || undefined,
-          tickets:
-            (transaction as any)?.tickets?.map((ticket: any) => ({
+          tickets: ticketsData.map((ticket: any) => {
+            // Try to find QR record by ticketId first, then by cartItemId as fallback
+            let qrRecord = qrRecords.find((qr) => qr.ticketId === ticket.id);
+            if (!qrRecord && ticket.cartItemId) {
+              qrRecord = qrRecords.find((qr) => qr.cartItemId === ticket.cartItemId);
+            }
+
+            return {
               id: ticket.id,
               name: ticket.name,
               quantity: ticket.quantity,
-            })) || [],
-          totalTickets:
-            (transaction as any)?.tickets?.reduce(
-              (sum: number, ticket: any) => sum + ticket.quantity,
-              0,
-            ) || 0,
+              qrId: qrRecord?.id,
+            };
+          }),
+          totalTickets: ticketsData.reduce((sum: number, ticket: any) => sum + ticket.quantity, 0),
         },
         individualTicketQRs: generateIndividualTicketQRs({
           transactionId: transaction.id,
@@ -154,17 +183,20 @@ export const postOrganizerEventEmailTicketHandler = factory.createHandlers(
           customerEmail: transaction.customerEmail || "",
           customerFirstName: transaction.customerFirstName,
           customerLastName: transaction.customerLastName || undefined,
-          tickets:
-            (transaction as any)?.tickets?.map((ticket: any) => ({
+          tickets: ticketsData.map((ticket: any) => {
+            // Try to find QR record by ticketId first, then by cartItemId as fallback
+            let qrRecord = qrRecords.find((qr) => qr.ticketId === ticket.id);
+            if (!qrRecord && ticket.cartItemId) {
+              qrRecord = qrRecords.find((qr) => qr.cartItemId === ticket.cartItemId);
+            }
+            return {
               id: ticket.id,
               name: ticket.name,
               quantity: ticket.quantity,
-            })) || [],
-          totalTickets:
-            (transaction as any)?.tickets?.reduce(
-              (sum: number, ticket: any) => sum + ticket.quantity,
-              0,
-            ) || 0,
+              qrId: qrRecord?.id,
+            };
+          }),
+          totalTickets: ticketsData.reduce((sum: number, ticket: any) => sum + ticket.quantity, 0),
         }),
       });
 

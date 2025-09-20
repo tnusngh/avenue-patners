@@ -20,6 +20,7 @@ import { eventCheckinsTable } from "@/db/schema/event/event_checkins.db";
 import { eventPromosTable } from "@/db/schema/event/event_promos.db";
 import { eventTicketTransactionRefundTable } from "../payments/event_ticket_transaction_refund.db";
 import { eventTrackingLinksTable } from "./event_tracking_links.db";
+import { eventTicketsTransactionsQrsTable } from "./event_tickets_transactions_qrs.db";
 
 export enum TransactionStatus {
   COMPLETED = "completed",
@@ -157,6 +158,7 @@ export const eventTicketTransactionRelations = relations(
     }),
     checkins: many(eventCheckinsTable),
     refunds: many(eventTicketTransactionRefundTable),
+    qrs: many(eventTicketsTransactionsQrsTable),
   }),
 );
 

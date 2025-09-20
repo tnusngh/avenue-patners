@@ -40,6 +40,7 @@ import { EventCheckinItemService } from "@/db/services/event-checkin-item.servic
 import { OrganizerMemberService } from "@/db/services/organizer-members.service";
 import { io } from "@/index";
 import { formatInTimeZone } from "date-fns-tz";
+import { EventTicketTransactionsQrsService } from "../../../../db/services/event-ticket-transactions-qr.service";
 
 export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
   PermissionGuards.events.tickets.walkin({
@@ -580,6 +581,20 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
           }
         }
 
+        // Create QR records for the transaction
+        const qrs = await EventTicketTransactionsQrsService.create(
+          cart.tickets.map((ticket) => ({
+            transactionId: newTransaction.id,
+            ticketId: ticket.ticketId,
+            cartItemId: ticket.id,
+            ticketQuantity: ticket.quantity,
+            isCheckedIn: autoCheckin,
+            isAllowedToCheckin: true,
+            checkedInBy: autoCheckin ? (c.var.user?.id ?? null) : null,
+          })),
+          { tx },
+        );
+
         // Create clean ticket data to avoid circular references
         const cleanTickets = cart.tickets.map((ticket) => ({
           name: ticket.name,
@@ -587,11 +602,15 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
           price: ticket.price / 100,
         }));
 
-        const cleanQrTickets = cart.tickets.map((ticket) => ({
-          id: ticket.ticketId,
-          name: ticket.name,
-          quantity: ticket.quantity,
-        }));
+        const cleanQrTickets = cart.tickets.map((ticket) => {
+          const qrRecord = qrs.find((qr) => qr.cartItemId === ticket.id);
+          return {
+            id: ticket.ticketId,
+            name: ticket.name,
+            quantity: ticket.quantity,
+            qrId: qrRecord?.id,
+          };
+        });
 
         const emailTemplate = await generateTicketPurchaseSuccessTemplate({
           transactionNumber: newTransaction.transactionNumber?.toString() ?? "",

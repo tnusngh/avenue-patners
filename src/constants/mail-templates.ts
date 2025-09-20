@@ -16,12 +16,14 @@ export function generateIndividualTicketQRs(data: {
     id: string;
     name: string;
     quantity: number;
+    qrId?: string;
   }>;
   totalTickets: number;
 }): Array<{
   ticketId: string;
   ticketName: string;
   ticketIndex: number;
+  qrId?: string;
   qrData: {
     transactionId: string;
     organizerId: string;
@@ -35,12 +37,14 @@ export function generateIndividualTicketQRs(data: {
     ticketName: string;
     ticketIndex: number;
     totalTicketsInTransaction: number;
+    qrId?: string;
   };
 }> {
   const individualTickets: Array<{
     ticketId: string;
     ticketName: string;
     ticketIndex: number;
+    qrId?: string;
     qrData: {
       transactionId: string;
       organizerId: string;
@@ -54,6 +58,7 @@ export function generateIndividualTicketQRs(data: {
       ticketName: string;
       ticketIndex: number;
       totalTicketsInTransaction: number;
+      qrId?: string;
     };
   }> = [];
 
@@ -66,6 +71,7 @@ export function generateIndividualTicketQRs(data: {
         ticketId: ticket.id,
         ticketName: ticket.name,
         ticketIndex: ticketCounter,
+        qrId: ticket.qrId,
         qrData: {
           transactionId: data.transactionId,
           organizerId: data.organizerId,
@@ -79,6 +85,7 @@ export function generateIndividualTicketQRs(data: {
           ticketName: ticket.name,
           ticketIndex: ticketCounter,
           totalTicketsInTransaction: data.totalTickets,
+          qrId: ticket.qrId,
         },
       });
       ticketCounter++;
@@ -143,6 +150,7 @@ export interface TicketPurchaseEmailData {
       id: string;
       name: string;
       quantity: number;
+      qrId?: string;
     }>;
     totalTickets: number;
   };
@@ -152,6 +160,7 @@ export interface TicketPurchaseEmailData {
     ticketId: string;
     ticketName: string;
     ticketIndex: number; // 1, 2, 3, etc. for display purposes
+    qrId?: string;
     qrData: {
       transactionId: string;
       organizerId: string;
@@ -165,6 +174,7 @@ export interface TicketPurchaseEmailData {
       ticketName: string;
       ticketIndex: number;
       totalTicketsInTransaction: number;
+      qrId?: string;
     };
   }>;
 }
