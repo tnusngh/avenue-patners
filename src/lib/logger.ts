@@ -27,6 +27,7 @@ type LogModule =
   | "cart"
   | "admin"
   | "mailer"
+  | "payroll"
   | "marketing"
   | "analytics"
   | "team"

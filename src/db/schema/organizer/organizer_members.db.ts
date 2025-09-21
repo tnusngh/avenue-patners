@@ -7,6 +7,11 @@ import { countryTable } from "@/db/schema";
 
 export interface MemberStats {
   totalPayoutPaidAmount?: number;
+  // Payroll-specific fields
+  payrollType?: "custom"; // Default payroll type for manual processing
+  isPayrollEnabled?: boolean; // Simple on/off toggle
+  lastPayrollAmount?: number; // Track last payment amount
+  lastPayrollDate?: Date; // Track last payment date
 }
 
 export const organizerMembersTable = organizerSchema.table(
@@ -31,6 +36,8 @@ export const organizerMembersTable = organizerSchema.table(
       .notNull()
       .default({
         totalPayoutPaidAmount: 0,
+        payrollType: "custom",
+        isPayrollEnabled: true,
       })
       .$type<MemberStats>()
       .notNull(),

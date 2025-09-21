@@ -52,6 +52,30 @@ export const defaultRoles = [
       PermissionKey.ORGANIZER_PROFILE_READ,
     ],
   },
+  {
+    name: "Payroll Manager",
+    description: "Can manage payroll employees and process payments.",
+    isDefault: true,
+    permissions: [
+      // Payroll Management
+      PermissionKey.PAYROLL_CREATE,
+      PermissionKey.PAYROLL_READ,
+      PermissionKey.PAYROLL_UPDATE,
+      PermissionKey.PAYROLL_DELETE,
+      PermissionKey.PAYROLL_PROCESS,
+      PermissionKey.PAYROLL_REPORTS,
+
+      // Team Management (to view existing team members)
+      PermissionKey.TEAM_READ,
+
+      // Basic organizer access
+      PermissionKey.ORGANIZER_PROFILE_READ,
+
+      // Financial data access (needed for payroll)
+      PermissionKey.PAYMENTS_READ,
+      PermissionKey.ANALYTICS_READ,
+    ],
+  },
   // {
   //   name: "Receptionist",
   //   description: "Can view events and check in tickets.",

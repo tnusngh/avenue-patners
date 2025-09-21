@@ -1,4 +1,4 @@
-import type { drizzle } from "drizzle-orm/postgres-js";
+import type { drizzle } from "drizzle-orm/node-postgres";
 import { permissionsTable } from "@/db/schema/common/permissions.db";
 import logger from "@/lib/logger";
 import { permissions } from "../../constants/permissions";

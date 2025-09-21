@@ -77,6 +77,17 @@ import { postOrganizerCustomerExportHandler } from "./handlers/customers/post-or
 import { postOrganizerTransactionExportHandler } from "./handlers/sales/post-organizer-sales-export";
 import { postOrganizerCustomerHandler } from "./handlers/customers/post-organizer-customer.handler";
 
+// Payroll handlers
+import {
+  getPayrollEmployeesHandler,
+  addPayrollEmployeeFromMemberHandler,
+  updatePayrollEmployeeHandler,
+  getPayrollDashboardHandler,
+  processBulkPaymentsHandler,
+  getPayrollTransactionsHandler,
+  invitePayrollEmployeeHandler,
+} from "./handlers/payroll";
+
 const organizerRouter = new Hono();
 
 // Add event customers route after router declaration
@@ -291,5 +302,17 @@ organizerRouter.post("/customers", ...postOrganizerCustomerHandler);
 organizerRouter.post("/sales/export", ...postOrganizerTransactionExportHandler);
 
 organizerRouter.get("/", ...getAllOrganizersHandler);
+
+// Payroll routes
+organizerRouter.get("/:organizerId/payroll/dashboard", ...getPayrollDashboardHandler);
+organizerRouter.get("/:organizerId/payroll/employees", ...getPayrollEmployeesHandler);
+organizerRouter.get("/:organizerId/payroll/transactions", ...getPayrollTransactionsHandler);
+organizerRouter.post(
+  "/:organizerId/payroll/employees/from-member",
+  ...addPayrollEmployeeFromMemberHandler,
+);
+organizerRouter.post("/:organizerId/payroll/employees/invite", ...invitePayrollEmployeeHandler);
+organizerRouter.patch("/:organizerId/payroll/employees/:memberId", ...updatePayrollEmployeeHandler);
+organizerRouter.post("/:organizerId/payroll/process-payments", ...processBulkPaymentsHandler);
 
 export default organizerRouter;

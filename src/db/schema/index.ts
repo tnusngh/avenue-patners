@@ -248,6 +248,17 @@ export {
   campaignEventTargetAudienceEnum,
 } from "./marketing/campaign_events.db";
 
+export {
+  payrollTransactionsTable,
+  payrollTransactionsTableRelations,
+  PayrollTransaction,
+  NewPayrollTransaction,
+  UpdatePayrollTransaction,
+  PayrollTransactionStatus,
+  payrollTransactionStatusEnum,
+  PayrollTransactionMetadata,
+} from "./organizer/payroll_transactions.db";
+
 export type DBTransaction = PgTransaction<
   NodePgQueryResultHKT,
   // eslint-disable-next-line @typescript-eslint/consistent-type-imports
