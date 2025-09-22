@@ -35,14 +35,20 @@ export const updateOrganizerPayoutScheduleHandler = factory.createHandlers(
 
             const stripe = new Stripe();
 
-            await stripe.updateConnectAccountPayoutSchedule(organizer.stripeAccountId, payoutSchedule);
+            await stripe.updateConnectAccountPayoutSchedule("acct_1QnwMdR75WTdb9xt", payoutSchedule);
 
-            const updatedOrganizerSettings = await OrganizerSettingsService.upsertByOrganizerId(
-                organizerId,
-                {
+            const existingOrganizerSettings = await OrganizerSettingsService.getByOrganizerId(organizerId);
+
+            if(existingOrganizerSettings.length > 0) {
+                await OrganizerSettingsService.updateByOrganizerId(organizerId, {
                     payoutSchedule
-                }
-            );
+                });
+            } else {
+                await OrganizerSettingsService.create({
+                    organizerId,
+                    payoutSchedule
+                });
+            }
 
             return c.json({
                 status: "success",

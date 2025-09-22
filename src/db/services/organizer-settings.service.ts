@@ -52,8 +52,6 @@ export namespace OrganizerSettingsService {
                     ? {
                         organizerId: true,
                         payoutSchedule: true,
-                        createdAt: true,
-                        updatedAt: true,
                     }
                     : undefined,
             });
@@ -102,33 +100,6 @@ export namespace OrganizerSettingsService {
                 organizerId,
             });
 
-            throw err;
-        }
-    }
-
-    export async function upsertByOrganizerId(
-        organizerId: string,
-        payload: UpdateOrganizerSettings
-    ) {
-        try {
-            const existing = await OrganizerSettingsService.getByOrganizerId(organizerId);
-
-            if (existing.length > 0) {
-                return OrganizerSettingsService.updateByOrganizerId(organizerId, payload);
-            } else {
-                return OrganizerSettingsService.create({
-                    organizerId,
-                    payoutSchedule: payload.payoutSchedule,
-                });
-            }
-        } catch (err) {
-            logger.error("Error upserting organizer settings", {
-                module: "organizer",
-                action: "service:organizerSettingsService:upsertByOrganizerId",
-                error: err,
-                organizerId,
-                payload,
-            });
             throw err;
         }
     }
