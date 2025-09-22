@@ -29,6 +29,11 @@ async function getTicketDetails(tickets: Array<{ id: string; quantity: number }>
   );
 }
 
+/**
+ * Use postOrganizerEventQRCheckinHandler instead
+ *
+ * @deprecated
+ */
 export const postOrganizerEventCheckinHandler = factory.createHandlers(
   PermissionGuards.events.checkin(),
   customZValidator(

@@ -511,7 +511,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
               transactionId: newTransaction.id,
               ticketId: ticket.ticketId,
               cartItemId: ticket.id,
-              ticketQuantity: ticket.quantity,
+              ticketQuantity: 1,
               isCheckedIn: false,
               isAllowedToCheckin: true,
             })),

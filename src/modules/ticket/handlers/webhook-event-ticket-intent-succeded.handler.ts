@@ -547,7 +547,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
           transactionId: newTransaction.id,
           ticketId: ticket.ticketId,
           cartItemId: ticket.id,
-          ticketQuantity: ticket.quantity,
+          ticketQuantity: 1,
           isCheckedIn: shouldAutoCheckin,
           checkedInBy: metaData.manualSellSoldBy || null,
         })),

@@ -587,7 +587,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
             transactionId: newTransaction.id,
             ticketId: ticket.ticketId,
             cartItemId: ticket.id,
-            ticketQuantity: ticket.quantity,
+            ticketQuantity: 1,
             isCheckedIn: autoCheckin,
             isAllowedToCheckin: true,
             checkedInBy: autoCheckin ? (c.var.user?.id ?? null) : null,

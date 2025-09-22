@@ -407,6 +407,13 @@
       "when": 1758293557277,
       "tag": "0057_uneven_grey_gargoyle",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1758551223318,
+      "tag": "0058_faulty_hydra",
+      "breakpoints": true
     }
   ]
 }
