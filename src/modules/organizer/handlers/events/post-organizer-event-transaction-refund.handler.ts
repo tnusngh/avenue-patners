@@ -9,6 +9,7 @@ import { TransactionStatus } from "@/db/schema";
 import { db } from "@/db/connection";
 import { triggerRefund } from "@/lib/utils/triggerRefundUtil";
 import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
+import { EventTicketTransactionsQrsService } from "../../../../db/services/event-ticket-transactions-qr.service";
 
 const paramSchema = z.object({
   organizerId: z
@@ -42,6 +43,7 @@ export const postOrganizerEventTransactionRefundHandler = factory.createHandlers
       const transaction = await EventTicketTransactionService.getById(transactionId, {
         withIntent: true,
         serialize: true,
+        withQrs: true,
       });
 
       if (!transaction || transaction.organizerId !== organizerId) {
@@ -83,6 +85,23 @@ export const postOrganizerEventTransactionRefundHandler = factory.createHandlers
           },
           { tx },
         );
+
+        if (transaction.qrs && transaction.qrs.length > 0) {
+          // Update checkin allowed in qrs
+          await Promise.all(
+            transaction.qrs.map((qr) =>
+              EventTicketTransactionsQrsService.update(
+                qr.id,
+                {
+                  isAllowedToCheckin: isCheckinAllowed,
+                },
+                {
+                  tx,
+                },
+              ),
+            ),
+          );
+        }
 
         // Note: Stats updates are now handled within the triggerRefund utility
       });

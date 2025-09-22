@@ -1206,6 +1206,7 @@ export namespace EventTicketTransactionService {
       withEvent?: boolean;
       withCart?: boolean;
       withCheckins?: boolean;
+      withQrs?: boolean;
       serialize?: boolean;
     },
   ) {
@@ -1261,6 +1262,7 @@ export namespace EventTicketTransactionService {
               }
             : undefined,
           intent: options?.withIntent || undefined,
+          qrs: options?.withQrs ? true : undefined,
         },
       });
 
@@ -1310,6 +1312,11 @@ export namespace EventTicketTransactionService {
               },
             }
           : {}),
+        ...(options?.withQrs && transaction.qrs
+          ? {
+              qrs: transaction.qrs,
+            }
+          : {}),
         ...(options?.withCart && transaction.cart
           ? {
               tickets: transaction.cart.items.map((item) => {
@@ -1322,6 +1329,7 @@ export namespace EventTicketTransactionService {
                   checkinItems =
                     transaction.checkins.flatMap(
                       (checkin) =>
+                        // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
                         (checkin as any).items?.filter(
                           (checkinItem: any) => checkinItem.cartItemId === item.id,
                         ) || [],
