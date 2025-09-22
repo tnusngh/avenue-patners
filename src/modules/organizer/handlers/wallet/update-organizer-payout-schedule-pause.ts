@@ -10,16 +10,17 @@ import { OrganizerSettingsService } from "@/db/services/organizer-settings.servi
 import { PayoutScheduleType } from "@/db/schema/organizer/organizer_settings.db";
 import Stripe from "@/lib/stripe";
 
-export const updateOrganizerPayoutScheduleHandlerPause = factory.createHandlers(
+export const updateOrganizerPayoutScheduleHandler = factory.createHandlers(
     PermissionGuards.payments.wallet.update(),
     customZValidator(
         "json",
         z.object({
             organizerId: z.string().uuid(),
+            payoutSchedule: z.nativeEnum(PayoutScheduleType),
         }),
     ),
     async (c) => {
-        const { organizerId } = c.req.valid("json");
+        const { organizerId, payoutSchedule } = c.req.valid("json");
         try {
 
             const organizer = await OrganizerService.getById(organizerId);
@@ -32,19 +33,20 @@ export const updateOrganizerPayoutScheduleHandlerPause = factory.createHandlers(
 
             const stripe = new Stripe();
 
-            await stripe.updateConnectAccountPayoutSchedule("acct_1QnwMdR75WTdb9xt", PayoutScheduleType.MANUAL);
+            await stripe.updateConnectAccountPayoutSchedule(organizer.stripeAccountId, payoutSchedule);
 
-            const updatedOrganizerSetings = await OrganizerSettingsService.updateByOrganizerId(
+            const updatedOrganizerSettings = await OrganizerSettingsService.updateByOrganizerId(
                 organizerId,
                 {
-                    payoutSchedule: PayoutScheduleType.MANUAL,
+                    payoutSchedule,
                 }
             );
 
             return c.json({
                 status: "success",
                 payload: {
-                    message: "Organizer payout schedule paused successfully",
+                    payoutSchedule,
+                    message: `Organizer payout schedule updated successfully`,
                 },
             });
         } catch (err) {
