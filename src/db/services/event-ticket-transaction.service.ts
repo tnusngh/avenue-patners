@@ -1262,7 +1262,15 @@ export namespace EventTicketTransactionService {
               }
             : undefined,
           intent: options?.withIntent || undefined,
-          qrs: options?.withQrs ? true : undefined,
+          qrs: options?.withQrs
+            ? {
+                columns: {
+                  id: true,
+                  isAllowedToCheckin: true,
+                  isCheckedIn: true,
+                },
+              }
+            : undefined,
         },
       });
 
