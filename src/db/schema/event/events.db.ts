@@ -53,6 +53,7 @@ export const eventsTable = eventSchema.table(
     slug: text("slug").notNull().unique(),
     type: eventTypes("type"),
     timezone: text("timezone"),
+    timezoneAbbreviation: text("timezone_abbreviation"),
     startDate: timestamp("start_date", { withTimezone: true }),
     endDate: timestamp("end_date", { withTimezone: true }),
     openTime: text("open_time"),

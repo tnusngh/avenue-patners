@@ -48,6 +48,7 @@ function transformCustomerData(customer: any, timezone: string) {
 }
 
 export const postOrganizerCustomerExportHandler = factory.createHandlers(
+  PermissionGuards.customers.read(),
   customZValidator(
     "json",
     z.object({
@@ -61,7 +62,6 @@ export const postOrganizerCustomerExportHandler = factory.createHandlers(
       type: z.enum(["csv", "pdf"]),
     }),
   ),
-  PermissionGuards.customers.read(),
   async (c) => {
     try {
       const { organizerId, timezone } = c.req.valid("json");

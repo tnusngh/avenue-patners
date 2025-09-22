@@ -80,7 +80,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
       // }
 
       // Check if the organizer has restricted the customer
-      const existingCustomer = await OrganizerCustomersService.getByCustomerAndOrganizerId(
+      let existingCustomer = await OrganizerCustomersService.getByCustomerAndOrganizerId(
         user.id,
         event.organizer.id,
       );
@@ -190,7 +190,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
       // If there is no customer, then create a customer. This code is placed after all validations
       // so that we don't do db operations if request is not valid
       if (!existingCustomer) {
-        await OrganizerCustomersService.create({
+        existingCustomer = await OrganizerCustomersService.create({
           organizerId: organizer.id,
           customerId: user.id,
           ticketsBought: 0,
@@ -368,6 +368,16 @@ export const postEventTicketIntentHandler = factory.createHandlers(
         // If these are free tickets, then directly create transaction in DB
         // WARNING: 🚨 If you are working on this logic, make sure it's in sync with webhook-event-ticket-intent-succeeded.handler.ts
         const totalTickets = tickets.reduce((acc, ticket) => acc + ticket.quantity, 0);
+
+        // Update user profile with provided details for free tickets
+        if (firstName || lastName || email) {
+          await UserService.update(user.id, {
+            firstName: user.firstName || firstName,
+            lastName: user.lastName || lastName,
+            email: user.email || email,
+            updatedAt: new Date(),
+          });
+        }
 
         await db.transaction(async (tx) => {
           // Create event ticket intent

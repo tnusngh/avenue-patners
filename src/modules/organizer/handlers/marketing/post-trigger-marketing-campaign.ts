@@ -411,13 +411,13 @@ async function processCampaignInBackground(
 }
 
 export const postTriggerMarketingCampaignHandler = factory.createHandlers(
+  PermissionGuards.marketing.campaigns.trigger(),
   customZValidator(
     "param",
     z.object({
       organizerId: z.string().uuid("Please provide a valid organizer ID"),
     }),
   ),
-  PermissionGuards.marketing.campaigns.trigger(),
   customZValidator(
     "json",
     z.object({

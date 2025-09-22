@@ -94,6 +94,7 @@ export function createOrganizerIdFromEventExtractor(slugParam: string = "slug"):
   return async (c: Context): Promise<string> => {
     try {
       const id = await createOrganizerIdExtractor("params")(c);
+
       if (!id) {
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           res: c.json({
