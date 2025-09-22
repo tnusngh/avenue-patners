@@ -100,13 +100,6 @@ export const postOrganizerOnboardingHandler = factory.createHandlers(
         payoutSchedule: PayoutScheduleType.DAILY,
       });
 
-      logger.info("Organizer settings created successfully", {
-        module: "organizer",
-        action: "handler:postOrganizerOnboardingHandler",
-        organizerId: organizer.id,
-        payoutSchedule: PayoutScheduleType.DAILY,
-      });
-
       const accountLink = await stripeService.createAccountLink(account.id);
 
       const organizers = await OrganizerService.getAllAccessibleByUserId(user.id, {

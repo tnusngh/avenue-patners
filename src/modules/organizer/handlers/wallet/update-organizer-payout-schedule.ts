@@ -16,7 +16,9 @@ export const updateOrganizerPayoutScheduleHandler = factory.createHandlers(
         "json",
         z.object({
             organizerId: z.string().uuid(),
-            payoutSchedule: z.nativeEnum(PayoutScheduleType),
+            payoutSchedule: z.nativeEnum(PayoutScheduleType,{
+                message: "Payout schedule can be either daily or manual",
+            }),
         }),
     ),
     async (c) => {
@@ -33,12 +35,12 @@ export const updateOrganizerPayoutScheduleHandler = factory.createHandlers(
 
             const stripe = new Stripe();
 
-            await stripe.updateConnectAccountPayoutSchedule(organizer.stripeAccountId, payoutSchedule);
+            await stripe.updateConnectAccountPayoutSchedule("acct_1QnwMdR75WTdb9xt", payoutSchedule);
 
-            const updatedOrganizerSettings = await OrganizerSettingsService.updateByOrganizerId(
+            const updatedOrganizerSettings = await OrganizerSettingsService.upsertByOrganizerId(
                 organizerId,
                 {
-                    payoutSchedule,
+                    payoutSchedule
                 }
             );
 

@@ -135,6 +135,15 @@ export {
   organizerCustomerTypeEnum,
 } from "./organizer/organizer_customers.db";
 export {
+  NewOrganizerSettings,
+  OrganizerSettings,
+  organizerSettingsRelations,
+  organizerSettingsTable,
+  UpdateOrganizerSettings,
+  PayoutScheduleType,
+  payoutScheduleTypeEnum,
+} from "./organizer/organizer_settings.db";
+export {
   eventCheckinsTable,
   eventTicketTransactionsCheckinsRelations,
   NewEventCheckin,

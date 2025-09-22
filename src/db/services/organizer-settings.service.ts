@@ -5,7 +5,7 @@ import {
 } from "@/db/schema/organizer/organizer_settings.db";
 import logger from "@/lib/logger";
 import { db } from "@/db/connection";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 export namespace OrganizerSettingsService {
     /**
@@ -37,11 +37,37 @@ export namespace OrganizerSettingsService {
    * get organizer details by id
    * @param organizerId - id of the organizer
    */
-    export async function getByOrganizerId(organizerId: string) {
-        return db
-            .select()
-            .from(organizerSettingsTable)
-            .where(eq(organizerSettingsTable.organizerId, organizerId));
+    export async function getByOrganizerId(
+        organizerId: string,
+        options?: {
+            serialize?: boolean;
+        }
+    ) {
+        try {
+            const whereConditions = [eq(organizerSettingsTable.organizerId, organizerId)];
+
+            const results = await db.query.organizerSettingsTable.findMany({
+                where: and(...whereConditions),
+                columns: options?.serialize
+                    ? {
+                        organizerId: true,
+                        payoutSchedule: true,
+                        createdAt: true,
+                        updatedAt: true,
+                    }
+                    : undefined,
+            });
+
+            return results;
+        } catch (err) {
+            logger.error("Error fetching organizer settings by ID", {
+                module: "organizer",
+                action: "service:organizerSettingsService:getByOrganizerId",
+                error: err,
+                organizerId,
+            });
+            throw err;
+        }
     }
 
     /**
@@ -79,4 +105,32 @@ export namespace OrganizerSettingsService {
             throw err;
         }
     }
+
+    export async function upsertByOrganizerId(
+        organizerId: string,
+        payload: UpdateOrganizerSettings
+    ) {
+        try {
+            const existing = await OrganizerSettingsService.getByOrganizerId(organizerId);
+
+            if (existing.length > 0) {
+                return OrganizerSettingsService.updateByOrganizerId(organizerId, payload);
+            } else {
+                return OrganizerSettingsService.create({
+                    organizerId,
+                    payoutSchedule: payload.payoutSchedule,
+                });
+            }
+        } catch (err) {
+            logger.error("Error upserting organizer settings", {
+                module: "organizer",
+                action: "service:organizerSettingsService:upsertByOrganizerId",
+                error: err,
+                organizerId,
+                payload,
+            });
+            throw err;
+        }
+    }
+
 }
