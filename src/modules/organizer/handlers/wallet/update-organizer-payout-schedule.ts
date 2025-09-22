@@ -35,7 +35,7 @@ export const updateOrganizerPayoutScheduleHandler = factory.createHandlers(
 
             const stripe = new Stripe();
 
-            await stripe.updateConnectAccountPayoutSchedule("acct_1QnwMdR75WTdb9xt", payoutSchedule);
+            await stripe.updateConnectAccountPayoutSchedule(organizer.stripeAccountId, payoutSchedule);
 
             const existingOrganizerSettings = await OrganizerSettingsService.getByOrganizerId(organizerId);
 
