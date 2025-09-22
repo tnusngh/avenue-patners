@@ -82,7 +82,7 @@ export namespace OrganizerCustomersService {
       page?: number;
       limit?: number;
       searchQuery?: string;
-      sortBy?: "name" | "contactsCount" | "subscribedCount" | "createdAt";
+      sortBy?: "name" | "contactsCount" | "subscribedCount" | "createdAt" | "lastBoughtAt";
       sortOrder?: "asc" | "desc";
     },
   ) {
@@ -148,8 +148,8 @@ export namespace OrganizerCustomersService {
         .where(whereClause)
         .orderBy(
           (() => {
-            const sortBy = options?.sortBy || "name";
-            const sortOrder = options?.sortOrder || "asc";
+            const sortBy = options?.sortBy || "lastBoughtAt";
+            const sortOrder = options?.sortOrder || (sortBy === "lastBoughtAt" ? "desc" : "asc");
 
             // Map sortBy to actual sorting logic
             switch (sortBy) {
@@ -161,8 +161,14 @@ export namespace OrganizerCustomersService {
                 return sortOrder === "asc"
                   ? organizerCustomersTable.createdAt
                   : sql`${organizerCustomersTable.createdAt} DESC`;
+              case "lastBoughtAt":
+                return sortOrder === "asc"
+                  ? sql`${organizerCustomersTable.lastBoughtAt} ASC NULLS FIRST`
+                  : sql`${organizerCustomersTable.lastBoughtAt} DESC NULLS LAST`;
               default:
-                return sql`COALESCE(${userTable.firstName}, '') || ' ' || COALESCE(${userTable.lastName}, '')`;
+                return sortOrder === "asc"
+                  ? sql`${organizerCustomersTable.lastBoughtAt} ASC NULLS FIRST`
+                  : sql`${organizerCustomersTable.lastBoughtAt} DESC NULLS LAST`;
             }
           })(),
         )
@@ -446,5 +452,9 @@ export namespace OrganizerCustomersService {
 
       throw err;
     }
+  }
+
+  export async function getAll() {
+    return await db.query.organizerCustomersTable.findMany();
   }
 }
