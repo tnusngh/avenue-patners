@@ -453,4 +453,8 @@ export namespace OrganizerCustomersService {
       throw err;
     }
   }
+
+  export async function getAll() {
+    return await db.query.organizerCustomersTable.findMany();
+  }
 }
