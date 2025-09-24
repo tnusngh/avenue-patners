@@ -76,6 +76,7 @@ import { getOrganizerTicketSalesAnalyticsHandler } from "./handlers/analytics/ge
 import { postOrganizerCustomerExportHandler } from "./handlers/customers/post-organizer-customer-export";
 import { postOrganizerTransactionExportHandler } from "./handlers/sales/post-organizer-sales-export";
 import { postOrganizerCustomerHandler } from "./handlers/customers/post-organizer-customer.handler";
+import { postOrganizerInstantPayout } from "./handlers/wallet/post-organizer-instant-payout";
 
 const organizerRouter = new Hono();
 
@@ -291,5 +292,7 @@ organizerRouter.post("/customers", ...postOrganizerCustomerHandler);
 organizerRouter.post("/sales/export", ...postOrganizerTransactionExportHandler);
 
 organizerRouter.get("/", ...getAllOrganizersHandler);
+
+organizerRouter.post("/wallet/instant-payout", ...postOrganizerInstantPayout);
 
 export default organizerRouter;

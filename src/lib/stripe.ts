@@ -1,3 +1,4 @@
+/* eslint-disable func-style */
 import Stripe from "stripe";
 import { env } from "@/config/env";
 import logger from "./logger";
@@ -572,6 +573,26 @@ class StripeService {
   }
 
   /**
+  * Helper: Calculate today's total instant payouts for account
+  */
+  public async getTodayInstantPayoutTotal(stripeConnectAccountId: string): Promise<number> {
+    const payouts = await this.getConnectAccountPayouts(stripeConnectAccountId, {
+      status: "paid",
+      limit: 100,
+    });
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const todayTotal = payouts
+      .filter((p) => p.method === "instant")
+      .filter((p) => new Date(p.created * 1000) >= today)
+      .reduce((sum, p) => sum + p.amount, 0);
+
+    return todayTotal;
+  }
+
+  /**
    * @description
    * Updates a customer's details in Stripe
    * Stripe docs: https://stripe.com/docs/api/customers/update
@@ -683,6 +704,64 @@ class StripeService {
         error: err,
         paymentIntentId,
         options,
+      });
+      throw err;
+    }
+  }
+
+  /**
+   * Initiates a instant withdrawal
+   * @param stripeConnectAccountId - The ID of the connected account
+   * @param amount - The amount to withdraw
+   * @returns The created withdrawal object
+   */
+  public async initiateInstantWithdrawal(
+    stripeConnectAccountId: string,
+    amount: number,
+    currency: string,
+  ) {
+    try {
+      const balance = await this.stripe.balance.retrieve(
+        {
+          expand: ['instant_available.net_available'],
+        },
+        {
+          stripeAccount: stripeConnectAccountId
+        }
+      );
+
+      const instantAvailable = balance?.instant_available?.find(
+        (bal) => bal.currency === currency
+      );
+
+      if (!instantAvailable || instantAvailable.amount < amount || instantAvailable.amount <= 0) {
+        return {
+          success: false,
+          message: "Not enough funds available for instant payout",
+        }
+      }
+
+      // if we use platform pricing tool
+      const withdrawal = await this.stripe.payouts.create({
+        amount: amount,
+        currency,
+        method: "instant",
+      }, {
+        stripeAccount: stripeConnectAccountId,
+      });
+
+      return {
+        success: true,
+        message: "Instant withdrawal initiated successfully",
+      };
+
+    } catch (err) {
+      logger.error("Error initiating instant withdrawal:", {
+        module: "stripe",
+        action: "stripe:initiateInstantWithdrawal",
+        error: err,
+        stripeConnectAccountId,
+        amount,
       });
       throw err;
     }
