@@ -86,6 +86,7 @@ import {
   processBulkPaymentsHandler,
   getPayrollTransactionsHandler,
   invitePayrollEmployeeHandler,
+  triggerStripeOnboardingHandler,
 } from "./handlers/payroll";
 
 const organizerRouter = new Hono();
@@ -313,6 +314,10 @@ organizerRouter.post(
 );
 organizerRouter.post("/:organizerId/payroll/employees/invite", ...invitePayrollEmployeeHandler);
 organizerRouter.patch("/:organizerId/payroll/employees/:memberId", ...updatePayrollEmployeeHandler);
+organizerRouter.post(
+  "/:organizerId/payroll/employees/:memberId/stripe-onboarding",
+  ...triggerStripeOnboardingHandler,
+);
 organizerRouter.post("/:organizerId/payroll/process-payments", ...processBulkPaymentsHandler);
 
 export default organizerRouter;

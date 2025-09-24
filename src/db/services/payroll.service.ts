@@ -9,13 +9,13 @@ import {
   type OrganizerMember,
   type MemberStats,
 } from "@/db/schema";
-import { eq, and, desc, sql, count } from "drizzle-orm";
+import { eq, and, desc, sql } from "drizzle-orm";
 import logger from "@/lib/logger";
 import { v4 as uuidv4 } from "uuid";
 
 export namespace PayrollService {
   /**
-   * Get all payroll-enabled members for an organizer
+   * Get all payroll employees for an organizer (members with "Payroll Employee" role)
    */
   export async function getPayrollEmployees(organizerId: string): Promise<OrganizerMember[]> {
     try {
@@ -23,7 +23,6 @@ export namespace PayrollService {
         where: and(
           eq(organizerMembersTable.organizerId, organizerId),
           eq(organizerMembersTable.isActive, true),
-          sql`${organizerMembersTable.stats}->>'isPayrollEnabled' = 'true'`,
         ),
         with: {
           user: {
@@ -46,14 +45,12 @@ export namespace PayrollService {
         orderBy: [organizerMembersTable.createdAt],
       });
 
-      logger.info(`Retrieved ${members.length} payroll employees for organizer ${organizerId}`, {
-        module: "payroll",
-        action: "service:getPayrollEmployees",
-        organizerId,
-        count: members.length,
-      });
+      // Filter to only include members with "Payroll Employee" role
+      const payrollEmployees = members.filter(
+        (member) => member.role && member.role.name === "Payroll Employee",
+      );
 
-      return members;
+      return payrollEmployees;
     } catch (error) {
       logger.error("Error retrieving payroll employees:", {
         module: "payroll",
@@ -86,8 +83,32 @@ export namespace PayrollService {
         throw new Error("Member not found or not active");
       }
 
-      // Update member stats to enable payroll
-      const currentStats = (member.stats || {}) as MemberStats;
+      // Get or create the "Payroll Employee" role
+      const { organizerRolesTable } = await import("@/db/schema");
+      let payrollRole = await db.query.organizerRolesTable.findFirst({
+        where: and(
+          eq(organizerRolesTable.organizerId, organizerId),
+          eq(organizerRolesTable.name, "Payroll Employee"),
+        ),
+      });
+
+      if (!payrollRole) {
+        // Create the "Payroll Employee" role if it doesn't exist
+        const [newRole] = await db
+          .insert(organizerRolesTable)
+          .values({
+            organizerId,
+            name: "Payroll Employee",
+            description:
+              "Role for payroll employees - can receive payments and manage payroll data",
+            isDefault: false,
+          })
+          .returning();
+        payrollRole = newRole;
+      }
+
+      // Update member stats to enable payroll and assign the Payroll Employee role
+      const currentStats = member.stats || {};
       const updatedStats: MemberStats = {
         ...currentStats,
         payrollType: "custom",
@@ -97,6 +118,7 @@ export namespace PayrollService {
       const [updatedMember] = await db
         .update(organizerMembersTable)
         .set({
+          roleId: payrollRole.id, // Assign the Payroll Employee role
           stats: updatedStats,
           updatedAt: new Date(),
         })
@@ -145,7 +167,7 @@ export namespace PayrollService {
       }
 
       // Update member stats to disable payroll
-      const currentStats = (member.stats || {}) as MemberStats;
+      const currentStats = member.stats || {};
       const updatedStats: MemberStats = {
         ...currentStats,
         isPayrollEnabled: false,
@@ -318,43 +340,30 @@ export namespace PayrollService {
    */
   export async function getPayrollDashboardStats(organizerId: string) {
     try {
-      // Get total payroll employees
-      const [totalEmployeesResult] = await db
-        .select({ count: count() })
-        .from(organizerMembersTable)
-        .where(
-          and(
-            eq(organizerMembersTable.organizerId, organizerId),
-            eq(organizerMembersTable.isActive, true),
-            sql`${organizerMembersTable.stats}->>'isPayrollEnabled' = 'true'`,
-          ),
-        );
+      // Get total payroll employees (those with "Payroll Employee" role)
+      const totalEmployeesResult = await db.query.organizerMembersTable.findMany({
+        where: and(
+          eq(organizerMembersTable.organizerId, organizerId),
+          eq(organizerMembersTable.isActive, true),
+        ),
+        with: {
+          role: {
+            columns: {
+              name: true,
+            },
+          },
+        },
+      });
+
+      const payrollEmployees = totalEmployeesResult.filter(
+        (member) => member.role && member.role.name === "Payroll Employee",
+      );
 
       // Get verified employees (those with Stripe accounts)
-      const [verifiedEmployeesResult] = await db
-        .select({ count: count() })
-        .from(organizerMembersTable)
-        .where(
-          and(
-            eq(organizerMembersTable.organizerId, organizerId),
-            eq(organizerMembersTable.isActive, true),
-            eq(organizerMembersTable.isStripeOnboarded, true),
-            sql`${organizerMembersTable.stats}->>'isPayrollEnabled' = 'true'`,
-          ),
-        );
+      const verifiedEmployees = payrollEmployees.filter((emp) => emp.isStripeOnboarded);
 
       // Get pending verifications
-      const [pendingVerificationsResult] = await db
-        .select({ count: count() })
-        .from(organizerMembersTable)
-        .where(
-          and(
-            eq(organizerMembersTable.organizerId, organizerId),
-            eq(organizerMembersTable.isActive, true),
-            eq(organizerMembersTable.isStripeOnboarded, false),
-            sql`${organizerMembersTable.stats}->>'isPayrollEnabled' = 'true'`,
-          ),
-        );
+      const pendingVerifications = payrollEmployees.filter((emp) => !emp.isStripeOnboarded);
 
       // Get total paid this month (simplified - you might want to add date filtering)
       const [totalPaidThisMonthResult] = await db
@@ -401,9 +410,9 @@ export namespace PayrollService {
       });
 
       const stats = {
-        totalEmployees: totalEmployeesResult.count,
-        verifiedEmployees: verifiedEmployeesResult.count,
-        pendingVerifications: pendingVerificationsResult.count,
+        totalEmployees: payrollEmployees.length,
+        verifiedEmployees: verifiedEmployees.length,
+        pendingVerifications: pendingVerifications.length,
         totalPaidThisMonth: parseFloat(totalPaidThisMonthResult.total || "0"),
         totalPaidThisYear: parseFloat(totalPaidThisYearResult.total || "0"),
         recentTransactions,

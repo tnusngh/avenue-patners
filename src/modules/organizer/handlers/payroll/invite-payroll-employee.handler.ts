@@ -11,6 +11,8 @@ import { PermissionKey } from "@/constants/permissions";
 import StripeService from "@/lib/stripe";
 import { organizerMembersTable, type MemberStats } from "@/db/schema";
 import { db } from "@/db/connection";
+import { eq } from "drizzle-orm";
+import { sendEmail, sendCommunication, generatePayrollOnboardingSMS } from "@/lib/mailer";
 
 /**
  * Invite a new person as a payroll employee
@@ -35,17 +37,35 @@ export const invitePayrollEmployeeHandler = factory.createHandlers(
         email,
       });
 
-      // Check if user already exists by email (optional - they can register later)
+      // Check if user already exists by email or phone
       let existingUser = null;
       try {
-        // Note: UserService might not have getByEmail method, that's okay
+        // First try to find by email
         existingUser = await UserService.getByEmail?.(email);
+
+        // If not found by email and we have a phone number, try by phone
+        if (!existingUser && phone) {
+          const { userTable } = await import("@/db/schema");
+          const { eq } = await import("drizzle-orm");
+
+          const users = await db
+            .select()
+            .from(userTable)
+            .where(eq(userTable.phoneNumber, phone))
+            .limit(1);
+
+          if (users.length > 0) {
+            existingUser = users[0];
+          }
+        }
       } catch (error) {
-        // If getByEmail doesn't exist or fails, continue without existing user
-        logger.info("No existing user found or getByEmail not available", {
+        // If user lookup fails, continue without existing user
+        logger.info("No existing user found or user lookup failed", {
           module: "payroll",
           action: "handler:invitePayrollEmployeeHandler",
           email,
+          phone,
+          error: error,
         });
       }
 
@@ -77,26 +97,123 @@ export const invitePayrollEmployeeHandler = factory.createHandlers(
         });
       }
 
-      // For now, we'll skip creating the member directly since we need userId and roleId
-      // Instead, we'll create a placeholder response and let the user be added to payroll later
-      // In a real implementation, you'd want to:
-      // 1. Create a temporary user record or
-      // 2. Store invitation in a separate table until user registers
+      // Check if user is already a member of this organizer
+      if (existingUser) {
+        const { organizerMembersTable } = await import("@/db/schema");
+        const { eq, and } = await import("drizzle-orm");
 
-      // Mock member data for response (this would be stored in invitation table in real implementation)
-      const newMember = {
-        id: `invited_${Date.now()}`, // Temporary ID
-        name,
-        email,
-        phone: phone || email,
-        country,
-        currency: currency || "USD",
-        stripeAccountId: stripeAccount.id,
-        isStripeOnboarded: false,
-        isActive: true,
-        organizerId,
-        userId: existingUser?.id || null,
+        const existingMember = await db
+          .select()
+          .from(organizerMembersTable)
+          .where(
+            and(
+              eq(organizerMembersTable.userId, existingUser.id),
+              eq(organizerMembersTable.organizerId, organizerId),
+            ),
+          )
+          .limit(1);
+
+        if (existingMember.length > 0) {
+          throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+            res: c.json({
+              message: "User is already a member of this organizer",
+              errors: { member: "User already exists as a team member" },
+            }),
+          });
+        }
+      }
+
+      // Create or get user record
+      let userId = existingUser?.id;
+      if (!userId) {
+        // Create a temporary user record for the invited employee
+        // This user will be able to log in with their phone number when they register
+        const { userTable } = await import("@/db/schema");
+        const [newUser] = await db
+          .insert(userTable)
+          .values({
+            phoneNumber: phone || email, // Use phone or email as fallback
+            firstName: name.split(" ")[0] || name,
+            lastName: name.split(" ").slice(1).join(" ") || "",
+            email: email,
+            isVerified: false,
+          })
+          .returning();
+        userId = newUser.id;
+      }
+
+      // Get or create a "Payroll Employee" role specifically
+      const { organizerRolesTable } = await import("@/db/schema");
+      let payrollRole;
+      try {
+        // First, try to find an existing "Payroll Employee" role
+        const { and } = await import("drizzle-orm");
+        const existingPayrollRoles = await db
+          .select()
+          .from(organizerRolesTable)
+          .where(
+            and(
+              eq(organizerRolesTable.organizerId, organizerId),
+              eq(organizerRolesTable.name, "Payroll Employee"),
+            ),
+          )
+          .limit(1);
+
+        if (existingPayrollRoles.length > 0) {
+          payrollRole = existingPayrollRoles[0];
+        } else {
+          // Create a new "Payroll Employee" role for this organizer
+          const [newRole] = await db
+            .insert(organizerRolesTable)
+            .values({
+              organizerId,
+              name: "Payroll Employee",
+              description:
+                "Role for payroll employees - can receive payments and manage payroll data",
+              isDefault: false, // Not a default role, specific to payroll
+            })
+            .returning();
+          payrollRole = newRole;
+        }
+      } catch (roleError) {
+        logger.error("Failed to get or create Payroll Employee role", {
+          module: "payroll",
+          action: "handler:invitePayrollEmployeeHandler",
+          organizerId,
+          error: roleError,
+        });
+        throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
+          res: c.json({
+            message: "Failed to set up payroll employee role",
+            errors: { role: "Unable to assign payroll role to employee" },
+          }),
+        });
+      }
+
+      // Create team member record with payroll enabled
+      const memberStats: MemberStats = {
+        totalPayoutPaidAmount: 0,
+        payrollType: "custom",
+        isPayrollEnabled: true,
       };
+
+      const [newMember] = await db
+        .insert(organizerMembersTable)
+        .values({
+          userId,
+          organizerId,
+          roleId: payrollRole.id, // Use the specific Payroll Employee role
+          name,
+          email,
+          phone: phone || email, // Use email as fallback if no phone
+          country,
+          currency: currency || "USD",
+          stripeAccountId: stripeAccount.id,
+          isStripeOnboarded: false,
+          isActive: true,
+          stats: memberStats,
+        })
+        .returning();
 
       // Generate Stripe onboarding link
       let onboardingLink;
@@ -111,6 +228,73 @@ export const invitePayrollEmployeeHandler = factory.createHandlers(
         });
         // Continue without the link - they can get it later
         onboardingLink = { url: null };
+      }
+
+      // Send dynamic communication (email and/or SMS) to the invited employee
+      let communicationResults = {
+        emailSent: false,
+        smsSent: false,
+        emailError: null as Error | null,
+        smsError: null as Error | null,
+      };
+
+      if (email || phone) {
+        try {
+          // Get organizer info for SMS sending (if needed)
+          const { organizersTable } = await import("@/db/schema");
+          const organizer = await db
+            .select()
+            .from(organizersTable)
+            .where(eq(organizersTable.id, organizerId))
+            .limit(1);
+
+          const organizerPhone = organizer[0]?.phone || "+1234567890"; // Fallback phone
+          const organizerUserId = organizer[0]?.userId || "default-user-id"; // Fallback user ID
+
+          // Generate SMS content
+          const smsContent = generatePayrollOnboardingSMS({
+            employeeName: name,
+            onboardingUrl: onboardingLink.url || "Contact your organizer for the link",
+            organizerName: "Your Organization", // TODO: Get from organizer data
+          });
+
+          communicationResults = await sendCommunication({
+            email: email,
+            phone: phone,
+            subject: "Complete Your Payment Setup - Avenue Payroll",
+            template: "payroll-onboarding",
+            data: {
+              employeeName: name,
+              onboardingUrl: onboardingLink.url,
+              organizerName: "Your Organization", // TODO: Get from organizer data
+              expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toLocaleString(), // 24 hours
+            },
+            smsContent: smsContent,
+            organizerPhone: organizerPhone,
+            organizerUserId: organizerUserId,
+          });
+
+          logger.info(`Payroll onboarding communication sent`, {
+            module: "payroll",
+            action: "handler:invitePayrollEmployeeHandler",
+            memberId: newMember.id,
+            email: email,
+            phone: phone,
+            emailSent: communicationResults.emailSent,
+            smsSent: communicationResults.smsSent,
+            onboardingUrl: onboardingLink.url,
+          });
+        } catch (communicationError) {
+          // Don't fail the request if communication fails, just log it
+          logger.error("Failed to send onboarding communication", {
+            module: "payroll",
+            action: "handler:invitePayrollEmployeeHandler",
+            memberId: newMember.id,
+            email: email,
+            phone: phone,
+            error: communicationError,
+          });
+        }
       }
 
       logger.info(`Successfully invited payroll employee ${email}`, {
@@ -141,6 +325,12 @@ export const invitePayrollEmployeeHandler = factory.createHandlers(
             },
             onboarding: {
               stripeOnboardingUrl: onboardingLink.url,
+              communicationSent: {
+                email: communicationResults.emailSent,
+                sms: communicationResults.smsSent,
+                emailError: communicationResults.emailError?.message,
+                smsError: communicationResults.smsError?.message,
+              },
               required: [
                 "Complete Stripe account verification",
                 existingUser
