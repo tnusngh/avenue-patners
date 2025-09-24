@@ -324,6 +324,7 @@ export const postEventDraftSchema = z.object({
 
   lineUps: z
     .object({
+      id: z.string().uuid("Please enter a valid line up").optional(),
       artistName: z.string().min(1).trim().optional(),
       artistSocial: z.string().trim().optional(),
       artistFlyer: z.string().optional().nullable(),
@@ -335,6 +336,7 @@ export const postEventDraftSchema = z.object({
 
   tickets: z
     .object({
+      id: z.string().uuid("Please enter a valid ticket").optional(),
       name: z.string().min(1).trim().optional(),
       description: z.string().trim().optional(),
       quantity: z.number().int().min(1, "Ticket quantity must be greater than 0").optional(),
@@ -360,6 +362,7 @@ export const postEventDraftSchema = z.object({
         .min(1, "Ticket max purchase power must be greater than 0")
         .optional(),
       isActive: z.boolean().optional(),
+      isPasswordProtected: z.boolean().default(false).optional(),
       password: z.string().min(6, "Password must be at least 6 characters").optional(),
       order: z.number().int().min(0).optional(),
     })
@@ -368,6 +371,7 @@ export const postEventDraftSchema = z.object({
 
   attachments: z
     .object({
+      id: z.string().uuid("Please enter a valid attachment").optional(),
       type: z
         .nativeEnum(EventAttachmentType, {
           required_error: "Attachment type is required",
