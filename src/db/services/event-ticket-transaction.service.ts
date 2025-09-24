@@ -312,6 +312,7 @@ export namespace EventTicketTransactionService {
       fromDate?: Date;
       toDate?: Date;
       searchQuery?: string;
+      withQrs?: boolean;
       sortBy?:
         | "createdAt"
         | "transactionAmount"
@@ -460,6 +461,15 @@ export namespace EventTicketTransactionService {
               email: true,
             },
           },
+          qrs: options?.withQrs
+            ? {
+                columns: {
+                  id: true,
+                  isAllowedToCheckin: true,
+                  isCheckedIn: true,
+                },
+              }
+            : undefined,
         },
         where: whereClause,
         ...(options?.page &&
@@ -546,6 +556,7 @@ export namespace EventTicketTransactionService {
           email: transaction.customerEmail || transaction.customer?.email,
           phone: transaction.customer?.phoneNumber,
         },
+        ...(options?.withQrs && { qrs: transaction.qrs }),
       }));
 
       logger.info("Fetched event ticket transactions by organizerId", {
@@ -1005,6 +1016,7 @@ export namespace EventTicketTransactionService {
     customerId: string,
     options?: {
       searchQuery?: string;
+      withQrs?: boolean;
       sortBy?: "createdAt" | "transactionAmount" | "transactionNumber" | "status" | "paymentMethod";
       sortOrder?: "asc" | "desc";
       tx?: DBTransaction;
@@ -1113,6 +1125,15 @@ export namespace EventTicketTransactionService {
               },
             },
           },
+          qrs: options?.withQrs
+            ? {
+                columns: {
+                  id: true,
+                  isAllowedToCheckin: true,
+                  isCheckedIn: true,
+                },
+              }
+            : undefined,
         },
         where: whereClause,
         orderBy: (transactions, { desc, asc }) => {
@@ -1170,6 +1191,7 @@ export namespace EventTicketTransactionService {
             price: item.price,
             quantity: item.quantity,
           })) ?? [],
+        ...(options?.withQrs && { qrs: transaction.qrs }),
       }));
 
       logger.info("Fetched event ticket transactions by organizerId and customerId", {
