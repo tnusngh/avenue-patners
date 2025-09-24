@@ -130,17 +130,73 @@ export const processBulkPaymentsHandler = factory.createHandlers(
         );
       }
 
-      // TODO: Add balance validation here
-      // const organizerBalance = await checkOrganizerBalance(organizerId);
-      // if (organizerBalance < totalAmount) {
-      //   throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-      //     res: c.json({
-      //       message: "Insufficient balance for payroll processing",
-      //       required: totalAmount,
-      //       available: organizerBalance
-      //     }),
-      //   });
-      // }
+      // Get organizer's Stripe account and verify balance
+      const { organizersTable } = await import("@/db/schema");
+      const { eq } = await import("drizzle-orm");
+
+      const organizer = await db
+        .select()
+        .from(organizersTable)
+        .where(eq(organizersTable.id, organizerId))
+        .limit(1);
+
+      if (!organizer[0]?.stripeAccountId) {
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          res: c.json({
+            message: "Organizer does not have a Stripe account set up",
+            errors: { stripeAccount: "Organizer must complete Stripe onboarding first" },
+          }),
+        });
+      }
+
+      // Check organizer's Stripe balance
+      let organizerBalance = 0;
+      try {
+        const stripeService = new StripeService();
+        const balance = await stripeService.getConnectAccountBalance(organizer[0].stripeAccountId);
+        // Sum up available balance across all currencies
+        organizerBalance =
+          balance.available.reduce((sum: number, bal: any) => sum + bal.amount, 0) / 100; // Convert from cents
+      } catch (balanceError) {
+        logger.error("Failed to retrieve organizer balance", {
+          module: "payroll",
+          action: "handler:processBulkPaymentsHandler:balanceCheck",
+          organizerId,
+          stripeAccountId: organizer[0].stripeAccountId,
+          error: balanceError,
+        });
+        throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
+          res: c.json({
+            message: "Failed to verify organizer balance",
+            errors: { balance: "Unable to check available funds" },
+          }),
+        });
+      }
+
+      // Verify sufficient balance
+      if (organizerBalance < totalAmount) {
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          res: c.json({
+            message: "Insufficient balance for payroll processing",
+            errors: {
+              balance: "Insufficient funds",
+              required: totalAmount,
+              available: organizerBalance,
+              shortfall: totalAmount - organizerBalance,
+            },
+          }),
+        });
+      }
+
+      logger.info(`Organizer balance verified for payroll processing`, {
+        module: "payroll",
+        action: "handler:processBulkPaymentsHandler:balanceVerified",
+        organizerId,
+        stripeAccountId: organizer[0].stripeAccountId,
+        availableBalance: organizerBalance,
+        requiredAmount: totalAmount,
+        remainingBalance: organizerBalance - totalAmount,
+      });
 
       // Process payments using database transaction for atomicity
       const processedResults = await db.transaction(async (tx) => {
@@ -181,27 +237,19 @@ export const processBulkPaymentsHandler = factory.createHandlers(
               },
             });
 
-            // TODO: Process Stripe transfer (placeholder for now)
-            // const transfer = await stripeService.createTransfer({
-            //   amount: Math.round(payment.amount * 100), // Convert to cents
-            //   currency: employee.currency?.toLowerCase() || "usd",
-            //   destination: employee.stripeAccountId,
-            //   description: transaction.description || "Payroll payment",
-            //   metadata: {
-            //     organizerId,
-            //     memberId: validPayment.memberId,
-            //     transactionId: transaction.id,
-            //     batchId,
-            //   },
-            // });
-
-            // Mock transfer for testing - replace with real Stripe transfer
-            const transfer = {
-              id: `tr_mock_${Date.now()}_${validPayment.memberId.slice(-8)}`,
-              amount: Math.round(payment.amount * 100),
-              currency: employee.currency?.toLowerCase() || "usd",
-              destination: employee.stripeAccountId,
-            };
+            // Process real Stripe transfer
+            const transfer = await stripeService.createTransfer({
+              amount: Math.round(payment.amount * 100), // Convert to cents
+              currency: (employee.currency || "USD").toLowerCase(),
+              destination: employee.stripeAccountId || "",
+              description: transaction.description || "Payroll payment",
+              metadata: {
+                organizerId,
+                memberId: validPayment.memberId,
+                transactionId: transaction.id,
+                batchId,
+              },
+            });
 
             // Update transaction with success status and Stripe transfer ID
             const updatedTransaction = await PayrollService.updatePayrollTransaction(

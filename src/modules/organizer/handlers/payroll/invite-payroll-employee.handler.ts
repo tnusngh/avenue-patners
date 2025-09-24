@@ -12,7 +12,7 @@ import StripeService from "@/lib/stripe";
 import { organizerMembersTable, type MemberStats } from "@/db/schema";
 import { db } from "@/db/connection";
 import { eq } from "drizzle-orm";
-import { sendEmail, sendCommunication, generatePayrollOnboardingSMS } from "@/lib/mailer";
+import {  sendCommunication, generatePayrollOnboardingSMS } from "@/lib/mailer";
 
 /**
  * Invite a new person as a payroll employee

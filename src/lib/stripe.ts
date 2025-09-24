@@ -698,6 +698,46 @@ class StripeService {
   public async createTerminalConnectionToken() {
     return this.stripe.terminal.connectionTokens.create();
   }
+
+  /**
+   * Create a transfer to a connected account
+   * @param options - Transfer options including amount, currency, destination, and metadata
+   * @returns The created transfer object
+   */
+  public async createTransfer(options: {
+    amount: number; // Amount in cents
+    currency: string;
+    destination: string; // Connected account ID
+    description?: string;
+    metadata?: { [key: string]: string };
+  }) {
+    try {
+      const transfer = await this.stripe.transfers.create({
+        amount: options.amount,
+        currency: options.currency.toLowerCase(),
+        destination: options.destination,
+        description: options.description,
+        metadata: options.metadata,
+      });
+
+      logger.audit("Transfer created successfully:", {
+        module: "stripe",
+        action: "stripe:createTransfer",
+        transfer,
+        options,
+      });
+
+      return transfer;
+    } catch (err) {
+      logger.error("Error creating transfer:", {
+        module: "stripe",
+        action: "stripe:createTransfer",
+        error: err,
+        options,
+      });
+      throw err;
+    }
+  }
 }
 
 export default StripeService;
