@@ -31,16 +31,16 @@ export const getOrganizerCustomerPurchaseHistory = factory.createHandlers(
   ),
   async (c) => {
     const { organizerId, customerId } = c.req.valid("param");
-    const { searchQuery, withQrs, sortBy, sortOrder } = c.req.valid("query");
+    const { searchQuery, sortBy, sortOrder } = c.req.valid("query");
     try {
       const transactions = await EventTicketTransactionService.getByOrganizerAndCustomerId(
         organizerId,
         customerId,
         {
           ...(searchQuery !== undefined && { searchQuery }),
-          ...(withQrs !== undefined && { withQrs }),
           ...(sortBy !== undefined && { sortBy }),
           ...(sortOrder !== undefined && { sortOrder }),
+          withQrs: true,
         },
       );
 
