@@ -24,10 +24,7 @@ import { db } from "@/db/connection";
 import { EventPromoService } from "@/db/services/event-promo.service";
 import { EventPromoDiscountType, CartStatus } from "@/db/schema";
 import { Mailer } from "@/lib/mailer";
-import {
-  generateTicketPurchaseSuccessTemplate,
-  generateIndividualTicketQRs,
-} from "@/constants/mail-templates";
+import { generateTicketPurchaseSuccessTemplate } from "@/constants/mail-templates";
 import { format } from "date-fns";
 import { getCurrencySignFromCode } from "@/lib/helpers";
 import { triggerAutomaticRefundFromStripeIntent } from "@/lib/utils/triggerRefundUtil";
@@ -540,19 +537,22 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
         }
       }
 
-      // create qrs for the transaction
+      // create qrs for the transaction - create one QR record per individual ticket
+      const qrRecords = [];
+      for (const ticket of cart.tickets) {
+        for (let i = 0; i < ticket.quantity; i++) {
+          qrRecords.push({
+            transactionId: newTransaction.id,
+            ticketId: ticket.ticketId,
+            cartItemId: ticket.id,
+            ticketQuantity: 1,
+            isCheckedIn: shouldAutoCheckin,
+            checkedInBy: metaData.manualSellSoldBy || null,
+          });
+        }
+      }
 
-      const qrs = await EventTicketTransactionsQrsService.create(
-        cart.tickets.map((ticket) => ({
-          transactionId: newTransaction.id,
-          ticketId: ticket.ticketId,
-          cartItemId: ticket.id,
-          ticketQuantity: 1,
-          isCheckedIn: shouldAutoCheckin,
-          checkedInBy: metaData.manualSellSoldBy || null,
-        })),
-        { tx },
-      );
+      const qrs = await EventTicketTransactionsQrsService.create(qrRecords, { tx });
 
       // add sale ref in stripe
       await stripeService.updateConnectedAccountPaymentIntent(stripeIntentId!, {
@@ -571,19 +571,52 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
         customerFirstName: intentFromDb.customerFirstName,
         customerLastName: intentFromDb.customerLastName ?? undefined,
         tickets: cart.tickets.map((ticket) => {
-          const qrRecord = qrs.find((qr) => qr.cartItemId === ticket.id);
+          // Find all QR records for this cart item
+          const qrRecords = qrs.filter((qr) => qr.cartItemId === ticket.id);
           return {
             id: ticket.ticketId,
             name: ticket.name,
             quantity: ticket.quantity,
-            qrId: qrRecord?.id,
+            qrId: qrRecords[0]?.id, // Use the first QR ID for backward compatibility
           };
         }),
         totalTickets: totalTickets,
       };
 
-      // Generate individual ticket QR codes
-      const individualTicketQRs = generateIndividualTicketQRs(qrData);
+      // Generate individual ticket QR codes with proper QR ID mapping
+      const individualTicketQRs = [];
+      let ticketCounter = 1;
+
+      for (const ticket of cart.tickets) {
+        const qrRecords = qrs.filter((qr) => qr.cartItemId === ticket.id);
+        for (let i = 0; i < ticket.quantity; i++) {
+          const qrRecord = qrRecords[i];
+          if (qrRecord) {
+            individualTicketQRs.push({
+              ticketId: ticket.ticketId,
+              ticketName: ticket.name,
+              ticketIndex: ticketCounter,
+              qrId: qrRecord.id,
+              qrData: {
+                transactionId: newTransaction.id,
+                organizerId: organizer.id,
+                eventId: eventFromDb.id,
+                eventSlug: eventFromDb.slug,
+                customerId: intentFromDb.customerId || "",
+                customerEmail: intentFromDb.customerEmail || "",
+                customerFirstName: intentFromDb.customerFirstName,
+                customerLastName: intentFromDb.customerLastName ?? undefined,
+                ticketId: ticket.ticketId,
+                ticketName: ticket.name,
+                ticketIndex: ticketCounter,
+                totalTicketsInTransaction: totalTickets,
+                qrId: qrRecord.id,
+              },
+            });
+            ticketCounter++;
+          }
+        }
+      }
 
       const emailTemplate = await generateTicketPurchaseSuccessTemplate({
         transactionNumber: newTransaction.transactionNumber.toString(),
