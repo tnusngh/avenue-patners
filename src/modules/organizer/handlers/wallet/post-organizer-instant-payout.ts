@@ -15,11 +15,10 @@ export const postOrganizerInstantPayout = factory.createHandlers(
         z.object({
             organizerId: z.string().uuid(),
             amount: z.number().positive({ message: "Amount must be greater than 0" }),
-            currency: z.literal("usd", { errorMap: () => ({ message: "Currency must be usd" }) }),
         }),
     ),
     async (c) => {
-        const { organizerId, amount, currency } = c.req.valid("json");
+        const { organizerId, amount } = c.req.valid("json");
         try {
 
             const organizer = await OrganizerService.getById(organizerId);
@@ -47,22 +46,18 @@ export const postOrganizerInstantPayout = factory.createHandlers(
             const withdrawalResult = await stripe.initiateInstantWithdrawal(
                 organizer.stripeAccountId,
                 amount,
-                currency,
             );
 
             if (!withdrawalResult.success) {
                 throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
                     res: c.json({
-                        message: withdrawalResult.message,
+                        message: "Not enough funds available for instant payout",
                     }),
                 });
             }
 
             return c.json({
-                status: "success",
-                payload: {
-                    message: withdrawalResult.message,
-                },
+                message: "Instant withdrawal initiated successfully",
             });
 
         } catch (err) {
@@ -76,7 +71,6 @@ export const postOrganizerInstantPayout = factory.createHandlers(
                 error: err,
                 organizerId: organizerId,
                 amount: amount,
-                currency: currency,
             });
 
             throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {

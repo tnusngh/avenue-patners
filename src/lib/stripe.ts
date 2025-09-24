@@ -718,7 +718,6 @@ class StripeService {
   public async initiateInstantWithdrawal(
     stripeConnectAccountId: string,
     amount: number,
-    currency: string,
   ) {
     try {
       const balance = await this.stripe.balance.retrieve(
@@ -731,20 +730,19 @@ class StripeService {
       );
 
       const instantAvailable = balance?.instant_available?.find(
-        (bal) => bal.currency === currency
+        (bal) => bal.currency === "usd"
       );
 
       if (!instantAvailable || instantAvailable.amount < amount || instantAvailable.amount <= 0) {
         return {
           success: false,
-          message: "Not enough funds available for instant payout",
         }
       }
 
       // if we use platform pricing tool
       const withdrawal = await this.stripe.payouts.create({
         amount: amount,
-        currency,
+        currency: "usd",
         method: "instant",
       }, {
         stripeAccount: stripeConnectAccountId,
@@ -752,7 +750,6 @@ class StripeService {
 
       return {
         success: true,
-        message: "Instant withdrawal initiated successfully",
       };
 
     } catch (err) {
