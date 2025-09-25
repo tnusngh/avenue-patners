@@ -195,6 +195,7 @@ export namespace EventTicketTransactionService {
           customerLastName: true,
           customerEmail: true,
           paymentMethod: true,
+          promoCode: true,
         },
         with: {
           event: {
@@ -267,6 +268,7 @@ export namespace EventTicketTransactionService {
         event: transaction.event,
         createdAt: transaction.createdAt,
         paymentMethod: transaction.paymentMethod,
+        promoCode: transaction.promoCode,
         customer: {
           firstName: transaction.customerFirstName,
           lastName: transaction.customerLastName,
@@ -1005,6 +1007,7 @@ export namespace EventTicketTransactionService {
       searchQuery?: string;
       sortBy?: "createdAt" | "transactionAmount" | "transactionNumber" | "status" | "paymentMethod";
       sortOrder?: "asc" | "desc";
+      tx?: DBTransaction;
     },
   ) {
     logger.info("Getting event ticket transactions by organizerId and customerId", {
@@ -1016,6 +1019,8 @@ export namespace EventTicketTransactionService {
       action: "service:eventTicketTransaction:getByOrganizerAndCustomerId",
     });
     try {
+      const queryBuilder = options?.tx || db;
+
       // Build where conditions
       const whereConditions = [
         eq(eventTicketTransactionTable.organizerId, organizerId),
@@ -1065,7 +1070,7 @@ export namespace EventTicketTransactionService {
 
       const whereClause = whereConditions.length > 1 ? and(...whereConditions) : whereConditions[0];
 
-      const transactions = await db.query.eventTicketTransactionTable.findMany({
+      const transactions = await queryBuilder.query.eventTicketTransactionTable.findMany({
         columns: {
           id: true,
           saleReference: true,
@@ -1374,6 +1379,81 @@ export namespace EventTicketTransactionService {
   }
 
   /**
+   * Get transactions by ticket ID
+   * @param ticketId ID of the ticket
+   * @param options extra options to configure the query
+   */
+  export async function getByTicketId(
+    ticketId: string,
+    options?: {
+      withIntent?: boolean;
+      withEvent?: boolean;
+      withCart?: boolean;
+      withCheckins?: boolean;
+      serialize?: boolean;
+      limit?: number;
+    },
+  ) {
+    try {
+      const transactions = await db.query.eventTicketTransactionTable.findMany({
+        where: sql`EXISTS (
+          SELECT 1 FROM ${eventTicketCartTable} c
+          JOIN ${eventTicketCartItemsTable} ci ON ci.cart_id = c.id
+          WHERE c.id = ${eventTicketTransactionTable.cartId} 
+          AND ci.ticket_id = ${ticketId}
+        )`,
+        with: {
+          event: options?.withEvent
+            ? {
+                columns: {
+                  name: true,
+                  flyer: true,
+                },
+              }
+            : undefined,
+          cart: options?.withCart
+            ? {
+                with: {
+                  items: {
+                    columns: {
+                      id: true,
+                      name: true,
+                      quantity: true,
+                      price: true,
+                      description: true,
+                      ticketId: true,
+                    },
+                  },
+                },
+              }
+            : undefined,
+          checkins: options?.withCheckins
+            ? {
+                columns: {
+                  id: true,
+                  checkinQuantity: true,
+                  createdAt: true,
+                },
+              }
+            : undefined,
+          intent: options?.withIntent || undefined,
+        },
+        limit: options?.limit,
+      });
+
+      return transactions;
+    } catch (err) {
+      logger.error("Error getting event ticket transactions by ticketId", {
+        module: "ticket",
+        action: "service:eventTicketTransaction:getByTicketId",
+        error: err,
+        ticketId,
+      });
+      throw err;
+    }
+  }
+
+  /**
    * Updates the event ticket transaction with the given transaction ID using the provided payload.
    *
    * @param transactionId The unique identifier of the transaction to be updated.
@@ -1443,7 +1523,7 @@ export namespace EventTicketTransactionService {
     }
   }
 
-  export async function getCustomerCountByOrganizerId(
+  export async function getTransactionAmountByOrganizerId(
     organizerId: string,
     options?: {
       filter?: TicketTransactionType;
@@ -1456,13 +1536,13 @@ export namespace EventTicketTransactionService {
         whereClause.push(eq(eventTicketTransactionTable.transactionType, options.filter));
       }
 
-      // Count distinct customers instead of total transactions
-      const [{ count: uniqueCustomersCount }] = await db
-        .select({ count: count(sql`DISTINCT ${eventTicketTransactionTable.customerId}`) })
+      // Count all transactions
+      const [{ count: transactionCount }] = await db
+        .select({ count: count() })
         .from(eventTicketTransactionTable)
         .where(and(...whereClause));
 
-      return uniqueCustomersCount;
+      return transactionCount;
     } catch (err) {
       logger.error("Error getting event ticket transaction count", {
         module: "ticket",
@@ -1474,7 +1554,7 @@ export namespace EventTicketTransactionService {
     }
   }
 
-  export async function getCustomerCountByEventId(
+  export async function getTransactionAmountByEventId(
     eventId: string,
     options?: {
       filter?: TicketTransactionType;
@@ -1487,13 +1567,13 @@ export namespace EventTicketTransactionService {
         whereClause.push(eq(eventTicketTransactionTable.transactionType, options.filter));
       }
 
-      // Count distinct customers instead of total transactions
-      const [{ count: uniqueCustomersCount }] = await db
-        .select({ count: count(sql`DISTINCT ${eventTicketTransactionTable.customerId}`) })
+      // Count all transactions
+      const [{ count: transactionCount }] = await db
+        .select({ count: count() })
         .from(eventTicketTransactionTable)
         .where(and(...whereClause));
 
-      return uniqueCustomersCount;
+      return transactionCount;
     } catch (err) {
       logger.error("Error getting event ticket transaction count", {
         module: "ticket",
@@ -1542,6 +1622,144 @@ export namespace EventTicketTransactionService {
         action: "service:eventTicketTransaction:getTotalTicketsSoldByOrganizerId",
         error: err,
         organizerId,
+      });
+      throw err;
+    }
+  }
+
+  /**
+   * Get the latest event ticket transaction by organizer ID and customer ID
+   * @param organizerId ID of the organizer
+   * @param customerId ID of the customer
+   * @param options extra options to configure the query
+   * @returns Latest event ticket transaction or null if none found
+   */
+  export async function getLatestByOrganizerAndCustomerId(
+    organizerId: string,
+    customerId: string,
+    options?: {
+      tx?: DBTransaction;
+    },
+  ) {
+    try {
+      const queryBuilder = options?.tx || db;
+
+      // Build where conditions
+      const whereConditions = [
+        eq(eventTicketTransactionTable.organizerId, organizerId),
+        eq(eventTicketTransactionTable.customerId, customerId),
+      ];
+
+      const whereClause = and(...whereConditions);
+
+      const transaction = await queryBuilder.query.eventTicketTransactionTable.findFirst({
+        columns: {
+          id: true,
+          saleReference: true,
+          transactionAmount: true,
+          transactionNumber: true,
+          organizerShare: true,
+          currency: true,
+          status: true,
+          receiptUrl: true,
+          cartId: true,
+          createdAt: true,
+          transactionType: true,
+          paymentMethod: true,
+          eventId: true,
+          intentId: true,
+          customerFirstName: true,
+          customerLastName: true,
+          customerEmail: true,
+        },
+        with: {
+          event: {
+            columns: {
+              name: true,
+              slug: true,
+              type: true,
+              timezone: true,
+              startDate: true,
+              endDate: true,
+              venueName: true,
+              flyer: true,
+            },
+          },
+          cart: {
+            with: {
+              items: {
+                columns: {
+                  quantity: true,
+                  name: true,
+                  price: true,
+                  description: true,
+                  ticketId: true,
+                },
+              },
+            },
+          },
+        },
+        where: whereClause,
+        orderBy: (transactions, { desc }) => [desc(transactions.createdAt)],
+      });
+
+      if (!transaction) {
+        logger.info("No transaction found for organizerId and customerId", {
+          module: "ticket",
+          organizerId,
+          customerId,
+          action: "service:eventTicketTransaction:getLatestByOrganizerAndCustomerId",
+        });
+        return null;
+      }
+
+      // Transform the data to match the expected output structure
+      const transformedTransaction = {
+        id: transaction.id,
+        saleReference: transaction.saleReference,
+        transactionAmount: transaction.transactionAmount,
+        organizerShare: transaction.organizerShare,
+        transactionNumber: transaction.transactionNumber,
+        currency: transaction.currency,
+        status: transaction.status,
+        receiptUrl: transaction.receiptUrl,
+        cartId: transaction.cartId,
+        event: transaction.event,
+        eventId: transaction.eventId,
+        transactionType: transaction.transactionType,
+        paymentMethod: transaction.paymentMethod,
+        createdAt: transaction.createdAt,
+        intentId: transaction.intentId,
+        customer: {
+          firstName: transaction.customerFirstName,
+          lastName: transaction.customerLastName,
+          email: transaction.customerEmail,
+        },
+        tickets:
+          transaction.cart?.items.map((item) => ({
+            id: item.ticketId,
+            name: item.name,
+            description: item.description,
+            price: item.price,
+            quantity: item.quantity,
+          })) ?? [],
+      };
+
+      logger.info("Fetched latest event ticket transaction by organizerId and customerId", {
+        module: "ticket",
+        organizerId,
+        customerId,
+        transactionId: transformedTransaction.id,
+        action: "service:eventTicketTransaction:getLatestByOrganizerAndCustomerId",
+      });
+      return transformedTransaction;
+    } catch (err) {
+      logger.error("Error getting latest event ticket transaction", {
+        module: "ticket",
+        action: "service:eventTicketTransaction:getLatestByOrganizerAndCustomerId",
+        error: err,
+        organizerId,
+        customerId,
       });
       throw err;
     }

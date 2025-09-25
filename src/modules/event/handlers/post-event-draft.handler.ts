@@ -9,6 +9,7 @@ import { EventStatus } from "@/db/schema/event/events.db";
 import { EventAttachmentType } from "@/db/schema";
 import { postEventDraftSchema } from "../event.schema";
 import { hash } from "bcrypt";
+import timezones from "../../../constants/timezones";
 
 export const postEventDraftHandler = factory.createHandlers(
   PermissionGuards.events.create(),
@@ -54,6 +55,7 @@ export const postEventDraftHandler = factory.createHandlers(
         tickets && tickets.length > 0
           ? await Promise.all(
               tickets.map(async (ticket) => ({
+                id: ticket.id,
                 name: ticket.name,
                 description: ticket.description,
                 quantity: ticket.quantity,
@@ -63,6 +65,7 @@ export const postEventDraftHandler = factory.createHandlers(
                 minPurchasePower: ticket.minPurchasePower,
                 maxPurchasePower: ticket.maxPurchasePower,
                 isActive: ticket.isActive ?? true,
+                isPasswordProtected: ticket.isPasswordProtected ?? false,
                 password: ticket.password ? await hash(ticket.password, 10) : undefined,
                 order: ticket.order,
               })),
@@ -72,6 +75,7 @@ export const postEventDraftHandler = factory.createHandlers(
       const transformedLineUps =
         lineUps && lineUps.length > 0
           ? lineUps.map((lineUp) => ({
+              id: lineUp.id,
               artistName: lineUp.artistName,
               artistSocial: lineUp.artistSocial,
               artistFlyer: lineUp.artistFlyer,
@@ -83,6 +87,7 @@ export const postEventDraftHandler = factory.createHandlers(
       const transformedAttachments =
         attachments && attachments.length > 0
           ? attachments.map((attachment) => ({
+              id: attachment.id,
               type: attachment.type || EventAttachmentType.IMAGE,
               url: attachment.url,
               order: attachment.order,
@@ -93,12 +98,17 @@ export const postEventDraftHandler = factory.createHandlers(
         ? tickets.reduce((acc, ticket) => acc + (ticket.quantity || 0), 0)
         : 0;
 
+      const timezoneAbbreviation = timezones.find(
+        (tz) => tz.tzCode === (timezone as string),
+      )?.abbreviation;
+
       // Provide default values for required fields when creating new draft
       const defaultValues = {
         name: name,
         slug: slug || `draft-event-${Date.now()}`,
         type: type,
         timezone: timezone,
+        timezoneAbbreviation: timezoneAbbreviation,
         startDate: startDate,
         endDate: endDate,
         openTime: openTime,
@@ -131,6 +141,7 @@ export const postEventDraftHandler = factory.createHandlers(
         // Update the draft event - only include provided fields
         const updateData = Object.fromEntries(
           Object.entries({
+            ...existingEvent,
             name,
             type,
             timezone,

@@ -14,11 +14,11 @@ import {
   desc,
   eq,
   gte,
+  inArray,
   isNull,
   like,
   lt,
   sql,
-  inArray,
   or,
   type SQL,
 } from "drizzle-orm";
@@ -168,6 +168,7 @@ async function _updateEvent(
       await Promise.all(tasks);
     }
 
+    // Handle attachments - update existing or create new ones
     if (event.attachments) {
       const tasks = event.attachments.map(async (attachment) => {
         if (attachment.id) {
@@ -366,6 +367,7 @@ export namespace EventService {
           slug: true,
           type: true,
           timezone: true,
+          timezoneAbbreviation: true,
           startDate: true,
           endDate: true,
           venueName: true,
@@ -435,6 +437,7 @@ export namespace EventService {
               slug: true,
               type: true,
               timezone: true,
+              timezoneAbbreviation: true,
               startDate: true,
               endDate: true,
               openTime: true,
@@ -792,6 +795,7 @@ export namespace EventService {
               slug: true,
               type: true,
               timezone: true,
+              timezoneAbbreviation: true,
               startDate: true,
               endDate: true,
               venueName: true,
@@ -919,6 +923,7 @@ export namespace EventService {
         columns: options?.serialize
           ? {
               id: true,
+              status: true,
               name: true,
               venueName: true,
               venueAddress: true,
@@ -928,6 +933,7 @@ export namespace EventService {
               startDate: true,
               endDate: true,
               timezone: true,
+              timezoneAbbreviation: true,
               isActive: true,
               isPublic: true,
               flyer: true,
@@ -1127,7 +1133,7 @@ export namespace EventService {
       const [updatedEvent] = await queryBuilder
         .update(eventsTable)
         .set({
-          stats: sql`COALESCE(${eventsTable.stats}, '{}'::jsonb) || jsonb_build_object('totalCheckedIn', GREATEST(COALESCE((${eventsTable.stats}->>'totalCheckedIn')::integer, 0) - ${decrementBy}, 0))`,
+          stats: sql`COALESCE(${eventsTable.stats}, '{}'::jsonb) || jsonb_build_object('totalCheckedIn', GREATEST(COALESCE((${eventsTable.stats}->>'totalCheckedIn')::integer, 0) - ${decrementBy}::integer, 0))`,
           updatedAt: new Date(),
         })
         .where(eq(eventsTable.slug, slug))
@@ -1315,7 +1321,7 @@ export namespace EventService {
       const [updatedEvent] = await queryBuilder
         .update(eventsTable)
         .set({
-          stats: sql`COALESCE(${eventsTable.stats}, '{}'::jsonb) || jsonb_build_object(${statKey}, COALESCE((${eventsTable.stats}->>${statKey})::numeric, 0) + ${incrementBy})`,
+          stats: sql`COALESCE(${eventsTable.stats}, '{}'::jsonb) || jsonb_build_object(${sql.raw(`'${statKey}'`)}, COALESCE((${eventsTable.stats}->>${sql.raw(`'${statKey}'`)})::numeric, 0) + ${incrementBy}::numeric)`,
           updatedAt: new Date(),
         })
         .where(eq(eventsTable.id, eventId))
@@ -1368,7 +1374,7 @@ export namespace EventService {
       const [updatedEvent] = await queryBuilder
         .update(eventsTable)
         .set({
-          stats: sql`COALESCE(${eventsTable.stats}, '{}'::jsonb) || jsonb_build_object(${statKey}, GREATEST(COALESCE((${eventsTable.stats}->>${statKey})::numeric, 0) - ${decrementBy}, 0))`,
+          stats: sql`COALESCE(${eventsTable.stats}, '{}'::jsonb) || jsonb_build_object(${sql.raw(`'${statKey}'`)}, GREATEST(COALESCE((${eventsTable.stats}->>${sql.raw(`'${statKey}'`)})::numeric, 0) - ${decrementBy}::numeric, 0))`,
           updatedAt: new Date(),
         })
         .where(eq(eventsTable.id, eventId))

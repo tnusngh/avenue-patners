@@ -24,15 +24,15 @@ const createRoleSchema = z.object({
 });
 
 export const createRoleHandler = factory.createHandlers(
-  getUserMiddleware,
-  enforceAuthMiddleware,
-  customZValidator("json", createRoleSchema),
   PermissionGuards.team.manage({
     getOrganizerId: async (c) => {
       const body = await c.req.json();
       return body.organizerId;
     },
   }),
+  getUserMiddleware,
+  enforceAuthMiddleware,
+  customZValidator("json", createRoleSchema),
   async (c) => {
     try {
       const { organizerId, name, description, permissionKeys, isDefault } = c.req.valid("json");

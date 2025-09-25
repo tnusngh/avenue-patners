@@ -8,6 +8,9 @@ import StatusCodes from "@/config/status-codes";
 import { EventLineupService } from "@/db/services/event-lineup.service";
 
 export const deleteEventLineupHandler = factory.createHandlers(
+  PermissionGuards.events.update({
+    getEventId: createEventIdExtractor("body"),
+  }),
   customZValidator(
     "json",
     z.object({
@@ -20,9 +23,6 @@ export const deleteEventLineupHandler = factory.createHandlers(
         .uuid("Please enter a valid lineup id"),
     }),
   ),
-  PermissionGuards.events.update({
-    getEventId: createEventIdExtractor("body"),
-  }),
   async (c) => {
     try {
       const { lineupId } = c.req.valid("json");

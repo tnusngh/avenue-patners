@@ -363,12 +363,12 @@ async function processCampaignInBackground(
       });
     }
 
-    // Update campaign stats after processing
+    // Update campaign stats after processing using atomic increment
+    await CampaignService.incrementStat(campaign.id, "emailsSent", mailSentCount);
+    await CampaignService.incrementStat(campaign.id, "smsSent", smsSentCount);
+
+    // Update campaign status and sent time
     await CampaignService.update(campaign.id, {
-      stats: {
-        emailsSent: (campaign.stats?.emailsSent || 0) + mailSentCount,
-        smsSent: (campaign.stats?.smsSent || 0) + smsSentCount,
-      },
       status: CampaignStatus.SENT,
       sentAt: new Date(),
       updatedAt: new Date(),
@@ -411,13 +411,13 @@ async function processCampaignInBackground(
 }
 
 export const postTriggerMarketingCampaignHandler = factory.createHandlers(
+  PermissionGuards.marketing.campaigns.trigger(),
   customZValidator(
     "param",
     z.object({
       organizerId: z.string().uuid("Please provide a valid organizer ID"),
     }),
   ),
-  PermissionGuards.marketing.campaigns.trigger(),
   customZValidator(
     "json",
     z.object({

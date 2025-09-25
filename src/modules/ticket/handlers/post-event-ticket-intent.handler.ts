@@ -80,7 +80,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
       // }
 
       // Check if the organizer has restricted the customer
-      const existingCustomer = await OrganizerCustomersService.getByCustomerAndOrganizerId(
+      let existingCustomer = await OrganizerCustomersService.getByCustomerAndOrganizerId(
         user.id,
         event.organizer.id,
       );
@@ -190,7 +190,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
       // If there is no customer, then create a customer. This code is placed after all validations
       // so that we don't do db operations if request is not valid
       if (!existingCustomer) {
-        await OrganizerCustomersService.create({
+        existingCustomer = await OrganizerCustomersService.create({
           organizerId: organizer.id,
           customerId: user.id,
           ticketsBought: 0,
@@ -369,6 +369,16 @@ export const postEventTicketIntentHandler = factory.createHandlers(
         // WARNING: 🚨 If you are working on this logic, make sure it's in sync with webhook-event-ticket-intent-succeeded.handler.ts
         const totalTickets = tickets.reduce((acc, ticket) => acc + ticket.quantity, 0);
 
+        // Update user profile with provided details for free tickets
+        if (firstName || lastName || email) {
+          await UserService.update(user.id, {
+            firstName: user.firstName || firstName,
+            lastName: user.lastName || lastName,
+            email: user.email || email,
+            updatedAt: new Date(),
+          });
+        }
+
         await db.transaction(async (tx) => {
           // Create event ticket intent
           const paymentIntent = await EventTicketIntentService.create(
@@ -453,65 +463,28 @@ export const postEventTicketIntentHandler = factory.createHandlers(
 
           // Update promo stats if promo was used
           if (promoId && validatedPromo) {
-            // Get current promo to calculate new stats
-            const currentPromo = await EventPromoService.getPromoById(promoId, { tx });
-            if (currentPromo) {
-              const currentStats = currentPromo.stats || {
-                totalRedeemed: 0,
-                timesUsed: 0,
-              };
-
-              const updatedStats = {
-                totalRedeemed: (currentStats.totalRedeemed || 0) + discountedBasePrice,
-                timesUsed: (currentStats.timesUsed || 0) + totalTickets,
-              };
-
-              await EventPromoService.updatePromo(
-                promoId,
-                {
-                  stats: updatedStats,
-                },
-                { tx },
-              );
-            }
+            // Use atomic increment for promo stats
+            await EventPromoService.incrementStat(promoId, "totalRedeemed", discountedBasePrice, {
+              tx,
+            });
+            await EventPromoService.incrementStat(promoId, "timesUsed", totalTickets, { tx });
           }
 
-          // update event total earnings
-          await EventService.updateBySlug(
-            event.slug,
-            {
-              stats: {
-                totalTicketsSold: (event?.stats?.totalTicketsSold || 0) + totalTickets,
-              },
-            },
-            {
-              tx,
-            },
-          );
-
-          await OrganizerService.updateById(
-            organizer.id,
-            {
-              stats: {
-                totalTicketsSold: (organizer?.stats?.totalTicketsSold || 0) + totalTickets,
-              },
-            },
-            { tx },
-          );
+          // Update event and organizer stats using atomic increment
+          await EventService.incrementStat(event.id, "totalTicketsSold", totalTickets, { tx });
+          await OrganizerService.incrementStat(organizer.id, "totalTicketsSold", totalTickets, {
+            tx,
+          });
 
           if (trackingLink && existingTrackingLink) {
-            await TrackingLinksService.updateByEventIdAndLink(
-              event.id,
-              trackingLink,
-              {
-                stats: {
-                  totalTicketsSold:
-                    (existingTrackingLink?.stats?.totalTicketsSold || 0) + totalTickets,
-                  totalRevenueAmount: (existingTrackingLink?.stats?.totalRevenueAmount || 0) + 0, // Free tickets have 0 revenue
-                },
-              },
+            // Use atomic increment for tracking link stats
+            await TrackingLinksService.incrementStat(
+              existingTrackingLink.id,
+              "totalTicketsSold",
+              totalTickets,
               { tx },
             );
+            // Note: Free tickets have 0 revenue, so no revenue increment needed
           }
 
           if (existingCustomer && existingCustomer.customerId) {

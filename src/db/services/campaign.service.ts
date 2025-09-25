@@ -1197,7 +1197,7 @@ export namespace CampaignService {
       const [updatedCampaign] = await queryBuilder
         .update(campaignTable)
         .set({
-          stats: sql`COALESCE(${campaignTable.stats}, '{}'::jsonb) || jsonb_build_object(${statKey}, COALESCE((${campaignTable.stats}->>${statKey})::numeric, 0) + ${incrementBy})`,
+          stats: sql`COALESCE(${campaignTable.stats}, '{}'::jsonb) || jsonb_build_object(${sql.raw(`'${statKey}'`)}, COALESCE((${campaignTable.stats}->>${sql.raw(`'${statKey}'`)})::numeric, 0) + ${incrementBy}::numeric)`,
           updatedAt: new Date(),
         })
         .where(eq(campaignTable.id, campaignId))
@@ -1253,7 +1253,7 @@ export namespace CampaignService {
       const [updatedCampaign] = await queryBuilder
         .update(campaignTable)
         .set({
-          stats: sql`COALESCE(${campaignTable.stats}, '{}'::jsonb) || jsonb_build_object(${statKey}, GREATEST(COALESCE((${campaignTable.stats}->>${statKey})::numeric, 0) - ${decrementBy}, 0))`,
+          stats: sql`COALESCE(${campaignTable.stats}, '{}'::jsonb) || jsonb_build_object(${sql.raw(`'${statKey}'`)}, GREATEST(COALESCE((${campaignTable.stats}->>${sql.raw(`'${statKey}'`)})::numeric, 0) - ${decrementBy}::numeric, 0))`,
           updatedAt: new Date(),
         })
         .where(eq(campaignTable.id, campaignId))

@@ -27,7 +27,9 @@ export const getOrganizerCustomersHandler = factory.createHandlers(
         .transform((val) => parseInt(val))
         .optional(),
       searchQuery: z.string().optional(),
-      sortBy: z.enum(["name", "contactsCount", "subscribedCount", "createdAt"]).optional(),
+      sortBy: z
+        .enum(["name", "contactsCount", "subscribedCount", "createdAt", "lastBoughtAt"])
+        .optional(),
       sortOrder: z.enum(["asc", "desc"]).optional(),
     }),
   ),

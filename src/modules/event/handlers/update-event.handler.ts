@@ -10,6 +10,7 @@ import {
   getUserMiddleware,
 } from "@/middlewares";
 import { EventService } from "@/db/services/event.service";
+import timezones from "@/constants/timezones";
 
 export const updateEventHandler = factory.createHandlers(
   getUserMiddleware,
@@ -50,6 +51,9 @@ export const updateEventHandler = factory.createHandlers(
       } = c.req.valid("json");
 
       const checkForSlug = await EventService.getBySlug(slug, { withOrganizer: true });
+      const timezoneAbbreviation = timezones.find(
+        (tz) => tz.tzCode === (timezone as string),
+      )?.abbreviation;
 
       if (
         checkForSlug &&
@@ -129,6 +133,7 @@ export const updateEventHandler = factory.createHandlers(
         name,
         type,
         timezone,
+        timezoneAbbreviation,
         startDate,
         endDate,
         categoryId,

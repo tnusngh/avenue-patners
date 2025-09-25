@@ -6,6 +6,7 @@ import { getSyncStripeCardDetailsHandler } from "./handlers/get-sync-stripe-card
 import { getCalculateStatsHandler } from "./handlers/get-calculate-stats.handler";
 import { getCalculateOrganizerShareWithoutPromoHandler } from "./handlers/get-calculate-organizer-share-without-promo.handler";
 import { getCalculateEventCheckinsHandler } from "./handlers/get-calculate-event-checkins.handler";
+import { getSyncOrganizerCustomersHandler } from "./handlers/get-sync-organizer-customers.handler";
 
 const adminRoutes = new Hono();
 
@@ -20,5 +21,6 @@ adminRoutes.get(
   ...getCalculateOrganizerShareWithoutPromoHandler,
 );
 adminRoutes.get("/calculate-event-checkins", ...getCalculateEventCheckinsHandler);
+adminRoutes.get("/sync-organizer-customers", ...getSyncOrganizerCustomersHandler);
 
 export default adminRoutes;
