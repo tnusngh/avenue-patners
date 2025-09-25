@@ -613,6 +613,7 @@ export namespace EventTicketTransactionService {
       withUsers?: boolean;
       transactionStatusFilter?: "completed_only" | "include_pending" | "all";
       withEvent?: boolean;
+      withQrs?: boolean;
       sortBy?:
         | "createdAt"
         | "transactionAmount"
@@ -637,6 +638,7 @@ export namespace EventTicketTransactionService {
       filter: options?.filter,
       sortBy: options?.sortBy,
       sortOrder: options?.sortOrder,
+      withQrs: options?.withQrs,
       action: "service:eventTicketTransaction:getByEventId",
     });
     try {
@@ -865,6 +867,17 @@ export namespace EventTicketTransactionService {
               },
             },
           },
+          ...(options?.withQrs
+            ? {
+                qrs: {
+                  columns: {
+                    id: true,
+                    isAllowedToCheckin: true,
+                    isCheckedIn: true,
+                  },
+                },
+              }
+            : {}),
         },
         where: whereClause,
         ...(offset !== undefined ? { offset } : {}),

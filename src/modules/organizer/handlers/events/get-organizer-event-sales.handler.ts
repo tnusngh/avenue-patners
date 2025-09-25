@@ -90,6 +90,7 @@ export const getOrganizerEventSalesHandler = factory.createHandlers(
         ...(sortOrder !== undefined && { sortOrder }),
         withUsers: true,
         withEvent: true,
+        withQrs: true,
       });
 
       return c.json({
