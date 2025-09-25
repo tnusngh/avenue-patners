@@ -2,6 +2,7 @@ import factory from "@/lib/factory";
 import { customZValidator } from "@/middlewares/validate-request.middleware";
 import { organizerIdParamSchema } from "../../payroll.schema";
 import { PayrollService } from "@/db/services/payroll.service";
+import { OrganizerService } from "@/db/services/organizer.service";
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
 import logger from "@/lib/logger";
@@ -21,6 +22,7 @@ export const getPayrollDashboardHandler = factory.createHandlers(
     try {
       const { organizerId } = c.req.valid("param");
 
+      const organizer = await OrganizerService.getById(organizerId, { serialize: true });
       const dashboardStats = await PayrollService.getPayrollDashboardStats(organizerId);
 
       // Transform recent transactions for frontend
@@ -52,7 +54,7 @@ export const getPayrollDashboardHandler = factory.createHandlers(
         financials: {
           totalPaidThisMonth: dashboardStats.totalPaidThisMonth,
           totalPaidThisYear: dashboardStats.totalPaidThisYear,
-          currency: "USD", // TODO: Make this dynamic based on organizer currency
+          currency: organizer?.currency || "USD",
         },
         recentActivity: {
           transactions: recentTransactions,
@@ -105,4 +107,3 @@ export const getPayrollDashboardHandler = factory.createHandlers(
     }
   },
 );
-

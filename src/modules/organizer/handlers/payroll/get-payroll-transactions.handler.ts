@@ -2,11 +2,13 @@ import factory from "@/lib/factory";
 import { customZValidator } from "@/middlewares/validate-request.middleware";
 import { organizerIdParamSchema, getPayrollTransactionsSchema } from "../../payroll.schema";
 import { PayrollService } from "@/db/services/payroll.service";
+import { OrganizerService } from "@/db/services/organizer.service";
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
 import logger from "@/lib/logger";
 import { requirePermission } from "@/middlewares/enforce-permission.middleware";
 import { PermissionKey } from "@/constants/permissions";
+import { PayrollTransactionStatus } from "@/db/schema/organizer/payroll_transactions.db";
 
 /**
  * Get payroll transactions with filtering and pagination
@@ -23,6 +25,7 @@ export const getPayrollTransactionsHandler = factory.createHandlers(
       const { organizerId } = c.req.valid("param");
       const filters = c.req.valid("query");
 
+      const organizer = await OrganizerService.getById(organizerId, { serialize: true });
       // Get transactions with filters
       const transactions = await PayrollService.getPayrollTransactions(organizerId, {
         memberId: filters.memberId,
@@ -59,7 +62,7 @@ export const getPayrollTransactionsHandler = factory.createHandlers(
 
       // Calculate summary statistics
       const totalAmount = transformedTransactions.reduce(
-        (sum, t) => (t.status === "success" ? sum + t.amount : sum),
+        (sum, t) => (t.status === PayrollTransactionStatus.SUCCESS ? sum + t.amount : sum),
         0,
       );
 
@@ -93,7 +96,7 @@ export const getPayrollTransactionsHandler = factory.createHandlers(
             summary: {
               totalTransactions: transformedTransactions.length,
               totalAmount,
-              currency: "USD", // TODO: Make dynamic
+              currency: organizer?.currency || "USD",
               statusBreakdown: statusCounts,
             },
             filters: {

@@ -1,7 +1,6 @@
 import factory from "@/lib/factory";
 import { customZValidator } from "@/middlewares/validate-request.middleware";
 import { organizerIdParamSchema, invitePayrollEmployeeSchema } from "../../payroll.schema";
-import { PayrollService } from "@/db/services/payroll.service";
 import { UserService } from "@/db/services/user.service";
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
@@ -12,7 +11,7 @@ import StripeService from "@/lib/stripe";
 import { organizerMembersTable, type MemberStats } from "@/db/schema";
 import { db } from "@/db/connection";
 import { eq } from "drizzle-orm";
-import {  sendCommunication, generatePayrollOnboardingSMS } from "@/lib/mailer";
+import { sendCommunication, generatePayrollOnboardingSMS } from "@/lib/mailer";
 
 /**
  * Invite a new person as a payroll employee
@@ -250,12 +249,13 @@ export const invitePayrollEmployeeHandler = factory.createHandlers(
 
           const organizerPhone = organizer[0]?.phone || "+1234567890"; // Fallback phone
           const organizerUserId = organizer[0]?.userId || "default-user-id"; // Fallback user ID
+          const organizerName = organizer[0]?.name || "-";
 
           // Generate SMS content
           const smsContent = generatePayrollOnboardingSMS({
             employeeName: name,
             onboardingUrl: onboardingLink.url || "Contact your organizer for the link",
-            organizerName: "Your Organization", // TODO: Get from organizer data
+            organizerName,
           });
 
           communicationResults = await sendCommunication({
@@ -266,7 +266,7 @@ export const invitePayrollEmployeeHandler = factory.createHandlers(
             data: {
               employeeName: name,
               onboardingUrl: onboardingLink.url,
-              organizerName: "Your Organization", // TODO: Get from organizer data
+              organizerName,
               expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toLocaleString(), // 24 hours
             },
             smsContent: smsContent,

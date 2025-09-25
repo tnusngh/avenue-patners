@@ -2,6 +2,7 @@ import factory from "@/lib/factory";
 import { customZValidator } from "@/middlewares/validate-request.middleware";
 import { organizerIdParamSchema, memberIdParamSchema } from "../../payroll.schema";
 import { PayrollService } from "@/db/services/payroll.service";
+import { OrganizerService } from "@/db/services/organizer.service";
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
 import logger from "@/lib/logger";
@@ -168,17 +169,11 @@ export const triggerStripeOnboardingHandler = factory.createHandlers(
 
       if (employeeEmail || employeePhone) {
         try {
-          // Get organizer info for SMS sending (if needed)
-          const { organizersTable } = await import("@/db/schema");
-          const { eq } = await import("drizzle-orm");
-          const organizer = await db
-            .select()
-            .from(organizersTable)
-            .where(eq(organizersTable.id, organizerId))
-            .limit(1);
-
-          const organizerPhone = organizer[0]?.phone || "+1234567890"; // Fallback phone
-          const organizerUserId = organizer[0]?.userId || "default-user-id"; // Fallback user ID
+          // Get organizer data for personalization and SMS sending
+          const organizer = await OrganizerService.getById(organizerId, { serialize: true });
+          const organizerName = organizer?.name || "-";
+          const organizerPhone = organizer?.phone || "-"; // Fallback phone
+          const organizerUserId = organizer?.userId || "-"; // Fallback user ID
 
           logger.info(`Organizer data for SMS sending`, {
             module: "payroll",
@@ -192,7 +187,7 @@ export const triggerStripeOnboardingHandler = factory.createHandlers(
           const smsContent = generatePayrollOnboardingSMS({
             employeeName: employee.name || "Employee",
             onboardingUrl: onboardingLink.url || "Contact your organizer for the link",
-            organizerName: "Your Organization", // TODO: Get from organizer data
+            organizerName,
           });
 
           logger.info(`SMS content generated`, {
@@ -210,7 +205,7 @@ export const triggerStripeOnboardingHandler = factory.createHandlers(
             data: {
               employeeName: employee.name || "Employee",
               onboardingUrl: onboardingLink.url,
-              organizerName: "Your Organization", // TODO: Get from organizer data
+              organizerName,
               expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toLocaleString(), // 24 hours
             },
             smsContent: smsContent,
