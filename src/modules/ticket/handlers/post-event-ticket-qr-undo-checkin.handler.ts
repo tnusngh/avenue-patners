@@ -20,19 +20,18 @@ import { EventTicketTransactionsQrsService } from "@/db/services/event-ticket-tr
 import { eq } from "drizzle-orm";
 import { eventCheckinsTable } from "@/db/schema";
 
-// Helper function to get ticket details
+// Helper function to get ticket details for multiple QR codes
 function getTicketDetails(
-  qr: Awaited<ReturnType<typeof EventTicketTransactionsQrsService.getById>>,
+  qrDetails: Awaited<ReturnType<typeof EventTicketTransactionsQrsService.getById>>[],
 ) {
-  if (!qr) {
-    return null;
-  }
-
-  return {
-    id: qr.ticket.id,
-    name: qr.ticket.name,
-    quantity: qr.ticketQuantity,
-  };
+  return qrDetails
+    .filter((qr) => qr !== null && qr !== undefined)
+    .map((qr) => ({
+      id: qr.ticket.id,
+      name: qr.ticket.name,
+      quantity: qr.ticketQuantity,
+      qrId: qr.id,
+    }));
 }
 
 export const postEventTicketQRUndoCheckinHandler = factory.createHandlers(
@@ -43,43 +42,65 @@ export const postEventTicketQRUndoCheckinHandler = factory.createHandlers(
     "json",
     z.object({
       organizerId: z.string().uuid(),
-      qrId: z
+      eventId: z.string().uuid("Please enter a valid event ID"),
+      transactionId: z.string().uuid("Please enter a valid transaction ID"),
+      qrIds: z
         .string({ message: "Please enter QR code ID" })
-        .uuid("Please enter a valid QR code ID"),
+        .uuid("Please enter a valid QR code ID")
+        .array()
+        .min(1, "Please enter at least one QR code ID"),
     }),
   ),
   async (c) => {
-    const { qrId, organizerId } = c.req.valid("json");
+    const { qrIds, organizerId, eventId, transactionId } = c.req.valid("json");
 
     try {
-      const qrDetails = await EventTicketTransactionsQrsService.getById(qrId);
-      const ticketDetails = getTicketDetails(qrDetails);
+      // Get all QR details
+      const qrDetails = await Promise.all(
+        qrIds.map((qrId) => EventTicketTransactionsQrsService.getById(qrId)),
+      );
 
-      if (!qrDetails) {
+      // Check if all QR codes exist
+      const missingQrCodes = qrDetails.filter((qr) => !qr);
+      if (missingQrCodes.length > 0) {
         throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
           res: c.json({
-            message: "QR code not found",
+            message: "One or more QR codes not found",
           }),
         });
       }
 
-      if (organizerId !== qrDetails.transaction.organizerId) {
+      // Check if all QR codes belong to the same organizer, event, and transaction
+      const invalidQrCodes = qrDetails.filter(
+        (qr) =>
+          !qr ||
+          qr.transaction.organizerId !== organizerId ||
+          qr.transaction.eventId !== eventId ||
+          qr.transactionId !== transactionId,
+      );
+      if (invalidQrCodes.length > 0) {
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           res: c.json({
-            message: "QR code not found",
+            message: "All QR codes must belong to the same organizer, event, and transaction",
           }),
         });
       }
 
-      if (!qrDetails.isCheckedIn) {
+      // Check if any QR code is not checked in
+      const notCheckedInQrCodes = qrDetails.filter((qr) => !qr?.isCheckedIn);
+      if (notCheckedInQrCodes.length > 0) {
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           res: c.json({
-            message: "QR code is not checked in",
+            message: "One or more QR codes are not checked in",
           }),
         });
       }
 
-      const transaction = await EventTicketTransactionService.getById(qrDetails.transactionId, {
+      // Get ticket details for all QR codes
+      const ticketDetails = getTicketDetails(qrDetails);
+
+      // Get transaction using the provided transactionId
+      const transaction = await EventTicketTransactionService.getById(transactionId, {
         serialize: true,
       });
 
@@ -91,55 +112,48 @@ export const postEventTicketQRUndoCheckinHandler = factory.createHandlers(
         });
       }
 
-      // Find the cart item for this QR code
-      const cartTicketItem = transaction.cart?.items.find(
-        (item) => qrDetails.cartItemId === item.id,
-      );
-      if (!cartTicketItem) {
-        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-          res: c.json({
-            message: `Ticket with ID ${qrDetails.ticketId} was not purchased in this transaction`,
-            payload: {
-              firstName: transaction.customerFirstName,
-              lastName: transaction.customerLastName,
-              email: transaction.customerEmail,
-              tickets: ticketDetails,
-            },
-          }),
-        });
+      // Validate all QR codes against transaction
+      for (const qr of qrDetails) {
+        if (!qr) continue; // Skip null/undefined QR codes
+
+        const cartTicketItem = transaction.cart?.items.find((item) => qr.cartItemId === item.id);
+        if (!cartTicketItem) {
+          throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+            res: c.json({
+              message: `Ticket with ID ${qr.ticketId} was not purchased in this transaction`,
+              payload: {
+                firstName: transaction.customerFirstName,
+                lastName: transaction.customerLastName,
+                email: transaction.customerEmail,
+                tickets: ticketDetails,
+              },
+            }),
+          });
+        }
       }
 
-      // Get checkin items for this QR code
-      const checkinItems = await EventCheckinItemService.getByCartItemIdAndTicketId(
-        cartTicketItem.id,
-        qrDetails.ticketId,
-      );
-
-      const totalCheckedInQuantity = checkinItems.reduce(
-        (acc, item) => item.checkinQuantity + acc,
-        0,
-      );
-
-      if (totalCheckedInQuantity <= 0) {
-        throw new HTTPException(StatusCodes.HTTP_409_CONFLICT, {
-          res: c.json({
-            message: `No tickets for this QR code are currently checked in`,
-            payload: {
-              firstName: transaction.customerFirstName,
-              lastName: transaction.customerLastName,
-              email: transaction.customerEmail,
-              tickets: ticketDetails,
-            },
-          }),
-        });
-      }
-
-      const undoQuantity = qrDetails.ticketQuantity;
+      // Calculate total undo quantity
+      const undoQuantity = qrDetails.reduce((acc, qr) => acc + (qr?.ticketQuantity || 0), 0);
 
       await db.transaction(async (tx) => {
-        // Delete all checkin items for this QR code
-        for (const checkinItem of checkinItems) {
-          await EventCheckinItemService.deleteById(checkinItem.id, { tx });
+        // Process each QR code
+        for (const qr of qrDetails) {
+          if (!qr) continue; // Skip null/undefined QR codes
+
+          // Find the cart item for this QR code
+          const cartTicketItem = transaction.cart?.items.find((item) => qr.cartItemId === item.id);
+          if (!cartTicketItem) continue; // Skip if cart item not found
+
+          // Get checkin items for this QR code
+          const checkinItems = await EventCheckinItemService.getByCartItemIdAndTicketId(
+            cartTicketItem.id,
+            qr.ticketId,
+          );
+
+          // Delete all checkin items for this QR code
+          for (const checkinItem of checkinItems) {
+            await EventCheckinItemService.deleteById(checkinItem.id, { tx });
+          }
         }
 
         // Update checkin records
@@ -208,16 +222,24 @@ export const postEventTicketQRUndoCheckinHandler = factory.createHandlers(
           },
         );
 
-        // Update QR code status
-        await EventTicketTransactionsQrsService.update(
-          qrDetails.id,
-          {
-            isCheckedIn: false,
-            checkedInBy: null,
-          },
-          {
-            tx,
-          },
+        // Update all QR codes as not checked in
+        const validQrDetails = qrDetails.filter(
+          (qr): qr is NonNullable<typeof qr> => qr !== null && qr !== undefined,
+        );
+
+        await Promise.all(
+          validQrDetails.map((qr) =>
+            EventTicketTransactionsQrsService.update(
+              qr.id,
+              {
+                isCheckedIn: false,
+                checkedInBy: null,
+              },
+              {
+                tx,
+              },
+            ),
+          ),
         );
 
         // Update event checkin stats using atomic decrement
@@ -247,13 +269,11 @@ export const postEventTicketQRUndoCheckinHandler = factory.createHandlers(
         const totalTicketsSold = updatedEvent?.stats?.totalTicketsSold || 0;
         const totalPending = totalTicketsSold - totalCheckedIn;
 
-        // For backward compatibility
-        const tickets = [
-          {
-            id: qrDetails.ticketId,
-            quantity: qrDetails.ticketQuantity,
-          },
-        ];
+        // Prepare tickets for socket emission
+        const tickets = validQrDetails.map((qr) => ({
+          id: qr.ticketId,
+          quantity: qr.ticketQuantity,
+        }));
 
         // Emit socket event to organizer and all team members
         try {
@@ -333,7 +353,9 @@ export const postEventTicketQRUndoCheckinHandler = factory.createHandlers(
         action: "handler:postEventTicketQRUndoCheckin",
         error: err,
         organizerId: organizerId,
-        qrId: qrId,
+        eventId: eventId,
+        transactionId: transactionId,
+        qrIds: qrIds,
       });
 
       throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
