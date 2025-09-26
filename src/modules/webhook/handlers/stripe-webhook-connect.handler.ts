@@ -39,6 +39,10 @@ export const stripeWebhookConnectHandler = factory.createHandlers(async (c: Webh
         return handleOrganizerVerification(c);
       }
 
+      case "payout.paid": {
+        return webhookPayoutHandler(c);
+      }
+
       case "payout.created": {
         return webhookPayoutHandler(c);
       }
