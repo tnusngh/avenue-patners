@@ -76,6 +76,24 @@ export const defaultRoles = [
       PermissionKey.ANALYTICS_READ,
     ],
   },
+  {
+    name: "Event Staff",
+    description:
+      "Can only access specific events they are assigned to. Limited to assigned events only.",
+    isDefault: true,
+    permissions: [
+      // Event Management (limited to assigned events)
+      PermissionKey.EVENT_READ,
+      PermissionKey.EVENT_CHECKIN,
+
+      // Event Tickets (limited to assigned events)
+      PermissionKey.EVENT_TICKET_READ,
+      PermissionKey.EVENT_TICKET_WALKIN,
+
+      // Basic organizer access
+      PermissionKey.ORGANIZER_PROFILE_READ,
+    ],
+  },
   // {
   //   name: "Receptionist",
   //   description: "Can view events and check in tickets.",

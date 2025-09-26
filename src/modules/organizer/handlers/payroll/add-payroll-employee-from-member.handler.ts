@@ -21,10 +21,14 @@ export const addPayrollEmployeeFromMemberHandler = factory.createHandlers(
   async (c) => {
     try {
       const { organizerId } = c.req.valid("param");
-      const { memberId } = c.req.valid("json");
+      const { memberId, roleIds } = c.req.valid("json");
 
-      // Enable payroll for the member
-      const updatedMember = await PayrollService.enablePayrollForMember(organizerId, memberId);
+      // Enable payroll for the member with specified roles
+      const updatedMember = await PayrollService.enablePayrollForMember(
+        organizerId,
+        memberId,
+        roleIds,
+      );
 
       logger.info(`Added team member ${memberId} to payroll for organizer ${organizerId}`, {
         module: "payroll",

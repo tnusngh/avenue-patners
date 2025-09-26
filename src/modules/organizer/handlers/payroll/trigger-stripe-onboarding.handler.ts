@@ -12,6 +12,7 @@ import StripeService from "@/lib/stripe";
 import { sendCommunication, generatePayrollOnboardingSMS } from "@/lib/mailer";
 import { db } from "@/db/connection";
 import { eq } from "drizzle-orm";
+import { organizerMembersTable } from "@/db/schema";
 
 /**
  * Trigger Stripe onboarding for a payroll employee
@@ -69,7 +70,6 @@ export const triggerStripeOnboardingHandler = factory.createHandlers(
           stripeAccountId = stripeAccount.id;
 
           // Update the member record with the new Stripe account ID
-          const { organizerMembersTable } = await import("@/db/schema");
           await db
             .update(organizerMembersTable)
             .set({ stripeAccountId: stripeAccountId })

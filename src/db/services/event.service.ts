@@ -7,6 +7,7 @@ import {
   type NewEvent,
   type UpdateEvent,
 } from "../schema/event/events.db";
+import { organizerMembersTable, organizerMembersEventsTable, organizerRolesTable } from "../schema";
 import {
   and,
   asc,
@@ -298,6 +299,9 @@ export namespace EventService {
 
         // 1. Execute all insertion tasks (lineups, tickets, attachments)
         await Promise.all(tasks);
+
+        // 2. Add Event Coordinator role to team members who have it as primary role
+        await addEventCoordinatorRoleToEvent(tx, newEvent.organizerId, newEvent.id);
 
         return newEvent;
       });
@@ -1401,5 +1405,83 @@ export namespace EventService {
       });
       throw error;
     }
+  }
+}
+
+/**
+ * Helper function to add Event Coordinator role to all team members for a new event
+ */
+async function addEventCoordinatorRoleToEvent(
+  tx: any,
+  organizerId: string,
+  eventId: string,
+): Promise<void> {
+  try {
+    // Get the Event Coordinator role for this organizer
+    const eventCoordinatorRole = await tx.query.organizerRolesTable.findFirst({
+      where: and(
+        eq(organizerRolesTable.organizerId, organizerId),
+        eq(organizerRolesTable.name, "Event Coordinator"),
+      ),
+    });
+
+    if (!eventCoordinatorRole) {
+      logger.warn("Event Coordinator role not found for organizer", {
+        module: "event",
+        action: "addEventCoordinatorRoleToEvent",
+        organizerId,
+        eventId,
+      });
+      return;
+    }
+
+    // Get team members who have Event Coordinator as their primary role
+    const eventCoordinatorMembers = await tx.query.organizerMembersTable.findMany({
+      where: and(
+        eq(organizerMembersTable.organizerId, organizerId),
+        eq(organizerMembersTable.isActive, true),
+        eq(organizerMembersTable.roleId, eventCoordinatorRole.id),
+      ),
+      columns: {
+        userId: true,
+      },
+    });
+
+    if (eventCoordinatorMembers.length === 0) {
+      logger.info("No Event Coordinator team members found for organizer", {
+        module: "event",
+        action: "addEventCoordinatorRoleToEvent",
+        organizerId,
+        eventId,
+      });
+      return;
+    }
+
+    // Add Event Coordinator role to event-specific assignments for these members
+    const eventAssignments = eventCoordinatorMembers.map((member: { userId: string }) => ({
+      userId: member.userId,
+      organizerId: organizerId,
+      eventId: eventId,
+      roleId: eventCoordinatorRole.id,
+    }));
+
+    await tx.insert(organizerMembersEventsTable).values(eventAssignments);
+
+    logger.info("Added Event Coordinator role to Event Coordinator team members for event", {
+      module: "event",
+      action: "addEventCoordinatorRoleToEvent",
+      organizerId,
+      eventId,
+      teamMembersCount: eventCoordinatorMembers.length,
+    });
+  } catch (error) {
+    logger.error("Error adding Event Coordinator role to event", {
+      module: "event",
+      action: "addEventCoordinatorRoleToEvent",
+      organizerId,
+      eventId,
+      error: error,
+    });
+    // Don't throw error to avoid breaking event creation
   }
 }

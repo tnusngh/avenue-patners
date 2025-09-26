@@ -7,9 +7,10 @@ import StatusCodes from "@/config/status-codes";
 import logger from "@/lib/logger";
 import { requirePermission } from "@/middlewares/enforce-permission.middleware";
 import { PermissionKey } from "@/constants/permissions";
-import { PayrollTransactionStatus } from "@/db/schema";
+import { PayrollTransactionStatus, organizersTable } from "@/db/schema";
 import StripeService from "@/lib/stripe";
 import { db } from "@/db/connection";
+import { eq } from "drizzle-orm";
 
 /**
  * Process bulk payroll payments for multiple employees
@@ -131,8 +132,6 @@ export const processBulkPaymentsHandler = factory.createHandlers(
       }
 
       // Get organizer's Stripe account and verify balance
-      const { organizersTable } = await import("@/db/schema");
-      const { eq } = await import("drizzle-orm");
 
       const organizer = await db
         .select()

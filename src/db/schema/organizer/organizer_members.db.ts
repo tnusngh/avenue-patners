@@ -37,7 +37,7 @@ export const organizerMembersTable = organizerSchema.table(
       .default({
         totalPayoutPaidAmount: 0,
         payrollType: "custom",
-        isPayrollEnabled: true,
+        isPayrollEnabled: false, // Only enable payroll when explicitly added via payroll API
       })
       .$type<MemberStats>()
       .notNull(),

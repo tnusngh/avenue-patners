@@ -8,9 +8,16 @@ import logger from "@/lib/logger";
 import { requirePermission } from "@/middlewares/enforce-permission.middleware";
 import { PermissionKey } from "@/constants/permissions";
 import StripeService from "@/lib/stripe";
-import { organizerMembersTable, type MemberStats } from "@/db/schema";
+import {
+  organizerMembersTable,
+  organizerMembersEventsTable,
+  userTable,
+  organizerRolesTable,
+  organizersTable,
+  type MemberStats,
+} from "@/db/schema";
 import { db } from "@/db/connection";
-import { eq } from "drizzle-orm";
+import { eq, and, inArray } from "drizzle-orm";
 import { sendCommunication, generatePayrollOnboardingSMS } from "@/lib/mailer";
 
 /**
@@ -27,7 +34,7 @@ export const invitePayrollEmployeeHandler = factory.createHandlers(
   async (c) => {
     try {
       const { organizerId } = c.req.valid("param");
-      const { email, name, phone, country, currency } = c.req.valid("json");
+      const { email, name, phone, country, currency, roleIds } = c.req.valid("json");
 
       logger.info(`Starting payroll employee invitation for ${email}`, {
         module: "payroll",
@@ -44,9 +51,6 @@ export const invitePayrollEmployeeHandler = factory.createHandlers(
 
         // If not found by email and we have a phone number, try by phone
         if (!existingUser && phone) {
-          const { userTable } = await import("@/db/schema");
-          const { eq } = await import("drizzle-orm");
-
           const users = await db
             .select()
             .from(userTable)
@@ -98,9 +102,6 @@ export const invitePayrollEmployeeHandler = factory.createHandlers(
 
       // Check if user is already a member of this organizer
       if (existingUser) {
-        const { organizerMembersTable } = await import("@/db/schema");
-        const { eq, and } = await import("drizzle-orm");
-
         const existingMember = await db
           .select()
           .from(organizerMembersTable)
@@ -127,7 +128,6 @@ export const invitePayrollEmployeeHandler = factory.createHandlers(
       if (!userId) {
         // Create a temporary user record for the invited employee
         // This user will be able to log in with their phone number when they register
-        const { userTable } = await import("@/db/schema");
         const [newUser] = await db
           .insert(userTable)
           .values({
@@ -141,50 +141,21 @@ export const invitePayrollEmployeeHandler = factory.createHandlers(
         userId = newUser.id;
       }
 
-      // Get or create a "Payroll Employee" role specifically
-      const { organizerRolesTable } = await import("@/db/schema");
-      let payrollRole;
-      try {
-        // First, try to find an existing "Payroll Employee" role
-        const { and } = await import("drizzle-orm");
-        const existingPayrollRoles = await db
-          .select()
-          .from(organizerRolesTable)
-          .where(
-            and(
-              eq(organizerRolesTable.organizerId, organizerId),
-              eq(organizerRolesTable.name, "Payroll Employee"),
-            ),
-          )
-          .limit(1);
+      // Validate that the provided roles exist and belong to this organizer
+      const roles = await db.query.organizerRolesTable.findMany({
+        where: and(
+          eq(organizerRolesTable.organizerId, organizerId),
+          inArray(organizerRolesTable.id, roleIds),
+        ),
+      });
 
-        if (existingPayrollRoles.length > 0) {
-          payrollRole = existingPayrollRoles[0];
-        } else {
-          // Create a new "Payroll Employee" role for this organizer
-          const [newRole] = await db
-            .insert(organizerRolesTable)
-            .values({
-              organizerId,
-              name: "Payroll Employee",
-              description:
-                "Role for payroll employees - can receive payments and manage payroll data",
-              isDefault: false, // Not a default role, specific to payroll
-            })
-            .returning();
-          payrollRole = newRole;
-        }
-      } catch (roleError) {
-        logger.error("Failed to get or create Payroll Employee role", {
-          module: "payroll",
-          action: "handler:invitePayrollEmployeeHandler",
-          organizerId,
-          error: roleError,
-        });
-        throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
+      if (roles.length !== roleIds.length) {
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           res: c.json({
-            message: "Failed to set up payroll employee role",
-            errors: { role: "Unable to assign payroll role to employee" },
+            message: "One or more roles not found or don't belong to this organizer",
+            errors: {
+              roleIds: "Invalid role IDs provided",
+            },
           }),
         });
       }
@@ -201,7 +172,7 @@ export const invitePayrollEmployeeHandler = factory.createHandlers(
         .values({
           userId,
           organizerId,
-          roleId: payrollRole.id, // Use the specific Payroll Employee role
+          roleId: roleIds[0], // Use the first role from frontend
           name,
           email,
           phone: phone || email, // Use email as fallback if no phone
@@ -213,6 +184,19 @@ export const invitePayrollEmployeeHandler = factory.createHandlers(
           stats: memberStats,
         })
         .returning();
+
+      // Add additional roles to organizer_members_events if more than one role provided
+      if (roleIds.length > 1) {
+        const additionalRoles = roleIds.slice(1); // Skip the first role (already used as primary)
+        const eventAssignments = additionalRoles.map((roleId) => ({
+          userId: userId,
+          organizerId: organizerId,
+          eventId: null, // Global assignment (not event-specific)
+          roleId: roleId,
+        }));
+
+        await db.insert(organizerMembersEventsTable).values(eventAssignments);
+      }
 
       // Generate Stripe onboarding link
       let onboardingLink;
@@ -240,7 +224,6 @@ export const invitePayrollEmployeeHandler = factory.createHandlers(
       if (email || phone) {
         try {
           // Get organizer info for SMS sending (if needed)
-          const { organizersTable } = await import("@/db/schema");
           const organizer = await db
             .select()
             .from(organizersTable)

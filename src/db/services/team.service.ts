@@ -447,6 +447,108 @@ export namespace TeamService {
   }
 
   /**
+   * Assign a team member to specific events (for Event Staff role)
+   * @param memberId - The member ID to assign events to
+   * @param organizerId - The organizer ID
+   * @param eventIds - Array of event IDs to assign
+   * @returns The assignment result
+   */
+  export async function assignMemberToEvents({
+    memberId,
+    organizerId,
+    eventIds,
+  }: {
+    memberId: string;
+    organizerId: string;
+    eventIds: string[];
+  }) {
+    try {
+      // Verify the member exists and is active
+      const member = await db.query.organizerMembersTable.findFirst({
+        where: and(
+          eq(organizerMembersTable.id, memberId),
+          eq(organizerMembersTable.organizerId, organizerId),
+          eq(organizerMembersTable.isActive, true),
+        ),
+      });
+
+      if (!member) {
+        throw new Error("Member not found or not active");
+      }
+
+      // Get the Event Staff role
+      const eventStaffRole = await db.query.organizerRolesTable.findFirst({
+        where: and(
+          eq(organizerRolesTable.organizerId, organizerId),
+          eq(organizerRolesTable.name, "Event Staff"),
+        ),
+      });
+
+      if (!eventStaffRole) {
+        throw new Error("Event Staff role not found");
+      }
+
+      // Check for existing event assignments
+      const existingAssignments = await db.query.organizerMembersEventsTable.findMany({
+        where: and(
+          eq(organizerMembersEventsTable.userId, member.userId),
+          eq(organizerMembersEventsTable.organizerId, organizerId),
+          inArray(organizerMembersEventsTable.eventId, eventIds),
+          eq(organizerMembersEventsTable.roleId, eventStaffRole.id),
+        ),
+      });
+
+      const existingEventIds = existingAssignments.map((assignment) => assignment.eventId);
+      const newEventIds = eventIds.filter((eventId) => !existingEventIds.includes(eventId));
+
+      if (newEventIds.length === 0) {
+        return {
+          message: "Member already assigned to all specified events",
+          assignments: existingAssignments,
+        };
+      }
+
+      // Create new event assignments
+      const newAssignments = newEventIds.map((eventId) => ({
+        userId: member.userId,
+        organizerId: organizerId,
+        eventId: eventId,
+        roleId: eventStaffRole.id,
+      }));
+
+      const createdAssignments = await db
+        .insert(organizerMembersEventsTable)
+        .values(newAssignments)
+        .returning();
+
+      logger.audit("Member assigned to events successfully", {
+        module: "team",
+        action: "service:assignMemberToEvents",
+        memberId,
+        organizerId,
+        eventIds: newEventIds,
+        assignmentsCount: createdAssignments.length,
+      });
+
+      return {
+        message: "Member assigned to events successfully",
+        assignments: [...existingAssignments, ...createdAssignments],
+        newAssignments: createdAssignments,
+      };
+    } catch (error) {
+      logger.error("Error assigning member to events:", {
+        module: "team",
+        action: "service:assignMemberToEvents",
+        memberId,
+        organizerId,
+        eventIds,
+        error: error,
+      });
+      throw error;
+    }
+  }
+
+  /**
    * Update a team member's roles
    * @param userId - The user ID to update
    * @param organizerId - The organizer ID

@@ -64,6 +64,7 @@ import { getOrganizerRevenueAnalyticsHandler } from "./handlers/analytics/get-or
 import { getOrganizerBankAccountUpdateLinkHandler } from "./handlers/profile/get-organizer-profile.handler";
 import { postOrganizerEventWalkinTicketHandler } from "./handlers/events/post-organizer-event-walkin-ticket.handler";
 import { addTeamMemberHandler } from "./handlers/team/add-team-member.handler";
+import { assignMemberToEventsHandler } from "./handlers/team/assign-member-to-events.handler";
 import { deleteOrganizerContactListHandler } from "./handlers/marketing/delete-organizer-contact-list.handler";
 import { updateOrganizerContactListContactHandler } from "./handlers/marketing/update-organizer-contact-list-contact.handler";
 import { getOrganizerEventSaleHandler } from "./handlers/events/get-organizer-event-sale.handler";
@@ -283,6 +284,8 @@ organizerRouter.get("/:organizerId/team/members", ...getTeamMembersHandler);
 organizerRouter.post("/:organizerId/team/members", ...addTeamMemberHandler);
 
 organizerRouter.put("/:organizerId/team/members/:userId", ...updateTeamMemberHandler);
+
+organizerRouter.post("/:organizerId/team/assign-events", ...assignMemberToEventsHandler);
 
 // New RBAC endpoints
 organizerRouter.delete("/:organizerId/team/assign-roles", ...removeRoleAssignmentHandler);

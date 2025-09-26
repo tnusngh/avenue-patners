@@ -1,6 +1,8 @@
 import { db } from "@/db/connection";
 import {
   organizerMembersTable,
+  organizerMembersEventsTable,
+  organizerRolesTable,
   payrollTransactionsTable,
   PayrollTransactionStatus,
   type NewPayrollTransaction,
@@ -9,7 +11,7 @@ import {
   type OrganizerMember,
   type MemberStats,
 } from "@/db/schema";
-import { eq, and, desc, sql } from "drizzle-orm";
+import { eq, and, desc, sql, inArray } from "drizzle-orm";
 import logger from "@/lib/logger";
 import { v4 as uuidv4 } from "uuid";
 
@@ -45,10 +47,11 @@ export namespace PayrollService {
         orderBy: [organizerMembersTable.createdAt],
       });
 
-      // Filter to only include members with "Payroll Employee" role
-      const payrollEmployees = members.filter(
-        (member) => member.role && member.role.name === "Payroll Employee",
-      );
+      // Filter to include members with payroll enabled
+      const payrollEmployees = members.filter((member) => {
+        // Check if member has payroll enabled in their stats
+        return member.stats && member.stats.isPayrollEnabled === true;
+      });
 
       return payrollEmployees;
     } catch (error) {
@@ -68,6 +71,7 @@ export namespace PayrollService {
   export async function enablePayrollForMember(
     organizerId: string,
     memberId: string,
+    roleIds?: string[],
   ): Promise<OrganizerMember> {
     try {
       // First verify the member belongs to this organizer
@@ -83,31 +87,23 @@ export namespace PayrollService {
         throw new Error("Member not found or not active");
       }
 
-      // Get or create the "Payroll Employee" role
-      const { organizerRolesTable } = await import("@/db/schema");
-      let payrollRole = await db.query.organizerRolesTable.findFirst({
+      // Validate that the provided roles exist and belong to this organizer
+      if (!roleIds || roleIds.length === 0) {
+        throw new Error("At least one role is required");
+      }
+
+      const roles = await db.query.organizerRolesTable.findMany({
         where: and(
           eq(organizerRolesTable.organizerId, organizerId),
-          eq(organizerRolesTable.name, "Payroll Employee"),
+          inArray(organizerRolesTable.id, roleIds),
         ),
       });
 
-      if (!payrollRole) {
-        // Create the "Payroll Employee" role if it doesn't exist
-        const [newRole] = await db
-          .insert(organizerRolesTable)
-          .values({
-            organizerId,
-            name: "Payroll Employee",
-            description:
-              "Role for payroll employees - can receive payments and manage payroll data",
-            isDefault: false,
-          })
-          .returning();
-        payrollRole = newRole;
+      if (roles.length !== roleIds.length) {
+        throw new Error("One or more roles not found or don't belong to this organizer");
       }
 
-      // Update member stats to enable payroll and assign the Payroll Employee role
+      // Update member stats to enable payroll (keep existing role)
       const currentStats = member.stats || {};
       const updatedStats: MemberStats = {
         ...currentStats,
@@ -115,15 +111,29 @@ export namespace PayrollService {
         isPayrollEnabled: true,
       };
 
+      // Set the first role as primary role in organizer_members
       const [updatedMember] = await db
         .update(organizerMembersTable)
         .set({
-          roleId: payrollRole.id, // Assign the Payroll Employee role
+          roleId: roleIds[0], // Use the first role from frontend
           stats: updatedStats,
           updatedAt: new Date(),
         })
         .where(eq(organizerMembersTable.id, memberId))
         .returning();
+
+      // Add additional roles to organizer_members_events if more than one role provided
+      if (roleIds.length > 1) {
+        const additionalRoles = roleIds.slice(1); // Skip the first role (already used as primary)
+        const eventAssignments = additionalRoles.map((roleId) => ({
+          userId: member.userId,
+          organizerId: organizerId,
+          eventId: null, // Global assignment (not event-specific)
+          roleId: roleId,
+        }));
+
+        await db.insert(organizerMembersEventsTable).values(eventAssignments);
+      }
 
       logger.info(`Enabled payroll for member ${memberId}`, {
         module: "payroll",
@@ -166,6 +176,18 @@ export namespace PayrollService {
         throw new Error("Member not found or not active");
       }
 
+      // Get the "Payroll Employee" role
+      const payrollRole = await db.query.organizerRolesTable.findFirst({
+        where: and(
+          eq(organizerRolesTable.organizerId, organizerId),
+          eq(organizerRolesTable.name, "Payroll Employee"),
+        ),
+      });
+
+      if (!payrollRole) {
+        throw new Error("Payroll Employee role not found");
+      }
+
       // Update member stats to disable payroll
       const currentStats = member.stats || {};
       const updatedStats: MemberStats = {
@@ -173,9 +195,39 @@ export namespace PayrollService {
         isPayrollEnabled: false,
       };
 
+      // Find a suitable replacement role (prefer Event Coordinator)
+      let replacementRole = await db.query.organizerRolesTable.findFirst({
+        where: and(
+          eq(organizerRolesTable.organizerId, organizerId),
+          eq(organizerRolesTable.name, "Event Coordinator"),
+        ),
+      });
+
+      // If no Event Coordinator, use Administrator
+      if (!replacementRole) {
+        replacementRole = await db.query.organizerRolesTable.findFirst({
+          where: and(
+            eq(organizerRolesTable.organizerId, organizerId),
+            eq(organizerRolesTable.name, "Administrator"),
+          ),
+        });
+      }
+
+      // If still no role found, get any available role
+      if (!replacementRole) {
+        replacementRole = await db.query.organizerRolesTable.findFirst({
+          where: eq(organizerRolesTable.organizerId, organizerId),
+        });
+      }
+
+      if (!replacementRole) {
+        throw new Error("No suitable replacement role found");
+      }
+
       const [updatedMember] = await db
         .update(organizerMembersTable)
         .set({
+          roleId: replacementRole.id, // Replace with Event Coordinator or other suitable role
           stats: updatedStats,
           updatedAt: new Date(),
         })
@@ -340,7 +392,7 @@ export namespace PayrollService {
    */
   export async function getPayrollDashboardStats(organizerId: string) {
     try {
-      // Get total payroll employees (those with "Payroll Employee" role)
+      // Get total payroll employees (those with payroll enabled)
       const totalEmployeesResult = await db.query.organizerMembersTable.findMany({
         where: and(
           eq(organizerMembersTable.organizerId, organizerId),
@@ -355,9 +407,11 @@ export namespace PayrollService {
         },
       });
 
-      const payrollEmployees = totalEmployeesResult.filter(
-        (member) => member.role && member.role.name === "Payroll Employee",
-      );
+      // Filter to include members with payroll enabled
+      const payrollEmployees = totalEmployeesResult.filter((member) => {
+        // Check if member has payroll enabled in their stats
+        return member.stats && member.stats.isPayrollEnabled === true;
+      });
 
       // Get verified employees (those with Stripe accounts)
       const verifiedEmployees = payrollEmployees.filter((emp) => emp.isStripeOnboarded);
@@ -438,6 +492,42 @@ export namespace PayrollService {
         error: error,
       });
       throw error;
+    }
+  }
+
+  /**
+   * Check if a member has payroll capabilities
+   */
+  export async function hasPayrollCapabilities(
+    organizerId: string,
+    memberId: string,
+  ): Promise<boolean> {
+    try {
+      const member = await db.query.organizerMembersTable.findFirst({
+        where: and(
+          eq(organizerMembersTable.id, memberId),
+          eq(organizerMembersTable.organizerId, organizerId),
+          eq(organizerMembersTable.isActive, true),
+        ),
+        with: {
+          role: {
+            columns: {
+              name: true,
+            },
+          },
+        },
+      });
+
+      return member?.stats?.isPayrollEnabled === true;
+    } catch (error) {
+      logger.error("Error checking payroll capabilities:", {
+        module: "payroll",
+        action: "service:hasPayrollCapabilities",
+        organizerId,
+        memberId,
+        error: error,
+      });
+      return false;
     }
   }
 

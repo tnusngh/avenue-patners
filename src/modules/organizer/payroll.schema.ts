@@ -3,6 +3,9 @@ import { z } from "zod";
 // Schema for adding a payroll employee from existing team member
 export const addPayrollEmployeeFromMemberSchema = z.object({
   memberId: z.string({ required_error: "Member ID is required" }).uuid("Invalid member ID format"),
+  roleIds: z
+    .array(z.string().uuid("Invalid role ID format"))
+    .min(1, "At least one role is required"),
 });
 
 // Schema for inviting a new payroll employee
@@ -29,6 +32,9 @@ export const invitePayrollEmployeeSchema = z.object({
     .string({ required_error: "Currency is required" })
     .length(3, "Currency must be a 3-letter code")
     .default("USD"),
+  roleIds: z
+    .array(z.string().uuid("Invalid role ID format"))
+    .min(1, "At least one role is required"),
 });
 
 // Schema for updating payroll employee
@@ -102,4 +108,3 @@ export type ProcessBulkPaymentsSchema = z.infer<typeof processBulkPaymentsSchema
 export type OrganizerIdParamSchema = z.infer<typeof organizerIdParamSchema>;
 export type MemberIdParamSchema = z.infer<typeof memberIdParamSchema>;
 export type OrganizerMemberParamSchema = z.infer<typeof organizerMemberParamSchema>;
-
