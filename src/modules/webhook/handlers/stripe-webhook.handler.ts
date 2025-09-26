@@ -44,10 +44,6 @@ export const stripeWebhookHandler = factory.createHandlers(async (c: WebhookCont
         return webhookEventTicketIntentSuccessHandler(c);
       }
 
-      case "payout.paid": {
-        return webhookPayoutHandler(c);
-      }
-
       // Add more event types here as needed
       default: {
         // FOR ALL OTHER CASES JUST LOG
