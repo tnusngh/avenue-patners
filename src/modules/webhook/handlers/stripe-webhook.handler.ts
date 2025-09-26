@@ -7,7 +7,7 @@ import type { Stripe } from "stripe";
 import { handleOrganizerVerification } from "@/modules/organizer/handlers/post-organizer-verify-onboarding.handler";
 import type { WebhookContext } from "../types";
 import { webhookEventTicketIntentSuccessHandler } from "../../ticket/handlers/webhook-event-ticket-intent-succeded.handler";
-import { webhookPayoutPaidHandler } from "@/modules/payments/handlers/webhook-payout-paid.handler";
+import { webhookPayoutHandler } from "@/modules/payments/handlers/webhook-payout.handler";
 
 export const stripeWebhookHandler = factory.createHandlers(async (c: WebhookContext) => {
   try {
@@ -45,7 +45,7 @@ export const stripeWebhookHandler = factory.createHandlers(async (c: WebhookCont
       }
 
       case "payout.paid": {
-        return webhookPayoutPaidHandler(c);
+        return webhookPayoutHandler(c);
       }
 
       // Add more event types here as needed

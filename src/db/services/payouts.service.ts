@@ -15,12 +15,13 @@ export namespace PayoutsService {
         .values({
           organizerId: payload.organizerId,
           stripePayoutId: payload.stripePayoutId,
+          payout_type: payload.payout_type,
           amount: payload.amount,
           currency: payload.currency,
           bankAccountLastFour: payload.bankAccountLastFour,
           stripeBankAccountId: payload.stripeBankAccountId,
           arrivedAt: payload.arrivedAt,
-          createdAt: payload.createdAt,
+          createdAt: payload.createdAt, 
         })
         .returning();
 

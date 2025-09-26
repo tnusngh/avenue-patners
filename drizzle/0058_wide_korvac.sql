@@ -1,0 +1,1 @@
+ALTER TABLE "payments"."payouts" RENAME COLUMN "type" TO "payout_type";

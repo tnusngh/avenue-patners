@@ -7,8 +7,9 @@ import StripeService from "@/lib/stripe";
 import { PayoutsService } from "@/db/services/payouts.service";
 import { OrganizerService } from "@/db/services/organizer.service";
 import { PayoutStatus } from "@/db/schema";
+import { PayoutType } from "@/db/schema/payments/payouts.db";
 
-export async function webhookPayoutPaidHandler(c: WebhookContext) {
+export async function webhookPayoutHandler(c: WebhookContext) {
   try {
     const event = c.get("stripeEvent");
     const eventObj = event.data.object as unknown as Stripe.Payout;
@@ -66,6 +67,7 @@ export async function webhookPayoutPaidHandler(c: WebhookContext) {
     await PayoutsService.create({
       organizerId: organizer.id,
       stripePayoutId: eventObj.id,
+      payout_type: eventObj.method === "instant" ? PayoutType.INSTANT : PayoutType.STANDARD,
       amount: eventObj.amount,
       currency: eventObj.currency,
       bankAccountLastFour: bankDetails.last4,
