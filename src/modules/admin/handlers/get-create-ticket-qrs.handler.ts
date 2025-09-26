@@ -115,7 +115,10 @@ export const getCreateTicketQrsHandler = factory.createHandlers(
       });
 
       // Get all transactions with their QR data
-      const allTransactions = await EventTicketTransactionService.getAll({ withQrs: true });
+      const allTransactions = await EventTicketTransactionService.getAll({
+        withQrs: true,
+        withCart: true,
+      });
 
       // Filter transactions that don't have any QRs
       const transactionsWithoutQrs = allTransactions.filter(

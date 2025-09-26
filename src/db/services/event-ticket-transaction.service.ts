@@ -1647,7 +1647,13 @@ export namespace EventTicketTransactionService {
         with: {
           intent: options?.withIntent ? true : undefined,
           promo: options?.withPromo ? true : undefined,
-          cart: options?.withCart ? true : undefined,
+          cart: options?.withCart
+            ? {
+                with: {
+                  items: true,
+                },
+              }
+            : undefined,
           qrs: options?.withQrs ? true : undefined,
         },
       });
