@@ -1,5 +1,5 @@
 import logger from "@/lib/logger";
-import { payoutsTable, PayoutStatus, type NewPayout } from "@/db/schema";
+import { payoutsTable, type PayoutStatus, type NewPayout } from "@/db/schema";
 import { db } from "@/db/connection";
 import { eq } from "drizzle-orm";
 
@@ -100,7 +100,7 @@ export namespace PayoutsService {
    * @param stripePayoutId Stripe payout id
    * @param status new status to set
    */
-  export async function updateStatus(
+  export async function updatePayoutStatus(
     stripePayoutId: string,
     status: PayoutStatus,
   ) {

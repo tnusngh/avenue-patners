@@ -74,7 +74,6 @@ export async function webhookPayoutHandler(c: WebhookContext) {
 
     if (event.type === "payout.paid") {
       if (!existingPayout) {
-        // create directly as SUCCEEDED if we somehow missed `created`
         await PayoutsService.create({
           organizerId: organizer.id,
           stripePayoutId: eventObj.id,
@@ -88,8 +87,7 @@ export async function webhookPayoutHandler(c: WebhookContext) {
           status: PayoutStatus.SUCCEEDED,
         });
       } else {
-        // update existing to SUCCEEDED
-        await PayoutsService.updateStatus(eventObj.id, PayoutStatus.SUCCEEDED);
+        await PayoutsService.updatePayoutStatus(eventObj.id, PayoutStatus.SUCCEEDED);
       }
 
       // increment stats on payout paid

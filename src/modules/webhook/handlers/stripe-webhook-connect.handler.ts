@@ -47,9 +47,7 @@ export const stripeWebhookConnectHandler = factory.createHandlers(async (c: Webh
         return webhookPayoutHandler(c);
       }
 
-      // Add more event types here as needed
       default: {
-        // FOR ALL OTHER CASES JUST LOG
         logger.info("Event ignored", {
           module: "webhook",
           action: "handler:stripeWebhookConnectHandler",

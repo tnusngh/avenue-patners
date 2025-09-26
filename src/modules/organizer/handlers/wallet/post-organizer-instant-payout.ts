@@ -29,13 +29,14 @@ export const postOrganizerInstantPayout = factory.createHandlers(
                 });
             }
 
-            const DAILY_LIMIT = 1000 * 100;
+            const DAILY_LIMIT_CONNECTED_ACCOUNT = 3 * 100;
+            const DAILY_LIMIT_PLATFORM = 3 * 100;
 
             const stripe = new Stripe();
 
             const todayTotal = await stripe.getTodayInstantPayoutTotal(organizer.stripeAccountId);
 
-            if (todayTotal + amount > DAILY_LIMIT) {
+            if (todayTotal + amount > DAILY_LIMIT_CONNECTED_ACCOUNT) {
                 throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
                     res: c.json({
                         message: "Daily withdrawal limit exceeded",
