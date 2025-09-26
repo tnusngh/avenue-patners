@@ -573,26 +573,6 @@ class StripeService {
   }
 
   /**
-  * Helper: Calculate today's total instant payouts for account
-  */
-  public async getTodayInstantPayoutTotal(stripeConnectAccountId: string): Promise<number> {
-    const payouts = await this.getConnectAccountPayouts(stripeConnectAccountId, {
-      status: "paid",
-      limit: 100,
-    });
-
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
-    const todayTotal = payouts
-      .filter((p) => p.method === "instant")
-      .filter((p) => new Date(p.created * 1000) >= today)
-      .reduce((sum, p) => sum + p.amount, 0);
-
-    return todayTotal;
-  }
-
-  /**
    * @description
    * Updates a customer's details in Stripe
    * Stripe docs: https://stripe.com/docs/api/customers/update

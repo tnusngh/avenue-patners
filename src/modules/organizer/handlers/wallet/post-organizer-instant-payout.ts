@@ -7,6 +7,7 @@ import StatusCodes from "@/config/status-codes";
 import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 import { OrganizerService } from "@/db/services/organizer.service";
 import Stripe from "@/lib/stripe";
+import { PayoutsService } from "@/db/services/payouts.service";
 
 export const postOrganizerInstantPayout = factory.createHandlers(
     PermissionGuards.payments.payouts.update(),
@@ -30,17 +31,23 @@ export const postOrganizerInstantPayout = factory.createHandlers(
             }
 
             const DAILY_LIMIT_CONNECTED_ACCOUNT = 3 * 100;
-            const DAILY_LIMIT_PLATFORM = 3 * 100;
+            const DAILY_LIMIT_PLATFORM = 4 * 100;
 
             const stripe = new Stripe();
 
-            const todayTotal = await stripe.getTodayInstantPayoutTotal(organizer.stripeAccountId);
+            const payouts = await PayoutsService.getDailyInstantPayouts(new Date(), organizerId);
 
-            if (todayTotal + amount > DAILY_LIMIT_CONNECTED_ACCOUNT) {
+            // platform limit
+            if (payouts.platformTotal + amount > DAILY_LIMIT_PLATFORM) {
                 throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
-                    res: c.json({
-                        message: "Daily withdrawal limit exceeded",
-                    }),
+                    res: c.json({ message: "Instant payout will be available tomorrow" }),
+                });
+            }
+
+            // organizer limit
+            if (payouts.organizerTotal + amount > DAILY_LIMIT_CONNECTED_ACCOUNT) {
+                throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
+                    res: c.json({ message: "Daily withdrawal limit exceeded" }),
                 });
             }
 

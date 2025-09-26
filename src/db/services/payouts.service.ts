@@ -1,7 +1,8 @@
 import logger from "@/lib/logger";
 import { payoutsTable, type PayoutStatus, type NewPayout } from "@/db/schema";
 import { db } from "@/db/connection";
-import { eq } from "drizzle-orm";
+import { eq, gte, lte, and, sql } from "drizzle-orm";
+import { PayoutType } from "../schema/payments/payouts.db";
 
 export namespace PayoutsService {
   /**
@@ -136,6 +137,67 @@ export namespace PayoutsService {
         error: err,
         stripePayoutId,
         status,
+      });
+      throw err;
+    }
+  }
+
+  /**
+   * Get total instant payouts per day for organizers and platform level
+   * @param date Date object (any time during the target day)
+   */
+  export async function getDailyInstantPayouts(date: Date, organizerId?: string) {
+    try {
+      const startOfDay = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), 0, 0, 0, 0));
+      const endOfDay = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), 23, 59, 59, 999));
+
+      // --- Organizer-level total ---
+      let organizerTotal = 0;
+      if (organizerId) {
+        const result = await db
+          .select({
+            totalInstant: sql<number>`SUM(${payoutsTable.amount})`.as("totalInstant"),
+          })
+          .from(payoutsTable)
+          .where(
+            and(
+              eq(payoutsTable.payout_type, PayoutType.INSTANT),
+              eq(payoutsTable.organizerId, organizerId),
+              gte(payoutsTable.createdAt, startOfDay),
+              lte(payoutsTable.createdAt, endOfDay)
+            )
+          );
+
+        organizerTotal = Number(result[0]?.totalInstant ?? 0);
+      }
+
+      // --- Platform-level total ---
+      const platformResult = await db
+        .select({
+          totalInstant: sql<number>`SUM(${payoutsTable.amount})`.as("totalInstant"),
+        })
+        .from(payoutsTable)
+        .where(
+          and(
+            eq(payoutsTable.payout_type, PayoutType.INSTANT),
+            gte(payoutsTable.createdAt, startOfDay),
+            lte(payoutsTable.createdAt, endOfDay)
+          )
+        );
+
+      const platformTotal = Number(platformResult[0]?.totalInstant ?? 0);
+
+      return {
+        date: startOfDay,
+        organizerTotal,
+        platformTotal,
+      };
+    } catch (err) {
+      logger.error("Error calculating daily instant payouts", {
+        module: "payments",
+        action: "service:payouts:getDailyInstantPayouts",
+        error: err,
+        organizerId,
       });
       throw err;
     }
