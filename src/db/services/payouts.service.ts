@@ -1,5 +1,5 @@
 import logger from "@/lib/logger";
-import { payoutsTable, type NewPayout } from "@/db/schema";
+import { payoutsTable, PayoutStatus, type NewPayout } from "@/db/schema";
 import { db } from "@/db/connection";
 import { eq } from "drizzle-orm";
 
@@ -21,7 +21,7 @@ export namespace PayoutsService {
           bankAccountLastFour: payload.bankAccountLastFour,
           stripeBankAccountId: payload.stripeBankAccountId,
           arrivedAt: payload.arrivedAt,
-          createdAt: payload.createdAt, 
+          createdAt: payload.createdAt,
         })
         .returning();
 
@@ -52,13 +52,13 @@ export namespace PayoutsService {
       return await db.query.payoutsTable.findMany({
         columns: options?.serialize
           ? {
-              id: true,
-              amount: true,
-              currency: true,
-              bankAccountLastFour: true,
-              arrivedAt: true,
-              createdAt: true,
-            }
+            id: true,
+            amount: true,
+            currency: true,
+            bankAccountLastFour: true,
+            arrivedAt: true,
+            createdAt: true,
+          }
           : undefined,
         where: eq(payoutsTable.organizerId, organizerId),
       });
@@ -91,6 +91,52 @@ export namespace PayoutsService {
         stripePayoutId,
       });
 
+      throw err;
+    }
+  }
+
+  /**
+   * Update payout status by stripePayoutId
+   * @param stripePayoutId Stripe payout id
+   * @param status new status to set
+   */
+  export async function updateStatus(
+    stripePayoutId: string,
+    status: PayoutStatus,
+  ) {
+    try {
+      const updated = await db
+        .update(payoutsTable)
+        .set({ status })
+        .where(eq(payoutsTable.stripePayoutId, stripePayoutId))
+        .returning();
+
+      if (updated.length === 0) {
+        logger.warn("Payout not found for status update", {
+          module: "payments",
+          action: "service:payouts:updateStatus",
+          stripePayoutId,
+          status,
+        });
+        return null;
+      }
+
+      logger.audit("Payout status updated", {
+        module: "payments",
+        action: "service:payouts:updateStatus",
+        stripePayoutId,
+        status,
+      });
+
+      return updated[0];
+    } catch (err) {
+      logger.error("Error updating payout status", {
+        module: "payments",
+        action: "service:payouts:updateStatus",
+        error: err,
+        stripePayoutId,
+        status,
+      });
       throw err;
     }
   }
