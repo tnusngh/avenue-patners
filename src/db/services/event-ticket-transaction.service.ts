@@ -1640,6 +1640,7 @@ export namespace EventTicketTransactionService {
     withIntent?: boolean;
     withPromo?: boolean;
     withCart?: boolean;
+    withQrs?: boolean;
   }) {
     try {
       return await db.query.eventTicketTransactionTable.findMany({
@@ -1647,6 +1648,7 @@ export namespace EventTicketTransactionService {
           intent: options?.withIntent ? true : undefined,
           promo: options?.withPromo ? true : undefined,
           cart: options?.withCart ? true : undefined,
+          qrs: options?.withQrs ? true : undefined,
         },
       });
     } catch (err) {
