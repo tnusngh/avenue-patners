@@ -400,20 +400,6 @@
       "when": 1758720562564,
       "tag": "0056_same_gamma_corps",
       "breakpoints": true
-    },
-    {
-      "idx": 57,
-      "version": "7",
-      "when": 1758813371956,
-      "tag": "0057_youthful_husk",
-      "breakpoints": true
-    },
-    {
-      "idx": 58,
-      "version": "7",
-      "when": 1758815667801,
-      "tag": "0058_wide_korvac",
-      "breakpoints": true
     }
   ]
 }
