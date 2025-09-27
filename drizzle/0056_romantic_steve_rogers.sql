@@ -45,7 +45,18 @@ BEGIN
         ALTER TABLE "event"."events" ADD COLUMN "timezone_abbreviation" text;
     END IF;
 END $$;--> statement-breakpoint
-ALTER TABLE "organizer"."organizer_settings" ADD CONSTRAINT "organizer_settings_organizer_id_organizers_id_fk" FOREIGN KEY ("organizer_id") REFERENCES "organizer"."organizers"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+DO $$ 
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 
+        FROM information_schema.table_constraints 
+        WHERE constraint_schema = 'organizer' 
+        AND table_name = 'organizer_settings' 
+        AND constraint_name = 'organizer_settings_organizer_id_organizers_id_fk'
+    ) THEN
+        ALTER TABLE "organizer"."organizer_settings" ADD CONSTRAINT "organizer_settings_organizer_id_organizers_id_fk" FOREIGN KEY ("organizer_id") REFERENCES "organizer"."organizers"("id") ON DELETE no action ON UPDATE no action;
+    END IF;
+END $$;--> statement-breakpoint
 DO $$ 
 BEGIN
     IF NOT EXISTS (
