@@ -14,7 +14,6 @@ import {
   userTable,
   organizerRolesTable,
   organizersTable,
-  type MemberStats,
 } from "@/db/schema";
 import { db } from "@/db/connection";
 import { eq, and, inArray } from "drizzle-orm";
@@ -160,20 +159,14 @@ export const invitePayrollEmployeeHandler = factory.createHandlers(
         });
       }
 
-      // Create team member record with payroll enabled
-      const memberStats: MemberStats = {
-        totalPayoutPaidAmount: 0,
-        payrollType: "custom",
-        isPayrollEnabled: true,
-      };
-
       const [newMember] = await db
         .insert(organizerMembersTable)
         .values({
           userId,
           organizerId,
           roleId: roleIds[0], // Use the first role from frontend
-          name,
+          firstName: name.split(" ")[0] || name,
+          lastName: name.split(" ").slice(1).join(" ") || "",
           email,
           phone: phone || email, // Use email as fallback if no phone
           country,
@@ -181,7 +174,8 @@ export const invitePayrollEmployeeHandler = factory.createHandlers(
           stripeAccountId: stripeAccount.id,
           isStripeOnboarded: false,
           isActive: true,
-          stats: memberStats,
+          isPayrollEnabled: true,
+          totalPayoutPaidAmount: 0,
         })
         .returning();
 
@@ -236,7 +230,7 @@ export const invitePayrollEmployeeHandler = factory.createHandlers(
 
           // Generate SMS content
           const smsContent = generatePayrollOnboardingSMS({
-            employeeName: name,
+            employeeName: (newMember.firstName || "") + " " + (newMember.lastName || "").trim(),
             onboardingUrl: onboardingLink.url || "Contact your organizer for the link",
             organizerName,
           });
@@ -247,7 +241,7 @@ export const invitePayrollEmployeeHandler = factory.createHandlers(
             subject: "Complete Your Payment Setup - Avenue Payroll",
             template: "payroll-onboarding",
             data: {
-              employeeName: name,
+              employeeName: (newMember.firstName || "") + " " + (newMember.lastName || "").trim(),
               onboardingUrl: onboardingLink.url,
               organizerName,
               expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toLocaleString(), // 24 hours
@@ -295,7 +289,8 @@ export const invitePayrollEmployeeHandler = factory.createHandlers(
           payload: {
             member: {
               id: newMember.id,
-              name: newMember.name,
+              firstName: newMember.firstName,
+              lastName: newMember.lastName,
               email: newMember.email,
               phone: newMember.phone,
               country: newMember.country,

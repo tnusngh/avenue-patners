@@ -1,4 +1,4 @@
-import { uuid, timestamp, index, text, boolean, jsonb } from "drizzle-orm/pg-core";
+import { uuid, timestamp, index, text, boolean, integer } from "drizzle-orm/pg-core";
 import { organizerSchema } from ".";
 import { organizerRolesTable } from "./organizer_roles.db";
 import { userTable } from "../user/users.db";
@@ -31,15 +31,8 @@ export const organizerMembersTable = organizerSchema.table(
     isActive: boolean("is_active").notNull().default(true), // in case you want to deactivate/archive/pause a member
     country: uuid("country").references(() => countryTable.id),
     currency: text("currency").default("USD"),
-    stats: jsonb("stats")
-      .notNull()
-      .default({
-        totalPayoutPaidAmount: 0,
-        payrollType: "custom",
-        isPayrollEnabled: false, // Only enable payroll when explicitly added via payroll API
-      })
-      .$type<MemberStats>()
-      .notNull(),
+    totalPayoutPaidAmount: integer("total_payout_paid_amount").default(0),
+    isPayrollEnabled: boolean("is_payroll_enabled").default(false),
     lastPayoutDate: timestamp("last_payout_date", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),

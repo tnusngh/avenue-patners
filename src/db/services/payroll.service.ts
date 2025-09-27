@@ -9,7 +9,6 @@ import {
   type PayrollTransaction,
   type UpdatePayrollTransaction,
   type OrganizerMember,
-  type MemberStats,
 } from "@/db/schema";
 import { eq, and, desc, sql, inArray, isNull } from "drizzle-orm";
 import logger from "@/lib/logger";
@@ -51,7 +50,7 @@ export namespace PayrollService {
       // Filter to include members with payroll enabled
       const payrollEmployees = members.filter((member) => {
         // Check if member has payroll enabled in their stats
-        return member.stats && member.stats.isPayrollEnabled === true;
+        return member.isPayrollEnabled === true;
       });
 
       return payrollEmployees;
@@ -104,20 +103,11 @@ export namespace PayrollService {
         throw new Error("One or more roles not found or don't belong to this organizer");
       }
 
-      // Update member stats to enable payroll (keep existing role)
-      const currentStats = member.stats || {};
-      const updatedStats: MemberStats = {
-        ...currentStats,
-        payrollType: "custom",
-        isPayrollEnabled: true,
-      };
-
       // Set the first role as primary role in organizer_members
       const [updatedMember] = await db
         .update(organizerMembersTable)
         .set({
           roleId: roleIds[0], // Use the first role from frontend
-          stats: updatedStats,
           updatedAt: new Date(),
         })
         .where(eq(organizerMembersTable.id, memberId))
@@ -189,13 +179,6 @@ export namespace PayrollService {
         throw new Error("Payroll Employee role not found");
       }
 
-      // Update member stats to disable payroll
-      const currentStats = member.stats || {};
-      const updatedStats: MemberStats = {
-        ...currentStats,
-        isPayrollEnabled: false,
-      };
-
       // Find a suitable replacement role (prefer Event Coordinator)
       let replacementRole = await db.query.organizerRolesTable.findFirst({
         where: and(
@@ -228,8 +211,7 @@ export namespace PayrollService {
       const [updatedMember] = await db
         .update(organizerMembersTable)
         .set({
-          roleId: replacementRole.id, // Replace with Event Coordinator or other suitable role
-          stats: updatedStats,
+          roleId: replacementRole.id,
           updatedAt: new Date(),
         })
         .where(eq(organizerMembersTable.id, memberId))
@@ -271,7 +253,7 @@ export namespace PayrollService {
         })
         .returning();
 
-      logger.info(`Created payroll transaction ${newTransaction.id}`, {
+      logger.audit(`Created payroll transaction ${newTransaction.id}`, {
         module: "payroll",
         action: "service:createPayrollTransaction",
         transactionId: newTransaction.id,
@@ -358,7 +340,8 @@ export namespace PayrollService {
           member: {
             columns: {
               id: true,
-              name: true,
+              firstName: true,
+              lastName: true,
               email: true,
             },
           },
@@ -402,7 +385,7 @@ export namespace PayrollService {
         with: {
           role: {
             columns: {
-              name: true,
+              name: true, 
             },
           },
         },
@@ -411,7 +394,7 @@ export namespace PayrollService {
       // Filter to include members with payroll enabled
       const payrollEmployees = totalEmployeesResult.filter((member) => {
         // Check if member has payroll enabled in their stats
-        return member.stats && member.stats.isPayrollEnabled === true;
+        return member.isPayrollEnabled === true;
       });
 
       // Get verified employees (those with Stripe accounts)
@@ -455,7 +438,8 @@ export namespace PayrollService {
           member: {
             columns: {
               id: true,
-              name: true,
+              firstName: true,
+              lastName: true,
               email: true,
             },
           },
@@ -519,7 +503,7 @@ export namespace PayrollService {
         },
       });
 
-      return member?.stats?.isPayrollEnabled === true;
+      return member?.isPayrollEnabled === true;
     } catch (error) {
       logger.error("Error checking payroll capabilities:", {
         module: "payroll",

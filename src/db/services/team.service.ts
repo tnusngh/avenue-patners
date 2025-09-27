@@ -69,7 +69,7 @@ export namespace TeamService {
                 : undefined,
               description: member.description,
               isStripeOnboarded: member.isStripeOnboarded,
-              stats: member.stats,
+              isPayrollEnabled: member.isPayrollEnabled,
               lastPayoutDate: member.lastPayoutDate,
               createdAt: member.createdAt,
               updatedAt: member.updatedAt,
@@ -349,7 +349,6 @@ export namespace TeamService {
             isStripeOnboarded: payload.isStripeOnboarded,
             country: payload.country,
             currency: payload.currency,
-            stats: payload.stats,
             lastPayoutDate: payload.lastPayoutDate,
             updatedAt: new Date(),
           })

@@ -43,11 +43,12 @@ export const addPayrollEmployeeFromMemberHandler = factory.createHandlers(
           payload: {
             member: {
               id: updatedMember.id,
-              name: updatedMember.name,
+              name: updatedMember.firstName,
+              lastName: updatedMember.lastName,
               email: updatedMember.email,
               phone: updatedMember.phone,
               isStripeOnboarded: updatedMember.isStripeOnboarded,
-              payrollEnabled: true,
+              payrollEnabled: updatedMember.isPayrollEnabled,
             },
           },
         },

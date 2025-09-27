@@ -25,12 +25,11 @@ export const getPayrollEmployeesHandler = factory.createHandlers(
 
       // Transform the data to include Stripe verification status and other payroll-specific info
       const payrollEmployees = employees.map((employee) => {
-        const stats = employee.stats || {};
-
         return {
           id: employee.id,
           userId: employee.userId,
-          name: employee.name,
+          name: employee.firstName,
+          lastName: employee.lastName,
           email: employee.email,
           phone: employee.phone,
           country: employee.country,
@@ -62,19 +61,16 @@ export const getPayrollEmployeesHandler = factory.createHandlers(
 
           // Payroll-specific information
           payrollInfo: {
-            isPayrollEnabled: stats.isPayrollEnabled ?? false,
-            payrollType: stats.payrollType || "custom",
-            lastPayrollAmount: stats.lastPayrollAmount || null,
-            lastPayrollDate: stats.lastPayrollDate || employee.lastPayoutDate,
-            totalPayoutPaidAmount: stats.totalPayoutPaidAmount || 0,
+            isPayrollEnabled: employee.isPayrollEnabled,
+            lastPayoutDate: employee.lastPayoutDate,
+            totalPayoutPaidAmount: employee.totalPayoutPaidAmount || 0,
           },
 
           // Status indicators for UI
           status: {
             isActive: employee.isActive,
             needsStripeVerification: !employee.isStripeOnboarded,
-            canReceivePayments:
-              employee.isActive && employee.isStripeOnboarded && (stats.isPayrollEnabled ?? false),
+            canReceivePayments: employee.isActive && employee.isStripeOnboarded && employee.isPayrollEnabled,
           },
 
           // Timestamps

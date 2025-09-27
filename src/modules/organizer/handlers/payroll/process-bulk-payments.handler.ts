@@ -64,14 +64,14 @@ export const processBulkPaymentsHandler = factory.createHandlers(
             status: "pending_verification",
             error: "Employee Stripe account not verified",
             employee: {
-              name: employee.name,
+              name: `${employee.firstName || ""} ${employee.lastName || ""}`.trim(),
               email: employee.email,
             },
           });
           continue;
         }
 
-        if (!employee.isActive) {
+        if (!employee.isActive || !employee.isPayrollEnabled) {
           validationResults.push({
             memberId: payment.memberId,
             status: "failed",
@@ -80,22 +80,14 @@ export const processBulkPaymentsHandler = factory.createHandlers(
           continue;
         }
 
-        const stats = employee.stats || {};
-        if (!stats.isPayrollEnabled) {
-          validationResults.push({
-            memberId: payment.memberId,
-            status: "failed",
-            error: "Payroll not enabled for this employee",
-          });
-          continue;
-        }
+    
 
         // Validation passed
         validationResults.push({
           memberId: payment.memberId,
           status: "validated",
           employee: {
-            name: employee.name,
+            name: `${employee.firstName || ""} ${employee.lastName || ""}`.trim(),
             email: employee.email,
             stripeAccountId: employee.stripeAccountId,
           },
@@ -133,13 +125,10 @@ export const processBulkPaymentsHandler = factory.createHandlers(
 
       // Get organizer's Stripe account and verify balance
 
-      const organizer = await db
-        .select()
-        .from(organizersTable)
-        .where(eq(organizersTable.id, organizerId))
-        .limit(1);
-
-      if (!organizer[0]?.stripeAccountId) {
+      const organizer = await db.query.organizersTable.findFirst({
+        where: eq(organizersTable.id, organizerId),
+      });
+      if (!organizer?.stripeAccountId) {
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           res: c.json({
             message: "Organizer does not have a Stripe account set up",
@@ -150,27 +139,14 @@ export const processBulkPaymentsHandler = factory.createHandlers(
 
       // Check organizer's Stripe balance
       let organizerBalance = 0;
-      try {
-        const stripeService = new StripeService();
-        const balance = await stripeService.getConnectAccountBalance(organizer[0].stripeAccountId);
-        // Sum up available balance across all currencies
-        organizerBalance =
-          balance.available.reduce((sum: number, bal: any) => sum + bal.amount, 0) / 100; // Convert from cents
-      } catch (balanceError) {
-        logger.error("Failed to retrieve organizer balance", {
-          module: "payroll",
-          action: "handler:processBulkPaymentsHandler:balanceCheck",
-          organizerId,
-          stripeAccountId: organizer[0].stripeAccountId,
-          error: balanceError,
-        });
-        throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
-          res: c.json({
-            message: "Failed to verify organizer balance",
-            errors: { balance: "Unable to check available funds" },
-          }),
-        });
-      }
+
+      const stripeService = new StripeService();
+      const balance = await stripeService.getConnectAccountBalance(organizer.stripeAccountId);
+      // Sum up available balance across all currencies
+      organizerBalance =
+        balance.available.reduce((sum: number, bal: any) => sum + bal.amount, 0) +
+        balance.pending.reduce((sum: number, bal: any) => sum + bal.amount, 0);
+
 
       // Verify sufficient balance
       if (organizerBalance < totalAmount) {
@@ -191,14 +167,14 @@ export const processBulkPaymentsHandler = factory.createHandlers(
         module: "payroll",
         action: "handler:processBulkPaymentsHandler:balanceVerified",
         organizerId,
-        stripeAccountId: organizer[0].stripeAccountId,
+        stripeAccountId: organizer.stripeAccountId,
         availableBalance: organizerBalance,
         requiredAmount: totalAmount,
         remainingBalance: organizerBalance - totalAmount,
       });
 
       // Process payments using database transaction for atomicity
-      const processedResults = await db.transaction(async (tx) => {
+      const processedResults = await db.transaction(async () => {
         const stripeService = new StripeService();
         const results = [];
 
@@ -217,98 +193,34 @@ export const processBulkPaymentsHandler = factory.createHandlers(
           }
 
           try {
-            // Create payroll transaction record first (pending status)
-            const transaction = await PayrollService.createPayrollTransaction({
-              organizerId,
-              memberId: validPayment.memberId,
-              amount: payment.amount.toString(),
-              currency: employee.currency || "USD",
-              status: PayrollTransactionStatus.PENDING,
-              description:
-                payment.description ||
-                `Payroll payment - ${metadata?.paymentPeriod || new Date().toLocaleDateString()}`,
-              paymentBatch: batchId,
-              stripeTransferId: null,
-              metadata: {
-                paymentPeriod: metadata?.paymentPeriod,
-                notes: metadata?.notes,
-                batchId,
-              },
-            });
-
             // Process real Stripe transfer
-            const transfer = await stripeService.createTransfer({
-              amount: Math.round(payment.amount * 100), // Convert to cents
+            await stripeService.createTransfer({
+              amount: Math.round(payment.amount),
               currency: (employee.currency || "USD").toLowerCase(),
               destination: employee.stripeAccountId || "",
-              description: transaction.description || "Payroll payment",
+              description: payment.description || "Payroll payment",
               metadata: {
                 organizerId,
                 memberId: validPayment.memberId,
-                transactionId: transaction.id,
+
                 batchId,
               },
             });
-
-            // Update transaction with success status and Stripe transfer ID
-            const updatedTransaction = await PayrollService.updatePayrollTransaction(
-              transaction.id,
-              {
-                status: PayrollTransactionStatus.SUCCESS,
-                stripeTransferId: transfer.id,
-                processedAt: new Date(),
-              },
-            );
-
-            // Update member stats
-            const currentStats = (employee.stats || {}) as any;
-            const newTotalPaid = (currentStats.totalPayoutPaidAmount || 0) + payment.amount;
-
-            await PayrollService.enablePayrollForMember(organizerId, validPayment.memberId); // This will update the member
-
-            // TODO: Update member stats with new totals
-            // await updateMemberStats(validPayment.memberId, {
-            //   totalPayoutPaidAmount: newTotalPaid,
-            //   lastPayrollAmount: payment.amount,
-            //   lastPayrollDate: new Date(),
-            // });
-
-            results.push({
-              memberId: validPayment.memberId,
-              status: "success",
-              transactionId: updatedTransaction.id,
-              stripeTransferId: transfer.id,
-              amount: payment.amount,
-              employee: validPayment.employee,
-            });
-
-            logger.info(`Successfully processed payroll payment`, {
-              module: "payroll",
-              action: "handler:processBulkPaymentsHandler:payment",
-              organizerId,
-              memberId: validPayment.memberId,
-              amount: payment.amount,
-              stripeTransferId: transfer.id,
-            });
           } catch (error) {
-            // Update transaction status to failed (if transaction was created)
-            const failedTransaction = results.find((r) => r.transactionId);
-            if (failedTransaction?.transactionId) {
-              try {
-                await PayrollService.updatePayrollTransaction(failedTransaction.transactionId, {
-                  status: PayrollTransactionStatus.FAILED,
-                  metadata: {
-                    ...metadata,
-                    error: error instanceof Error ? error.message : "Unknown error",
-                  },
-                });
-              } catch (updateError) {
-                logger.error("Failed to update transaction status after error", {
-                  module: "payroll",
-                  action: "handler:processBulkPaymentsHandler:updateError",
-                  error: updateError,
-                });
-              }
+            try {
+              await PayrollService.updatePayrollTransaction(validPayment.memberId, {
+                status: PayrollTransactionStatus.FAILED,
+                metadata: {
+                  ...metadata,
+                  error: error instanceof Error ? error.message : "Unknown error",
+                },
+              });
+            } catch (updateError) {
+              logger.error("Failed to update transaction status after error", {
+                module: "payroll",
+                action: "handler:processBulkPaymentsHandler:updateError",
+                error: updateError,
+              });
             }
 
             results.push({
@@ -331,38 +243,19 @@ export const processBulkPaymentsHandler = factory.createHandlers(
         return results;
       });
 
-      // Combine validation and processing results
-      const allResults = [
-        ...validationResults.filter((r) => r.status !== "validated"),
-        ...processedResults,
-      ];
-
-      const summary = {
-        totalRequested: payments.length,
-        validated: validPayments.length,
-        processed: processedResults.filter((r) => r.status === "success").length,
-        failed: allResults.filter((r) => r.status === "failed").length,
-        pendingVerification: allResults.filter((r) => r.status === "pending_verification").length,
-        totalAmount: processedResults
-          .filter((r) => r.status === "success")
-          .reduce((sum, r) => sum + (r.amount || 0), 0),
-      };
-
       logger.info(`Completed bulk payroll processing`, {
         module: "payroll",
         action: "handler:processBulkPaymentsHandler:complete",
         organizerId,
         batchId,
-        summary,
       });
 
       return c.json(
         {
-          message: `Processed ${summary.processed} of ${summary.totalRequested} payroll payments`,
+          message: `Processed ${processedResults.length} of ${payments.length} payroll payments`,
           payload: {
             batchId,
-            results: allResults,
-            summary,
+            results: processedResults,
           },
         },
         StatusCodes.HTTP_200_OK,

@@ -51,11 +51,12 @@ export const updatePayrollEmployeeHandler = factory.createHandlers(
             member: updatedMember
               ? {
                   id: updatedMember.id,
-                  name: updatedMember.name,
+                  firstName: updatedMember.firstName,
+                  lastName: updatedMember.lastName,
                   email: updatedMember.email,
                   phone: updatedMember.phone,
                   isStripeOnboarded: updatedMember.isStripeOnboarded,
-                  payrollEnabled: (updatedMember.stats as any)?.isPayrollEnabled ?? false,
+                  payrollEnabled: updatedMember.isPayrollEnabled ?? false,
                 }
               : null,
           },

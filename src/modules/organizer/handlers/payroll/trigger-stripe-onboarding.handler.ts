@@ -61,9 +61,9 @@ export const triggerStripeOnboardingHandler = factory.createHandlers(
         try {
           const stripeService = new StripeService();
           const stripeAccount = await stripeService.createConnectedAccount("express", {
-            email: employee.email || "temp@example.com",
-            name: employee.name || "Employee",
-            userId: employee.userId || "temp-user-id",
+            email: employee.email || "",
+            name: employee?.firstName + " " + employee?.lastName || "",
+            userId: employee.userId || "",
             website: undefined,
           });
 
@@ -144,7 +144,7 @@ export const triggerStripeOnboardingHandler = factory.createHandlers(
         memberId,
         employeeData: {
           id: employee.id,
-          name: employee.name,
+          name: (employee?.firstName || "") + " " + (employee?.lastName || "").trim(),
           email: employee.email,
           phone: employee.phone,
           user: (employee as any).user,
@@ -185,7 +185,7 @@ export const triggerStripeOnboardingHandler = factory.createHandlers(
 
           // Generate SMS content
           const smsContent = generatePayrollOnboardingSMS({
-            employeeName: employee.name || "Employee",
+            employeeName: (employee?.firstName || "") + " " + (employee?.lastName || "").trim(),
             onboardingUrl: onboardingLink.url || "Contact your organizer for the link",
             organizerName,
           });
@@ -203,7 +203,7 @@ export const triggerStripeOnboardingHandler = factory.createHandlers(
             subject: "Complete Your Payment Setup - Avenue Payroll",
             template: "payroll-onboarding",
             data: {
-              employeeName: employee.name || "Employee",
+              employeeName: (employee?.firstName || "") + " " + (employee?.lastName || "").trim(),
               onboardingUrl: onboardingLink.url,
               organizerName,
               expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toLocaleString(), // 24 hours
@@ -248,33 +248,6 @@ export const triggerStripeOnboardingHandler = factory.createHandlers(
       return c.json(
         {
           message: "Stripe onboarding link generated and sent via communication",
-          payload: {
-            memberId: employee.id,
-            employeeName: employee.name,
-            email: employee.email,
-            phone: employee.phone,
-            stripeAccountId: stripeAccountId,
-            stripeAccountCreated: !employee.stripeAccountId, // Indicates if we created a new account
-            onboardingUrl: onboardingLink.url, // Still return for frontend use if needed
-            expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-            communicationSent: {
-              email: communicationResults.emailSent,
-              sms: communicationResults.smsSent,
-              emailError: communicationResults.emailError?.message,
-              smsError: communicationResults.smsError?.message,
-            },
-            instructions: [
-              communicationResults.emailSent
-                ? "Check your email for the Stripe onboarding link"
-                : null,
-              communicationResults.smsSent
-                ? "Check your phone for the Stripe onboarding link"
-                : null,
-              "Click the link to complete your payment setup",
-              "The link expires in 24 hours",
-              "Contact your organizer if you need a new link",
-            ].filter(Boolean),
-          },
         },
         StatusCodes.HTTP_200_OK,
       );
