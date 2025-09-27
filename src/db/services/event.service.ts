@@ -14,11 +14,11 @@ import {
   desc,
   eq,
   gte,
+  inArray,
   isNull,
   like,
   lt,
   sql,
-  inArray,
   or,
   type SQL,
 } from "drizzle-orm";
@@ -168,6 +168,7 @@ async function _updateEvent(
       await Promise.all(tasks);
     }
 
+    // Handle attachments - update existing or create new ones
     if (event.attachments) {
       const tasks = event.attachments.map(async (attachment) => {
         if (attachment.id) {

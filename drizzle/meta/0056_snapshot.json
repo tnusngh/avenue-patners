@@ -1,5 +1,5 @@
 {
-  "id": "e1387b7e-4c4e-42c7-be5e-469f434bec79",
+  "id": "c3729d7a-66ac-42cc-8e3b-e9acf9730eba",
   "prevId": "06f6537b-773f-431c-993b-99a3f47cb240",
   "version": "7",
   "dialect": "postgresql",
@@ -4436,6 +4436,85 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "organizer.organizer_settings": {
+      "name": "organizer_settings",
+      "schema": "organizer",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organizer_id": {
+          "name": "organizer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payout_schedule": {
+          "name": "payout_schedule",
+          "type": "payout_schedule_type",
+          "typeSchema": "organizer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'daily'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "organizer_settings_organizer_id_idx": {
+          "name": "organizer_settings_organizer_id_idx",
+          "columns": [
+            {
+              "expression": "organizer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "organizer_settings_organizer_id_organizers_id_fk": {
+          "name": "organizer_settings_organizer_id_organizers_id_fk",
+          "tableFrom": "organizer_settings",
+          "tableTo": "organizers",
+          "schemaTo": "organizer",
+          "columnsFrom": [
+            "organizer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "organizer.organizer_socials": {
       "name": "organizer_socials",
       "schema": "organizer",
@@ -5437,6 +5516,14 @@
         "login"
       ]
     },
+    "organizer.payout_schedule_type": {
+      "name": "payout_schedule_type",
+      "schema": "organizer",
+      "values": [
+        "daily",
+        "manual"
+      ]
+    },
     "payments.payout_status": {
       "name": "payout_status",
       "schema": "payments",
@@ -5497,6 +5584,7 @@
         "payments.refunds.update",
         "payments.refunds.delete",
         "payments.simulate",
+        "payments.wallet.update",
         "analytics.create",
         "analytics.read",
         "analytics.update",
