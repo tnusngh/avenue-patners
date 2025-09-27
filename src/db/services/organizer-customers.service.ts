@@ -163,12 +163,12 @@ export namespace OrganizerCustomersService {
                   : sql`${organizerCustomersTable.createdAt} DESC`;
               case "lastBoughtAt":
                 return sortOrder === "asc"
-                  ? organizerCustomersTable.lastBoughtAt
-                  : sql`${organizerCustomersTable.lastBoughtAt} DESC`;
+                  ? sql`${organizerCustomersTable.lastBoughtAt} ASC NULLS FIRST`
+                  : sql`${organizerCustomersTable.lastBoughtAt} DESC NULLS LAST`;
               default:
                 return sortOrder === "asc"
-                  ? organizerCustomersTable.lastBoughtAt
-                  : sql`${organizerCustomersTable.lastBoughtAt} DESC`;
+                  ? sql`${organizerCustomersTable.lastBoughtAt} ASC NULLS FIRST`
+                  : sql`${organizerCustomersTable.lastBoughtAt} DESC NULLS LAST`;
             }
           })(),
         )
@@ -452,5 +452,9 @@ export namespace OrganizerCustomersService {
 
       throw err;
     }
+  }
+
+  export async function getAll() {
+    return await db.query.organizerCustomersTable.findMany();
   }
 }

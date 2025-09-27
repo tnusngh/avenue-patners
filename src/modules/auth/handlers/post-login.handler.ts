@@ -39,7 +39,7 @@ export const postLoginHandler = factory.createHandlers(
       // set a default otp for development
       let otp;
       if (phoneNumber === "+18083334932") {
-        otp = "100001"; // Hardcoded OTP for specific phone number
+        otp = "100008"; // Hardcoded OTP for specific phone number
       } else {
         otp = env.NODE_ENV === "production" || env.NODE_ENV === "stage" ? generateOTP(6) : "100001";
       }

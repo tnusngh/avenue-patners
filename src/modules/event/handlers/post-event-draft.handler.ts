@@ -55,6 +55,7 @@ export const postEventDraftHandler = factory.createHandlers(
         tickets && tickets.length > 0
           ? await Promise.all(
               tickets.map(async (ticket) => ({
+                id: ticket.id,
                 name: ticket.name,
                 description: ticket.description,
                 quantity: ticket.quantity,
@@ -64,6 +65,7 @@ export const postEventDraftHandler = factory.createHandlers(
                 minPurchasePower: ticket.minPurchasePower,
                 maxPurchasePower: ticket.maxPurchasePower,
                 isActive: ticket.isActive ?? true,
+                isPasswordProtected: ticket.isPasswordProtected ?? false,
                 password: ticket.password ? await hash(ticket.password, 10) : undefined,
                 order: ticket.order,
               })),
@@ -73,6 +75,7 @@ export const postEventDraftHandler = factory.createHandlers(
       const transformedLineUps =
         lineUps && lineUps.length > 0
           ? lineUps.map((lineUp) => ({
+              id: lineUp.id,
               artistName: lineUp.artistName,
               artistSocial: lineUp.artistSocial,
               artistFlyer: lineUp.artistFlyer,
@@ -84,6 +87,7 @@ export const postEventDraftHandler = factory.createHandlers(
       const transformedAttachments =
         attachments && attachments.length > 0
           ? attachments.map((attachment) => ({
+              id: attachment.id,
               type: attachment.type || EventAttachmentType.IMAGE,
               url: attachment.url,
               order: attachment.order,
