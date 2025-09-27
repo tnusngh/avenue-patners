@@ -1,1 +1,0 @@
-ALTER TABLE "event"."events" ADD COLUMN "timezone_abbreviation" text;

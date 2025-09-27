@@ -37,6 +37,28 @@ class StripeService {
     }
   }
 
+  async getConnectedAccountDetails(accountId: string) {
+    try {
+      const account = await this.stripe.accounts.retrieve(accountId);
+
+      logger.info("Connected account retrieved:", {
+        module: "stripe",
+        action: "stripe:getConnectedAccountDetails",
+        accountId,
+        account,
+      });
+
+      return account;
+    } catch (error) {
+      logger.error("Error retrieving connected account:", {
+        module: "stripe",
+        action: "stripe:getConnectedAccountDetails",
+        error: error,
+      });
+      throw error;
+    }
+  }
+
   async createConnectedAccount(
     type: "standard" | "express" = "express",
     {
@@ -570,6 +592,46 @@ class StripeService {
       throw err;
     }
   }
+
+  /**
+   * Update payout schedule information for a connected account
+   * @param stripeConnectAccountId - The ID of the connected account
+   * @returns stripe payout schedule
+   */
+  public async updateConnectAccountPayoutSchedule(
+    stripeConnectAccountId: string,
+    schedule: "manual" | "daily"
+  ) {
+    try {
+      const payoutSchedule = await this.stripe.accounts.update(
+        stripeConnectAccountId,
+        {
+          settings: {
+            payouts: {
+              schedule: { interval: schedule },
+            },
+          },
+        }
+      );
+  
+      logger.audit("Payout schedule updated:", {
+        module: "stripe",
+        action: "stripe:updateConnectAccountPayoutSchedule",
+        stripeConnectAccountId,
+      });
+  
+      return payoutSchedule;
+    } catch (err) {
+      logger.error("Error updating payout schedule:", {
+        module: "stripe",
+        action: "stripe:updateConnectAccountPayoutSchedule",
+        error: err,
+        stripeConnectAccountId,
+      });
+      throw err;
+    }
+  }
+  
 
   /**
    * @description
