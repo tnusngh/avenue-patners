@@ -15,13 +15,23 @@ BEGIN
         ALTER TYPE "organizer"."permission_key" ADD VALUE 'payments.wallet.update' BEFORE 'analytics.create';
     END IF;
 END $$;--> statement-breakpoint
-CREATE TABLE "organizer"."organizer_settings" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"organizer_id" uuid NOT NULL,
-	"payout_schedule" "organizer"."payout_schedule_type" DEFAULT 'daily' NOT NULL,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
-);
+DO $$ 
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 
+        FROM information_schema.tables 
+        WHERE table_schema = 'organizer' 
+        AND table_name = 'organizer_settings'
+    ) THEN
+        CREATE TABLE "organizer"."organizer_settings" (
+            "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+            "organizer_id" uuid NOT NULL,
+            "payout_schedule" "organizer"."payout_schedule_type" DEFAULT 'daily' NOT NULL,
+            "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+            "updated_at" timestamp with time zone DEFAULT now() NOT NULL
+        );
+    END IF;
+END $$;
 --> statement-breakpoint
 DO $$ 
 BEGIN
