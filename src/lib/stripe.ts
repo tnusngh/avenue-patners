@@ -699,6 +699,43 @@ class StripeService {
     return this.stripe.terminal.connectionTokens.create();
   }
 
+  public async createCharge(options: {
+    amount: number;
+    currency: string;
+    source: string;
+    description?: string;
+    batchId?: string;
+    metadata?: { [key: string]: string };
+  }) {
+    try {
+      const charge = await this.stripe.charges.create({
+        amount: options.amount,
+        currency: options.currency.toLowerCase(),
+        source: options.source,
+        description: options.description,
+        metadata: options.metadata,
+        transfer_group: options.batchId,
+      });
+
+      logger.audit("Charge created successfully:", {
+        module: "stripe",
+        action: "stripe:createCharge",
+        charge,
+        options,
+      });
+
+      return charge;
+    } catch (error) {
+      logger.error("Error Initiating charge:", {
+        module: "stripe",
+        action: "stripe:createCharge",
+        error: error,
+        options,
+      });
+      throw error;
+    }
+  }
+
   /**
    * Create a transfer to a connected account
    * @param options - Transfer options including amount, currency, destination, and metadata
@@ -709,6 +746,7 @@ class StripeService {
     currency: string;
     destination: string; // Connected account ID
     description?: string;
+    batchId?: string;
     metadata?: { [key: string]: string };
   }) {
     try {
@@ -718,6 +756,7 @@ class StripeService {
         destination: options.destination,
         description: options.description,
         metadata: options.metadata,
+        transfer_group: options.batchId,
       });
 
       logger.audit("Transfer created successfully:", {

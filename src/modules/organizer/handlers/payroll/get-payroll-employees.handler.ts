@@ -28,8 +28,7 @@ export const getPayrollEmployeesHandler = factory.createHandlers(
         return {
           id: employee.id,
           userId: employee.userId,
-          name: employee.firstName,
-          lastName: employee.lastName,
+          name: employee.firstName + " " + employee.lastName,
           email: employee.email,
           phone: employee.phone,
           country: employee.country,
@@ -39,8 +38,7 @@ export const getPayrollEmployeesHandler = factory.createHandlers(
           user: (employee as any).user
             ? {
                 id: (employee as any).user.id,
-                firstName: (employee as any).user.firstName,
-                lastName: (employee as any).user.lastName,
+                name: (employee as any).user.firstName + " " + (employee as any).user.lastName,
                 email: (employee as any).user.email,
                 phoneNumber: (employee as any).user.phoneNumber,
               }
@@ -70,7 +68,8 @@ export const getPayrollEmployeesHandler = factory.createHandlers(
           status: {
             isActive: employee.isActive,
             needsStripeVerification: !employee.isStripeOnboarded,
-            canReceivePayments: employee.isActive && employee.isStripeOnboarded && employee.isPayrollEnabled,
+            canReceivePayments:
+              employee.isActive && employee.isStripeOnboarded && employee.isPayrollEnabled,
           },
 
           // Timestamps

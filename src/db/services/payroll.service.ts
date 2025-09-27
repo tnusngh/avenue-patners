@@ -48,12 +48,12 @@ export namespace PayrollService {
       });
 
       // Filter to include members with payroll enabled
-      const payrollEmployees = members.filter((member) => {
-        // Check if member has payroll enabled in their stats
-        return member.isPayrollEnabled === true;
-      });
+      // const payrollEmployees = members.filter((member) => {
+      //   // Check if member has payroll enabled in their stats
+      //   return member.isPayrollEnabled === true;
+      // });
 
-      return payrollEmployees;
+      return members;
     } catch (error) {
       logger.error("Error retrieving payroll employees:", {
         module: "payroll",

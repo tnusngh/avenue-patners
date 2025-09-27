@@ -80,8 +80,6 @@ export const processBulkPaymentsHandler = factory.createHandlers(
           continue;
         }
 
-    
-
         // Validation passed
         validationResults.push({
           memberId: payment.memberId,
@@ -147,7 +145,6 @@ export const processBulkPaymentsHandler = factory.createHandlers(
         balance.available.reduce((sum: number, bal: any) => sum + bal.amount, 0) +
         balance.pending.reduce((sum: number, bal: any) => sum + bal.amount, 0);
 
-
       // Verify sufficient balance
       if (organizerBalance < totalAmount) {
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
@@ -192,35 +189,123 @@ export const processBulkPaymentsHandler = factory.createHandlers(
             continue;
           }
 
-          try {
-            // Process real Stripe transfer
-            await stripeService.createTransfer({
-              amount: Math.round(payment.amount),
-              currency: (employee.currency || "USD").toLowerCase(),
-              destination: employee.stripeAccountId || "",
-              description: payment.description || "Payroll payment",
-              metadata: {
-                organizerId,
-                memberId: validPayment.memberId,
+          let transactionId = null;
+          let chargeId = null;
+          let transferId = null;
 
+          try {
+            // Step 1: Create payroll transaction record (PENDING status)
+            const transaction = await PayrollService.createPayrollTransaction({
+              organizerId,
+              memberId: validPayment.memberId,
+              amount: payment.amount.toString(),
+              currency: employee.currency || "USD",
+              status: PayrollTransactionStatus.PENDING,
+              description:
+                payment.description ||
+                `Payroll payment - ${metadata?.paymentPeriod || new Date().toLocaleDateString()}`,
+              paymentBatch: batchId,
+              stripeTransferId: null,
+              metadata: {
+                paymentPeriod: metadata?.paymentPeriod,
+                notes: metadata?.notes,
                 batchId,
               },
             });
+
+            transactionId = transaction.id;
+
+            // Step 2: Create charge from organizer's payment method to platform
+
+            const charge = await stripeService.createCharge({
+              amount: payment.amount,
+              currency: (employee.currency || "USD").toLowerCase(),
+              source: organizer.stripeAccountId,
+              description:
+                payment.description ||
+                `Payroll payment for ${employee.firstName} ${employee.lastName}`,
+              batchId,
+              metadata: {
+                organizerId,
+                memberId: validPayment.memberId,
+                batchId,
+                transactionId: transaction.id,
+              },
+            });
+
+            chargeId = charge.id;
+
+            // Step 3: Create transfer from platform to employee's connected account
+            const transfer = await stripeService.createTransfer({
+              amount: payment.amount,
+              currency: (employee.currency || "USD").toLowerCase(),
+              destination: employee.stripeAccountId || "",
+              description: payment.description || "Payroll payment",
+              batchId,
+              metadata: {
+                organizerId,
+                memberId: validPayment.memberId,
+                batchId,
+                transactionId: transaction.id,
+                chargeId: charge.id,
+              },
+            });
+
+            transferId = transfer.id;
+
+            // Step 4: Update transaction status to SUCCESS
+            await PayrollService.updatePayrollTransaction(transaction.id, {
+              status: PayrollTransactionStatus.SUCCESS,
+              stripeTransferId: transfer.id,
+              processedAt: new Date(),
+            });
+
+            results.push({
+              memberId: validPayment.memberId,
+              status: "success",
+              transactionId: transaction.id,
+              chargeId: charge.id,
+              stripeTransferId: transfer.id,
+              amount: payment.amount,
+              employee: validPayment.employee,
+            });
+
+            logger.info(`Successfully processed payroll payment`, {
+              module: "payroll",
+              action: "handler:processBulkPaymentsHandler:payment",
+              organizerId,
+              memberId: validPayment.memberId,
+              amount: payment.amount,
+              transactionId: transaction.id,
+              chargeId: charge.id,
+              stripeTransferId: transfer.id,
+            });
           } catch (error) {
-            try {
-              await PayrollService.updatePayrollTransaction(validPayment.memberId, {
-                status: PayrollTransactionStatus.FAILED,
-                metadata: {
-                  ...metadata,
-                  error: error instanceof Error ? error.message : "Unknown error",
-                },
-              });
-            } catch (updateError) {
-              logger.error("Failed to update transaction status after error", {
-                module: "payroll",
-                action: "handler:processBulkPaymentsHandler:updateError",
-                error: updateError,
-              });
+            // Step 5: Handle failures - update transaction status to FAILED
+            if (transactionId) {
+              try {
+                await PayrollService.updatePayrollTransaction(transactionId, {
+                  status: PayrollTransactionStatus.FAILED,
+                  metadata: {
+                    paymentPeriod: metadata?.paymentPeriod,
+                    notes: metadata?.notes,
+                    batchId,
+                    error: error instanceof Error ? error.message : "Unknown error",
+                    stripeTransferData: {
+                      transferId: transferId || undefined,
+                      failureReason: error instanceof Error ? error.message : "Unknown error",
+                      stripeCharges: chargeId ? [chargeId] : [],
+                    },
+                  },
+                });
+              } catch (updateError) {
+                logger.error("Failed to update transaction status after error", {
+                  module: "payroll",
+                  action: "handler:processBulkPaymentsHandler:updateError",
+                  transactionId,
+                  error: updateError,
+                });
+              }
             }
 
             results.push({
@@ -243,16 +328,58 @@ export const processBulkPaymentsHandler = factory.createHandlers(
         return results;
       });
 
+      // Handle overall results after transaction
+      const failedResults = processedResults.filter((r) => r.status === "failed");
+      const successResults = processedResults.filter((r) => r.status === "success");
+
       logger.info(`Completed bulk payroll processing`, {
         module: "payroll",
         action: "handler:processBulkPaymentsHandler:complete",
         organizerId,
         batchId,
+        totalProcessed: processedResults.length,
+        successCount: successResults.length,
+        failedCount: failedResults.length,
       });
+
+      // Return appropriate status based on results
+      if (failedResults.length === processedResults.length) {
+        return c.json(
+          {
+            message: "All payroll payments failed to process",
+            payload: {
+              batchId,
+              results: processedResults,
+              errors: failedResults.map((r) => ({
+                memberId: r.memberId,
+                error: r.error,
+              })),
+            },
+          },
+          StatusCodes.HTTP_400_BAD_REQUEST,
+        );
+      }
+
+      if (failedResults.length > 0) {
+        return c.json(
+          {
+            message: `Processed ${successResults.length} of ${payments.length} payroll payments. ${failedResults.length} failed.`,
+            payload: {
+              batchId,
+              results: processedResults,
+              warnings: failedResults.map((r) => ({
+                memberId: r.memberId,
+                error: r.error,
+              })),
+            },
+          },
+          StatusCodes.HTTP_207_MULTI_STATUS,
+        );
+      }
 
       return c.json(
         {
-          message: `Processed ${processedResults.length} of ${payments.length} payroll payments`,
+          message: `Successfully processed ${processedResults.length} payroll payments`,
           payload: {
             batchId,
             results: processedResults,
