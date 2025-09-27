@@ -4,7 +4,17 @@ BEGIN
         CREATE TYPE "organizer"."payout_schedule_type" AS ENUM('daily', 'manual');
     END IF;
 END $$;--> statement-breakpoint
-ALTER TYPE "organizer"."permission_key" ADD VALUE 'payments.wallet.update' BEFORE 'analytics.create';--> statement-breakpoint
+DO $$ 
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 
+        FROM pg_enum 
+        WHERE enumlabel = 'payments.wallet.update' 
+        AND enumtypid = (SELECT oid FROM pg_type WHERE typname = 'permission_key' AND typnamespace = (SELECT oid FROM pg_namespace WHERE nspname = 'organizer'))
+    ) THEN
+        ALTER TYPE "organizer"."permission_key" ADD VALUE 'payments.wallet.update' BEFORE 'analytics.create';
+    END IF;
+END $$;--> statement-breakpoint
 CREATE TABLE "organizer"."organizer_settings" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"organizer_id" uuid NOT NULL,
