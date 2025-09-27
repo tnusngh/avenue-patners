@@ -414,6 +414,27 @@
       "when": 1758822046190,
       "tag": "0058_orange_black_queen",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1758961305711,
+      "tag": "0059_sweet_tyger_tiger",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1758961400527,
+      "tag": "0060_redundant_bucky",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1758964471373,
+      "tag": "0061_first_joseph",
+      "breakpoints": true
     }
   ]
 }

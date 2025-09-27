@@ -20,10 +20,9 @@ export const organizerMembersTable = organizerSchema.table(
     id: uuid("id").primaryKey().defaultRandom(),
     userId: uuid("user_id").notNull(),
     organizerId: uuid("organizer_id").notNull(),
-    roleId: uuid("role_id")
-      .notNull()
-      .references(() => organizerRolesTable.id),
-    name: text("name"),
+    roleId: uuid("role_id").references(() => organizerRolesTable.id),
+    firstName: text("first_name"),
+    lastName: text("last_name"),
     description: text("description"),
     email: text("email"),
     phone: text("phone").notNull(),

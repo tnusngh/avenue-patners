@@ -1,7 +1,7 @@
 import { db } from "@/db/connection";
 import { organizerMembersTable } from "@/db/schema/organizer/organizer_members.db";
 import { organizerRolesTable } from "@/db/schema/organizer/organizer_roles.db";
-import { eq, and } from "drizzle-orm";
+import { eq, and, isNull } from "drizzle-orm";
 import logger from "@/lib/logger";
 
 export namespace OrganizerMemberService {
@@ -182,6 +182,7 @@ export namespace OrganizerMemberService {
       where: and(
         eq(organizerMembersTable.organizerId, organizerId),
         eq(organizerMembersTable.isActive, true),
+        isNull(organizerMembersTable.deletedAt),
       ),
       with: {
         user: true,

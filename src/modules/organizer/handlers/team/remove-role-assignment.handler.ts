@@ -8,7 +8,7 @@ import { TeamService } from "@/db/services/team.service";
 import { OrganizerService } from "../../../../db/services/organizer.service";
 
 const removeRoleAssignmentSchema = z.object({
-  userId: z.string().uuid(),
+  memberId: z.string().uuid(),
   roleId: z.string().uuid().optional(),
   eventId: z.string().uuid().optional(),
 });
@@ -18,13 +18,23 @@ export const removeRoleAssignmentHandler = factory.createHandlers(
   customZValidator("json", removeRoleAssignmentSchema),
   customZValidator("param", z.object({ organizerId: z.string().uuid() })),
   async (c) => {
-    let userId, roleId, eventId, organizerId;
+    let memberId, roleId, eventId, organizerId;
     try {
       ({ organizerId } = c.req.valid("param"));
-      ({ userId, roleId, eventId } = c.req.valid("json"));
+      ({ memberId, roleId, eventId } = c.req.valid("json"));
+
+      // Get the member details to check if it's the owner
+      const member = await TeamService.getMemberById(memberId, organizerId);
+      if (!member) {
+        throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
+          res: c.json({
+            message: "Member not found",
+          }),
+        });
+      }
 
       const organizerDetails = await OrganizerService.getById(organizerId);
-      if (organizerDetails?.userId === userId) {
+      if (organizerDetails?.userId === member.userId) {
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           res: c.json({
             message: "You cannot remove owner from the organizer",
@@ -32,8 +42,8 @@ export const removeRoleAssignmentHandler = factory.createHandlers(
         });
       }
 
-      await TeamService.removeRoleAssignments({
-        userId,
+      await TeamService.removeRoleAssignmentsByMemberId({
+        memberId,
         organizerId,
         roleId,
         eventId,
@@ -51,7 +61,7 @@ export const removeRoleAssignmentHandler = factory.createHandlers(
         module: "organizer",
         action: "handler:removeRoleAssignmentHandler",
         error: err,
-        input: { userId, roleId, eventId, organizerId },
+        input: { memberId, roleId, eventId, organizerId },
       });
 
       throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {

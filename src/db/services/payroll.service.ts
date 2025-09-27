@@ -11,7 +11,7 @@ import {
   type OrganizerMember,
   type MemberStats,
 } from "@/db/schema";
-import { eq, and, desc, sql, inArray } from "drizzle-orm";
+import { eq, and, desc, sql, inArray, isNull } from "drizzle-orm";
 import logger from "@/lib/logger";
 import { v4 as uuidv4 } from "uuid";
 
@@ -25,6 +25,7 @@ export namespace PayrollService {
         where: and(
           eq(organizerMembersTable.organizerId, organizerId),
           eq(organizerMembersTable.isActive, true),
+          isNull(organizerMembersTable.deletedAt),
         ),
         with: {
           user: {

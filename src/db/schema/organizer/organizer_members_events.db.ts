@@ -4,6 +4,7 @@ import { organizerRolesTable } from "./organizer_roles.db";
 import { eventsTable } from "../event/events.db";
 import { userTable } from "../user/users.db";
 import { relations } from "drizzle-orm";
+import { organizerMembersTable } from "./organizer_members.db";
 
 export const organizerMembersEventsTable = organizerSchema.table(
   "organizer_members_events",
@@ -11,6 +12,7 @@ export const organizerMembersEventsTable = organizerSchema.table(
     id: uuid("id").primaryKey().defaultRandom(),
     userId: uuid("user_id").notNull(),
     organizerId: uuid("organizer_id").notNull(),
+    memberId: uuid("member_id").references(() => organizerMembersTable.id),
     eventId: uuid("event_id"), // nullable: if null, applies to all events/tabs for organizer
     roleId: uuid("role_id")
       .notNull()
@@ -25,20 +27,23 @@ export const organizerMembersEventsTable = organizerSchema.table(
   ],
 );
 
-export const organizerMembersEventsTableRelations = relations(organizerMembersEventsTable, ({ one }) => ({
-  user: one(userTable, {
-    fields: [organizerMembersEventsTable.userId],
-    references: [userTable.id],
+export const organizerMembersEventsTableRelations = relations(
+  organizerMembersEventsTable,
+  ({ one }) => ({
+    user: one(userTable, {
+      fields: [organizerMembersEventsTable.userId],
+      references: [userTable.id],
+    }),
+    role: one(organizerRolesTable, {
+      fields: [organizerMembersEventsTable.roleId],
+      references: [organizerRolesTable.id],
+    }),
+    event: one(eventsTable, {
+      fields: [organizerMembersEventsTable.eventId],
+      references: [eventsTable.id],
+    }),
   }),
-  role: one(organizerRolesTable, {
-    fields: [organizerMembersEventsTable.roleId],
-    references: [organizerRolesTable.id],
-  }),
-  event: one(eventsTable, {
-    fields: [organizerMembersEventsTable.eventId],
-    references: [eventsTable.id],
-  }),
-}));
+);
 
 export type OrganizerMemberEvents = typeof organizerMembersEventsTable.$inferSelect;
 export type NewOrganizerMemberEvents = typeof organizerMembersEventsTable.$inferInsert;

@@ -33,10 +33,10 @@ export const addTeamMemberHandler = factory.createHandlers(
   customZValidator("param", addTeamMemberParamSchema),
   customZValidator("json", addTeamMemberSchema),
   async (c) => {
-    let phoneNumber, firstName, lastName, email, organizerId, roleIds, eventId;
+    let phoneNumber, firstName, lastName, email, organizerId;
     try {
       organizerId = c.req.valid("param").organizerId;
-      ({ phoneNumber, firstName, lastName, email, roleIds, eventId } = c.req.valid("json"));
+      ({ phoneNumber, firstName, lastName, email } = c.req.valid("json"));
 
       // Check if user exists by phone number using UserService
       let user = await UserService.getByPhoneNumber(phoneNumber);
@@ -54,50 +54,29 @@ export const addTeamMemberHandler = factory.createHandlers(
           });
         }
 
-        const [newUser] = await UserService.create(phoneNumber, {
-          firstName,
-          lastName,
-          email,
-        });
+        const [newUser] = await UserService.create(phoneNumber);
 
         user = newUser;
       }
 
-      // If no roleIds provided, we can't add to team
-      if (!roleIds || roleIds.length === 0) {
-        return c.json(
-          {
-            message: "User created successfully, but no roles provided",
-            payload: {
-              id: user.id,
-              firstName: user.firstName,
-              lastName: user.lastName,
-              email: user.email,
-              phoneNumber: user.phoneNumber,
-            },
-            note: "Please use the assign-roles endpoint to add this user to the team with specific roles",
-          },
-          StatusCodes.HTTP_201_CREATED,
-        );
-      }
-
-      // Add user to organizer team with roles
-      const result = await TeamService.addTeamMember({
-        userId: user.id,
+      const newMember = await TeamService.createTeamMember({
+        firstName,
+        lastName,
+        email,
+        phone: phoneNumber,
         organizerId,
-        roleIds,
-        eventId,
+        userId: user.id,
       });
 
       return c.json(
         {
           message: "Team member added successfully",
-          member: result.member,
-          eventAssignments: result.eventAssignments,
-          assignedRoles: result.assignedRoles,
+          payload: newMember,
         },
         StatusCodes.HTTP_201_CREATED,
       );
+
+      // create new member for organizer
     } catch (err: any) {
       if (err instanceof HTTPException) {
         throw err;
@@ -121,7 +100,7 @@ export const addTeamMemberHandler = factory.createHandlers(
         module: "organizer",
         action: "handler:addTeamMemberHandler",
         error: err,
-        input: { phoneNumber, firstName, lastName, email, organizerId, roleIds, eventId },
+        input: { phoneNumber, firstName, lastName, email, organizerId },
       });
 
       throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {

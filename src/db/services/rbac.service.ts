@@ -1,7 +1,7 @@
 import { db } from "@/db/connection";
 import { organizerMembersTable } from "@/db/schema/organizer/organizer_members.db";
 import { organizerMembersEventsTable } from "@/db/schema/organizer/organizer_members_events.db";
-import { eq, and, inArray } from "drizzle-orm";
+import { eq, and, inArray, isNull } from "drizzle-orm";
 import logger from "@/lib/logger";
 import type { PermissionKey } from "@/constants/permissions";
 
@@ -48,6 +48,7 @@ export namespace RBACService {
         eq(organizerMembersTable.userId, userId),
         eq(organizerMembersTable.organizerId, organizerId),
         eq(organizerMembersTable.isActive, true),
+        isNull(organizerMembersTable.deletedAt),
       ),
       with: {
         role: {

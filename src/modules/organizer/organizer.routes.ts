@@ -65,6 +65,7 @@ import { getOrganizerBankAccountUpdateLinkHandler } from "./handlers/profile/get
 import { postOrganizerEventWalkinTicketHandler } from "./handlers/events/post-organizer-event-walkin-ticket.handler";
 import { addTeamMemberHandler } from "./handlers/team/add-team-member.handler";
 import { assignMemberToEventsHandler } from "./handlers/team/assign-member-to-events.handler";
+import { deleteTeamMemberHandler } from "./handlers/team/delete-team-member.handler";
 import { deleteOrganizerContactListHandler } from "./handlers/marketing/delete-organizer-contact-list.handler";
 import { updateOrganizerContactListContactHandler } from "./handlers/marketing/update-organizer-contact-list-contact.handler";
 import { getOrganizerEventSaleHandler } from "./handlers/events/get-organizer-event-sale.handler";
@@ -284,6 +285,8 @@ organizerRouter.get("/:organizerId/team/members", ...getTeamMembersHandler);
 organizerRouter.post("/:organizerId/team/members", ...addTeamMemberHandler);
 
 organizerRouter.put("/:organizerId/team/members/:userId", ...updateTeamMemberHandler);
+
+organizerRouter.delete("/:organizerId/team/members/:memberId", ...deleteTeamMemberHandler);
 
 organizerRouter.post("/:organizerId/team/assign-events", ...assignMemberToEventsHandler);
 
