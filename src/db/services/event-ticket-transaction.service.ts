@@ -1304,6 +1304,7 @@ export namespace EventTicketTransactionService {
                   isAllowedToCheckin: true,
                   isCheckedIn: true,
                   ticketId: true,
+                  transactionId: true,
                 },
               }
             : undefined,
