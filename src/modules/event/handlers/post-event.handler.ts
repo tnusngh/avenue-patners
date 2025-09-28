@@ -68,7 +68,17 @@ export const postEventHandler = factory.createHandlers(
 
       const transformedTickets = await Promise.all(
         tickets.map(async (ticket) => ({
-          ...ticket,
+          id: ticket.id, // Preserve the ID if it exists
+          name: ticket.name,
+          description: ticket.description,
+          quantity: ticket.quantity,
+          price: ticket.price,
+          startDate: ticket.startDate,
+          endDate: ticket.endDate,
+          minPurchasePower: ticket.minPurchasePower,
+          maxPurchasePower: ticket.maxPurchasePower,
+          isActive: ticket.isActive ?? true,
+          isPasswordProtected: ticket.isPasswordProtected ?? false,
           password: ticket.password ? await hash(ticket.password, 10) : undefined,
           order: ticket.order || 0,
         })),
@@ -133,11 +143,23 @@ export const postEventHandler = factory.createHandlers(
           lineUps:
             lineUps && lineUps?.length > 0
               ? lineUps?.map((lineUp) => ({
-                  ...lineUp,
+                  id: lineUp.id, // Preserve the ID if it exists
+                  artistName: lineUp.artistName,
+                  artistSocial: lineUp.artistSocial,
                   artistFlyer: lineUp.artistFlyer,
+                  performanceOrder: lineUp.performanceOrder,
+                  performanceTime: lineUp.performanceTime,
                 }))
               : [],
-          attachments,
+          attachments:
+            attachments && attachments.length > 0
+              ? attachments.map((attachment) => ({
+                  id: attachment.id, // Preserve the ID if it exists
+                  type: attachment.type,
+                  url: attachment.url,
+                  order: attachment.order,
+                }))
+              : [],
           tickets: transformedTickets,
         };
 
@@ -191,11 +213,23 @@ export const postEventHandler = factory.createHandlers(
         lineUps:
           lineUps && lineUps?.length > 0
             ? lineUps?.map((lineUp) => ({
-                ...lineUp,
+                id: lineUp.id, // Preserve the ID if it exists
+                artistName: lineUp.artistName,
+                artistSocial: lineUp.artistSocial,
                 artistFlyer: lineUp.artistFlyer || "",
+                performanceOrder: lineUp.performanceOrder,
+                performanceTime: lineUp.performanceTime,
               }))
             : [],
-        attachments,
+        attachments:
+          attachments && attachments.length > 0
+            ? attachments.map((attachment) => ({
+                id: attachment.id, // Preserve the ID if it exists
+                type: attachment.type,
+                url: attachment.url,
+                order: attachment.order,
+              }))
+            : [],
         tickets: transformedTickets,
       });
 
