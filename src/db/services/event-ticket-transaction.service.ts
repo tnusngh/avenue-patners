@@ -687,7 +687,7 @@ export namespace EventTicketTransactionService {
         searchConditions.push(
           sql`EXISTS (
             SELECT 1 FROM ${eventsTable} e
-            WHERE e.id = ${eventTicketTransactionTable.eventId} 
+            WHERE e.id = ${eventTicketTransactionTable.eventId}
             AND e.name ILIKE ${`%${searchQuery}%`}
           )`,
         );
@@ -697,7 +697,7 @@ export namespace EventTicketTransactionService {
           sql`EXISTS (
             SELECT 1 FROM ${eventTicketCartTable} c
             JOIN ${eventTicketCartItemsTable} ci ON ci.cart_id = c.id
-            WHERE c.id = ${eventTicketTransactionTable.cartId} 
+            WHERE c.id = ${eventTicketTransactionTable.cartId}
             AND ci.name ILIKE ${`%${searchQuery}%`}
           )`,
         );
@@ -1303,6 +1303,7 @@ export namespace EventTicketTransactionService {
                   id: true,
                   isAllowedToCheckin: true,
                   isCheckedIn: true,
+                  ticketId: true,
                 },
               }
             : undefined,
@@ -1450,7 +1451,7 @@ export namespace EventTicketTransactionService {
         where: sql`EXISTS (
           SELECT 1 FROM ${eventTicketCartTable} c
           JOIN ${eventTicketCartItemsTable} ci ON ci.cart_id = c.id
-          WHERE c.id = ${eventTicketTransactionTable.cartId} 
+          WHERE c.id = ${eventTicketTransactionTable.cartId}
           AND ci.ticket_id = ${ticketId}
         )`,
         with: {
