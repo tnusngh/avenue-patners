@@ -141,17 +141,15 @@ export const processBulkPaymentsHandler = factory.createHandlers(
       const stripeService = new StripeService();
       const balance = await stripeService.getConnectAccountBalance(organizer.stripeAccountId);
       // Sum up available balance across all currencies
-      organizerBalance =
-        balance.available.reduce((sum: number, bal: any) => sum + bal.amount, 0) +
-        balance.pending.reduce((sum: number, bal: any) => sum + bal.amount, 0);
+      organizerBalance = balance.available.reduce((sum: number, bal: any) => sum + bal.amount, 0);
 
       // Verify sufficient balance
       if (organizerBalance < totalAmount) {
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           res: c.json({
-            message: "Insufficient balance for payroll processing",
+            message: "Insufficient Available balance for payroll processing",
             errors: {
-              balance: "Insufficient funds",
+              balance: "Insufficient Available funds",
               required: totalAmount,
               available: organizerBalance,
               shortfall: totalAmount - organizerBalance,
