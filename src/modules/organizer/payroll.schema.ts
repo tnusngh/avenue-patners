@@ -7,24 +7,13 @@ export const addPayrollEmployeeFromMemberSchema = z.object({
 
 // Schema for inviting a new payroll employee
 export const invitePayrollEmployeeSchema = z.object({
-  email: z
-    .string({ required_error: "Email is required" })
-    .email("Invalid email address")
-    .max(100, "Email must be less than 100 characters")
-    .trim()
-    .toLowerCase()
-    .optional(),
+  email: z.string().email("Invalid email address").optional().nullable(),
   firstName: z
     .string({ required_error: "First name is required" })
     .min(1, "First name is required")
     .max(100, "First name must be less than 100 characters")
     .trim(),
-  lastName: z
-    .string({ required_error: "Last name is required" })
-    .min(1, "Last name is required")
-    .max(100, "Last name must be less than 100 characters")
-    .trim()
-    .optional(),
+  lastName: z.string().optional().nullable(),
   phone: z.string().regex(/^\+[1-9]\d{1,14}$/, {
     message: "Please enter phone number in correct format eg: +1234567890",
   }),
