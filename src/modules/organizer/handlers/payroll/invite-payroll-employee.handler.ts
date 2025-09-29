@@ -51,7 +51,7 @@ export const invitePayrollEmployeeHandler = factory.createHandlers(
         existingUser.id,
       );
 
-      if (existingMember && existingMember.isPayrollEnabled) {
+      if (existingMember && existingMember.isPayrollMember) {
         throw new HTTPException(StatusCodes.HTTP_409_CONFLICT, {
           res: c.json({
             message: "User is already a payroll member",
@@ -76,7 +76,7 @@ export const invitePayrollEmployeeHandler = factory.createHandlers(
       let member = null;
 
       // If member exists and is a team member, then only update the stripe account id
-      if (existingMember && existingMember.isTeamMember) {
+      if (existingMember) {
         member = await TeamService.updateById(existingMember.id, {
           stripeAccountId: stripeAccount.id,
           isStripeOnboarded: false,
@@ -95,7 +95,7 @@ export const invitePayrollEmployeeHandler = factory.createHandlers(
           stripeAccountId: stripeAccount.id,
           isStripeOnboarded: false,
           isActive: true,
-          isPayrollEnabled: true,
+          isPayrollMember: true,
           totalPayoutPaidAmount: 0,
         });
       }

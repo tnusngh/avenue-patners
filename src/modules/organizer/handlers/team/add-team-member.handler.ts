@@ -59,19 +59,41 @@ export const addTeamMemberHandler = factory.createHandlers(
         user = newUser;
       }
 
-      const newMember = await TeamService.createTeamMember({
-        firstName,
-        lastName,
-        email,
-        phone: phoneNumber,
+      // Check if user is already a payroll member for this organizer by phone number
+      const existingPayrollMember = await TeamService.getByOrganizerIdAndPhoneNumber(
         organizerId,
-        userId: user.id,
-        isTeamMember: true,
-      });
+        phoneNumber,
+      );
+
+      let newMember;
+      if (existingPayrollMember && existingPayrollMember.isPayrollMember) {
+        // User is already a payroll member, update to also be a team member
+        newMember = await TeamService.updateById(existingPayrollMember.id, {
+          isTeamMember: true,
+          firstName: firstName || existingPayrollMember.firstName,
+          lastName: lastName || existingPayrollMember.lastName,
+          email: email || existingPayrollMember.email,
+        });
+      } else {
+        // User is not a payroll member, create a new team member
+        newMember = await TeamService.createTeamMember({
+          firstName,
+          lastName,
+          email,
+          phone: phoneNumber,
+          organizerId,
+          userId: user.id,
+          isTeamMember: true,
+        });
+      }
+
+      const isExistingMember = existingPayrollMember && existingPayrollMember.isPayrollMember;
 
       return c.json(
         {
-          message: "Team member added successfully",
+          message: isExistingMember
+            ? "Team member status updated successfully"
+            : "Team member added successfully",
           payload: newMember,
         },
         StatusCodes.HTTP_201_CREATED,

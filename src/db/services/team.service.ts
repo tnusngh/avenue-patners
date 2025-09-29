@@ -23,9 +23,11 @@ export namespace TeamService {
   export async function getTeamMembers({
     organizerId,
     eventId,
+    filterBy,
   }: {
     organizerId: string;
     eventId?: string;
+    filterBy?: "team" | "payroll";
   }) {
     try {
       const organizer = await OrganizerService.getById(organizerId);
@@ -36,6 +38,8 @@ export namespace TeamService {
           eq(organizerMembersTable.organizerId, organizerId),
           eq(organizerMembersTable.isActive, true),
           isNull(organizerMembersTable.deletedAt),
+          filterBy === "team" ? eq(organizerMembersTable.isTeamMember, true) : undefined,
+          filterBy === "payroll" ? eq(organizerMembersTable.isPayrollMember, true) : undefined,
         ),
         with: {
           user: true,
@@ -1589,6 +1593,23 @@ export namespace TeamService {
       where: and(
         eq(organizerMembersTable.organizerId, organizerId),
         eq(organizerMembersTable.userId, userId),
+      ),
+    });
+  }
+
+  export async function getByOrganizerIdAndPhoneNumber(
+    organizerId: string,
+    phoneNumber: string,
+    options?: {
+      tx?: DBTransaction;
+    },
+  ) {
+    const queryBuilder = options?.tx ?? db;
+
+    return await queryBuilder.query.organizerMembersTable.findFirst({
+      where: and(
+        eq(organizerMembersTable.organizerId, organizerId),
+        eq(organizerMembersTable.phone, phoneNumber),
       ),
     });
   }
