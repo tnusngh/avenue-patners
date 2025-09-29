@@ -44,12 +44,17 @@ class StripeService {
       name,
       userId,
       website,
+      metadata,
     }: {
       email: string;
       name: string;
       userId: string;
       website?: string;
+      metadata?: {
+        [key: string]: string;
+      };
     },
+
   ) {
     try {
       const account = await this.stripe.accounts.create({
@@ -69,6 +74,7 @@ class StripeService {
         },
         metadata: {
           userId: userId,
+          ...metadata,
         },
       });
 

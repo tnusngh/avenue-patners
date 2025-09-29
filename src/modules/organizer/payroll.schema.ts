@@ -16,10 +16,15 @@ export const invitePayrollEmployeeSchema = z.object({
     .max(100, "Email must be less than 100 characters")
     .trim()
     .toLowerCase(),
-  name: z
-    .string({ required_error: "Name is required" })
-    .min(1, "Name is required")
-    .max(100, "Name must be less than 100 characters")
+  firstName: z
+    .string({ required_error: "First name is required" })
+    .min(1, "First name is required")
+    .max(100, "First name must be less than 100 characters")
+    .trim(),
+  lastName: z
+    .string({ required_error: "Last name is required" })
+    .min(1, "Last name is required")
+    .max(100, "Last name must be less than 100 characters")
     .trim(),
   phone: z
     .string()
@@ -39,7 +44,8 @@ export const invitePayrollEmployeeSchema = z.object({
 
 // Schema for updating payroll employee
 export const updatePayrollEmployeeSchema = z.object({
-  name: z.string().min(1).max(100).trim().optional(),
+  firstName: z.string().min(1).max(100).trim().optional(),
+  lastName: z.string().min(1).max(100).trim().optional(),
   email: z.string().email().max(100).trim().toLowerCase().optional(),
   phone: z
     .string()

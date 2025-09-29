@@ -33,7 +33,7 @@ export const invitePayrollEmployeeHandler = factory.createHandlers(
   async (c) => {
     try {
       const { organizerId } = c.req.valid("param");
-      const { email, name, phone, country, currency, roleIds } = c.req.valid("json");
+      const { email, firstName, lastName, phone, country, currency, roleIds } = c.req.valid("json");
 
       logger.info(`Starting payroll employee invitation for ${email}`, {
         module: "payroll",
@@ -41,24 +41,28 @@ export const invitePayrollEmployeeHandler = factory.createHandlers(
         organizerId,
         email,
       });
+      if (!phone) {
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          res: c.json({
+            message: "Phone number is required",
+          }),
+        });
+        return;
+      }
 
-      // Check if user already exists by email or phone
+      // check if user exists if not create a new user
       let existingUser = null;
       try {
         // First try to find by email
-        existingUser = await UserService.getByEmail?.(email);
+        existingUser = await UserService.getByPhoneNumber(phone);
 
-        // If not found by email and we have a phone number, try by phone
-        if (!existingUser && phone) {
-          const users = await db
-            .select()
-            .from(userTable)
-            .where(eq(userTable.phoneNumber, phone))
-            .limit(1);
-
-          if (users.length > 0) {
-            existingUser = users[0];
-          }
+        if (!existingUser) {
+          const newUser = await UserService.create(phone, {
+            firstName: firstName,
+            lastName: lastName,
+            email: email,
+          });
+          existingUser = newUser;
         }
       } catch (error) {
         // If user lookup fails, continue without existing user
@@ -78,9 +82,11 @@ export const invitePayrollEmployeeHandler = factory.createHandlers(
       try {
         stripeAccount = await stripeService.createConnectedAccount("express", {
           email,
-          name,
-          userId: existingUser?.id || "temp-id", // Stripe requires a userId, we'll use temp for now
-          website: undefined,
+          name: (firstName || " " + " " + lastName || "").trim(),
+          userId: existingUser?.id,
+          metadata: {
+            accountType: "Payroll Employee",
+          },
         });
       } catch (stripeError) {
         logger.error("Failed to create Stripe account for payroll employee", {

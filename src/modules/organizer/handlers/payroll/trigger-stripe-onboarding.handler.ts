@@ -62,9 +62,13 @@ export const triggerStripeOnboardingHandler = factory.createHandlers(
           const stripeService = new StripeService();
           const stripeAccount = await stripeService.createConnectedAccount("express", {
             email: employee.email || "",
-            name: employee?.firstName + " " + employee?.lastName || "",
+            name: (employee?.firstName || " " + " " + employee?.lastName || "").trim(),
             userId: employee.userId || "",
             website: undefined,
+            metadata: {
+              userId: employee.id,
+              accountType: "Payroll Employee",
+            },
           });
 
           stripeAccountId = stripeAccount.id;
