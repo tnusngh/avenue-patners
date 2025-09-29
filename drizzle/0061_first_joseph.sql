@@ -1,2 +1,0 @@
-ALTER TABLE "organizer"."organizer_members_events" ADD COLUMN "member_id" uuid;--> statement-breakpoint
-ALTER TABLE "organizer"."organizer_members_events" ADD CONSTRAINT "organizer_members_events_member_id_organizer_members_id_fk" FOREIGN KEY ("member_id") REFERENCES "organizer"."organizer_members"("id") ON DELETE no action ON UPDATE no action;

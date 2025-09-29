@@ -1,2 +1,0 @@
-ALTER TABLE "organizer"."organizer_members" RENAME COLUMN "stats" TO "total_payout_paid_amount";--> statement-breakpoint
-ALTER TABLE "organizer"."organizer_members" ADD COLUMN "is_payroll_enabled" boolean DEFAULT false;

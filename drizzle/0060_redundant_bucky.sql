@@ -1,1 +1,0 @@
-ALTER TABLE "organizer"."organizer_members" ALTER COLUMN "role_id" DROP NOT NULL;

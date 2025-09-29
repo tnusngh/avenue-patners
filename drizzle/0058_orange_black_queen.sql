@@ -1,1 +1,0 @@
-ALTER TABLE "organizer"."organizer_members" ALTER COLUMN "stats" SET DEFAULT '{"totalPayoutPaidAmount":0,"payrollType":"custom","isPayrollEnabled":false}'::jsonb;
