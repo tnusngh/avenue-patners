@@ -39,8 +39,8 @@ export const invitePayrollEmployeeHandler = factory.createHandlers(
       if (!existingUser) {
         const [newUser] = await UserService.create(phone, {
           firstName: firstName,
-          lastName: lastName || "",
-          email: email || "",
+          lastName: lastName || undefined,
+          email: email || undefined,
         });
         existingUser = newUser;
       }
