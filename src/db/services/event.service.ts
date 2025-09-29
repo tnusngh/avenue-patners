@@ -558,6 +558,7 @@ export namespace EventService {
           totalTicketsSold: event.stats?.totalTicketsSold ?? 0,
         },
         category: event.category?.title ?? "",
+        isDraft: event.status === EventStatus.DRAFT,
         tickets: options?.withTickets ? event.tickets : undefined,
         organizer: {
           ...event.organizer,
