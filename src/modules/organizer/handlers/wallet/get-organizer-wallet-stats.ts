@@ -28,8 +28,12 @@ export const getOrganizerWalletStats = factory.createHandlers(
 
       const stripe = new Stripe();
       const stripeBalance = await stripe.getConnectAccountBalance(organizer.stripeAccountId);
-      const balance =
-        stripeBalance?.pending[0].amount || 0 + stripeBalance?.available[0].amount || 0; 
+      const pendingBalance = stripeBalance?.pending?.reduce((acc, curr) => acc + curr.amount, 0);
+      const availableBalance = stripeBalance?.available?.reduce(
+        (acc, curr) => acc + curr.amount,
+        0,
+      );
+      const balance = pendingBalance + availableBalance || 0;
 
       // Get bank accounts and payout schedule
       const bankAccounts = await stripe.getConnectAccountBankAccounts(organizer.stripeAccountId);

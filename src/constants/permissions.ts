@@ -50,6 +50,7 @@ export enum PermissionKey {
   PAYMENTS_REFUNDS_UPDATE = "payments.refunds.update",
   PAYMENTS_REFUNDS_DELETE = "payments.refunds.delete",
   PAYMENTS_SIMULATE = "payments.simulate",
+  PAYMENTS_WALLET_UPDATE = "payments.wallet.update",
 
   // Analytics
   ANALYTICS_CREATE = "analytics.create",
@@ -198,6 +199,7 @@ export const permissions: Permission[] = [
   { key: PermissionKey.PAYMENTS_REFUNDS_UPDATE, label: "Update Payment Refunds" },
   { key: PermissionKey.PAYMENTS_REFUNDS_DELETE, label: "Delete Payment Refunds" },
   { key: PermissionKey.PAYMENTS_SIMULATE, label: "Simulate Payments" },
+  { key: PermissionKey.PAYMENTS_WALLET_UPDATE, label: "Update Wallet Config" },
 
   // Analytics
   { key: PermissionKey.ANALYTICS_CREATE, label: "Create Analytics Reports" },
