@@ -62,7 +62,7 @@ export const invitePayrollEmployeeHandler = factory.createHandlers(
       // Create Stripe connected account for the new payroll employee
       const stripeService = new StripeService();
       const stripeAccount = await stripeService.createConnectedAccount("express", {
-        email,
+        email: email || "",
         name: (firstName || " " + " " + lastName || "").trim(),
         userId: existingUser?.id,
         metadata: {
