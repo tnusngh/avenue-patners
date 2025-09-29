@@ -266,7 +266,7 @@ function generatePayrollOnboardingTemplate(data: {
         </ol>
         
         <div style="text-align: center;">
-          <a href="${data.onboardingUrl}" class="button">Complete Payment Setup</a>
+          <a href="${data.onboardingUrl}" class="button" style="background: #f3f4f6; color: #fff; border: 1px solid #4F46E5;">Complete Payment Setup</a>
         </div>
         
         <div class="warning">
