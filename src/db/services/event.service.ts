@@ -448,6 +448,7 @@ export namespace EventService {
               refundPolicy: true,
               isShowAttendee: true,
               stats: true,
+              status: true,
             }
           : undefined,
         with: {
@@ -557,6 +558,7 @@ export namespace EventService {
         stats: {
           totalTicketsSold: event.stats?.totalTicketsSold ?? 0,
         },
+        status: undefined,
         category: event.category?.title ?? "",
         isDraft: event.status === EventStatus.DRAFT,
         tickets: options?.withTickets ? event.tickets : undefined,
