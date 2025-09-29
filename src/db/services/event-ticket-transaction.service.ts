@@ -962,6 +962,7 @@ export namespace EventTicketTransactionService {
               quantity: item.quantity,
             })) ?? [],
           ...(options?.withUsers && transaction.customer ? { customer: transaction.customer } : {}),
+          ...(options?.withQrs && { qrs: transaction.qrs }),
         };
       });
 
