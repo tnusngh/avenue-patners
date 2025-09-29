@@ -2,7 +2,7 @@ import factory from "@/lib/factory";
 import logger from "@/lib/logger";
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
-import StripeService from "@/lib/stripe";
+import StripeService, { StripeAccountType } from "@/lib/stripe";
 import type { Stripe } from "stripe";
 import { handleOrganizerVerification } from "@/modules/organizer/handlers/post-organizer-verify-onboarding.handler";
 import { handlePayrollEmployeeVerification } from "@/modules/organizer/handlers/post-payroll-employee-verify-onboarding.handler";
@@ -58,7 +58,7 @@ export const stripeWebhookConnectHandler = factory.createHandlers(async (c: Webh
 
         const accountType = account.metadata?.accountType;
 
-        if (accountType === "Payroll Employee") {
+        if (accountType === StripeAccountType.PAYROLL_EMPLOYEE) {
           return handlePayrollEmployeeVerification(c);
         } else {
           // Default to organizer verification for all other cases
