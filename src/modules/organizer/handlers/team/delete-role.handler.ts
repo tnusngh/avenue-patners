@@ -35,7 +35,7 @@ export const deleteRoleHandler = factory.createHandlers(
           where: and(
             eq(organizerMembersTable.roleId, roleId),
             eq(organizerMembersTable.userId, currentUser.id),
-
+            eq(organizerMembersTable.isTeamMember, true),
             eq(organizerMembersTable.isActive, true),
           ),
         });

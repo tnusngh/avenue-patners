@@ -6,6 +6,7 @@ import {
   userTable,
   type NewOrganizerMember,
   type DBTransaction,
+  type UpdateOrganizerMember,
 } from "@/db/schema";
 import { eq, and, inArray, isNotNull, isNull } from "drizzle-orm";
 import logger from "@/lib/logger";
@@ -350,7 +351,10 @@ export namespace TeamService {
             country: payload.country,
             currency: payload.currency,
             lastPayoutDate: payload.lastPayoutDate,
-            updatedAt: new Date(),
+            isTeamMember: payload.isTeamMember,
+            isPayrollEnabled: payload.isPayrollEnabled,
+            isPayrollMember: payload.isPayrollMember,
+            totalPayoutPaidAmount: payload.totalPayoutPaidAmount,
           })
           .where(eq(organizerMembersTable.id, existingDeletedMember.id))
           .returning();
@@ -559,6 +563,7 @@ export namespace TeamService {
           eq(organizerMembersTable.id, memberId),
           eq(organizerMembersTable.organizerId, organizerId),
           eq(organizerMembersTable.isActive, true),
+          eq(organizerMembersTable.isTeamMember, true),
           isNull(organizerMembersTable.deletedAt),
         ),
       });
@@ -647,7 +652,7 @@ export namespace TeamService {
    * @param eventId - Optional event ID
    * @returns The update result
    */
-  export async function updateTeamMember({
+  export async function updateTeamMemberRoles({
     userId,
     organizerId,
     roleIds,
@@ -766,6 +771,7 @@ export namespace TeamService {
         where: and(
           eq(organizerMembersTable.organizerId, organizerId),
           eq(organizerMembersTable.isActive, true), // Only active members
+          eq(organizerMembersTable.isTeamMember, true), // Only team members
           isNull(organizerMembersTable.deletedAt), // Exclude deleted members
         ),
         with: {
@@ -989,6 +995,7 @@ export namespace TeamService {
           eq(organizerMembersTable.userId, userId),
           eq(organizerMembersTable.organizerId, organizerId),
           eq(organizerMembersTable.isActive, true),
+          eq(organizerMembersTable.isTeamMember, true),
           isNull(organizerMembersTable.deletedAt),
         ),
         with: {
@@ -1193,6 +1200,7 @@ export namespace TeamService {
           eq(organizerMembersTable.id, memberId),
           eq(organizerMembersTable.organizerId, organizerId),
           eq(organizerMembersTable.isActive, true),
+          eq(organizerMembersTable.isTeamMember, true),
           isNull(organizerMembersTable.deletedAt),
         ),
         with: {
@@ -1297,6 +1305,7 @@ export namespace TeamService {
           eq(organizerMembersTable.id, memberId),
           eq(organizerMembersTable.organizerId, organizerId),
           eq(organizerMembersTable.isActive, true),
+          eq(organizerMembersTable.isTeamMember, true),
           isNull(organizerMembersTable.deletedAt),
         ),
         with: {
@@ -1561,6 +1570,59 @@ export namespace TeamService {
         organizerId,
         roleId,
         eventId,
+        error: error,
+      });
+      throw error;
+    }
+  }
+
+  export async function getByOrganizerIdAndUserId(
+    organizerId: string,
+    userId: string,
+    options?: {
+      tx?: DBTransaction;
+    },
+  ) {
+    const queryBuilder = options?.tx ?? db;
+
+    return await queryBuilder.query.organizerMembersTable.findFirst({
+      where: and(
+        eq(organizerMembersTable.organizerId, organizerId),
+        eq(organizerMembersTable.userId, userId),
+      ),
+    });
+  }
+
+  export async function updateById(
+    memberId: string,
+    payload: UpdateOrganizerMember,
+    options?: {
+      tx?: DBTransaction;
+    },
+  ) {
+    const queryBuilder = options?.tx ?? db;
+
+    try {
+      const [updatedMember] = await queryBuilder
+        .update(organizerMembersTable)
+        .set({ ...payload, updatedAt: new Date() })
+        .where(eq(organizerMembersTable.id, memberId))
+        .returning();
+
+      logger.audit("Team member updated", {
+        module: "team",
+        action: "service:updateById",
+        memberId,
+        payload,
+      });
+
+      return updatedMember;
+    } catch (error) {
+      logger.error("Error updating team member by ID:", {
+        module: "team",
+        action: "service:updateById",
+        memberId,
+        payload,
         error: error,
       });
       throw error;

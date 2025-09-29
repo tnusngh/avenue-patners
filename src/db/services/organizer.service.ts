@@ -575,7 +575,11 @@ export namespace OrganizerService {
       .from(organizerMembersTable)
       .innerJoin(organizersTable, eq(organizerMembersTable.organizerId, organizersTable.id))
       .where(
-        and(eq(organizerMembersTable.userId, userId), isNull(organizerMembersTable.deletedAt)),
+        and(
+          eq(organizerMembersTable.userId, userId),
+          eq(organizerMembersTable.isTeamMember, true),
+          isNull(organizerMembersTable.deletedAt),
+        ),
       );
 
     // Get unique organizer IDs to avoid duplicates

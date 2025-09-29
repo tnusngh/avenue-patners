@@ -42,12 +42,15 @@ export namespace RBACService {
     organizerId,
     eventId,
   }: GetUserEffectivePermissionsParams): Promise<PermissionKey[]> {
-    // First, check if user is a member of the organizer (parent table)
+    const permissions = new Set<PermissionKey>();
+
+    // Check if user is a team member of the organizer (parent table)
     const memberRecord = await db.query.organizerMembersTable.findFirst({
       where: and(
         eq(organizerMembersTable.userId, userId),
         eq(organizerMembersTable.organizerId, organizerId),
         eq(organizerMembersTable.isActive, true),
+        eq(organizerMembersTable.isTeamMember, true),
         isNull(organizerMembersTable.deletedAt),
       ),
       with: {
@@ -59,16 +62,12 @@ export namespace RBACService {
       },
     });
 
-    if (!memberRecord || !memberRecord.role || memberRecord.role.state !== "active") {
-      return [];
+    // Add organizer-level permissions (from parent table) if user is a team member
+    if (memberRecord && memberRecord.role && memberRecord.role.state === "active") {
+      memberRecord.role.permissions
+        .filter((perm: any) => perm.state === "active")
+        .forEach((perm: any) => permissions.add(perm.permissionKey));
     }
-
-    const permissions = new Set<PermissionKey>();
-
-    // Add organizer-level permissions (from parent table)
-    memberRecord.role.permissions
-      .filter((perm: any) => perm.state === "active")
-      .forEach((perm: any) => permissions.add(perm.permissionKey));
 
     // If eventId is provided, also check event-specific permissions
     if (eventId !== undefined && eventId !== null) {
@@ -140,6 +139,7 @@ export namespace RBACService {
         eq(organizerMembersTable.userId, userId),
         eq(organizerMembersTable.organizerId, organizerId),
         eq(organizerMembersTable.isActive, true),
+        eq(organizerMembersTable.isTeamMember, true),
       ),
       with: {
         role: true,

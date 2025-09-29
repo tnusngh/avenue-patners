@@ -5,15 +5,6 @@ import { userTable } from "../user/users.db";
 import { relations } from "drizzle-orm";
 import { countryTable } from "@/db/schema";
 
-export interface MemberStats {
-  totalPayoutPaidAmount?: number;
-  // Payroll-specific fields
-  payrollType?: "custom"; // Default payroll type for manual processing
-  isPayrollEnabled?: boolean; // Simple on/off toggle
-  lastPayrollAmount?: number; // Track last payment amount
-  lastPayrollDate?: Date; // Track last payment date
-}
-
 export const organizerMembersTable = organizerSchema.table(
   "organizer_members",
   {
@@ -34,6 +25,8 @@ export const organizerMembersTable = organizerSchema.table(
     totalPayoutPaidAmount: integer("total_payout_paid_amount").default(0),
     isPayrollEnabled: boolean("is_payroll_enabled").default(false),
     lastPayoutDate: timestamp("last_payout_date", { withTimezone: true }),
+    isTeamMember: boolean("is_team_member").default(false),
+    isPayrollMember: boolean("is_payroll_member").default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),

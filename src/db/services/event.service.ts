@@ -1441,6 +1441,7 @@ async function addEventCoordinatorRoleToEvent(
       where: and(
         eq(organizerMembersTable.organizerId, organizerId),
         eq(organizerMembersTable.isActive, true),
+        eq(organizerMembersTable.isTeamMember, true),
         eq(organizerMembersTable.roleId, eventCoordinatorRole.id),
       ),
       columns: {

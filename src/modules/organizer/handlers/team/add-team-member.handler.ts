@@ -66,6 +66,7 @@ export const addTeamMemberHandler = factory.createHandlers(
         phone: phoneNumber,
         organizerId,
         userId: user.id,
+        isTeamMember: true,
       });
 
       return c.json(

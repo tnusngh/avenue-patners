@@ -93,6 +93,7 @@ export const getAuditLogHandler = factory.createHandlers(
             and(
               eq(organizerMembersTable.organizerId, organizerId),
               eq(organizerMembersTable.isActive, true),
+              eq(organizerMembersTable.isTeamMember, true),
             ),
           )
           .orderBy(desc(organizerMembersTable.createdAt))
@@ -107,6 +108,7 @@ export const getAuditLogHandler = factory.createHandlers(
             and(
               eq(organizerMembersTable.organizerId, organizerId),
               eq(organizerMembersTable.isActive, true),
+              eq(organizerMembersTable.isTeamMember, true),
             ),
           );
 

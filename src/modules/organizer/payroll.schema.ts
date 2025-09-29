@@ -26,20 +26,14 @@ export const invitePayrollEmployeeSchema = z.object({
     .min(1, "Last name is required")
     .max(100, "Last name must be less than 100 characters")
     .trim(),
-  phone: z
-    .string()
-    .regex(/^\+[1-9]\d{1,14}$/, {
-      message: "Please enter phone number in correct format eg: +1234567890",
-    })
-    .optional(),
+  phone: z.string().regex(/^\+[1-9]\d{1,14}$/, {
+    message: "Please enter phone number in correct format eg: +1234567890",
+  }),
   country: z.string({ required_error: "Country is required" }).uuid("Please enter a valid country"),
   currency: z
     .string({ required_error: "Currency is required" })
     .length(3, "Currency must be a 3-letter code")
     .default("USD"),
-  roleIds: z
-    .array(z.string().uuid("Invalid role ID format"))
-    .min(1, "At least one role is required"),
 });
 
 // Schema for updating payroll employee

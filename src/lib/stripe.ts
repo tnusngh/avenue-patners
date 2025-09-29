@@ -2,6 +2,11 @@ import Stripe from "stripe";
 import { env } from "@/config/env";
 import logger from "./logger";
 
+export enum StripeAccountType {
+  ORGANIZER = "organizer",
+  PAYROLL_EMPLOYEE = "payroll_employee",
+}
+
 class StripeService {
   private stripe = new Stripe(env.STRIPE_LIVE_SECRET_KEY);
   private stripeWebhookSecret = env.STRIPE_WEBHOOK_SECRET;
@@ -76,7 +81,6 @@ class StripeService {
         [key: string]: string;
       };
     },
-
   ) {
     try {
       const account = await this.stripe.accounts.create({
@@ -606,26 +610,23 @@ class StripeService {
    */
   public async updateConnectAccountPayoutSchedule(
     stripeConnectAccountId: string,
-    schedule: "manual" | "daily"
+    schedule: "manual" | "daily",
   ) {
     try {
-      const payoutSchedule = await this.stripe.accounts.update(
-        stripeConnectAccountId,
-        {
-          settings: {
-            payouts: {
-              schedule: { interval: schedule },
-            },
+      const payoutSchedule = await this.stripe.accounts.update(stripeConnectAccountId, {
+        settings: {
+          payouts: {
+            schedule: { interval: schedule },
           },
-        }
-      );
-  
+        },
+      });
+
       logger.audit("Payout schedule updated:", {
         module: "stripe",
         action: "stripe:updateConnectAccountPayoutSchedule",
         stripeConnectAccountId,
       });
-  
+
       return payoutSchedule;
     } catch (err) {
       logger.error("Error updating payout schedule:", {
@@ -637,7 +638,6 @@ class StripeService {
       throw err;
     }
   }
-  
 
   /**
    * @description

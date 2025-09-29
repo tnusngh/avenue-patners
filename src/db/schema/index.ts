@@ -44,7 +44,6 @@ export {
 export {
   organizerMembersTable,
   organizerMembersTableRelations,
-  MemberStats,
   OrganizerMember,
   NewOrganizerMember,
   UpdateOrganizerMember,

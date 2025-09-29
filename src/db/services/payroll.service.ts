@@ -24,6 +24,7 @@ export namespace PayrollService {
         where: and(
           eq(organizerMembersTable.organizerId, organizerId),
           eq(organizerMembersTable.isActive, true),
+          eq(organizerMembersTable.isPayrollMember, true),
           isNull(organizerMembersTable.deletedAt),
         ),
         with: {
@@ -80,6 +81,7 @@ export namespace PayrollService {
           eq(organizerMembersTable.id, memberId),
           eq(organizerMembersTable.organizerId, organizerId),
           eq(organizerMembersTable.isActive, true),
+          eq(organizerMembersTable.isPayrollMember, true),
         ),
       });
 
@@ -160,6 +162,7 @@ export namespace PayrollService {
           eq(organizerMembersTable.id, memberId),
           eq(organizerMembersTable.organizerId, organizerId),
           eq(organizerMembersTable.isActive, true),
+          eq(organizerMembersTable.isPayrollMember, true),
         ),
       });
 
@@ -385,7 +388,7 @@ export namespace PayrollService {
         with: {
           role: {
             columns: {
-              name: true, 
+              name: true,
             },
           },
         },
@@ -493,6 +496,7 @@ export namespace PayrollService {
           eq(organizerMembersTable.id, memberId),
           eq(organizerMembersTable.organizerId, organizerId),
           eq(organizerMembersTable.isActive, true),
+          eq(organizerMembersTable.isPayrollMember, true),
         ),
         with: {
           role: {
