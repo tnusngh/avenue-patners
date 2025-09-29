@@ -3,9 +3,6 @@ import { z } from "zod";
 // Schema for adding a payroll employee from existing team member
 export const addPayrollEmployeeFromMemberSchema = z.object({
   memberId: z.string({ required_error: "Member ID is required" }).uuid("Invalid member ID format"),
-  roleIds: z
-    .array(z.string().uuid("Invalid role ID format"))
-    .min(1, "At least one role is required"),
 });
 
 // Schema for inviting a new payroll employee

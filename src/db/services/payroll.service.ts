@@ -1,7 +1,6 @@
 import { db } from "@/db/connection";
 import {
   organizerMembersTable,
-  organizerMembersEventsTable,
   organizerRolesTable,
   payrollTransactionsTable,
   PayrollTransactionStatus,
@@ -10,7 +9,7 @@ import {
   type UpdatePayrollTransaction,
   type OrganizerMember,
 } from "@/db/schema";
-import { eq, and, desc, sql, inArray, isNull } from "drizzle-orm";
+import { eq, and, desc, sql, isNull } from "drizzle-orm";
 import logger from "@/lib/logger";
 import { v4 as uuidv4 } from "uuid";
 
@@ -72,7 +71,6 @@ export namespace PayrollService {
   export async function enablePayrollForMember(
     organizerId: string,
     memberId: string,
-    roleIds?: string[],
   ): Promise<OrganizerMember> {
     try {
       // First verify the member belongs to this organizer
@@ -89,44 +87,15 @@ export namespace PayrollService {
         throw new Error("Member not found or not active");
       }
 
-      // Validate that the provided roles exist and belong to this organizer
-      if (!roleIds || roleIds.length === 0) {
-        throw new Error("At least one role is required");
-      }
-
-      const roles = await db.query.organizerRolesTable.findMany({
-        where: and(
-          eq(organizerRolesTable.organizerId, organizerId),
-          inArray(organizerRolesTable.id, roleIds),
-        ),
-      });
-
-      if (roles.length !== roleIds.length) {
-        throw new Error("One or more roles not found or don't belong to this organizer");
-      }
-
-      // Set the first role as primary role in organizer_members
+      // Enable payroll for the member
       const [updatedMember] = await db
         .update(organizerMembersTable)
         .set({
-          roleId: roleIds[0], // Use the first role from frontend
+          isPayrollEnabled: true,
           updatedAt: new Date(),
         })
         .where(eq(organizerMembersTable.id, memberId))
         .returning();
-
-      // Add additional roles to organizer_members_events if more than one role provided
-      if (roleIds.length > 1) {
-        const additionalRoles = roleIds.slice(1); // Skip the first role (already used as primary)
-        const eventAssignments = additionalRoles.map((roleId) => ({
-          userId: member.userId,
-          organizerId: organizerId,
-          eventId: null, // Global assignment (not event-specific)
-          roleId: roleId,
-        }));
-
-        await db.insert(organizerMembersEventsTable).values(eventAssignments);
-      }
 
       logger.info(`Enabled payroll for member ${memberId}`, {
         module: "payroll",
