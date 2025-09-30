@@ -23,6 +23,7 @@ export const eventTicketsTransactionsQrsTable = eventSchema.table(
     isCheckedIn: boolean("is_checked_in").notNull().default(false),
     isAllowedToCheckin: boolean("is_allowed_to_checkin").notNull().default(true),
     checkedInBy: uuid("checked_in_by").references(() => userTable.id),
+    index: integer("index").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),

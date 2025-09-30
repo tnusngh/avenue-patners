@@ -580,6 +580,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
 
         // Create QR records for the transaction - create one QR record per individual ticket
         const qrRecords = [];
+        let qrIndex = 1;
         for (const ticket of cart.tickets) {
           for (let i = 0; i < ticket.quantity; i++) {
             qrRecords.push({
@@ -590,7 +591,9 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
               isCheckedIn: autoCheckin,
               isAllowedToCheckin: true,
               checkedInBy: autoCheckin ? (c.var.user?.id ?? null) : null,
+              index: qrIndex,
             });
+            qrIndex++;
           }
         }
 
@@ -611,6 +614,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
             name: ticket.name,
             quantity: ticket.quantity,
             qrId: qrRecords[0]?.id, // Use the first QR ID for backward compatibility
+            qrIndex: qrRecords[0]?.index,
           };
         });
 
@@ -688,6 +692,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
                       ticketIndex: ticketCounter,
                       totalTicketsInTransaction: totalTickets,
                       qrId: qrRecord.id,
+                      qrIndex: qrRecord.index,
                     },
                   });
                   ticketCounter++;

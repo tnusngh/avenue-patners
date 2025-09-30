@@ -539,6 +539,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
 
       // create qrs for the transaction - create one QR record per individual ticket
       const qrRecords = [];
+      let qrIndex = 1;
       for (const ticket of cart.tickets) {
         for (let i = 0; i < ticket.quantity; i++) {
           qrRecords.push({
@@ -548,7 +549,9 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
             ticketQuantity: 1,
             isCheckedIn: shouldAutoCheckin,
             checkedInBy: metaData.manualSellSoldBy || null,
+            index: qrIndex,
           });
+          qrIndex++;
         }
       }
 
@@ -578,6 +581,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
             name: ticket.name,
             quantity: ticket.quantity,
             qrId: qrRecords[0]?.id, // Use the first QR ID for backward compatibility
+            qrIndex: qrRecords[0]?.index,
           };
         }),
         totalTickets: totalTickets,
@@ -611,6 +615,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
                 ticketIndex: ticketCounter,
                 totalTicketsInTransaction: totalTickets,
                 qrId: qrRecord.id,
+                qrIndex: qrRecord.index,
               },
             });
             ticketCounter++;

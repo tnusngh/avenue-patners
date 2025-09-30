@@ -170,6 +170,7 @@ export const postOrganizerEventEmailTicketHandler = factory.createHandlers(
               name: ticket.name,
               quantity: ticket.quantity,
               qrId: qrRecord?.id,
+              qrIndex: qrRecord?.index,
             };
           }),
           totalTickets: ticketsData.reduce((sum: number, ticket: any) => sum + ticket.quantity, 0),
@@ -194,6 +195,7 @@ export const postOrganizerEventEmailTicketHandler = factory.createHandlers(
               name: ticket.name,
               quantity: ticket.quantity,
               qrId: qrRecord?.id,
+              qrIndex: qrRecord?.index,
             };
           }),
           totalTickets: ticketsData.reduce((sum: number, ticket: any) => sum + ticket.quantity, 0),

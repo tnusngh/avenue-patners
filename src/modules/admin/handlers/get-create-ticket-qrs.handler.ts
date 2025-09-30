@@ -66,6 +66,7 @@ async function createQrsForTransaction(transaction: any, checkinInfo: CheckinInf
 
     const qrRecords = [];
     const tickets = transaction.cart.items;
+    let qrIndex = 1;
 
     for (const ticket of tickets) {
       // Create one QR record for each individual ticket
@@ -78,7 +79,9 @@ async function createQrsForTransaction(transaction: any, checkinInfo: CheckinInf
           isCheckedIn: checkinInfo.isCheckedIn,
           isAllowedToCheckin: true,
           checkedInBy: checkinInfo.checkedInBy,
+          index: qrIndex,
         });
+        qrIndex++;
       }
     }
 

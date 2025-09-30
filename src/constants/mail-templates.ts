@@ -17,6 +17,7 @@ export function generateIndividualTicketQRs(data: {
     name: string;
     quantity: number;
     qrId?: string;
+    qrIndex?: number;
   }>;
   totalTickets: number;
 }): Array<{
@@ -38,6 +39,7 @@ export function generateIndividualTicketQRs(data: {
     ticketIndex: number;
     totalTicketsInTransaction: number;
     qrId?: string;
+    qrIndex?: number;
   };
 }> {
   const individualTickets: Array<{
@@ -59,6 +61,7 @@ export function generateIndividualTicketQRs(data: {
       ticketIndex: number;
       totalTicketsInTransaction: number;
       qrId?: string;
+      qrIndex?: number;
     };
   }> = [];
 
@@ -86,6 +89,7 @@ export function generateIndividualTicketQRs(data: {
           ticketIndex: ticketCounter,
           totalTicketsInTransaction: data.totalTickets,
           qrId: ticket.qrId,
+          qrIndex: ticket.qrIndex,
         },
       });
       ticketCounter++;
@@ -151,6 +155,7 @@ export interface TicketPurchaseEmailData {
       name: string;
       quantity: number;
       qrId?: string;
+      qrIndex?: number;
     }>;
     totalTickets: number;
   };
@@ -175,6 +180,7 @@ export interface TicketPurchaseEmailData {
       ticketIndex: number;
       totalTicketsInTransaction: number;
       qrId?: string;
+      qrIndex?: number;
     };
   }>;
 }

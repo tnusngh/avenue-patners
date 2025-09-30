@@ -469,6 +469,7 @@ export namespace EventTicketTransactionService {
                   isCheckedIn: true,
                   ticketId: true,
                   cartItemId: true,
+                  index: true,
                 },
                 with: {
                   cartItem: {
@@ -1193,6 +1194,7 @@ export namespace EventTicketTransactionService {
                   isCheckedIn: true,
                   ticketId: true,
                   cartItemId: true,
+                  index: true,
                 },
                 with: {
                   cartItem: {
@@ -1376,6 +1378,7 @@ export namespace EventTicketTransactionService {
                   ticketId: true,
                   transactionId: true,
                   cartItemId: true,
+                  index: true,
                 },
                 with: {
                   cartItem: {
