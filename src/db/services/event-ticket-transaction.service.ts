@@ -470,6 +470,7 @@ export namespace EventTicketTransactionService {
                   ticketId: true,
                   cartItemId: true,
                   index: true,
+                  transactionId: true,
                 },
                 with: {
                   cartItem: {
