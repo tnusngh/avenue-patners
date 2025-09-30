@@ -30,23 +30,23 @@ export const postOrganizerInstantPayout = factory.createHandlers(
                 });
             }
 
-            const DAILY_LIMIT_CONNECTED_ACCOUNT = 3 * 100;
-            const DAILY_LIMIT_PLATFORM = 4 * 100;
+            const DAILY_LIMIT_CONNECTED_ACCOUNT = 1000 * 100;
+            const DAILY_LIMIT_PLATFORM = 40000 * 100;
 
             const stripe = new Stripe();
 
-            const payouts = await PayoutsService.getDailyInstantPayouts(new Date(), organizerId);
+            const payouts = await PayoutsService.getDailyInstantPayouts(organizerId);
 
             // platform limit
             if (payouts.platformTotal + amount > DAILY_LIMIT_PLATFORM) {
-                throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
+                throw new HTTPException(StatusCodes.HTTP_429_TOO_MANY_REQUESTS, {
                     res: c.json({ message: "Instant payout will be available tomorrow" }),
                 });
             }
 
             // organizer limit
             if (payouts.organizerTotal + amount > DAILY_LIMIT_CONNECTED_ACCOUNT) {
-                throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
+                throw new HTTPException(StatusCodes.HTTP_429_TOO_MANY_REQUESTS, {
                     res: c.json({ message: "Daily withdrawal limit exceeded" }),
                 });
             }
@@ -57,7 +57,7 @@ export const postOrganizerInstantPayout = factory.createHandlers(
             );
 
             if (!withdrawalResult.success) {
-                throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
+                throw new HTTPException(StatusCodes.HTTP_429_TOO_MANY_REQUESTS, {
                     res: c.json({
                         message: "Not enough funds available for instant payout",
                     }),

@@ -1,8 +1,9 @@
 import logger from "@/lib/logger";
 import { payoutsTable, type PayoutStatus, type NewPayout } from "@/db/schema";
 import { db } from "@/db/connection";
-import { eq, gte, lte, and, sql } from "drizzle-orm";
+import { and, eq, gte, lte, sum } from "drizzle-orm";
 import { PayoutType } from "../schema/payments/payouts.db";
+import { formatInTimeZone } from "date-fns-tz";
 
 export namespace PayoutsService {
   /**
@@ -112,16 +113,6 @@ export namespace PayoutsService {
         .where(eq(payoutsTable.stripePayoutId, stripePayoutId))
         .returning();
 
-      if (updated.length === 0) {
-        logger.warn("Payout not found for status update", {
-          module: "payments",
-          action: "service:payouts:updateStatus",
-          stripePayoutId,
-          status,
-        });
-        return null;
-      }
-
       logger.audit("Payout status updated", {
         module: "payments",
         action: "service:payouts:updateStatus",
@@ -146,49 +137,56 @@ export namespace PayoutsService {
    * Get total instant payouts per day for organizers and platform level
    * @param date Date object (any time during the target day)
    */
-  export async function getDailyInstantPayouts(date: Date, organizerId?: string) {
+  export async function getDailyInstantPayouts(organizerId?: string) {
     try {
-      const startOfDay = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), 0, 0, 0, 0));
-      const endOfDay = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), 23, 59, 59, 999));
+      const date = new Date();
+      const timeZone = "UTC";
+
+      const startOfDayUTC = new Date(
+        formatInTimeZone(date, timeZone, "yyyy-MM-dd'T'00:00:00'Z'")
+      );
+      const endOfDayUTC = new Date(
+        formatInTimeZone(date, timeZone, "yyyy-MM-dd'T'23:59:59.999'Z'")
+      );
 
       // --- Organizer-level total ---
       let organizerTotal = 0;
       if (organizerId) {
         const result = await db
           .select({
-            totalInstant: sql<number>`SUM(${payoutsTable.amount})`.as("totalInstant"),
+            totalInstant: sum(payoutsTable.amount).mapWith(Number),
           })
           .from(payoutsTable)
           .where(
             and(
               eq(payoutsTable.payout_type, PayoutType.INSTANT),
               eq(payoutsTable.organizerId, organizerId),
-              gte(payoutsTable.createdAt, startOfDay),
-              lte(payoutsTable.createdAt, endOfDay)
+              gte(payoutsTable.createdAt, startOfDayUTC),
+              lte(payoutsTable.createdAt, endOfDayUTC)
             )
           );
 
-        organizerTotal = Number(result[0]?.totalInstant ?? 0);
+        organizerTotal = result[0]?.totalInstant ?? 0;
       }
 
       // --- Platform-level total ---
       const platformResult = await db
         .select({
-          totalInstant: sql<number>`SUM(${payoutsTable.amount})`.as("totalInstant"),
+          totalInstant: sum(payoutsTable.amount).mapWith(Number),
         })
         .from(payoutsTable)
         .where(
           and(
             eq(payoutsTable.payout_type, PayoutType.INSTANT),
-            gte(payoutsTable.createdAt, startOfDay),
-            lte(payoutsTable.createdAt, endOfDay)
+            gte(payoutsTable.createdAt, startOfDayUTC),
+            lte(payoutsTable.createdAt, endOfDayUTC)
           )
         );
 
-      const platformTotal = Number(platformResult[0]?.totalInstant ?? 0);
+      const platformTotal =Number(platformResult[0]?.totalInstant ?? 0);
 
       return {
-        date: startOfDay,
+        date: startOfDayUTC,
         organizerTotal,
         platformTotal,
       };

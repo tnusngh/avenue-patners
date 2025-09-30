@@ -1,4 +1,3 @@
-/* eslint-disable func-style */
 import Stripe from "stripe";
 import { env } from "@/config/env";
 import logger from "./logger";
@@ -771,14 +770,13 @@ class StripeService {
         }
       );
 
-      const instantAvailable = balance?.instant_available?.find(
-        (bal) => bal.currency === "usd"
+      const instantAvailableUsd = balance?.instant_available?.reduce(
+        (total, bal) => bal.currency === "usd" ? total + bal.amount : total,
+        0
       );
 
-      if (!instantAvailable || instantAvailable.amount < amount || instantAvailable.amount <= 0) {
-        return {
-          success: false,
-        }
+      if (instantAvailableUsd <= 0 || instantAvailableUsd < amount) {
+        return { success: false };
       }
 
       // if we use platform pricing tool
