@@ -247,6 +247,7 @@ export namespace EventTicketTransactionService {
                     },
                   },
                 },
+                orderBy: (qrs, { asc }) => [asc(qrs.index)],
               }
             : undefined,
         },
@@ -520,6 +521,7 @@ export namespace EventTicketTransactionService {
                     },
                   },
                 },
+                orderBy: (qrs, { asc }) => [asc(qrs.index)],
               }
             : undefined,
         },
@@ -950,6 +952,7 @@ export namespace EventTicketTransactionService {
                       },
                     },
                   },
+                  orderBy: (qrs, { asc }) => [asc(qrs.index)],
                 },
               }
             : {}),
@@ -1246,6 +1249,7 @@ export namespace EventTicketTransactionService {
                     },
                   },
                 },
+                orderBy: (qrs, { asc }) => [asc(qrs.index)],
               }
             : undefined,
         },
@@ -1430,6 +1434,7 @@ export namespace EventTicketTransactionService {
                     },
                   },
                 },
+                orderBy: (qrs, { asc }) => [asc(qrs.index)],
               }
             : undefined,
         },
@@ -1790,6 +1795,15 @@ export namespace EventTicketTransactionService {
             : undefined,
           qrs: options?.withQrs
             ? {
+                columns: {
+                  id: true,
+                  isAllowedToCheckin: true,
+                  isCheckedIn: true,
+                  ticketId: true,
+                  cartItemId: true,
+                  index: true,
+                  transactionId: true,
+                },
                 with: {
                   cartItem: {
                     columns: {
@@ -1801,6 +1815,7 @@ export namespace EventTicketTransactionService {
                     },
                   },
                 },
+                orderBy: (qrs, { asc }) => [asc(qrs.index)],
               }
             : undefined,
         },
