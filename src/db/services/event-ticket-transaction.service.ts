@@ -130,6 +130,7 @@ export namespace EventTicketTransactionService {
     customerId: string,
     options?: {
       searchQuery?: string;
+      withQrs?: boolean;
       sortBy?: "createdAt" | "transactionAmount" | "transactionNumber" | "status" | "paymentMethod";
       sortOrder?: "asc" | "desc";
     },
@@ -224,6 +225,30 @@ export namespace EventTicketTransactionService {
               },
             },
           },
+          qrs: options?.withQrs
+            ? {
+                columns: {
+                  id: true,
+                  isAllowedToCheckin: true,
+                  isCheckedIn: true,
+                  ticketId: true,
+                  cartItemId: true,
+                  index: true,
+                  transactionId: true,
+                },
+                with: {
+                  cartItem: {
+                    columns: {
+                      id: true,
+                      name: true,
+                      description: true,
+                      price: true,
+                      quantity: true,
+                    },
+                  },
+                },
+              }
+            : undefined,
         },
         where: whereClause,
         orderBy: (transactions, { desc, asc }) => {
@@ -282,6 +307,18 @@ export namespace EventTicketTransactionService {
             price: item.price,
             quantity: item.quantity,
           })) ?? [],
+        ...(options?.withQrs && {
+          qrs: transaction.qrs?.map((qr: any) => {
+            const { cartItem, ...qrWithoutCartItem } = qr;
+
+            return {
+              ...qrWithoutCartItem,
+              ticket: {
+                name: cartItem?.name,
+              },
+            };
+          }),
+        }),
       }));
 
       logger.info("Fetched event ticket transactions by customerId", {
@@ -900,6 +937,7 @@ export namespace EventTicketTransactionService {
                     id: true,
                     isAllowedToCheckin: true,
                     isCheckedIn: true,
+                    index: true,
                   },
                   with: {
                     cartItem: {
