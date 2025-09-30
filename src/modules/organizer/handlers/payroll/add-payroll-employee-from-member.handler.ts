@@ -9,9 +9,10 @@ import { PermissionKey } from "@/constants/permissions";
 import { TeamService } from "../../../../db/services/team.service";
 import StripeService, { StripeAccountType } from "@/lib/stripe";
 import { OrganizerService } from "@/db/services/organizer.service";
-import { sendEmail, generatePayrollOnboardingSMS } from "@/lib/mailer";
-import OpenPhone from "@/lib/open-phone";
-import { env } from "@/config/env";
+import { sendEmail } from "@/lib/mailer";
+// import { generatePayrollOnboardingSMS } from "@/lib/mailer"; // Commented out - SMS functionality disabled
+// import OpenPhone from "@/lib/open-phone"; // Commented out - SMS functionality disabled
+// import { env } from "@/config/env"; // Commented out - SMS functionality disabled
 
 /**
  * Add an existing team member to payroll
@@ -121,38 +122,38 @@ export const addPayrollEmployeeFromMemberHandler = factory.createHandlers(
         });
       }
 
-      // Send SMS if phone provided
-      if (member.phone) {
-        try {
-          const smsContent = generatePayrollOnboardingSMS({
-            employeeName,
-            onboardingUrl: onboardingLink.url || "Contact your organizer for the link",
-            organizerName,
-          });
+      // Send SMS if phone provided - COMMENTED OUT FOR NOW
+      // if (member.phone) {
+      //   try {
+      //     const smsContent = generatePayrollOnboardingSMS({
+      //       employeeName,
+      //       onboardingUrl: onboardingLink.url || "Contact your organizer for the link",
+      //       organizerName,
+      //     });
 
-          const openPhone = new OpenPhone(env.OPENPHONE_FROM_NUMBER, env.OPENPHONE_USER_ID);
-          await openPhone.sendTextMessage(member.phone, {
-            content: smsContent,
-            inboxStatus: "done",
-          });
+      //     const openPhone = new OpenPhone(env.OPENPHONE_FROM_NUMBER, env.OPENPHONE_USER_ID);
+      //     await openPhone.sendTextMessage(member.phone, {
+      //       content: smsContent,
+      //       inboxStatus: "done",
+      //     });
 
-          logger.info(`Payroll onboarding SMS sent`, {
-            module: "payroll",
-            action: "handler:addPayrollEmployeeFromMemberHandler",
-            memberId: member.id,
-            phone: member.phone,
-            onboardingUrl: onboardingLink.url,
-          });
-        } catch (smsError) {
-          logger.error("Failed to send onboarding SMS", {
-            module: "payroll",
-            action: "handler:addPayrollEmployeeFromMemberHandler",
-            memberId: member.id,
-            phone: member.phone,
-            error: smsError,
-          });
-        }
-      }
+      //     logger.info(`Payroll onboarding SMS sent`, {
+      //       module: "payroll",
+      //       action: "handler:addPayrollEmployeeFromMemberHandler",
+      //       memberId: member.id,
+      //       phone: member.phone,
+      //       onboardingUrl: onboardingLink.url,
+      //     });
+      //   } catch (smsError) {
+      //     logger.error("Failed to send onboarding SMS", {
+      //       module: "payroll",
+      //       action: "handler:addPayrollEmployeeFromMemberHandler",
+      //       memberId: member.id,
+      //       phone: member.phone,
+      //       error: smsError,
+      //     });
+      //   }
+      // }
 
       logger.audit(`Added team member ${memberId} to payroll for organizer ${organizerId}`, {
         module: "payroll",

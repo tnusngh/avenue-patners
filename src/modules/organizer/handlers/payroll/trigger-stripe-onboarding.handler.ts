@@ -9,7 +9,8 @@ import logger from "@/lib/logger";
 import { requirePermission } from "@/middlewares/enforce-permission.middleware";
 import { PermissionKey } from "@/constants/permissions";
 import StripeService from "@/lib/stripe";
-import { sendCommunication, generatePayrollOnboardingSMS } from "@/lib/mailer";
+import { sendCommunication } from "@/lib/mailer";
+// import { generatePayrollOnboardingSMS } from "@/lib/mailer"; // Commented out - SMS functionality disabled
 import { db } from "@/db/connection";
 import { eq } from "drizzle-orm";
 import { organizerMembersTable } from "@/db/schema";
@@ -159,51 +160,51 @@ export const triggerStripeOnboardingHandler = factory.createHandlers(
 
       // Extract email and phone from employee data
       const employeeEmail = employee.email || (employee as any).user?.email;
-      const employeePhone = employee.phone || (employee as any).user?.phoneNumber;
+      // const employeePhone = employee.phone || (employee as any).user?.phoneNumber;
 
       logger.info(`Extracted contact information`, {
         module: "payroll",
         action: "handler:triggerStripeOnboardingHandler",
         memberId,
         employeeEmail,
-        employeePhone,
+        // employeePhone,
         hasEmail: !!employeeEmail,
-        hasPhone: !!employeePhone,
+        // hasPhone: !!employeePhone,
       });
 
-      if (employeeEmail || employeePhone) {
+      if (employeeEmail) {
         try {
-          // Get organizer data for personalization and SMS sending
+          // Get organizer data for personalization
           const organizer = await OrganizerService.getById(organizerId, { serialize: true });
           const organizerName = organizer?.name || "-";
-          const organizerPhone = organizer?.phone || "-"; // Fallback phone
-          const organizerUserId = organizer?.userId || "-"; // Fallback user ID
+          // const organizerPhone = organizer?.phone || "-"; // Fallback phone
+          // const organizerUserId = organizer?.userId || "-"; // Fallback user ID
 
-          logger.info(`Organizer data for SMS sending`, {
-            module: "payroll",
-            action: "handler:triggerStripeOnboardingHandler",
-            memberId,
-            organizerPhone,
-            organizerUserId,
-          });
+          // logger.info(`Organizer data for SMS sending`, {
+          //   module: "payroll",
+          //   action: "handler:triggerStripeOnboardingHandler",
+          //   memberId,
+          //   organizerPhone,
+          //   organizerUserId,
+          // });
 
           // Generate SMS content
-          const smsContent = generatePayrollOnboardingSMS({
-            employeeName: (employee?.firstName || "") + " " + (employee?.lastName || "").trim(),
-            onboardingUrl: onboardingLink.url || "Contact your organizer for the link",
-            organizerName,
-          });
+          // const smsContent = generatePayrollOnboardingSMS({
+          //   employeeName: (employee?.firstName || "") + " " + (employee?.lastName || "").trim(),
+          //   onboardingUrl: onboardingLink.url || "Contact your organizer for the link",
+          //   organizerName,
+          // });
 
-          logger.info(`SMS content generated`, {
-            module: "payroll",
-            action: "handler:triggerStripeOnboardingHandler",
-            memberId,
-            smsContent,
-          });
+          // logger.info(`SMS content generated`, {
+          //   module: "payroll",
+          //   action: "handler:triggerStripeOnboardingHandler",
+          //   memberId,
+          //   smsContent,
+          // });
 
           communicationResults = await sendCommunication({
             email: employeeEmail || undefined,
-            phone: employeePhone || undefined,
+            // phone: employeePhone || undefined,
             subject: "Complete Your Payment Setup - Avenue Payroll",
             template: "payroll-onboarding",
             data: {
@@ -212,9 +213,9 @@ export const triggerStripeOnboardingHandler = factory.createHandlers(
               organizerName,
               expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toLocaleString(), // 24 hours
             },
-            smsContent: smsContent,
-            organizerPhone: organizerPhone,
-            organizerUserId: organizerUserId,
+            // smsContent: smsContent,
+            // organizerPhone: organizerPhone,
+            // organizerUserId: organizerUserId,
           });
 
           logger.info(`Stripe onboarding communication sent`, {
@@ -222,9 +223,9 @@ export const triggerStripeOnboardingHandler = factory.createHandlers(
             action: "handler:triggerStripeOnboardingHandler",
             memberId,
             email: employee.email,
-            phone: employee.phone,
+            // phone: employee.phone,
             emailSent: communicationResults.emailSent,
-            smsSent: communicationResults.smsSent,
+            // smsSent: communicationResults.smsSent,
             onboardingUrl: onboardingLink.url,
           });
         } catch (communicationError) {
@@ -234,7 +235,7 @@ export const triggerStripeOnboardingHandler = factory.createHandlers(
             action: "handler:triggerStripeOnboardingHandler",
             memberId,
             email: employee.email,
-            phone: employee.phone,
+            // phone: employee.phone,
             error: communicationError,
           });
         }
