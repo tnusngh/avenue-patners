@@ -52,10 +52,18 @@ export const addPayrollEmployeeFromMemberHandler = factory.createHandlers(
         });
       }
 
+      // Validate email exists and is not empty
+      const userEmail = member.email || member.user.email;
+      if (!userEmail || userEmail.trim() === "") {
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          res: c.json({ message: "Valid email is required to add member to payroll" }),
+        });
+      }
+
       // Create Stripe connected account for the payroll employee
       const stripeService = new StripeService();
       const stripeAccount = await stripeService.createConnectedAccount("express", {
-        email: member.email || member.user.email || "",
+        email: userEmail,
         name: (member.firstName || " " + " " + member.lastName || "").trim(),
         userId: member.user.id,
         metadata: {
@@ -82,37 +90,35 @@ export const addPayrollEmployeeFromMemberHandler = factory.createHandlers(
       const organizer = await OrganizerService.getById(organizerId);
       const organizerName = organizer?.name || "-";
 
-      // Send email if provided
-      if (member.email) {
-        try {
-          await sendEmail({
-            to: member.email,
-            subject: "Complete Your Payment Setup - Avenue Payroll",
-            template: "payroll-onboarding",
-            data: {
-              employeeName,
-              onboardingUrl: onboardingLink.url,
-              organizerName,
-              expiresAt,
-            },
-          });
-
-          logger.info(`Payroll onboarding email sent`, {
-            module: "payroll",
-            action: "handler:addPayrollEmployeeFromMemberHandler",
-            memberId: member.id,
-            email: member.email,
+      // Send email (email is already validated above)
+      try {
+        await sendEmail({
+          to: userEmail,
+          subject: "Complete Your Payment Setup - Avenue Payroll",
+          template: "payroll-onboarding",
+          data: {
+            employeeName,
             onboardingUrl: onboardingLink.url,
-          });
-        } catch (emailError) {
-          logger.error("Failed to send onboarding email", {
-            module: "payroll",
-            action: "handler:addPayrollEmployeeFromMemberHandler",
-            memberId: member.id,
-            email: member.email,
-            error: emailError,
-          });
-        }
+            organizerName,
+            expiresAt,
+          },
+        });
+
+        logger.info(`Payroll onboarding email sent`, {
+          module: "payroll",
+          action: "handler:addPayrollEmployeeFromMemberHandler",
+          memberId: member.id,
+          email: userEmail,
+          onboardingUrl: onboardingLink.url,
+        });
+      } catch (emailError) {
+        logger.error("Failed to send onboarding email", {
+          module: "payroll",
+          action: "handler:addPayrollEmployeeFromMemberHandler",
+          memberId: member.id,
+          email: userEmail,
+          error: emailError,
+        });
       }
 
       // Send SMS if phone provided
