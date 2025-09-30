@@ -56,6 +56,7 @@ export const getOrganizerWalletStats = factory.createHandlers(
           totalRevenue: organizer?.stats?.totalRevenueAmount,
           totalRefundAmount: organizer?.stats?.totalRefundAmount,
           balance,
+          availableBalance: availableBalance,
           bankAccount: bankAccountData,
           payoutSchedule: {
             schedule: payoutSchedule.payoutSchedule,
