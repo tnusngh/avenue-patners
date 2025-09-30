@@ -1,7 +1,6 @@
 import { db } from "@/db/connection";
 import {
   organizerMembersTable,
-  organizerRolesTable,
   payrollTransactionsTable,
   PayrollTransactionStatus,
   type NewPayrollTransaction,
@@ -15,7 +14,7 @@ import { v4 as uuidv4 } from "uuid";
 
 export namespace PayrollService {
   /**
-   * Get all payroll employees for an organizer (members with "Payroll Employee" role)
+   * Get all payroll employees for an organizer (members with isPayrollMember enabled)
    */
   export async function getPayrollEmployees(organizerId: string): Promise<OrganizerMember[]> {
     try {
@@ -139,66 +138,28 @@ export namespace PayrollService {
         throw new Error("Member not found or not active");
       }
 
-      // Get the "Payroll Employee" role
-      const payrollRole = await db.query.organizerRolesTable.findFirst({
-        where: and(
-          eq(organizerRolesTable.organizerId, organizerId),
-          eq(organizerRolesTable.name, "Payroll Employee"),
-        ),
-      });
-
-      if (!payrollRole) {
-        throw new Error("Payroll Employee role not found");
-      }
-
-      // Find a suitable replacement role (prefer Event Coordinator)
-      let replacementRole = await db.query.organizerRolesTable.findFirst({
-        where: and(
-          eq(organizerRolesTable.organizerId, organizerId),
-          eq(organizerRolesTable.name, "Event Coordinator"),
-        ),
-      });
-
-      // If no Event Coordinator, use Administrator
-      if (!replacementRole) {
-        replacementRole = await db.query.organizerRolesTable.findFirst({
-          where: and(
-            eq(organizerRolesTable.organizerId, organizerId),
-            eq(organizerRolesTable.name, "Administrator"),
-          ),
-        });
-      }
-
-      // If still no role found, get any available role
-      if (!replacementRole) {
-        replacementRole = await db.query.organizerRolesTable.findFirst({
-          where: eq(organizerRolesTable.organizerId, organizerId),
-        });
-      }
-
-      if (!replacementRole) {
-        throw new Error("No suitable replacement role found");
-      }
-
+      // Toggle payroll status for the member
+      const newPayrollStatus = !member.isPayrollEnabled;
       const [updatedMember] = await db
         .update(organizerMembersTable)
         .set({
-          roleId: replacementRole.id,
+          isPayrollEnabled: newPayrollStatus,
           updatedAt: new Date(),
         })
         .where(eq(organizerMembersTable.id, memberId))
         .returning();
 
-      logger.info(`Disabled payroll for member ${memberId}`, {
+      logger.info(`${newPayrollStatus ? "Enabled" : "Disabled"} payroll for member ${memberId}`, {
         module: "payroll",
         action: "service:disablePayrollForMember",
         organizerId,
         memberId,
+        newStatus: newPayrollStatus,
       });
 
       return updatedMember;
     } catch (error) {
-      logger.error("Error disabling payroll for member:", {
+      logger.error("Error toggling payroll for member:", {
         module: "payroll",
         action: "service:disablePayrollForMember",
         organizerId,
