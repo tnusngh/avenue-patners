@@ -210,6 +210,7 @@ export namespace EventTicketTransactionService {
               venueName: true,
               flyer: true,
               createdAt: true,
+              id: true,
             },
           },
           cart: {
