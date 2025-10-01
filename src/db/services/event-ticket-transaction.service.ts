@@ -209,6 +209,7 @@ export namespace EventTicketTransactionService {
               venueName: true,
               flyer: true,
               createdAt: true,
+              id: true,
             },
           },
           cart: {
@@ -266,6 +267,7 @@ export namespace EventTicketTransactionService {
         receiptUrl: transaction.receiptUrl,
         cartId: transaction.cartId,
         event: transaction.event,
+        eventId: transaction.event.id,
         createdAt: transaction.createdAt,
         paymentMethod: transaction.paymentMethod,
         promoCode: transaction.promoCode,
