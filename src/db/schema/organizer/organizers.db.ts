@@ -1,4 +1,13 @@
-import { boolean, index, jsonb, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import {
+  boolean,
+  index,
+  integer,
+  jsonb,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 import { countryTable, organizerSocialsTable, userTable } from "@/db/schema";
 import { organizerSchema } from "@/db/schema/organizer/index";
 import { relations } from "drizzle-orm";
@@ -34,6 +43,8 @@ export const organizersTable = organizerSchema.table(
       .references(() => countryTable.id)
       .notNull(),
     currency: text("currency").default("USD").notNull(),
+    platformFeePercentage: integer("platform_fee_percentage").default(9).notNull(),
+    platformFeePerTicket: integer("platform_fee_per_ticket").default(89).notNull(),
     stats: jsonb("stats")
       .notNull()
       .default({

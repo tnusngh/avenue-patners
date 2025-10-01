@@ -421,6 +421,13 @@
       "when": 1759214160433,
       "tag": "0059_flaky_callisto",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1759329348079,
+      "tag": "0060_wise_reavers",
+      "breakpoints": true
     }
   ]
 }

@@ -196,12 +196,16 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
       }
     }
 
-    const transactionFee = discountedBasePrice > 0 ? 89 : 0;
-    const platformFee = Math.floor(discountedBasePrice * 0.09) + transactionFee;
-    const platformShare = Math.floor(discountedBasePrice * 0.09) + transactionFee - stripeFee;
-    const organizerShare = discountedBasePrice;
-
     const totalTickets = cart.tickets.reduce((acc, ticket) => acc + ticket.quantity, 0);
+    const transactionFee =
+      discountedBasePrice > 0 ? organizer.platformFeePerTicket * totalTickets : 0;
+    const platformFee =
+      Math.floor(discountedBasePrice * (organizer.platformFeePercentage / 100)) + transactionFee;
+    const platformShare =
+      Math.floor(discountedBasePrice * (organizer.platformFeePercentage / 100)) +
+      transactionFee -
+      stripeFee;
+    const organizerShare = discountedBasePrice;
 
     // Validate all tickets are available
     for (const ticket of cart.tickets) {

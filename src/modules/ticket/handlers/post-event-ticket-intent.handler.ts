@@ -257,8 +257,10 @@ export const postEventTicketIntentHandler = factory.createHandlers(
 
       // Subtract discount from totalBasePrice
       const discountedBasePrice = totalBasePrice - discountAmount;
-      const platformFee = discountedBasePrice * 0.09; // 9% platform fee
-      const transactionFee = discountedBasePrice > 0 ? 89 : 0;
+      const totalTickets = tickets.reduce((acc, ticket) => acc + ticket.quantity, 0);
+      const platformFee = Math.floor(discountedBasePrice * (organizer.platformFeePercentage / 100)); // Dynamic platform fee percentage
+      const transactionFee =
+        discountedBasePrice > 0 ? organizer.platformFeePerTicket * totalTickets : 0; // Dynamic platform fee per ticket × total tickets
       const totalPrice = Math.floor(discountedBasePrice + platformFee + transactionFee);
 
       // Cart is already created, so skip cart creation here
