@@ -1,6 +1,11 @@
 import { eventSchema } from "@/db/schema/event/index";
 import { index, integer, timestamp, uuid } from "drizzle-orm/pg-core";
-import { eventCheckinsTable, eventTicketCartItemsTable, eventTicketsTable } from "@/db/schema";
+import {
+  eventCheckinsTable,
+  eventTicketCartItemsTable,
+  eventTicketsTable,
+  eventTicketsTransactionsQrsTable,
+} from "@/db/schema";
 import { relations } from "drizzle-orm";
 
 /**
@@ -21,6 +26,7 @@ export const eventCheckinsItemsTable = eventSchema.table(
       .references(() => eventCheckinsTable.id)
       .notNull(),
     checkinQuantity: integer("checkin_quantity").notNull(),
+    qrId: uuid("qr_id").references(() => eventTicketsTransactionsQrsTable.id),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),

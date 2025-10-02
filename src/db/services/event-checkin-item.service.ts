@@ -37,6 +37,7 @@ export namespace EventCheckinItemService {
             cartItemId: item.cartItemId,
             checkinId: item.checkinId,
             checkinQuantity: item.checkinQuantity,
+            qrId: item.qrId,
           })),
         )
         .returning();

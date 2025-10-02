@@ -23,6 +23,7 @@ export const getOrganizerEventSaleHandler = factory.createHandlers(
         withEvent: true,
         withCart: true,
         withCheckins: true,
+        withQrs: true,
       });
 
       if (!transaction) {

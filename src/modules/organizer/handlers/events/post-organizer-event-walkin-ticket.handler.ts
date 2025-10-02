@@ -37,6 +37,7 @@ import { EventCheckinItemService } from "@/db/services/event-checkin-item.servic
 import { OrganizerMemberService } from "@/db/services/organizer-members.service";
 import { io } from "@/index";
 import { formatInTimeZone } from "date-fns-tz";
+import { EventTicketTransactionsQrsService } from "../../../../db/services/event-ticket-transactions-qr.service";
 
 export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
   PermissionGuards.events.tickets.walkin({
@@ -245,8 +246,9 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
         const description = `${ticketDescription} for event ${event.name}`;
 
         // Calculate application fees for walkin card and tap to pay payments
-        const platformFee = Math.floor(totalAmount * 0.09); // 9% platform fee
-        const transactionFee = totalAmount > 0 ? 89 : 0; // $0.89 transaction fee
+        const totalTickets = tickets.reduce((acc, ticket) => acc + ticket.quantity, 0);
+        const platformFee = Math.floor(totalAmount * (organizer.platformFeePercentage / 100)); // Dynamic platform fee percentage
+        const transactionFee = totalAmount > 0 ? organizer.platformFeePerTicket * totalTickets : 0; // Dynamic platform fee per ticket × total tickets
         const applicationFeesAmount = platformFee + transactionFee;
 
         // Create a cart for the walkin card or tap to pay payment
@@ -577,6 +579,27 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
           }
         }
 
+        // Create QR records for the transaction - create one QR record per individual ticket
+        const qrRecords = [];
+        let qrIndex = 1;
+        for (const ticket of cart.tickets) {
+          for (let i = 0; i < ticket.quantity; i++) {
+            qrRecords.push({
+              transactionId: newTransaction.id,
+              ticketId: ticket.ticketId,
+              cartItemId: ticket.id,
+              ticketQuantity: 1,
+              isCheckedIn: autoCheckin,
+              isAllowedToCheckin: true,
+              checkedInBy: autoCheckin ? (c.var.user?.id ?? null) : null,
+              index: qrIndex,
+            });
+            qrIndex++;
+          }
+        }
+
+        const qrs = await EventTicketTransactionsQrsService.create(qrRecords, { tx });
+
         // Create clean ticket data to avoid circular references
         const cleanTickets = cart.tickets.map((ticket) => ({
           name: ticket.name,
@@ -584,11 +607,17 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
           price: ticket.price / 100,
         }));
 
-        const cleanQrTickets = cart.tickets.map((ticket) => ({
-          id: ticket.ticketId,
-          name: ticket.name,
-          quantity: ticket.quantity,
-        }));
+        const cleanQrTickets = cart.tickets.map((ticket) => {
+          // Find all QR records for this cart item
+          const qrRecords = qrs.filter((qr) => qr.cartItemId === ticket.id);
+          return {
+            id: ticket.ticketId,
+            name: ticket.name,
+            quantity: ticket.quantity,
+            qrId: qrRecords[0]?.id, // Use the first QR ID for backward compatibility
+            qrIndex: qrRecords[0]?.index,
+          };
+        });
 
         const emailTemplate = await generateTicketPurchaseSuccessTemplate({
           transactionNumber: newTransaction.transactionNumber?.toString() ?? "",
@@ -635,6 +664,45 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
             tickets: cleanQrTickets,
             totalTickets: totalTickets,
           },
+          individualTicketQRs: (() => {
+            // Generate individual ticket QR codes with proper QR ID mapping
+            const individualTicketQRs = [];
+            let ticketCounter = 1;
+
+            for (const ticket of cart.tickets) {
+              const qrRecords = qrs.filter((qr) => qr.cartItemId === ticket.id);
+              for (let i = 0; i < ticket.quantity; i++) {
+                const qrRecord = qrRecords[i];
+                if (qrRecord) {
+                  individualTicketQRs.push({
+                    ticketId: ticket.ticketId,
+                    ticketName: ticket.name,
+                    ticketIndex: ticketCounter,
+                    qrId: qrRecord.id,
+                    qrData: {
+                      transactionId: newTransaction.id,
+                      organizerId: newTransaction.organizerId,
+                      eventId: newTransaction.eventId,
+                      eventSlug: event.slug,
+                      customerId: newTransaction.customerId || "",
+                      customerEmail: newTransaction.customerEmail || "",
+                      customerFirstName: newTransaction.customerFirstName,
+                      customerLastName: newTransaction.customerLastName || undefined,
+                      ticketId: ticket.ticketId,
+                      ticketName: ticket.name,
+                      ticketIndex: ticketCounter,
+                      totalTicketsInTransaction: totalTickets,
+                      qrId: qrRecord.id,
+                      qrIndex: qrRecord.index,
+                    },
+                  });
+                  ticketCounter++;
+                }
+              }
+            }
+
+            return individualTicketQRs;
+          })(),
         });
 
         const mailer = new Mailer();

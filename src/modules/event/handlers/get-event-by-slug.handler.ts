@@ -51,10 +51,20 @@ export const getEventBySlugHandler = factory.createHandlers(
 
       // Calculate ticket prices
       const calculatedTickets = event?.tickets?.map((ticket: EventTicket) => {
-        const platformFee = (ticket.price || 0) * 0.09; // TODO: This will be variable based on organizer settings
+        const basePrice = ticket.price || 0;
+        const platformFeePercentage = Math.floor(
+          basePrice * (event.organizer.platformFeePercentage / 100),
+        );
+        const platformFeePerTicket = event.organizer.platformFeePerTicket;
+        const platformFee = platformFeePercentage + platformFeePerTicket;
+        const totalPrice = basePrice + platformFee;
+
         return {
           ...ticket,
           platformFee,
+          platformFeePercentage,
+          platformFeePerTicket,
+          totalPrice,
         };
       });
 
