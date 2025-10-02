@@ -40,7 +40,7 @@ export const assignMemberToEventsHandler = factory.createHandlers(
         eventIds,
       });
 
-      logger.info(`Assigned member ${memberId} to events`, {
+      logger.audit(`Assigned member ${memberId} to events`, {
         module: "team",
         action: "handler:assignMemberToEventsHandler",
         organizerId,

@@ -1,6 +1,6 @@
 import factory from "@/lib/factory";
 import { customZValidator } from "@/middlewares/validate-request.middleware";
-import { organizerIdParamSchema, getPayrollTransactionsSchema } from "../../payroll.schema";
+import { z } from "zod";
 import { PayrollService } from "@/db/services/payroll.service";
 import { OrganizerService } from "@/db/services/organizer.service";
 import { HTTPException } from "hono/http-exception";
@@ -9,6 +9,20 @@ import logger from "@/lib/logger";
 import { requirePermission } from "@/middlewares/enforce-permission.middleware";
 import { PermissionKey } from "@/constants/permissions";
 import { PayrollTransactionStatus } from "@/db/schema/organizer/payroll_transactions.db";
+
+// Schema for payroll transaction filters
+const getPayrollTransactionsSchema = z.object({
+  status: z.nativeEnum(PayrollTransactionStatus).optional(),
+  limit: z.coerce.number().min(1).max(100).default(50).optional(),
+  offset: z.coerce.number().min(0).default(0).optional(),
+  startDate: z.string().datetime().optional(),
+  endDate: z.string().datetime().optional(),
+});
+
+// Route parameter schema
+const organizerIdParamSchema = z.object({
+  organizerId: z.string().uuid("Invalid organizer ID format"),
+});
 
 /**
  * Get payroll transactions with filtering and pagination
@@ -27,9 +41,8 @@ export const getPayrollTransactionsHandler = factory.createHandlers(
 
       const organizer = await OrganizerService.getById(organizerId, { serialize: true });
       // Get transactions with filters
-      const transactions = await PayrollService.getPayrollTransactions(organizerId, {
-        memberId: filters.memberId,
-        status: filters.status as any, // Type assertion for enum compatibility
+      const transactions = await PayrollService.getAllPayrollTransactions(organizerId, {
+        status: filters.status,
         limit: filters.limit,
         offset: filters.offset,
       });
@@ -44,14 +57,21 @@ export const getPayrollTransactionsHandler = factory.createHandlers(
         paymentBatch: transaction.paymentBatch,
         stripeTransferId: transaction.stripeTransferId,
 
+        // Individual fields (previously in metadata)
+        paymentPeriod: transaction.paymentPeriod,
+        notes: transaction.notes,
+        error: transaction.error,
+        stripeFailureReason: transaction.stripeFailureReason,
+        stripeCharges: transaction.stripeCharges || [],
+
         // Employee information
         employee: {
-          id: (transaction as any).member?.id,
-          name: (transaction as any).member?.name,
-          email: (transaction as any).member?.email,
+          id: transaction.member?.id,
+          name: transaction.member?.firstName + " " + transaction.member?.lastName,
+          email: transaction.member?.email,
         },
 
-        // Metadata
+        // Legacy metadata (for truly dynamic data)
         metadata: transaction.metadata || {},
 
         // Timestamps
@@ -73,14 +93,6 @@ export const getPayrollTransactionsHandler = factory.createHandlers(
         },
         {} as Record<string, number>,
       );
-
-      logger.info(`Retrieved ${transformedTransactions.length} payroll transactions`, {
-        module: "payroll",
-        action: "handler:getPayrollTransactionsHandler",
-        organizerId,
-        count: transformedTransactions.length,
-        filters,
-      });
 
       return c.json(
         {

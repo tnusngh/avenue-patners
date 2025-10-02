@@ -30,29 +30,6 @@ export async function handlePayrollEmployeeVerification(c: WebhookContext) {
       });
     }
 
-    // Extract metadata from the account
-    const accountType = account.metadata?.accountType;
-    const userId = account.metadata?.userId;
-
-    logger.info("Capability: ", {
-      module: "payroll",
-      action: "handler:handlePayrollEmployeeVerification",
-      capabilityId: capability.id,
-      accountId: accountId,
-      capabilityStatus: capability.status,
-      chargesEnabled: account.charges_enabled,
-      payoutsEnabled: account.payouts_enabled,
-      accountType: accountType,
-      userId: userId,
-      metadata: account.metadata,
-    });
-
-    logger.info("Previous: ", {
-      module: "payroll",
-      action: "handler:handlePayrollEmployeeVerification",
-      prevStatus: prev.status,
-    });
-
     // Check if this is a payroll employee account (has stripeAccountId in our database)
     const member = await OrganizerMemberService.getByStripeAccountId(accountId);
 
@@ -73,7 +50,7 @@ export async function handlePayrollEmployeeVerification(c: WebhookContext) {
     const isNowFullyOnboarded = account.charges_enabled && account.payouts_enabled;
 
     if (isNowActive && isNowFullyOnboarded) {
-      logger.info(
+      logger.audit(
         `Stripe account "${accountId}" is now fully onboarded for payroll employee ${member.id}.`,
         {
           module: "payroll",
@@ -104,7 +81,7 @@ export async function handlePayrollEmployeeVerification(c: WebhookContext) {
         });
       }
 
-      logger.info("Payroll employee verification completed successfully", {
+      logger.audit("Payroll employee verification completed successfully", {
         module: "payroll",
         action: "handler:handlePayrollEmployeeVerification",
         memberId: member.id,

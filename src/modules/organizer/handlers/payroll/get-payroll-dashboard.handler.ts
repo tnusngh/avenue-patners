@@ -1,6 +1,6 @@
 import factory from "@/lib/factory";
 import { customZValidator } from "@/middlewares/validate-request.middleware";
-import { organizerIdParamSchema } from "../../payroll.schema";
+import { z } from "zod";
 import { PayrollService } from "@/db/services/payroll.service";
 import { OrganizerService } from "@/db/services/organizer.service";
 import { HTTPException } from "hono/http-exception";
@@ -8,6 +8,11 @@ import StatusCodes from "@/config/status-codes";
 import logger from "@/lib/logger";
 import { requirePermission } from "@/middlewares/enforce-permission.middleware";
 import { PermissionKey } from "@/constants/permissions";
+
+// Route parameter schema
+const organizerIdParamSchema = z.object({
+  organizerId: z.string().uuid("Invalid organizer ID format"),
+});
 
 /**
  * Get payroll dashboard statistics for an organizer
@@ -32,6 +37,11 @@ export const getPayrollDashboardHandler = factory.createHandlers(
         currency: transaction.currency,
         status: transaction.status,
         description: transaction.description,
+        paymentPeriod: transaction.paymentPeriod,
+        notes: transaction.notes,
+        error: transaction.error,
+        stripeFailureReason: transaction.stripeFailureReason,
+        stripeCharges: transaction.stripeCharges || [],
         member: {
           id: (transaction as any).member?.id,
           name: (transaction as any).member?.name,
@@ -70,17 +80,6 @@ export const getPayrollDashboardHandler = factory.createHandlers(
               : null,
         },
       };
-
-      logger.info(`Retrieved payroll dashboard for organizer ${organizerId}`, {
-        module: "payroll",
-        action: "handler:getPayrollDashboardHandler",
-        organizerId,
-        stats: {
-          totalEmployees: dashboardStats.totalEmployees,
-          verifiedEmployees: dashboardStats.verifiedEmployees,
-          totalPaidThisMonth: dashboardStats.totalPaidThisMonth,
-        },
-      });
 
       return c.json(
         {

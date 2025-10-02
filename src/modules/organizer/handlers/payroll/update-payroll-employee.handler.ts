@@ -1,12 +1,33 @@
 import factory from "@/lib/factory";
 import { customZValidator } from "@/middlewares/validate-request.middleware";
-import { organizerMemberParamSchema, updatePayrollEmployeeSchema } from "../../payroll.schema";
+import { z } from "zod";
+import { REGEX_PATTERNS } from "@/constants/regex-patterns";
 import { PayrollService } from "@/db/services/payroll.service";
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
 import logger from "@/lib/logger";
 import { requirePermission } from "@/middlewares/enforce-permission.middleware";
 import { PermissionKey } from "@/constants/permissions";
+
+// Schema for updating payroll employee
+const updatePayrollEmployeeSchema = z.object({
+  firstName: z.string().min(1).max(100).trim().optional(),
+  lastName: z.string().min(1).max(100).trim().optional(),
+  email: z.string().email().max(100).trim().toLowerCase().optional(),
+  phone: z
+    .string()
+    .regex(REGEX_PATTERNS.PHONE, {
+      message: "Please enter phone number in correct format eg: +1234567890",
+    })
+    .optional(),
+  isPayrollEnabled: z.boolean().optional(),
+});
+
+// Route parameter schema for organizer and member
+const organizerMemberParamSchema = z.object({
+  organizerId: z.string().uuid("Invalid organizer ID format"),
+  memberId: z.string().uuid("Invalid member ID format"),
+});
 
 /**
  * Update payroll employee information
@@ -36,7 +57,7 @@ export const updatePayrollEmployeeHandler = factory.createHandlers(
       // TODO: Handle other updates like name, email, phone when we implement those methods
       // For now, we only handle payroll enable/disable
 
-      logger.info(`Updated payroll employee ${memberId} for organizer ${organizerId}`, {
+      logger.audit(`Updated payroll employee ${memberId} for organizer ${organizerId}`, {
         module: "payroll",
         action: "handler:updatePayrollEmployeeHandler",
         organizerId,
@@ -96,4 +117,3 @@ export const updatePayrollEmployeeHandler = factory.createHandlers(
     }
   },
 );
-

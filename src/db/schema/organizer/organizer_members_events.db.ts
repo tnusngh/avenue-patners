@@ -24,6 +24,7 @@ export const organizerMembersEventsTable = organizerSchema.table(
     index("organizer_members_events_user_id_idx").on(table.userId),
     index("organizer_members_events_organizer_id_idx").on(table.organizerId),
     index("organizer_members_events_event_id_idx").on(table.eventId),
+    index("organizer_members_events_member_id_idx").on(table.memberId),
   ],
 );
 

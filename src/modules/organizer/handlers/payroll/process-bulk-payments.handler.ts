@@ -1,16 +1,46 @@
 import factory from "@/lib/factory";
 import { customZValidator } from "@/middlewares/validate-request.middleware";
-import { organizerIdParamSchema, processBulkPaymentsSchema } from "../../payroll.schema";
+import { z } from "zod";
 import { PayrollService } from "@/db/services/payroll.service";
+import { OrganizerService } from "@/db/services/organizer.service";
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
 import logger from "@/lib/logger";
 import { requirePermission } from "@/middlewares/enforce-permission.middleware";
 import { PermissionKey } from "@/constants/permissions";
-import { PayrollTransactionStatus, organizersTable } from "@/db/schema";
+import { PayrollTransactionStatus } from "@/db/schema";
 import StripeService from "@/lib/stripe";
 import { db } from "@/db/connection";
-import { eq } from "drizzle-orm";
+
+// Schema for bulk payment processing
+const processBulkPaymentsSchema = z.object({
+  payments: z
+    .array(
+      z.object({
+        memberId: z
+          .string({ required_error: "Member ID is required" })
+          .uuid("Invalid member ID format"),
+        amount: z
+          .number({ required_error: "Amount is required" })
+          .positive("Amount must be positive")
+          .max(100000, "Amount cannot exceed $100,000"),
+        description: z.string().max(500, "Description too long").optional(),
+      }),
+    )
+    .min(1, "At least one payment is required")
+    .max(50, "Cannot process more than 50 payments at once"),
+  metadata: z
+    .object({
+      paymentPeriod: z.string().max(100).optional(),
+      notes: z.string().max(500).optional(),
+    })
+    .optional(),
+});
+
+// Route parameter schema
+const organizerIdParamSchema = z.object({
+  organizerId: z.string().uuid("Invalid organizer ID format"),
+});
 
 /**
  * Process bulk payroll payments for multiple employees
@@ -122,10 +152,7 @@ export const processBulkPaymentsHandler = factory.createHandlers(
       }
 
       // Get organizer's Stripe account and verify balance
-
-      const organizer = await db.query.organizersTable.findFirst({
-        where: eq(organizersTable.id, organizerId),
-      });
+      const organizer = await OrganizerService.getById(organizerId);
       if (!organizer?.stripeAccountId) {
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           res: c.json({
@@ -189,7 +216,6 @@ export const processBulkPaymentsHandler = factory.createHandlers(
 
           let transactionId = null;
           let chargeId = null;
-          let transferId = null;
 
           try {
             // Step 1: Create payroll transaction record (PENDING status)
@@ -204,11 +230,9 @@ export const processBulkPaymentsHandler = factory.createHandlers(
                 `Payroll payment - ${metadata?.paymentPeriod || new Date().toLocaleDateString()}`,
               paymentBatch: batchId,
               stripeTransferId: null,
-              metadata: {
-                paymentPeriod: metadata?.paymentPeriod,
-                notes: metadata?.notes,
-                batchId,
-              },
+              paymentPeriod: metadata?.paymentPeriod,
+              notes: metadata?.notes,
+              metadata: {}, // Keep empty for now, will be used for truly dynamic data
             });
 
             transactionId = transaction.id;
@@ -249,12 +273,11 @@ export const processBulkPaymentsHandler = factory.createHandlers(
               },
             });
 
-            transferId = transfer.id;
-
             // Step 4: Update transaction status to SUCCESS
             await PayrollService.updatePayrollTransaction(transaction.id, {
               status: PayrollTransactionStatus.SUCCESS,
               stripeTransferId: transfer.id,
+              stripeCharges: [charge.id], // Store the charge ID in the array
               processedAt: new Date(),
             });
 
@@ -284,17 +307,10 @@ export const processBulkPaymentsHandler = factory.createHandlers(
               try {
                 await PayrollService.updatePayrollTransaction(transactionId, {
                   status: PayrollTransactionStatus.FAILED,
-                  metadata: {
-                    paymentPeriod: metadata?.paymentPeriod,
-                    notes: metadata?.notes,
-                    batchId,
-                    error: error instanceof Error ? error.message : "Unknown error",
-                    stripeTransferData: {
-                      transferId: transferId || undefined,
-                      failureReason: error instanceof Error ? error.message : "Unknown error",
-                      stripeCharges: chargeId ? [chargeId] : [],
-                    },
-                  },
+                  error: error instanceof Error ? error.message : "Unknown error",
+                  stripeFailureReason: error instanceof Error ? error.message : "Unknown error",
+                  stripeCharges: chargeId ? [chargeId] : [],
+                  metadata: {}, // Keep empty for now, will be used for truly dynamic data
                 });
               } catch (updateError) {
                 logger.error("Failed to update transaction status after error", {

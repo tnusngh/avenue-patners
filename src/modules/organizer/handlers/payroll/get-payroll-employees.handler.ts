@@ -1,12 +1,17 @@
 import factory from "@/lib/factory";
 import { customZValidator } from "@/middlewares/validate-request.middleware";
-import { organizerIdParamSchema } from "../../payroll.schema";
+import { z } from "zod";
 import { PayrollService } from "@/db/services/payroll.service";
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
 import logger from "@/lib/logger";
 import { requirePermission } from "@/middlewares/enforce-permission.middleware";
 import { PermissionKey } from "@/constants/permissions";
+
+// Route parameter schema
+const organizerIdParamSchema = z.object({
+  organizerId: z.string().uuid("Invalid organizer ID format"),
+});
 
 /**
  * Get all payroll employees for an organizer
@@ -77,16 +82,6 @@ export const getPayrollEmployeesHandler = factory.createHandlers(
           updatedAt: employee.updatedAt,
         };
       });
-
-      logger.info(
-        `Retrieved ${payrollEmployees.length} payroll employees for organizer ${organizerId}`,
-        {
-          module: "payroll",
-          action: "handler:getPayrollEmployeesHandler",
-          organizerId,
-          count: payrollEmployees.length,
-        },
-      );
 
       return c.json(
         {

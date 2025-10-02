@@ -1,8 +1,14 @@
 import { db } from "@/db/connection";
-import { organizerMembersTable } from "@/db/schema/organizer/organizer_members.db";
-import { organizerMembersEventsTable } from "@/db/schema/organizer/organizer_members_events.db";
-import { eq, and, inArray, isNull } from "drizzle-orm";
-import logger from "@/lib/logger";
+import {
+  organizerMembersTable,
+  type OrganizerMember,
+} from "@/db/schema/organizer/organizer_members.db";
+import {
+  organizerMembersEventsTable,
+  type OrganizerMemberEvents,
+} from "@/db/schema/organizer/organizer_members_events.db";
+import { type OrganizerRole } from "@/db/schema/organizer/organizer_roles.db";
+import { eq, and, isNull } from "drizzle-orm";
 import type { PermissionKey } from "@/constants/permissions";
 
 // Parameter types for RBACService functions
@@ -10,10 +16,6 @@ export type GetUserEffectivePermissionsParams = {
   userId: string;
   organizerId: string;
   eventId?: string | null;
-};
-
-export type UserHasPermissionParams = GetUserEffectivePermissionsParams & {
-  permissionKey: PermissionKey;
 };
 
 export type UserHasAnyPermissionParams = GetUserEffectivePermissionsParams & {
@@ -32,6 +34,19 @@ export type RemoveUserRoleAssignmentsParams = {
 export type RemoveTeamMemberParams = GetUserEffectivePermissionsParams;
 
 export type IsTeamMemberParams = GetUserEffectivePermissionsParams;
+
+export type UserRoleAssignment = {
+  role: OrganizerRole & {
+    permissions: Array<{
+      id: string;
+      roleId: string;
+      permissionKey: PermissionKey;
+      state: string;
+      createdAt: Date;
+    }>;
+  };
+  assignment: OrganizerMember | OrganizerMemberEvents;
+};
 
 export namespace RBACService {
   /**
@@ -65,8 +80,8 @@ export namespace RBACService {
     // Add organizer-level permissions (from parent table) if user is a team member
     if (memberRecord && memberRecord.role && memberRecord.role.state === "active") {
       memberRecord.role.permissions
-        .filter((perm: any) => perm.state === "active")
-        .forEach((perm: any) => permissions.add(perm.permissionKey));
+        .filter((perm) => perm.state === "active")
+        .forEach((perm) => permissions.add(perm.permissionKey));
     }
 
     // If eventId is provided, also check event-specific permissions
@@ -91,25 +106,12 @@ export namespace RBACService {
         .filter((assignment) => assignment.role && assignment.role.state === "active")
         .forEach((assignment) => {
           assignment.role.permissions
-            .filter((perm: any) => perm.state === "active")
-            .forEach((perm: any) => permissions.add(perm.permissionKey));
+            .filter((perm) => perm.state === "active")
+            .forEach((perm) => permissions.add(perm.permissionKey));
         });
     }
 
     return Array.from(permissions);
-  }
-
-  /**
-   * Check if a user has a specific permission
-   */
-  export async function userHasPermission({
-    userId,
-    organizerId,
-    eventId,
-    permissionKey,
-  }: UserHasPermissionParams): Promise<boolean> {
-    const permissions = await getUserEffectivePermissions({ userId, organizerId, eventId });
-    return permissions.includes(permissionKey);
   }
 
   /**
@@ -130,8 +132,12 @@ export namespace RBACService {
   /**
    * Get all roles assigned to a user
    */
-  export async function getUserRoles({ userId, organizerId, eventId }: GetUserRolesParams) {
-    const roles: Array<{ role: any; assignment: any }> = [];
+  export async function getUserRoles({
+    userId,
+    organizerId,
+    eventId,
+  }: GetUserRolesParams): Promise<UserRoleAssignment[]> {
+    const roles: UserRoleAssignment[] = [];
 
     // Get organizer-level role (from parent table)
     const memberRecord = await db.query.organizerMembersTable.findFirst({
@@ -142,7 +148,11 @@ export namespace RBACService {
         eq(organizerMembersTable.isTeamMember, true),
       ),
       with: {
-        role: true,
+        role: {
+          with: {
+            permissions: true,
+          },
+        },
       },
     });
 
@@ -162,7 +172,11 @@ export namespace RBACService {
           eq(organizerMembersEventsTable.eventId, eventId),
         ),
         with: {
-          role: true,
+          role: {
+            with: {
+              permissions: true,
+            },
+          },
         },
       });
 
@@ -177,154 +191,5 @@ export namespace RBACService {
     }
 
     return roles;
-  }
-
-  /**
-   * Remove role assignments from a user
-   */
-  export async function removeUserRoleAssignments({
-    userId,
-    organizerId,
-    roleIds,
-    eventId,
-  }: RemoveUserRoleAssignmentsParams) {
-    let removedAssignments: any[] = [];
-
-    if (eventId) {
-      // Remove from event-specific assignments (child table)
-      const eventRemoved = await db
-        .delete(organizerMembersEventsTable)
-        .where(
-          and(
-            eq(organizerMembersEventsTable.userId, userId),
-            eq(organizerMembersEventsTable.organizerId, organizerId),
-            eq(organizerMembersEventsTable.eventId, eventId),
-            inArray(organizerMembersEventsTable.roleId, roleIds),
-          ),
-        )
-        .returning();
-
-      removedAssignments = [...removedAssignments, ...eventRemoved];
-    } else {
-      // Remove from organizer-level assignments (parent table) - deactivate member
-      const organizerRemoved = await db
-        .update(organizerMembersTable)
-        .set({
-          isActive: false, // Deactivate the member instead of removing roleId
-          updatedAt: new Date(),
-        })
-        .where(
-          and(
-            eq(organizerMembersTable.userId, userId),
-            eq(organizerMembersTable.organizerId, organizerId),
-            inArray(organizerMembersTable.roleId, roleIds),
-          ),
-        )
-        .returning();
-
-      removedAssignments = [...removedAssignments, ...organizerRemoved];
-    }
-
-    logger.audit("Role assignments removed via RBAC service", {
-      module: "organizer",
-      userId,
-      organizerId,
-      roleIds,
-      eventId,
-      removedCount: removedAssignments.length,
-      action: "service:rbac:removeUserRoleAssignments",
-    });
-
-    return removedAssignments;
-  }
-
-  /**
-   * Remove all role assignments for a user (team member removal)
-   */
-  export async function removeTeamMember({ userId, organizerId, eventId }: RemoveTeamMemberParams) {
-    let removedAssignments: any[] = [];
-
-    if (eventId === null) {
-      // Remove organizer-level membership (parent table) - deactivate the member
-      const organizerRemoved = await db
-        .update(organizerMembersTable)
-        .set({
-          isActive: false,
-          updatedAt: new Date(),
-        })
-        .where(
-          and(
-            eq(organizerMembersTable.userId, userId),
-            eq(organizerMembersTable.organizerId, organizerId),
-          ),
-        )
-        .returning();
-
-      removedAssignments = [...removedAssignments, ...organizerRemoved];
-    } else if (eventId !== undefined) {
-      // Remove event-specific assignments (child table)
-      const eventRemoved = await db
-        .delete(organizerMembersEventsTable)
-        .where(
-          and(
-            eq(organizerMembersEventsTable.userId, userId),
-            eq(organizerMembersEventsTable.organizerId, organizerId),
-            eq(organizerMembersEventsTable.eventId, eventId),
-          ),
-        )
-        .returning();
-
-      removedAssignments = [...removedAssignments, ...eventRemoved];
-    } else {
-      // Remove all assignments (both organizer-level and event-specific)
-      const eventRemoved = await db
-        .delete(organizerMembersEventsTable)
-        .where(
-          and(
-            eq(organizerMembersEventsTable.userId, userId),
-            eq(organizerMembersEventsTable.organizerId, organizerId),
-          ),
-        )
-        .returning();
-
-      const organizerRemoved = await db
-        .update(organizerMembersTable)
-        .set({
-          isActive: false,
-          updatedAt: new Date(),
-        })
-        .where(
-          and(
-            eq(organizerMembersTable.userId, userId),
-            eq(organizerMembersTable.organizerId, organizerId),
-          ),
-        )
-        .returning();
-
-      removedAssignments = [...removedAssignments, ...eventRemoved, ...organizerRemoved];
-    }
-
-    logger.audit("Team member removed via RBAC service", {
-      module: "organizer",
-      userId,
-      organizerId,
-      eventId,
-      removedAssignmentsCount: removedAssignments.length,
-      action: "service:rbac:removeTeamMember",
-    });
-
-    return removedAssignments;
-  }
-
-  /**
-   * Check if a user is a team member (has any active role)
-   */
-  export async function isTeamMember({
-    userId,
-    organizerId,
-    eventId,
-  }: IsTeamMemberParams): Promise<boolean> {
-    const roles = await getUserRoles({ userId, organizerId, eventId });
-    return roles.length > 0;
   }
 }

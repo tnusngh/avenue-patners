@@ -30,11 +30,11 @@ export const deleteTeamMemberHandler = factory.createHandlers(
         });
       }
 
-      // Check if the member is already deleted
-      if (member.deletedAt) {
+      // Check if the member is already removed from team
+      if (!member.isTeamMember) {
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           res: c.json({
-            message: "Team member is already deleted",
+            message: "Team member is already removed from team",
           }),
         });
       }
@@ -49,23 +49,23 @@ export const deleteTeamMemberHandler = factory.createHandlers(
         });
       }
 
-      // Delete the team member (soft delete with role unassignment)
+      // Remove the team member from RBAC (preserves payroll access)
       const result = await TeamService.deleteTeamMember({
         memberId,
         organizerId,
       });
 
       return c.json({
-        message: "Team member deleted successfully",
+        message: "Team member removed from team successfully",
         removedAssignments: result.removedCount,
-        deletedAt: new Date().toISOString(),
+        removedAt: new Date().toISOString(),
       });
     } catch (err: any) {
       if (err instanceof HTTPException) {
         throw err;
       }
 
-      logger.error("Failed to delete team member", {
+      logger.error("Failed to remove team member from RBAC", {
         module: "organizer",
         action: "handler:deleteTeamMemberHandler",
         error: err,

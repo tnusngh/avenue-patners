@@ -308,8 +308,6 @@ organizerRouter.post("/:organizerId/team/seed-default-roles", ...seedDefaultRole
 
 organizerRouter.post("/:organizerId/team/update-default-roles", ...updateDefaultRolesHandler);
 
-organizerRouter.get("/:organizerId/team/audit-log", ...getAuditLogHandler);
-
 organizerRouter.post("/customers/export", ...postOrganizerCustomerExportHandler);
 organizerRouter.post("/customers", ...postOrganizerCustomerHandler);
 

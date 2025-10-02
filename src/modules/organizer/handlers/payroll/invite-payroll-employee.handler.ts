@@ -1,6 +1,7 @@
 import factory from "@/lib/factory";
 import { customZValidator } from "@/middlewares/validate-request.middleware";
-import { organizerIdParamSchema, invitePayrollEmployeeSchema } from "../../payroll.schema";
+import { z } from "zod";
+import { REGEX_PATTERNS } from "@/constants/regex-patterns";
 import { UserService } from "@/db/services/user.service";
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
@@ -13,6 +14,30 @@ import { sendEmail, generatePayrollOnboardingSMS } from "@/lib/mailer";
 import OpenPhone from "@/lib/open-phone";
 import { TeamService } from "@/db/services/team.service";
 import { env } from "@/config/env";
+
+// Schema for inviting a new payroll employee
+const invitePayrollEmployeeSchema = z.object({
+  email: z.string().email("Invalid email address").optional().nullable(),
+  firstName: z
+    .string({ required_error: "First name is required" })
+    .min(1, "First name is required")
+    .max(100, "First name must be less than 100 characters")
+    .trim(),
+  lastName: z.string().optional().nullable(),
+  phone: z.string().regex(REGEX_PATTERNS.PHONE, {
+    message: "Please enter phone number in correct format eg: +1234567890",
+  }),
+  country: z.string({ required_error: "Country is required" }).uuid("Please enter a valid country"),
+  currency: z
+    .string({ required_error: "Currency is required" })
+    .length(3, "Currency must be a 3-letter code")
+    .default("USD"),
+});
+
+// Route parameter schema
+const organizerIdParamSchema = z.object({
+  organizerId: z.string().uuid("Invalid organizer ID format"),
+});
 
 /**
  * Invite a new person as a payroll employee

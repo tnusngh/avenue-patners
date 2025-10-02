@@ -1,6 +1,6 @@
 import factory from "@/lib/factory";
 import { customZValidator } from "@/middlewares/validate-request.middleware";
-import { organizerIdParamSchema, memberIdParamSchema } from "../../payroll.schema";
+import { z } from "zod";
 import { PayrollService } from "@/db/services/payroll.service";
 import { OrganizerService } from "@/db/services/organizer.service";
 import { HTTPException } from "hono/http-exception";
@@ -11,9 +11,15 @@ import { PermissionKey } from "@/constants/permissions";
 import StripeService from "@/lib/stripe";
 import { sendCommunication } from "@/lib/mailer";
 // import { generatePayrollOnboardingSMS } from "@/lib/mailer"; // Commented out - SMS functionality disabled
-import { db } from "@/db/connection";
-import { eq } from "drizzle-orm";
-import { organizerMembersTable } from "@/db/schema";
+
+// Route parameter schemas
+const organizerIdParamSchema = z.object({
+  organizerId: z.string().uuid("Invalid organizer ID format"),
+});
+
+const memberIdParamSchema = z.object({
+  memberId: z.string().uuid("Invalid member ID format"),
+});
 
 /**
  * Trigger Stripe onboarding for a payroll employee
@@ -29,16 +35,8 @@ export const triggerStripeOnboardingHandler = factory.createHandlers(
     try {
       const { organizerId, memberId } = c.req.valid("param");
 
-      logger.info(`Triggering Stripe onboarding for member ${memberId}`, {
-        module: "payroll",
-        action: "handler:triggerStripeOnboardingHandler",
-        organizerId,
-        memberId,
-      });
-
       // Get the payroll employee
-      const employees = await PayrollService.getPayrollEmployees(organizerId);
-      const employee = employees.find((emp) => emp.id === memberId);
+      const employee = await PayrollService.getPayrollEmployeeById(organizerId, memberId);
 
       if (!employee) {
         throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
@@ -75,12 +73,11 @@ export const triggerStripeOnboardingHandler = factory.createHandlers(
           stripeAccountId = stripeAccount.id;
 
           // Update the member record with the new Stripe account ID
-          await db
-            .update(organizerMembersTable)
-            .set({ stripeAccountId: stripeAccountId })
-            .where(eq(organizerMembersTable.id, memberId));
+          await PayrollService.updatePayrollEmployee(organizerId, memberId, {
+            stripeAccountId: stripeAccountId,
+          });
 
-          logger.info(`Created Stripe account for employee ${memberId}`, {
+          logger.audit(`Created Stripe account for employee ${memberId}`, {
             module: "payroll",
             action: "handler:triggerStripeOnboardingHandler",
             memberId,
@@ -142,36 +139,9 @@ export const triggerStripeOnboardingHandler = factory.createHandlers(
         smsError: null as Error | null,
       };
 
-      // Log employee data to debug communication
-      logger.info(`Employee data for communication`, {
-        module: "payroll",
-        action: "handler:triggerStripeOnboardingHandler",
-        memberId,
-        employeeData: {
-          id: employee.id,
-          name: (employee?.firstName || "") + " " + (employee?.lastName || "").trim(),
-          email: employee.email,
-          phone: employee.phone,
-          user: (employee as any).user,
-          stripeAccountId: employee.stripeAccountId,
-          isStripeOnboarded: employee.isStripeOnboarded,
-        },
-      });
-
       // Extract email and phone from employee data
       const employeeEmail = employee.email || (employee as any).user?.email;
       // const employeePhone = employee.phone || (employee as any).user?.phoneNumber;
-
-      logger.info(`Extracted contact information`, {
-        module: "payroll",
-        action: "handler:triggerStripeOnboardingHandler",
-        memberId,
-        employeeEmail,
-        // employeePhone,
-        hasEmail: !!employeeEmail,
-        // hasPhone: !!employeePhone,
-      });
-
       if (employeeEmail) {
         try {
           // Get organizer data for personalization

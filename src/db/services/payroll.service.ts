@@ -65,6 +65,55 @@ export namespace PayrollService {
   }
 
   /**
+   * Get a specific payroll employee by ID for an organizer
+   */
+  export async function getPayrollEmployeeById(
+    organizerId: string,
+    memberId: string,
+  ): Promise<OrganizerMember | null> {
+    try {
+      const member = await db.query.organizerMembersTable.findFirst({
+        where: and(
+          eq(organizerMembersTable.id, memberId),
+          eq(organizerMembersTable.organizerId, organizerId),
+          eq(organizerMembersTable.isActive, true),
+          eq(organizerMembersTable.isPayrollMember, true),
+          isNull(organizerMembersTable.deletedAt),
+        ),
+        with: {
+          user: {
+            columns: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              email: true,
+              phoneNumber: true,
+            },
+          },
+          role: {
+            columns: {
+              id: true,
+              name: true,
+              description: true,
+            },
+          },
+        },
+      });
+
+      return member || null;
+    } catch (error) {
+      logger.error("Error retrieving payroll employee by ID:", {
+        module: "payroll",
+        action: "service:getPayrollEmployeeById",
+        organizerId,
+        memberId,
+        error: error,
+      });
+      throw error;
+    }
+  }
+
+  /**
    * Enable payroll for a member
    */
   export async function enablePayrollForMember(
@@ -96,7 +145,7 @@ export namespace PayrollService {
         .where(eq(organizerMembersTable.id, memberId))
         .returning();
 
-      logger.info(`Enabled payroll for member ${memberId}`, {
+      logger.audit(`Enabled payroll for member ${memberId}`, {
         module: "payroll",
         action: "service:enablePayrollForMember",
         organizerId,
@@ -149,7 +198,7 @@ export namespace PayrollService {
         .where(eq(organizerMembersTable.id, memberId))
         .returning();
 
-      logger.info(`${newPayrollStatus ? "Enabled" : "Disabled"} payroll for member ${memberId}`, {
+      logger.audit(`${newPayrollStatus ? "Enabled" : "Disabled"} payroll for member ${memberId}`, {
         module: "payroll",
         action: "service:disablePayrollForMember",
         organizerId,
@@ -243,25 +292,29 @@ export namespace PayrollService {
   }
 
   /**
-   * Get payroll transactions for an organizer
+   * Get all payroll transactions for an organizer
    */
-  export async function getPayrollTransactions(
+  export async function getAllPayrollTransactions(
     organizerId: string,
     options: {
-      memberId?: string;
       status?: PayrollTransactionStatus;
       limit?: number;
       offset?: number;
     } = {},
-  ): Promise<PayrollTransaction[]> {
+  ): Promise<
+    (PayrollTransaction & {
+      member: {
+        id: string;
+        firstName: string | null;
+        lastName: string | null;
+        email: string | null;
+      } | null;
+    })[]
+  > {
     try {
-      const { memberId, status, limit = 50, offset = 0 } = options;
+      const { status } = options;
 
       const whereConditions = [eq(payrollTransactionsTable.organizerId, organizerId)];
-
-      if (memberId) {
-        whereConditions.push(eq(payrollTransactionsTable.memberId, memberId));
-      }
 
       if (status) {
         whereConditions.push(eq(payrollTransactionsTable.status, status));
@@ -280,24 +333,70 @@ export namespace PayrollService {
           },
         },
         orderBy: [desc(payrollTransactionsTable.createdAt)],
-        limit,
-        offset,
-      });
-
-      logger.info(`Retrieved ${transactions.length} payroll transactions`, {
-        module: "payroll",
-        action: "service:getPayrollTransactions",
-        organizerId,
-        count: transactions.length,
-        filters: { memberId, status },
+        limit: options.limit || undefined,
+        offset: options.offset || undefined,
       });
 
       return transactions;
     } catch (error) {
-      logger.error("Error retrieving payroll transactions:", {
+      logger.error("Error retrieving all payroll transactions:", {
         module: "payroll",
-        action: "service:getPayrollTransactions",
+        action: "service:getAllPayrollTransactions",
         organizerId,
+        error: error,
+      });
+      throw error;
+    }
+  }
+
+  /**
+   * Get payroll transactions for a specific member
+   */
+  export async function getPayrollTransactionByMemberId(
+    organizerId: string,
+    memberId: string,
+    options: {
+      status?: PayrollTransactionStatus;
+      limit?: number;
+      offset?: number;
+    } = {},
+  ): Promise<PayrollTransaction[]> {
+    try {
+      const { status } = options;
+
+      const whereConditions = [
+        eq(payrollTransactionsTable.organizerId, organizerId),
+        eq(payrollTransactionsTable.memberId, memberId),
+      ];
+
+      if (status) {
+        whereConditions.push(eq(payrollTransactionsTable.status, status));
+      }
+
+      const transactions = await db.query.payrollTransactionsTable.findMany({
+        where: and(...whereConditions),
+        with: {
+          member: {
+            columns: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              email: true,
+            },
+          },
+        },
+        orderBy: [desc(payrollTransactionsTable.createdAt)],
+        limit: options.limit || undefined,
+        offset: options.offset || undefined,
+      });
+
+      return transactions;
+    } catch (error) {
+      logger.error("Error retrieving payroll transactions by member ID:", {
+        module: "payroll",
+        action: "service:getPayrollTransactionByMemberId",
+        organizerId,
+        memberId,
         error: error,
       });
       throw error;
@@ -309,32 +408,20 @@ export namespace PayrollService {
    */
   export async function getPayrollDashboardStats(organizerId: string) {
     try {
-      // Get total payroll employees (those with payroll enabled)
-      const totalEmployeesResult = await db.query.organizerMembersTable.findMany({
-        where: and(
-          eq(organizerMembersTable.organizerId, organizerId),
-          eq(organizerMembersTable.isActive, true),
-        ),
-        with: {
-          role: {
-            columns: {
-              name: true,
-            },
-          },
-        },
-      });
-
-      // Filter to include members with payroll enabled
-      const payrollEmployees = totalEmployeesResult.filter((member) => {
-        // Check if member has payroll enabled in their stats
-        return member.isPayrollEnabled === true;
-      });
-
-      // Get verified employees (those with Stripe accounts)
-      const verifiedEmployees = payrollEmployees.filter((emp) => emp.isStripeOnboarded);
-
-      // Get pending verifications
-      const pendingVerifications = payrollEmployees.filter((emp) => !emp.isStripeOnboarded);
+      // Get employee counts using SQL aggregation
+      const [employeeCounts] = await db
+        .select({
+          totalEmployees: sql<number>`COUNT(*) FILTER (WHERE ${organizerMembersTable.isPayrollEnabled} = true)`,
+          verifiedEmployees: sql<number>`COUNT(*) FILTER (WHERE ${organizerMembersTable.isPayrollEnabled} = true AND ${organizerMembersTable.isStripeOnboarded} = true)`,
+          pendingVerifications: sql<number>`COUNT(*) FILTER (WHERE ${organizerMembersTable.isPayrollEnabled} = true AND ${organizerMembersTable.isStripeOnboarded} = false)`,
+        })
+        .from(organizerMembersTable)
+        .where(
+          and(
+            eq(organizerMembersTable.organizerId, organizerId),
+            eq(organizerMembersTable.isActive, true),
+          ),
+        );
 
       // Get total paid this month (simplified - you might want to add date filtering)
       const [totalPaidThisMonthResult] = await db
@@ -382,24 +469,13 @@ export namespace PayrollService {
       });
 
       const stats = {
-        totalEmployees: payrollEmployees.length,
-        verifiedEmployees: verifiedEmployees.length,
-        pendingVerifications: pendingVerifications.length,
+        totalEmployees: employeeCounts.totalEmployees,
+        verifiedEmployees: employeeCounts.verifiedEmployees,
+        pendingVerifications: employeeCounts.pendingVerifications,
         totalPaidThisMonth: parseFloat(totalPaidThisMonthResult.total || "0"),
         totalPaidThisYear: parseFloat(totalPaidThisYearResult.total || "0"),
         recentTransactions,
       };
-
-      logger.info(`Retrieved payroll dashboard stats for organizer ${organizerId}`, {
-        module: "payroll",
-        action: "service:getPayrollDashboardStats",
-        organizerId,
-        stats: {
-          totalEmployees: stats.totalEmployees,
-          verifiedEmployees: stats.verifiedEmployees,
-          pendingVerifications: stats.pendingVerifications,
-        },
-      });
 
       return stats;
     } catch (error) {
@@ -447,6 +523,61 @@ export namespace PayrollService {
         error: error,
       });
       return false;
+    }
+  }
+
+  /**
+   * Update a payroll employee's information
+   */
+  export async function updatePayrollEmployee(
+    organizerId: string,
+    memberId: string,
+    updates: Partial<OrganizerMember>,
+  ): Promise<OrganizerMember> {
+    try {
+      // First verify the member belongs to this organizer and is a payroll member
+      const member = await db.query.organizerMembersTable.findFirst({
+        where: and(
+          eq(organizerMembersTable.id, memberId),
+          eq(organizerMembersTable.organizerId, organizerId),
+          eq(organizerMembersTable.isActive, true),
+          eq(organizerMembersTable.isPayrollMember, true),
+          isNull(organizerMembersTable.deletedAt),
+        ),
+      });
+
+      if (!member) {
+        throw new Error("Payroll employee not found or not active");
+      }
+
+      // Update the member record
+      const [updatedMember] = await db
+        .update(organizerMembersTable)
+        .set({
+          ...updates,
+          updatedAt: new Date(),
+        })
+        .where(eq(organizerMembersTable.id, memberId))
+        .returning();
+
+      logger.audit(`Updated payroll employee ${memberId}`, {
+        module: "payroll",
+        action: "service:updatePayrollEmployee",
+        organizerId,
+        memberId,
+        updates: Object.keys(updates),
+      });
+
+      return updatedMember;
+    } catch (error) {
+      logger.error("Error updating payroll employee:", {
+        module: "payroll",
+        action: "service:updatePayrollEmployee",
+        organizerId,
+        memberId,
+        error: error,
+      });
+      throw error;
     }
   }
 

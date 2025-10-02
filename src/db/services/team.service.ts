@@ -898,10 +898,11 @@ export namespace TeamService {
   }
 
   /**
-   * Delete a team member by unassigning all roles and setting deletedAt timestamp
-   * @param memberId - The member ID to delete
+   * Remove a team member from RBAC by unassigning all roles and setting isTeamMember to false
+   * This preserves the member in the payroll system while removing them from team access
+   * @param memberId - The member ID to remove from team
    * @param organizerId - The organizer ID
-   * @returns The deletion result
+   * @returns The removal result
    */
   export async function deleteTeamMember({
     memberId,
@@ -928,12 +929,11 @@ export namespace TeamService {
 
         removedAssignments = [...removedAssignments, ...eventRemoved];
 
-        // Then, mark the organizer-level membership as deleted (soft delete)
+        // Then, remove the member from team/RBAC but keep them in payroll
         const organizerRemoved = await tx
           .update(organizerMembersTable)
           .set({
-            isActive: false,
-            deletedAt: new Date(),
+            isTeamMember: false,
             updatedAt: new Date(),
             roleId: null, // Unassign the organizer-level role
           })
@@ -953,7 +953,7 @@ export namespace TeamService {
         };
       });
 
-      logger.audit("Team member deleted successfully", {
+      logger.audit("Team member removed from RBAC successfully", {
         module: "team",
         action: "service:deleteTeamMember",
         memberId,

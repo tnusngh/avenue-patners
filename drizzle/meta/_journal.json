@@ -435,6 +435,13 @@
       "when": 1759399440426,
       "tag": "0061_watery_multiple_man",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1759403042364,
+      "tag": "0062_damp_photon",
+      "breakpoints": true
     }
   ]
 }

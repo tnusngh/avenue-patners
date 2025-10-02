@@ -1,6 +1,6 @@
 import factory from "@/lib/factory";
 import { customZValidator } from "@/middlewares/validate-request.middleware";
-import { organizerIdParamSchema, addPayrollEmployeeFromMemberSchema } from "../../payroll.schema";
+import { z } from "zod";
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
 import logger from "@/lib/logger";
@@ -13,6 +13,16 @@ import { sendEmail } from "@/lib/mailer";
 // import { generatePayrollOnboardingSMS } from "@/lib/mailer"; // Commented out - SMS functionality disabled
 // import OpenPhone from "@/lib/open-phone"; // Commented out - SMS functionality disabled
 // import { env } from "@/config/env"; // Commented out - SMS functionality disabled
+
+// Schema for adding a payroll employee from existing team member
+const addPayrollEmployeeFromMemberSchema = z.object({
+  memberId: z.string({ required_error: "Member ID is required" }).uuid("Invalid member ID format"),
+});
+
+// Route parameter schema
+const organizerIdParamSchema = z.object({
+  organizerId: z.string().uuid("Invalid organizer ID format"),
+});
 
 /**
  * Add an existing team member to payroll

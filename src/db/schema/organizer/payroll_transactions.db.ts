@@ -18,15 +18,9 @@ export const payrollTransactionStatusEnum = organizerSchema.enum(
 );
 
 export interface PayrollTransactionMetadata {
-  paymentPeriod?: string; // e.g., "March 2024", "Week of 3/15"
-  notes?: string;
-  batchId?: string; // Groups payments from same bulk request
-  error?: string; // Error message if transaction failed
-  stripeTransferData?: {
-    transferId?: string;
-    failureReason?: string;
-    stripeCharges?: string[];
-  };
+  // Legacy metadata - most fields moved to individual columns
+  // Only keep truly dynamic/flexible data here
+  [key: string]: any;
 }
 
 export const payrollTransactionsTable = organizerSchema.table(
@@ -58,7 +52,22 @@ export const payrollTransactionsTable = organizerSchema.table(
     // Batch grouping - groups payments from same bulk request
     paymentBatch: uuid("payment_batch").notNull(),
 
-    // Flexible metadata for additional information
+    // Payment period information (e.g., "March 2024", "Week of 3/15")
+    paymentPeriod: text("payment_period"),
+
+    // Additional notes for this payment
+    notes: text("notes"),
+
+    // Error message if transaction failed
+    error: text("error"),
+
+    // Stripe-specific error details
+    stripeFailureReason: text("stripe_failure_reason"),
+
+    // Stripe charge IDs associated with this transaction
+    stripeCharges: jsonb("stripe_charges").$type<string[]>(),
+
+    // Flexible metadata for additional information (legacy - most fields moved to individual columns)
     metadata: jsonb("metadata").default({}).$type<PayrollTransactionMetadata>().notNull(),
 
     // Timestamps
@@ -73,6 +82,8 @@ export const payrollTransactionsTable = organizerSchema.table(
     index("payroll_transactions_batch_idx").on(table.paymentBatch),
     index("payroll_transactions_status_idx").on(table.status),
     index("payroll_transactions_created_at_idx").on(table.createdAt),
+    index("payroll_transactions_payment_period_idx").on(table.paymentPeriod),
+    index("payroll_transactions_error_idx").on(table.error),
   ],
 );
 
