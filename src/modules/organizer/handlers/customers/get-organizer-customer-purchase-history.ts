@@ -19,6 +19,10 @@ export const getOrganizerCustomerPurchaseHistory = factory.createHandlers(
     "query",
     z.object({
       searchQuery: z.string().optional(),
+      withQrs: z
+        .string()
+        .transform((val) => val === "true")
+        .optional(),
       sortBy: z
         .enum(["createdAt", "transactionAmount", "transactionNumber", "status", "paymentMethod"])
         .optional(),
@@ -36,6 +40,7 @@ export const getOrganizerCustomerPurchaseHistory = factory.createHandlers(
           ...(searchQuery !== undefined && { searchQuery }),
           ...(sortBy !== undefined && { sortBy }),
           ...(sortOrder !== undefined && { sortOrder }),
+          withQrs: true,
         },
       );
 

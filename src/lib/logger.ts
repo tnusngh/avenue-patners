@@ -33,7 +33,8 @@ type LogModule =
   | "team"
   | "sockets"
   | "otp"
-  | "trackingLink";
+  | "trackingLink"
+  | "transactionTicketQrs";
 
 interface LogMeta {
   module: LogModule;

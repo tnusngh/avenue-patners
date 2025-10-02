@@ -27,6 +27,7 @@ export const getMyTransactionsHandler = factory.createHandlers(
         ...(searchQuery !== undefined && { searchQuery }),
         ...(sortBy !== undefined && { sortBy }),
         ...(sortOrder !== undefined && { sortOrder }),
+        withQrs: true,
       });
 
       return c.json({

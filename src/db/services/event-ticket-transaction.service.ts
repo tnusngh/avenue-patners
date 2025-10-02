@@ -130,6 +130,7 @@ export namespace EventTicketTransactionService {
     customerId: string,
     options?: {
       searchQuery?: string;
+      withQrs?: boolean;
       sortBy?: "createdAt" | "transactionAmount" | "transactionNumber" | "status" | "paymentMethod";
       sortOrder?: "asc" | "desc";
     },
@@ -209,6 +210,7 @@ export namespace EventTicketTransactionService {
               venueName: true,
               flyer: true,
               createdAt: true,
+              id: true,
             },
           },
           cart: {
@@ -224,6 +226,31 @@ export namespace EventTicketTransactionService {
               },
             },
           },
+          qrs: options?.withQrs
+            ? {
+                columns: {
+                  id: true,
+                  isAllowedToCheckin: true,
+                  isCheckedIn: true,
+                  ticketId: true,
+                  cartItemId: true,
+                  index: true,
+                  transactionId: true,
+                },
+                with: {
+                  cartItem: {
+                    columns: {
+                      id: true,
+                      name: true,
+                      description: true,
+                      price: true,
+                      quantity: true,
+                    },
+                  },
+                },
+                orderBy: (qrs, { asc }) => [asc(qrs.index)],
+              }
+            : undefined,
         },
         where: whereClause,
         orderBy: (transactions, { desc, asc }) => {
@@ -282,6 +309,18 @@ export namespace EventTicketTransactionService {
             price: item.price,
             quantity: item.quantity,
           })) ?? [],
+        ...(options?.withQrs && {
+          qrs: transaction.qrs?.map((qr: any) => {
+            const { cartItem, ...qrWithoutCartItem } = qr;
+
+            return {
+              ...qrWithoutCartItem,
+              ticket: {
+                name: cartItem?.name,
+              },
+            };
+          }),
+        }),
       }));
 
       logger.info("Fetched event ticket transactions by customerId", {
@@ -312,6 +351,7 @@ export namespace EventTicketTransactionService {
       fromDate?: Date;
       toDate?: Date;
       searchQuery?: string;
+      withQrs?: boolean;
       sortBy?:
         | "createdAt"
         | "transactionAmount"
@@ -460,6 +500,31 @@ export namespace EventTicketTransactionService {
               email: true,
             },
           },
+          qrs: options?.withQrs
+            ? {
+                columns: {
+                  id: true,
+                  isAllowedToCheckin: true,
+                  isCheckedIn: true,
+                  ticketId: true,
+                  cartItemId: true,
+                  index: true,
+                  transactionId: true,
+                },
+                with: {
+                  cartItem: {
+                    columns: {
+                      id: true,
+                      name: true,
+                      description: true,
+                      price: true,
+                      quantity: true,
+                    },
+                  },
+                },
+                orderBy: (qrs, { asc }) => [asc(qrs.index)],
+              }
+            : undefined,
         },
         where: whereClause,
         ...(options?.page &&
@@ -546,6 +611,18 @@ export namespace EventTicketTransactionService {
           email: transaction.customerEmail || transaction.customer?.email,
           phone: transaction.customer?.phoneNumber,
         },
+        ...(options?.withQrs && {
+          qrs: transaction.qrs?.map((qr: any) => {
+            const { cartItem, ...qrWithoutCartItem } = qr;
+
+            return {
+              ...qrWithoutCartItem,
+              ticket: {
+                name: cartItem?.name || "Unknown Ticket",
+              },
+            };
+          }),
+        }),
       }));
 
       logger.info("Fetched event ticket transactions by organizerId", {
@@ -602,6 +679,7 @@ export namespace EventTicketTransactionService {
       withUsers?: boolean;
       transactionStatusFilter?: "completed_only" | "include_pending" | "all";
       withEvent?: boolean;
+      withQrs?: boolean;
       sortBy?:
         | "createdAt"
         | "transactionAmount"
@@ -626,6 +704,7 @@ export namespace EventTicketTransactionService {
       filter: options?.filter,
       sortBy: options?.sortBy,
       sortOrder: options?.sortOrder,
+      withQrs: options?.withQrs,
       action: "service:eventTicketTransaction:getByEventId",
     });
     try {
@@ -674,7 +753,7 @@ export namespace EventTicketTransactionService {
         searchConditions.push(
           sql`EXISTS (
             SELECT 1 FROM ${eventsTable} e
-            WHERE e.id = ${eventTicketTransactionTable.eventId} 
+            WHERE e.id = ${eventTicketTransactionTable.eventId}
             AND e.name ILIKE ${`%${searchQuery}%`}
           )`,
         );
@@ -684,7 +763,7 @@ export namespace EventTicketTransactionService {
           sql`EXISTS (
             SELECT 1 FROM ${eventTicketCartTable} c
             JOIN ${eventTicketCartItemsTable} ci ON ci.cart_id = c.id
-            WHERE c.id = ${eventTicketTransactionTable.cartId} 
+            WHERE c.id = ${eventTicketTransactionTable.cartId}
             AND ci.name ILIKE ${`%${searchQuery}%`}
           )`,
         );
@@ -854,6 +933,30 @@ export namespace EventTicketTransactionService {
               },
             },
           },
+          ...(options?.withQrs
+            ? {
+                qrs: {
+                  columns: {
+                    id: true,
+                    isAllowedToCheckin: true,
+                    isCheckedIn: true,
+                    index: true,
+                  },
+                  with: {
+                    cartItem: {
+                      columns: {
+                        id: true,
+                        name: true,
+                        description: true,
+                        price: true,
+                        quantity: true,
+                      },
+                    },
+                  },
+                  orderBy: (qrs, { asc }) => [asc(qrs.index)],
+                },
+              }
+            : {}),
         },
         where: whereClause,
         ...(offset !== undefined ? { offset } : {}),
@@ -938,6 +1041,18 @@ export namespace EventTicketTransactionService {
               quantity: item.quantity,
             })) ?? [],
           ...(options?.withUsers && transaction.customer ? { customer: transaction.customer } : {}),
+          ...(options?.withQrs && {
+            qrs: transaction.qrs?.map((qr: any) => {
+              const { cartItem, ...qrWithoutCartItem } = qr;
+
+              return {
+                ...qrWithoutCartItem,
+                ticket: {
+                  name: cartItem?.name || "Unknown Ticket",
+                },
+              };
+            }),
+          }),
         };
       });
 
@@ -1005,6 +1120,7 @@ export namespace EventTicketTransactionService {
     customerId: string,
     options?: {
       searchQuery?: string;
+      withQrs?: boolean;
       sortBy?: "createdAt" | "transactionAmount" | "transactionNumber" | "status" | "paymentMethod";
       sortOrder?: "asc" | "desc";
       tx?: DBTransaction;
@@ -1113,6 +1229,30 @@ export namespace EventTicketTransactionService {
               },
             },
           },
+          qrs: options?.withQrs
+            ? {
+                columns: {
+                  id: true,
+                  isAllowedToCheckin: true,
+                  isCheckedIn: true,
+                  ticketId: true,
+                  cartItemId: true,
+                  index: true,
+                },
+                with: {
+                  cartItem: {
+                    columns: {
+                      id: true,
+                      name: true,
+                      description: true,
+                      price: true,
+                      quantity: true,
+                    },
+                  },
+                },
+                orderBy: (qrs, { asc }) => [asc(qrs.index)],
+              }
+            : undefined,
         },
         where: whereClause,
         orderBy: (transactions, { desc, asc }) => {
@@ -1170,6 +1310,17 @@ export namespace EventTicketTransactionService {
             price: item.price,
             quantity: item.quantity,
           })) ?? [],
+        ...(options?.withQrs && {
+          qrs: transaction.qrs?.map((qr: any) => {
+            const { cartItem, ...qrWithoutCartItem } = qr;
+            return {
+              ...qrWithoutCartItem,
+              ticket: {
+                name: cartItem?.name || "Unknown Ticket",
+              },
+            };
+          }),
+        }),
       }));
 
       logger.info("Fetched event ticket transactions by organizerId and customerId", {
@@ -1206,6 +1357,7 @@ export namespace EventTicketTransactionService {
       withEvent?: boolean;
       withCart?: boolean;
       withCheckins?: boolean;
+      withQrs?: boolean;
       serialize?: boolean;
     },
   ) {
@@ -1261,6 +1413,31 @@ export namespace EventTicketTransactionService {
               }
             : undefined,
           intent: options?.withIntent || undefined,
+          qrs: options?.withQrs
+            ? {
+                columns: {
+                  id: true,
+                  isAllowedToCheckin: true,
+                  isCheckedIn: true,
+                  ticketId: true,
+                  transactionId: true,
+                  cartItemId: true,
+                  index: true,
+                },
+                with: {
+                  cartItem: {
+                    columns: {
+                      id: true,
+                      name: true,
+                      description: true,
+                      price: true,
+                      quantity: true,
+                    },
+                  },
+                },
+                orderBy: (qrs, { asc }) => [asc(qrs.index)],
+              }
+            : undefined,
         },
       });
 
@@ -1310,6 +1487,19 @@ export namespace EventTicketTransactionService {
               },
             }
           : {}),
+        ...(options?.withQrs && transaction.qrs
+          ? {
+              qrs: transaction.qrs.map((qr: any) => {
+                const { cartItem, ...qrWithoutCartItem } = qr;
+                return {
+                  ...qrWithoutCartItem,
+                  ticket: {
+                    name: cartItem?.name || "Unknown Ticket",
+                  },
+                };
+              }),
+            }
+          : {}),
         ...(options?.withCart && transaction.cart
           ? {
               tickets: transaction.cart.items.map((item) => {
@@ -1322,6 +1512,7 @@ export namespace EventTicketTransactionService {
                   checkinItems =
                     transaction.checkins.flatMap(
                       (checkin) =>
+                        // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
                         (checkin as any).items?.filter(
                           (checkinItem: any) => checkinItem.cartItemId === item.id,
                         ) || [],
@@ -1399,7 +1590,7 @@ export namespace EventTicketTransactionService {
         where: sql`EXISTS (
           SELECT 1 FROM ${eventTicketCartTable} c
           JOIN ${eventTicketCartItemsTable} ci ON ci.cart_id = c.id
-          WHERE c.id = ${eventTicketTransactionTable.cartId} 
+          WHERE c.id = ${eventTicketTransactionTable.cartId}
           AND ci.ticket_id = ${ticketId}
         )`,
         with: {
@@ -1589,13 +1780,45 @@ export namespace EventTicketTransactionService {
     withIntent?: boolean;
     withPromo?: boolean;
     withCart?: boolean;
+    withQrs?: boolean;
   }) {
     try {
       return await db.query.eventTicketTransactionTable.findMany({
         with: {
           intent: options?.withIntent ? true : undefined,
           promo: options?.withPromo ? true : undefined,
-          cart: options?.withCart ? true : undefined,
+          cart: options?.withCart
+            ? {
+                with: {
+                  items: true,
+                },
+              }
+            : undefined,
+          qrs: options?.withQrs
+            ? {
+                columns: {
+                  id: true,
+                  isAllowedToCheckin: true,
+                  isCheckedIn: true,
+                  ticketId: true,
+                  cartItemId: true,
+                  index: true,
+                  transactionId: true,
+                },
+                with: {
+                  cartItem: {
+                    columns: {
+                      id: true,
+                      name: true,
+                      description: true,
+                      price: true,
+                      quantity: true,
+                    },
+                  },
+                },
+                orderBy: (qrs, { asc }) => [asc(qrs.index)],
+              }
+            : undefined,
         },
       });
     } catch (err) {

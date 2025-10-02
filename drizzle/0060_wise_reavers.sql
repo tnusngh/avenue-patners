@@ -1,0 +1,2 @@
+ALTER TABLE "organizer"."organizers" ADD COLUMN "platform_fee_percentage" integer DEFAULT 9 NOT NULL;--> statement-breakpoint
+ALTER TABLE "organizer"."organizers" ADD COLUMN "platform_fee_per_ticket" integer DEFAULT 89 NOT NULL;

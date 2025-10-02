@@ -34,6 +34,7 @@ export namespace EventCheckinService {
           customerId: payload.customerId,
           checkedInBy: payload.checkedInBy,
           checkinQuantity: payload.checkinQuantity,
+          qrId: payload.qrId,
         })
         .returning();
 
