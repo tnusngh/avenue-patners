@@ -1,2 +1,0 @@
-ALTER TABLE "organizer"."organizer_members" ADD COLUMN "is_team_member" boolean DEFAULT false;--> statement-breakpoint
-ALTER TABLE "organizer"."organizer_members" ADD COLUMN "is_payroll_member" boolean DEFAULT false;
