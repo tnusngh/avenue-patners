@@ -40,7 +40,6 @@ import { getUserRolesHandler } from "./handlers/team/get-user-roles.handler";
 import { getUserPermissionsHandler } from "./handlers/team/get-user-permissions.handler";
 import { seedDefaultRolesHandler } from "./handlers/team/seed-default-roles.handler";
 import { updateDefaultRolesHandler } from "./handlers/team/update-default-roles.handler";
-import { getAuditLogHandler } from "./handlers/team/get-audit-log.handler";
 
 import { postOrganizerEventTransactionRefundHandler } from "./handlers/events/post-organizer-event-transaction-refund.handler";
 import { postOrganizerContactListHandler } from "./handlers/marketing/post-organizer-contact-list";
