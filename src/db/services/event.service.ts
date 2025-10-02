@@ -126,7 +126,7 @@ async function _updateEvent(
               maxPurchasePower: ticket.maxPurchasePower,
               description: ticket.description,
               isActive: ticket.isActive,
-              password: ticket.isPasswordProtected ? hashedPassword : null,
+              password: ticket.isPasswordProtected ? hashedPassword : undefined,
               order: ticket.order,
             })
             .where(eq(eventTicketsTable.id, ticket.id))
