@@ -30,16 +30,23 @@ export const getOrganizerPayoutScheduleConfig = factory.createHandlers(
 
             const stripe = new Stripe();
 
-            const accountDetails = await stripe.getConnectedAccountDetails(organizer.stripeAccountId);
+            const accountDetails = await stripe.getConnectedAccountDetails("acct_1RPoiPR3I78C9Lep");
+
+            const isWithdrawInstantEnabled = accountDetails.external_accounts?.data?.some(
+                (acc) =>
+                    acc.available_payout_methods?.includes("instant")
+            )
 
             return c.json({
                 message: "success",
                 payload: {
                     pause: accountDetails.settings?.payouts?.schedule?.interval === "manual",
+                    isWithdrawInstantEnabled
+                    
                 },
             });
         } catch (err) {
-            if (err instanceof HTTPException) { 
+            if (err instanceof HTTPException) {
                 throw err;
             }
 
