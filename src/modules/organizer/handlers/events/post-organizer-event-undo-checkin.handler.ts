@@ -15,6 +15,7 @@ import { eq } from "drizzle-orm";
 import { eventCheckinsTable } from "@/db/schema";
 import { EventService } from "../../../../db/services/event.service";
 import { EventTicketService } from "@/db/services/event-ticket.service";
+import { EventTicketTransactionsQrsService } from "@/db/services/event-ticket-transactions-qr.service";
 
 // Helper function to get ticket details
 async function getTicketDetails(tickets: Array<{ id: string; quantity: number }>) {
@@ -87,6 +88,12 @@ export const postOrganizerEventUndoCheckinHandler = factory.createHandlers(
       }
 
       const undoQuantity = tickets.reduce((acc, ticket) => acc + ticket.quantity, 0);
+
+      // Get all QR codes for this transaction to support old QR logic
+      const allQrCodesForTransaction = await EventTicketTransactionsQrsService.getByTransactionId(
+        transaction.id,
+      );
+      const checkedInQrCodes = allQrCodesForTransaction.filter((qr) => qr.isCheckedIn);
 
       await Promise.all(
         tickets.map(async (ticket) => {
@@ -211,6 +218,24 @@ export const postOrganizerEventUndoCheckinHandler = factory.createHandlers(
           }
         }
 
+        // Mark all QR codes for this transaction as unchecked in (old QR support)
+        if (checkedInQrCodes.length > 0) {
+          await Promise.all(
+            checkedInQrCodes.map((qr) =>
+              EventTicketTransactionsQrsService.update(
+                qr.id,
+                {
+                  isCheckedIn: false,
+                  checkedInBy: null,
+                },
+                {
+                  tx,
+                },
+              ),
+            ),
+          );
+        }
+
         // Update checkin records
         const checkins = await EventCheckinService.getByTransactionId(transactionId, { tx });
 
@@ -254,14 +279,25 @@ export const postOrganizerEventUndoCheckinHandler = factory.createHandlers(
         const totalPurchasedQuantity =
           transaction.cart?.items.reduce((acc, item) => acc + item.quantity, 0) || 0;
 
-        // Determine checkin status
+        // Determine checkin status - for old QR support, check if all QR codes are checked in
         let checkinStatus: TicketTransactionCheckinStatus;
-        if (newTotalCheckinQuantity === 0) {
-          checkinStatus = TicketTransactionCheckinStatus.PENDING;
-        } else if (newTotalCheckinQuantity >= totalPurchasedQuantity) {
-          checkinStatus = TicketTransactionCheckinStatus.COMPLETE;
+        if (allQrCodesForTransaction.length > 0) {
+          // If there are QR codes, check if all are checked in
+          const allQrCodesCheckedIn = allQrCodesForTransaction.every((qr) => qr.isCheckedIn);
+          checkinStatus = allQrCodesCheckedIn
+            ? TicketTransactionCheckinStatus.COMPLETE
+            : newTotalCheckinQuantity === 0
+              ? TicketTransactionCheckinStatus.PENDING
+              : TicketTransactionCheckinStatus.PARTIAL;
         } else {
-          checkinStatus = TicketTransactionCheckinStatus.PARTIAL;
+          // Fallback to quantity-based logic for transactions without QR codes
+          if (newTotalCheckinQuantity === 0) {
+            checkinStatus = TicketTransactionCheckinStatus.PENDING;
+          } else if (newTotalCheckinQuantity >= totalPurchasedQuantity) {
+            checkinStatus = TicketTransactionCheckinStatus.COMPLETE;
+          } else {
+            checkinStatus = TicketTransactionCheckinStatus.PARTIAL;
+          }
         }
 
         await EventTicketTransactionService.update(
