@@ -30,7 +30,7 @@ export const getOrganizerPayoutScheduleConfig = factory.createHandlers(
 
             const stripe = new Stripe();
 
-            const accountDetails = await stripe.getConnectedAccountDetails("acct_1RPoiPR3I78C9Lep");
+            const accountDetails = await stripe.getConnectedAccountDetails(organizer.stripeAccountId);
 
             const isWithdrawInstantEnabled = accountDetails.external_accounts?.data?.some(
                 (acc) =>

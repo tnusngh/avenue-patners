@@ -42,20 +42,22 @@ export async function webhookPayoutHandler(c: WebhookContext) {
 
     const existingPayout = await PayoutsService.getByStripePayoutId(eventObj.id);
 
-    if (!existingPayout) {
-      await PayoutsService.create({
-        organizerId: organizer.id,
-        stripePayoutId: eventObj.id,
-        payout_type: eventObj.method === "instant" ? PayoutType.INSTANT : PayoutType.STANDARD,
-        amount: eventObj.amount,
-        currency: eventObj.currency,
-        bankAccountLastFour: bankDetails.last4,
-        stripeBankAccountId: eventObj.destination as string,
-        createdAt: new Date(eventObj.created * 1000),
-        arrivedAt: new Date(eventObj.arrival_date * 1000),
-        status: PayoutStatus.SUCCEEDED,
-      });
+    if (existingPayout) {
+      return c.json({ message: "Payout already recorded in db" }, StatusCodes.HTTP_200_OK);
     }
+    
+    await PayoutsService.create({
+      organizerId: organizer.id,
+      stripePayoutId: eventObj.id,
+      payout_type: eventObj.method === "instant" ? PayoutType.INSTANT : PayoutType.STANDARD,
+      amount: eventObj.amount,
+      currency: eventObj.currency,
+      bankAccountLastFour: bankDetails.last4,
+      stripeBankAccountId: eventObj.destination as string,
+      createdAt: new Date(eventObj.created * 1000),
+      arrivedAt: new Date(eventObj.arrival_date * 1000),
+      status: PayoutStatus.SUCCEEDED,
+    });
 
     // increment stats on payout paid
     await OrganizerService.incrementStat(organizer.id, "totalPayoutPaidAmount", eventObj.amount);
