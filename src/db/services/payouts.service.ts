@@ -3,7 +3,8 @@ import { payoutsTable, type PayoutStatus, type NewPayout } from "@/db/schema";
 import { db } from "@/db/connection";
 import { and, eq, gte, lte, sum } from "drizzle-orm";
 import { PayoutType } from "../schema/payments/payouts.db";
-import { formatInTimeZone } from "date-fns-tz";
+import { toZonedTime } from "date-fns-tz";
+import { startOfDay, endOfDay } from "date-fns";
 
 export namespace PayoutsService {
   /**
@@ -142,12 +143,11 @@ export namespace PayoutsService {
       const date = new Date();
       const timeZone = "UTC";
 
-      const startOfDayUTC = new Date(
-        formatInTimeZone(date, timeZone, "yyyy-MM-dd'T'00:00:00'Z'")
-      );
-      const endOfDayUTC = new Date(
-        formatInTimeZone(date, timeZone, "yyyy-MM-dd'T'23:59:59.999'Z'")
-      );
+      const zonedDate = toZonedTime(date, timeZone);
+
+      // Get start and end of that day in the given time zone
+      const startOfDayUTC = startOfDay(zonedDate);
+      const endOfDayUTC = endOfDay(zonedDate);
 
       // --- Organizer-level total ---
       let organizerTotal = 0;
@@ -183,7 +183,7 @@ export namespace PayoutsService {
           )
         );
 
-      const platformTotal =Number(platformResult[0]?.totalInstant ?? 0);
+      const platformTotal = Number(platformResult[0]?.totalInstant ?? 0);
 
       return {
         date: startOfDayUTC,
