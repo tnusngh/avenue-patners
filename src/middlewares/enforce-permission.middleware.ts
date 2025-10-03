@@ -357,10 +357,10 @@ export const PermissionGuards = {
       delete: (options?: Partial<PermissionMiddlewareOptions>) =>
         requirePermission(PermissionKey.PAYMENTS_REFUNDS_DELETE, options),
     },
-    wallet:{
+    wallet: {
       update: (options?: Partial<PermissionMiddlewareOptions>) =>
         requirePermission(PermissionKey.PAYMENTS_WALLET_UPDATE, options),
-    }
+    },
   },
   admin: {
     users: (options?: Partial<PermissionMiddlewareOptions>) =>

@@ -30,6 +30,7 @@ export const getOrganizerEventSalesHandler = factory.createHandlers(
         .transform((val) => parseInt(val))
         .optional(),
       searchQuery: z.string().optional(),
+      search: z.string().optional(), // for backward compatibility
       filter: z.enum(["checkedin", "all", "pending"]).optional(),
       fromDate: z
         .string()
@@ -71,6 +72,7 @@ export const getOrganizerEventSalesHandler = factory.createHandlers(
       page = 1,
       limit = 10,
       searchQuery,
+      search, // for backward compatibility
       filter,
       fromDate,
       toDate,
@@ -78,11 +80,13 @@ export const getOrganizerEventSalesHandler = factory.createHandlers(
       sortOrder,
     } = c.req.valid("query");
 
+    const searchFilter = searchQuery || search;
+
     try {
       const sales = await EventTicketTransactionService.getByEventId(eventId, {
         page,
         limit,
-        ...(searchQuery && { searchQuery }),
+        ...(searchFilter && { searchQuery: searchFilter }),
         ...(filter && { filter }),
         fromDate,
         toDate,
