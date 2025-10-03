@@ -61,10 +61,11 @@ export const getEventBySlugHandler = factory.createHandlers(
 
         return {
           ...ticket,
-          totalPlatformFee: platformFee,
-          platformFeePercentage,
-          platformFeePerTicket,
-          totalPrice,
+          // totalPlatformFee: platformFee,
+          platformFeePercentage: undefined,
+          platformFeePerTicket: undefined,
+          price: totalPrice,
+          // totalPrice,
         };
       });
 
