@@ -467,6 +467,8 @@ export namespace EventService {
                       phone: true,
                       profileImage: true,
                       slug: true,
+                      platformFeePercentage: true,
+                      platformFeePerTicket: true,
                     }
                   : undefined,
               }

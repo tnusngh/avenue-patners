@@ -61,7 +61,7 @@ export const getEventBySlugHandler = factory.createHandlers(
 
         return {
           ...ticket,
-          platformFee,
+          totalPlatformFee: platformFee,
           platformFeePercentage,
           platformFeePerTicket,
           totalPrice,
