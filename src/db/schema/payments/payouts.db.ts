@@ -11,12 +11,6 @@ export enum PayoutStatus {
   FAILED = "failed",
 }
 
-export enum PayoutType {
-  INSTANT = "instant",
-  STANDARD = "standard",
-}
-
-export const payoutTypeEnum = paymentsSchema.enum("payout_type", enumToPgEnum(PayoutType));
 export const payoutStatusEnum = paymentsSchema.enum("payout_status", enumToPgEnum(PayoutStatus));
 
 export const payoutsTable = paymentsSchema.table("payouts", {
@@ -25,7 +19,6 @@ export const payoutsTable = paymentsSchema.table("payouts", {
     .notNull()
     .references(() => organizersTable.id),
   stripePayoutId: text().notNull(),
-  payout_type: payoutTypeEnum("payout_type").notNull(),
   status: payoutStatusEnum("status").notNull().default(PayoutStatus.PENDING),
   amount: integer("amount").notNull(),
   currency: text("currency").notNull(),
