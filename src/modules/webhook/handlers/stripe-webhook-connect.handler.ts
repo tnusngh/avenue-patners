@@ -7,6 +7,7 @@ import type { Stripe } from "stripe";
 import { handleOrganizerVerification } from "@/modules/organizer/handlers/post-organizer-verify-onboarding.handler";
 import { handlePayrollEmployeeVerification } from "@/modules/organizer/handlers/post-payroll-employee-verify-onboarding.handler";
 import type { WebhookContext } from "../types";
+import { webhookPayoutHandler } from "@/modules/payments/handlers/webhook-payout.handler";
 
 export const stripeWebhookConnectHandler = factory.createHandlers(async (c: WebhookContext) => {
   try {
@@ -66,8 +67,11 @@ export const stripeWebhookConnectHandler = factory.createHandlers(async (c: Webh
         }
       }
       // Add more event types here as needed
+      case "payout.paid": {
+        return webhookPayoutHandler(c);
+      }
+
       default: {
-        // FOR ALL OTHER CASES JUST LOG
         logger.info("Event ignored", {
           module: "webhook",
           action: "handler:stripeWebhookConnectHandler",

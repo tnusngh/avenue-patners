@@ -89,6 +89,7 @@ import {
   invitePayrollEmployeeHandler,
   triggerStripeOnboardingHandler,
 } from "./handlers/payroll";
+import { postOrganizerInstantPayout } from "./handlers/wallet/post-organizer-instant-payout";
 
 import { updateOrganizerPayoutScheduleHandler } from "./handlers/wallet/update-organizer-payout-schedule";
 import { getOrganizerPayoutScheduleConfig } from "./handlers/wallet/get-organizer-payout-schedule-config";
@@ -329,5 +330,6 @@ organizerRouter.post(
   ...triggerStripeOnboardingHandler,
 );
 organizerRouter.post("/:organizerId/payroll/process-payments", ...processBulkPaymentsHandler);
+organizerRouter.post("/wallet/instant-payout", ...postOrganizerInstantPayout);
 
 export default organizerRouter;
