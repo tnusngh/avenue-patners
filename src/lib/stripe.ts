@@ -773,8 +773,8 @@ class StripeService {
       const instantAvailableUsd = balance?.instant_available?.reduce(
         (total, bal) => bal.currency === "usd" ? total + bal.amount : total,
         0
-      );
-
+      ) ?? 0;
+      
       if (instantAvailableUsd <= 0 || instantAvailableUsd < amount) {
         return { success: false };
       }
