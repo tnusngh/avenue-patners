@@ -191,8 +191,10 @@ export const postEventTicketIntentPaymentBreakdown = factory.createHandlers(
         discountedBasePrice = totalBasePrice - totalDiscountAmount;
       }
 
-      // Calculate total tickets for per-ticket transaction fee
-      const totalTickets = tickets.reduce((acc, ticket) => acc + ticket.quantity, 0);
+      // Calculate paid tickets count (only count tickets that have a price > 0)
+      const paidTicketsCount = ticketBreakdown.reduce((acc, ticket) => {
+        return acc + ((ticket.price || 0) > 0 ? ticket.quantity : 0);
+      }, 0);
 
       // Calculate fees based on payment method and discounted price
       let platformFee = 0;
@@ -212,16 +214,18 @@ export const postEventTicketIntentPaymentBreakdown = factory.createHandlers(
         paymentMethod === TicketTransactionPaymentMethod.TAP_TO_PAY
       ) {
         // Platform fees for card and tap to pay payments
+        // Only apply per-ticket fee to paid tickets
         transactionFee =
-          discountedBasePrice > 0 ? event.organizer.platformFeePerTicket * totalTickets : 0;
+          paidTicketsCount > 0 ? event.organizer.platformFeePerTicket * paidTicketsCount : 0;
         platformFee =
           Math.floor(discountedBasePrice * (event.organizer.platformFeePercentage / 100)) +
           transactionFee;
         totalPrice = discountedBasePrice + platformFee;
       } else {
         // Default behavior for online payments (backward compatibility)
+        // Only apply per-ticket fee to paid tickets
         transactionFee =
-          discountedBasePrice > 0 ? event.organizer.platformFeePerTicket * totalTickets : 0;
+          paidTicketsCount > 0 ? event.organizer.platformFeePerTicket * paidTicketsCount : 0;
         platformFee =
           Math.floor(discountedBasePrice * (event.organizer.platformFeePercentage / 100)) +
           transactionFee;

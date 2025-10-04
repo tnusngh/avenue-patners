@@ -257,10 +257,15 @@ export const postEventTicketIntentHandler = factory.createHandlers(
 
       // Subtract discount from totalBasePrice
       const discountedBasePrice = totalBasePrice - discountAmount;
-      const totalTickets = tickets.reduce((acc, ticket) => acc + ticket.quantity, 0);
+
+      // Calculate paid tickets count (only count tickets that have a price > 0)
+      const paidTicketsCount = ticketDetails.reduce((acc, { ticket, quantity }) => {
+        return acc + ((ticket.price || 0) > 0 ? quantity : 0);
+      }, 0);
+
       const platformFee = Math.floor(discountedBasePrice * (organizer.platformFeePercentage / 100)); // Dynamic platform fee percentage
       const transactionFee =
-        discountedBasePrice > 0 ? organizer.platformFeePerTicket * totalTickets : 0; // Dynamic platform fee per ticket × total tickets
+        paidTicketsCount > 0 ? organizer.platformFeePerTicket * paidTicketsCount : 0; // Dynamic platform fee per ticket × paid tickets only
       const totalPrice = Math.floor(discountedBasePrice + platformFee + transactionFee);
 
       // Cart is already created, so skip cart creation here
