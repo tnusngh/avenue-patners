@@ -197,8 +197,14 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
     }
 
     const totalTickets = cart.tickets.reduce((acc, ticket) => acc + ticket.quantity, 0);
+
+    // Calculate paid tickets count (only count tickets that have a price > 0)
+    const paidTicketsCount = cart.tickets.reduce((acc, ticket) => {
+      return acc + (ticket.price > 0 ? ticket.quantity : 0);
+    }, 0);
+
     const transactionFee =
-      discountedBasePrice > 0 ? organizer.platformFeePerTicket * totalTickets : 0;
+      paidTicketsCount > 0 ? organizer.platformFeePerTicket * paidTicketsCount : 0;
     const platformFee =
       Math.floor(discountedBasePrice * (organizer.platformFeePercentage / 100)) + transactionFee;
     const platformShare =

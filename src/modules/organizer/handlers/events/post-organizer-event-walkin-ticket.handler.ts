@@ -246,9 +246,15 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
         const description = `${ticketDescription} for event ${event.name}`;
 
         // Calculate application fees for walkin card and tap to pay payments
-        const totalTickets = tickets.reduce((acc, ticket) => acc + ticket.quantity, 0);
+
+        // Calculate paid tickets count (only count tickets that have a price > 0)
+        const paidTicketsCount = ticketDetails.reduce((acc, t) => {
+          return acc + ((t.price || 0) > 0 ? t.quantity : 0);
+        }, 0);
+
         const platformFee = Math.floor(totalAmount * (organizer.platformFeePercentage / 100)); // Dynamic platform fee percentage
-        const transactionFee = totalAmount > 0 ? organizer.platformFeePerTicket * totalTickets : 0; // Dynamic platform fee per ticket × total tickets
+        const transactionFee =
+          paidTicketsCount > 0 ? organizer.platformFeePerTicket * paidTicketsCount : 0; // Dynamic platform fee per ticket × paid tickets only
         const applicationFeesAmount = platformFee + transactionFee;
 
         // Create a cart for the walkin card or tap to pay payment
