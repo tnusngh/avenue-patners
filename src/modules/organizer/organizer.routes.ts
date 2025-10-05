@@ -88,6 +88,7 @@ import {
   getPayrollTransactionsHandler,
   invitePayrollEmployeeHandler,
   triggerStripeOnboardingHandler,
+  getPayrollPayoutTrendHandler,
 } from "./handlers/payroll";
 
 import { updateOrganizerPayoutScheduleHandler } from "./handlers/wallet/update-organizer-payout-schedule";
@@ -318,6 +319,7 @@ organizerRouter.get("/", ...getAllOrganizersHandler);
 organizerRouter.get("/:organizerId/payroll/dashboard", ...getPayrollDashboardHandler);
 organizerRouter.get("/:organizerId/payroll/employees", ...getPayrollEmployeesHandler);
 organizerRouter.get("/:organizerId/payroll/transactions", ...getPayrollTransactionsHandler);
+organizerRouter.get("/:organizerId/payroll/payout-trend", ...getPayrollPayoutTrendHandler);
 organizerRouter.post(
   "/:organizerId/payroll/employees/from-member",
   ...addPayrollEmployeeFromMemberHandler,

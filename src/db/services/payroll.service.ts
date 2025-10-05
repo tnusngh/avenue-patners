@@ -404,6 +404,59 @@ export namespace PayrollService {
   }
 
   /**
+   * Get payroll transactions by date range for trend analysis
+   * Only returns successful transactions
+   */
+  export async function getPayrollTransactionsByDateRange(
+    organizerId: string,
+    options: {
+      fromDate: Date;
+      toDate: Date;
+    },
+  ): Promise<
+    {
+      id: string;
+      amount: string;
+      currency: string;
+      status: PayrollTransactionStatus;
+      createdAt: Date;
+      processedAt: Date | null;
+    }[]
+  > {
+    try {
+      const { fromDate, toDate } = options;
+
+      const transactions = await db.query.payrollTransactionsTable.findMany({
+        where: and(
+          eq(payrollTransactionsTable.organizerId, organizerId),
+          eq(payrollTransactionsTable.status, PayrollTransactionStatus.SUCCESS),
+          sql`${payrollTransactionsTable.createdAt} >= ${fromDate}`,
+          sql`${payrollTransactionsTable.createdAt} < ${toDate}`,
+        ),
+        columns: {
+          id: true,
+          amount: true,
+          currency: true,
+          status: true,
+          createdAt: true,
+          processedAt: true,
+        },
+        orderBy: [desc(payrollTransactionsTable.createdAt)],
+      });
+
+      return transactions;
+    } catch (error) {
+      logger.error("Error retrieving payroll transactions by date range:", {
+        module: "payroll",
+        action: "service:getPayrollTransactionsByDateRange",
+        organizerId,
+        error: error,
+      });
+      throw error;
+    }
+  }
+
+  /**
    * Get payroll dashboard stats for an organizer
    */
   export async function getPayrollDashboardStats(organizerId: string) {

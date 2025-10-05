@@ -35,7 +35,12 @@ END $$;
 --> statement-breakpoint
 DO $$ 
 BEGIN
-    IF NOT EXISTS (
+    IF EXISTS (
+        SELECT 1 
+        FROM information_schema.tables 
+        WHERE table_schema = 'event' 
+        AND table_name = 'event_tickets_transactions_qrs'
+    ) AND NOT EXISTS (
         SELECT 1 
         FROM information_schema.columns 
         WHERE table_schema = 'event' 
