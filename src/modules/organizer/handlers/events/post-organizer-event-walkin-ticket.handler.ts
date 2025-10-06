@@ -252,10 +252,26 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
           return acc + ((t.price || 0) > 0 ? t.quantity : 0);
         }, 0);
 
-        const platformFee = Math.floor(totalAmount * (organizer.platformFeePercentage / 100)); // Dynamic platform fee percentage
-        const transactionFee =
-          paidTicketsCount > 0 ? organizer.platformFeePerTicket * paidTicketsCount : 0; // Dynamic platform fee per ticket × paid tickets only
-        const applicationFeesAmount = platformFee + transactionFee;
+        // Check if there are any originally paid tickets (for platform fee calculation)
+        const hasPaidTickets = paidTicketsCount > 0;
+
+        let platformFee = 0;
+        let transactionFee = 0;
+
+        if (hasPaidTickets) {
+          // Platform fee percentage should be calculated on the original total amount, not discounted price
+          const platformFeePercentage = Math.floor(
+            totalAmount * (organizer.platformFeePercentage / 100),
+          );
+          transactionFee = organizer.platformFeePerTicket * paidTicketsCount;
+          platformFee = platformFeePercentage + transactionFee;
+        } else {
+          // No platform fees for free tickets only
+          platformFee = 0;
+          transactionFee = 0;
+        }
+
+        const applicationFeesAmount = platformFee;
 
         // Create a cart for the walkin card or tap to pay payment
         const cart = await EventTicketCartService.create({

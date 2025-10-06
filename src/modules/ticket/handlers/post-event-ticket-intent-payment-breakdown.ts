@@ -159,6 +159,20 @@ export const postEventTicketIntentPaymentBreakdown = factory.createHandlers(
       let discountedBasePrice = totalBasePrice;
 
       if (promoCode) {
+        // First, check if there are any originally paid tickets (price > 0)
+        const originallyPaidTickets = ticketBreakdown.filter((ticket) => (ticket.price || 0) > 0);
+        const originallyFreeTickets = ticketBreakdown.filter((ticket) => (ticket.price || 0) === 0);
+
+        // If only originally free tickets are selected with promo code
+        if (originallyPaidTickets.length === 0 && originallyFreeTickets.length > 0) {
+          throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+            res: c.json({
+              message: "Promo code not applicable on free tickets.",
+            }),
+          });
+        }
+
+        // Validate promo against all tickets (both originally free and paid)
         const ticketIds = tickets.map((t) => t.ticketId);
         const promoValidation = await EventPromoService.verifyPromoCode(
           event.id,
@@ -176,14 +190,14 @@ export const postEventTicketIntentPaymentBreakdown = factory.createHandlers(
 
         const validatedPromo = promoValidation.promo!;
 
-        // Calculate discount amount
+        // Calculate discount amount on the total base price
         if (validatedPromo.discountType === EventPromoDiscountType.PERCENT) {
           totalDiscountAmount = totalBasePrice * (Number(validatedPromo.discountValue) / 100);
         } else {
           totalDiscountAmount = Number(validatedPromo.discountValue);
         }
 
-        // Cap discount at base price
+        // Cap discount at the total base price
         if (totalDiscountAmount > totalBasePrice) {
           totalDiscountAmount = totalBasePrice;
         }
@@ -201,6 +215,9 @@ export const postEventTicketIntentPaymentBreakdown = factory.createHandlers(
       let transactionFee = 0;
       let totalPrice = discountedBasePrice;
 
+      // Check if there are any originally paid tickets (for platform fee calculation)
+      const hasPaidTickets = paidTicketsCount > 0;
+
       if (
         paymentMethod === TicketTransactionPaymentMethod.COMP ||
         paymentMethod === TicketTransactionPaymentMethod.CASH
@@ -214,21 +231,35 @@ export const postEventTicketIntentPaymentBreakdown = factory.createHandlers(
         paymentMethod === TicketTransactionPaymentMethod.TAP_TO_PAY
       ) {
         // Platform fees for card and tap to pay payments
-        // Only apply per-ticket fee to paid tickets
-        transactionFee =
-          paidTicketsCount > 0 ? event.organizer.platformFeePerTicket * paidTicketsCount : 0;
-        platformFee =
-          Math.floor(discountedBasePrice * (event.organizer.platformFeePercentage / 100)) +
-          transactionFee;
+        if (hasPaidTickets) {
+          // Only apply per-ticket fee to paid tickets
+          transactionFee = event.organizer.platformFeePerTicket * paidTicketsCount;
+          // Platform fee percentage should be calculated on the original base price, not discounted price
+          const platformFeePercentage = Math.floor(
+            totalBasePrice * (event.organizer.platformFeePercentage / 100),
+          );
+          platformFee = platformFeePercentage + transactionFee;
+        } else {
+          // No platform fees for free tickets only
+          platformFee = 0;
+          transactionFee = 0;
+        }
         totalPrice = discountedBasePrice + platformFee;
       } else {
         // Default behavior for online payments (backward compatibility)
-        // Only apply per-ticket fee to paid tickets
-        transactionFee =
-          paidTicketsCount > 0 ? event.organizer.platformFeePerTicket * paidTicketsCount : 0;
-        platformFee =
-          Math.floor(discountedBasePrice * (event.organizer.platformFeePercentage / 100)) +
-          transactionFee;
+        if (hasPaidTickets) {
+          // Only apply per-ticket fee to paid tickets
+          transactionFee = event.organizer.platformFeePerTicket * paidTicketsCount;
+          // Platform fee percentage should be calculated on the original base price, not discounted price
+          const platformFeePercentage = Math.floor(
+            totalBasePrice * (event.organizer.platformFeePercentage / 100),
+          );
+          platformFee = platformFeePercentage + transactionFee;
+        } else {
+          // No platform fees for free tickets only
+          platformFee = 0;
+          transactionFee = 0;
+        }
         totalPrice = discountedBasePrice + platformFee;
       }
 
