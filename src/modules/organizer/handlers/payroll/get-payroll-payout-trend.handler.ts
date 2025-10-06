@@ -113,10 +113,29 @@ export const getPayrollPayoutTrendHandler = factory.createHandlers(
       const utcFromDate = convertTimezoneToUTC(fromDate, timezone);
       const utcToDate = convertTimezoneToUTC(toDate, timezone);
 
+      logger.info("Fetching payout trend data", {
+        module: "payroll",
+        action: "handler:getPayrollPayoutTrendHandler",
+        organizerId,
+        period,
+        timezone,
+        inputFromDate: fromDate,
+        inputToDate: toDate,
+        utcFromDate,
+        utcToDate,
+      });
+
       // Get all successful payroll transactions for the organizer in the date range
       const transactions = await PayrollService.getPayrollTransactionsByDateRange(organizerId, {
         fromDate: utcFromDate,
         toDate: utcToDate,
+      });
+
+      logger.info("Transactions fetched", {
+        module: "payroll",
+        action: "handler:getPayrollPayoutTrendHandler",
+        organizerId,
+        transactionCount: transactions.length,
       });
 
       // Group transactions by period and sum amounts

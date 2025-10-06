@@ -89,6 +89,8 @@ import {
   invitePayrollEmployeeHandler,
   triggerStripeOnboardingHandler,
   getPayrollPayoutTrendHandler,
+  deletePayrollEmployeeHandler,
+  restorePayrollEmployeeHandler,
 } from "./handlers/payroll";
 
 import { updateOrganizerPayoutScheduleHandler } from "./handlers/wallet/update-organizer-payout-schedule";
@@ -326,6 +328,14 @@ organizerRouter.post(
 );
 organizerRouter.post("/:organizerId/payroll/employees/invite", ...invitePayrollEmployeeHandler);
 organizerRouter.patch("/:organizerId/payroll/employees/:memberId", ...updatePayrollEmployeeHandler);
+organizerRouter.delete(
+  "/:organizerId/payroll/employees/:memberId",
+  ...deletePayrollEmployeeHandler,
+);
+organizerRouter.post(
+  "/:organizerId/payroll/employees/:memberId/restore",
+  ...restorePayrollEmployeeHandler,
+);
 organizerRouter.post(
   "/:organizerId/payroll/employees/:memberId/stripe-onboarding",
   ...triggerStripeOnboardingHandler,

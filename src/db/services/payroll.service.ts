@@ -8,7 +8,7 @@ import {
   type UpdatePayrollTransaction,
   type OrganizerMember,
 } from "@/db/schema";
-import { eq, and, desc, sql, isNull } from "drizzle-orm";
+import { eq, and, desc, sql, isNull, isNotNull } from "drizzle-orm";
 import logger from "@/lib/logger";
 import { v4 as uuidv4 } from "uuid";
 
@@ -16,15 +16,39 @@ export namespace PayrollService {
   /**
    * Get all payroll employees for an organizer (members with isPayrollMember enabled)
    */
-  export async function getPayrollEmployees(organizerId: string): Promise<OrganizerMember[]> {
+  export async function getPayrollEmployees(
+    organizerId: string,
+    options: {
+      filter?: "active" | "archived" | "deleted" | "all";
+    } = {},
+  ): Promise<OrganizerMember[]> {
     try {
+      const { filter = "active" } = options;
+
+      // Build where conditions based on filter
+      const whereConditions = [
+        eq(organizerMembersTable.organizerId, organizerId),
+        eq(organizerMembersTable.isActive, true),
+        eq(organizerMembersTable.isPayrollMember, true),
+      ];
+
+      // Apply filter-specific conditions
+      if (filter === "active") {
+        // Active: payroll enabled and not deleted
+        whereConditions.push(eq(organizerMembersTable.isPayrollEnabled, true));
+        whereConditions.push(isNull(organizerMembersTable.deletedAt));
+      } else if (filter === "archived") {
+        // Archived: payroll disabled but not deleted
+        whereConditions.push(eq(organizerMembersTable.isPayrollEnabled, false));
+        whereConditions.push(isNull(organizerMembersTable.deletedAt));
+      } else if (filter === "deleted") {
+        // Deleted: has deletedAt timestamp
+        whereConditions.push(isNotNull(organizerMembersTable.deletedAt));
+      }
+      // For "all": no additional filtering (show active, archived, and deleted)
+
       const members = await db.query.organizerMembersTable.findMany({
-        where: and(
-          eq(organizerMembersTable.organizerId, organizerId),
-          eq(organizerMembersTable.isActive, true),
-          eq(organizerMembersTable.isPayrollMember, true),
-          isNull(organizerMembersTable.deletedAt),
-        ),
+        where: and(...whereConditions),
         with: {
           user: {
             columns: {
@@ -45,12 +69,6 @@ export namespace PayrollService {
         },
         orderBy: [organizerMembersTable.createdAt],
       });
-
-      // Filter to include members with payroll enabled
-      // const payrollEmployees = members.filter((member) => {
-      //   // Check if member has payroll enabled in their stats
-      //   return member.isPayrollEnabled === true;
-      // });
 
       return members;
     } catch (error) {
@@ -626,6 +644,168 @@ export namespace PayrollService {
       logger.error("Error updating payroll employee:", {
         module: "payroll",
         action: "service:updatePayrollEmployee",
+        organizerId,
+        memberId,
+        error: error,
+      });
+      throw error;
+    }
+  }
+
+  /**
+   * Archive a payroll employee (disable payroll without deleting)
+   * Sets isPayrollEnabled to false
+   */
+  export async function archivePayrollEmployee(
+    organizerId: string,
+    memberId: string,
+  ): Promise<OrganizerMember> {
+    try {
+      // First verify the member belongs to this organizer and is a payroll member
+      const member = await db.query.organizerMembersTable.findFirst({
+        where: and(
+          eq(organizerMembersTable.id, memberId),
+          eq(organizerMembersTable.organizerId, organizerId),
+          eq(organizerMembersTable.isPayrollMember, true),
+          isNull(organizerMembersTable.deletedAt),
+        ),
+      });
+
+      if (!member) {
+        throw new Error("Payroll employee not found or already deleted");
+      }
+
+      // Set isPayrollEnabled to false
+      const [archivedMember] = await db
+        .update(organizerMembersTable)
+        .set({
+          isPayrollEnabled: false,
+          updatedAt: new Date(),
+        })
+        .where(eq(organizerMembersTable.id, memberId))
+        .returning();
+
+      logger.audit(`Archived payroll employee ${memberId}`, {
+        module: "payroll",
+        action: "service:archivePayrollEmployee",
+        organizerId,
+        memberId,
+      });
+
+      return archivedMember;
+    } catch (error) {
+      logger.error("Error archiving payroll employee:", {
+        module: "payroll",
+        action: "service:archivePayrollEmployee",
+        organizerId,
+        memberId,
+        error: error,
+      });
+      throw error;
+    }
+  }
+
+  /**
+   * Delete a payroll employee (soft delete)
+   * Sets deletedAt timestamp
+   */
+  export async function deletePayrollEmployee(
+    organizerId: string,
+    memberId: string,
+  ): Promise<OrganizerMember> {
+    try {
+      // First verify the member belongs to this organizer and is a payroll member
+      const member = await db.query.organizerMembersTable.findFirst({
+        where: and(
+          eq(organizerMembersTable.id, memberId),
+          eq(organizerMembersTable.organizerId, organizerId),
+          eq(organizerMembersTable.isPayrollMember, true),
+          isNull(organizerMembersTable.deletedAt),
+        ),
+      });
+
+      if (!member) {
+        throw new Error("Payroll employee not found or already deleted");
+      }
+
+      // Soft delete by setting deletedAt
+      const [deletedMember] = await db
+        .update(organizerMembersTable)
+        .set({
+          deletedAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .where(eq(organizerMembersTable.id, memberId))
+        .returning();
+
+      logger.audit(`Deleted payroll employee ${memberId}`, {
+        module: "payroll",
+        action: "service:deletePayrollEmployee",
+        organizerId,
+        memberId,
+      });
+
+      return deletedMember;
+    } catch (error) {
+      logger.error("Error deleting payroll employee:", {
+        module: "payroll",
+        action: "service:deletePayrollEmployee",
+        organizerId,
+        memberId,
+        error: error,
+      });
+      throw error;
+    }
+  }
+
+  /**
+   * Restore a payroll employee from archived or deleted state
+   * Clears deletedAt and sets isPayrollEnabled to true
+   */
+  export async function restorePayrollEmployee(
+    organizerId: string,
+    memberId: string,
+  ): Promise<OrganizerMember> {
+    try {
+      // First verify the member belongs to this organizer and is a payroll member
+      // Don't filter by deletedAt since we want to find deleted members too
+      const member = await db.query.organizerMembersTable.findFirst({
+        where: and(
+          eq(organizerMembersTable.id, memberId),
+          eq(organizerMembersTable.organizerId, organizerId),
+          eq(organizerMembersTable.isPayrollMember, true),
+        ),
+      });
+
+      if (!member) {
+        throw new Error("Payroll employee not found");
+      }
+
+      // Restore by clearing deletedAt and enabling payroll
+      const [restoredMember] = await db
+        .update(organizerMembersTable)
+        .set({
+          deletedAt: null,
+          isPayrollEnabled: true,
+          updatedAt: new Date(),
+        })
+        .where(eq(organizerMembersTable.id, memberId))
+        .returning();
+
+      logger.audit(`Restored payroll employee ${memberId}`, {
+        module: "payroll",
+        action: "service:restorePayrollEmployee",
+        organizerId,
+        memberId,
+        wasDeleted: !!member.deletedAt,
+        wasArchived: !member.isPayrollEnabled,
+      });
+
+      return restoredMember;
+    } catch (error) {
+      logger.error("Error restoring payroll employee:", {
+        module: "payroll",
+        action: "service:restorePayrollEmployee",
         organizerId,
         memberId,
         error: error,

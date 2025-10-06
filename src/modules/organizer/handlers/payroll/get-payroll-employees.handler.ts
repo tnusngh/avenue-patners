@@ -13,20 +13,36 @@ const organizerIdParamSchema = z.object({
   organizerId: z.string().uuid("Invalid organizer ID format"),
 });
 
+// Query parameter schema for filtering employees
+const getPayrollEmployeesQuerySchema = z.object({
+  filter: z
+    .enum(["active", "archived", "deleted", "all"], {
+      invalid_type_error: "Filter must be one of: active, archived, deleted, all",
+    })
+    .optional()
+    .default("active")
+    .describe(
+      "active: enabled employees, archived: disabled employees, deleted: soft-deleted employees, all: all employees",
+    ),
+});
+
 /**
  * Get all payroll employees for an organizer
  *
  * @route GET /organizer/:organizerId/payroll/employees
+ * @query filter=active|archived|deleted|all (default: active)
  * @access Requires PAYROLL_READ permission
  */
 export const getPayrollEmployeesHandler = factory.createHandlers(
   requirePermission(PermissionKey.PAYROLL_READ),
   customZValidator("param", organizerIdParamSchema),
+  customZValidator("query", getPayrollEmployeesQuerySchema),
   async (c) => {
     try {
       const { organizerId } = c.req.valid("param");
+      const { filter } = c.req.valid("query");
 
-      const employees = await PayrollService.getPayrollEmployees(organizerId);
+      const employees = await PayrollService.getPayrollEmployees(organizerId, { filter });
 
       // Transform the data to include Stripe verification status and other payroll-specific info
       const payrollEmployees = employees.map((employee) => {
@@ -72,6 +88,8 @@ export const getPayrollEmployeesHandler = factory.createHandlers(
           // Status indicators for UI
           status: {
             isActive: employee.isActive,
+            isArchived: !employee.isPayrollEnabled && !employee.deletedAt,
+            isDeleted: !!employee.deletedAt,
             needsStripeVerification: !employee.isStripeOnboarded,
             canReceivePayments:
               employee.isActive && employee.isStripeOnboarded && employee.isPayrollEnabled,
@@ -80,6 +98,7 @@ export const getPayrollEmployeesHandler = factory.createHandlers(
           // Timestamps
           createdAt: employee.createdAt,
           updatedAt: employee.updatedAt,
+          deletedAt: employee.deletedAt,
         };
       });
 
@@ -88,12 +107,15 @@ export const getPayrollEmployeesHandler = factory.createHandlers(
           message: "Payroll employees retrieved successfully",
           payload: {
             employees: payrollEmployees,
+            filter: filter,
             summary: {
               total: payrollEmployees.length,
               verified: payrollEmployees.filter((emp) => emp.isStripeOnboarded).length,
               pendingVerification: payrollEmployees.filter((emp) => !emp.isStripeOnboarded).length,
               canReceivePayments: payrollEmployees.filter((emp) => emp.status.canReceivePayments)
                 .length,
+              archived: payrollEmployees.filter((emp) => emp.status.isArchived).length,
+              deleted: payrollEmployees.filter((emp) => emp.status.isDeleted).length,
             },
           },
         },

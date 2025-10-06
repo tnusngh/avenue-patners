@@ -8,3 +8,5 @@ export { getPayrollTransactionsHandler } from "./get-payroll-transactions.handle
 export { invitePayrollEmployeeHandler } from "./invite-payroll-employee.handler";
 export { triggerStripeOnboardingHandler } from "./trigger-stripe-onboarding.handler";
 export { getPayrollPayoutTrendHandler } from "./get-payroll-payout-trend.handler";
+export { deletePayrollEmployeeHandler } from "./delete-payroll-employee.handler";
+export { restorePayrollEmployeeHandler } from "./restore-payroll-employee.handler";
