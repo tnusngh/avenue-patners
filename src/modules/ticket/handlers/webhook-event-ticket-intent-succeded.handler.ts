@@ -210,8 +210,10 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
     let transactionFee = 0;
 
     if (hasPaidTickets) {
-      // Platform fee percentage should be calculated on the original base price, not discounted price
-      const platformFeePercentage = Math.floor(basePrice * (organizer.platformFeePercentage / 100));
+      // Platform fee percentage should be calculated on the discounted amount
+      const platformFeePercentage = Math.floor(
+        discountedBasePrice * (organizer.platformFeePercentage / 100),
+      );
       transactionFee = organizer.platformFeePerTicket * paidTicketsCount;
       platformFee = platformFeePercentage + transactionFee;
     } else {

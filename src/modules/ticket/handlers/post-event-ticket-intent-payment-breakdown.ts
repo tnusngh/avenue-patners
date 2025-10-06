@@ -234,9 +234,9 @@ export const postEventTicketIntentPaymentBreakdown = factory.createHandlers(
         if (hasPaidTickets) {
           // Only apply per-ticket fee to paid tickets
           transactionFee = event.organizer.platformFeePerTicket * paidTicketsCount;
-          // Platform fee percentage should be calculated on the original base price, not discounted price
+          // Platform fee percentage should be calculated on the discounted amount
           const platformFeePercentage = Math.floor(
-            totalBasePrice * (event.organizer.platformFeePercentage / 100),
+            discountedBasePrice * (event.organizer.platformFeePercentage / 100),
           );
           platformFee = platformFeePercentage + transactionFee;
         } else {
@@ -250,9 +250,9 @@ export const postEventTicketIntentPaymentBreakdown = factory.createHandlers(
         if (hasPaidTickets) {
           // Only apply per-ticket fee to paid tickets
           transactionFee = event.organizer.platformFeePerTicket * paidTicketsCount;
-          // Platform fee percentage should be calculated on the original base price, not discounted price
+          // Platform fee percentage should be calculated on the discounted amount
           const platformFeePercentage = Math.floor(
-            totalBasePrice * (event.organizer.platformFeePercentage / 100),
+            discountedBasePrice * (event.organizer.platformFeePercentage / 100),
           );
           platformFee = platformFeePercentage + transactionFee;
         } else {

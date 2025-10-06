@@ -286,9 +286,9 @@ export const postEventTicketIntentHandler = factory.createHandlers(
       let transactionFee = 0;
 
       if (hasPaidTickets) {
-        // Platform fee percentage should be calculated on the original base price, not discounted price
+        // Platform fee percentage should be calculated on the discounted amount
         const platformFeePercentage = Math.floor(
-          totalBasePrice * (organizer.platformFeePercentage / 100),
+          discountedBasePrice * (organizer.platformFeePercentage / 100),
         );
         transactionFee = organizer.platformFeePerTicket * paidTicketsCount;
         platformFee = platformFeePercentage + transactionFee;

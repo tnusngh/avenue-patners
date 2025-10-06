@@ -259,7 +259,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
         let transactionFee = 0;
 
         if (hasPaidTickets) {
-          // Platform fee percentage should be calculated on the original total amount, not discounted price
+          // Platform fee percentage should be calculated on the total amount (no discount in walk-in)
           const platformFeePercentage = Math.floor(
             totalAmount * (organizer.platformFeePercentage / 100),
           );
