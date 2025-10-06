@@ -449,6 +449,8 @@ export namespace EventService {
               isShowAttendee: true,
               stats: true,
               status: true,
+              latitude: true,
+              longitude: true,
             }
           : undefined,
         with: {
