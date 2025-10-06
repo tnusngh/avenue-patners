@@ -707,7 +707,7 @@ export namespace PayrollService {
 
   /**
    * Delete a payroll employee (soft delete)
-   * Sets deletedAt timestamp
+   * Sets deletedAt timestamp and disables payroll
    */
   export async function deletePayrollEmployee(
     organizerId: string,
@@ -728,11 +728,12 @@ export namespace PayrollService {
         throw new Error("Payroll employee not found or already deleted");
       }
 
-      // Soft delete by setting deletedAt
+      // Soft delete by setting deletedAt and disabling payroll
       const [deletedMember] = await db
         .update(organizerMembersTable)
         .set({
           deletedAt: new Date(),
+          isPayrollEnabled: false,
           updatedAt: new Date(),
         })
         .where(eq(organizerMembersTable.id, memberId))
