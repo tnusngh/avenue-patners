@@ -274,11 +274,17 @@ export const processBulkPaymentsHandler = factory.createHandlers(
             });
 
             // Step 4: Update transaction status to SUCCESS
+            const processedAt = new Date();
             await PayrollService.updatePayrollTransaction(transaction.id, {
               status: PayrollTransactionStatus.SUCCESS,
               stripeTransferId: transfer.id,
               stripeCharges: [charge.id], // Store the charge ID in the array
-              processedAt: new Date(),
+              processedAt,
+            });
+
+            // Step 5: Update member's lastPayoutDate
+            await PayrollService.updatePayrollEmployee(organizerId, validPayment.memberId, {
+              lastPayoutDate: processedAt,
             });
 
             results.push({
