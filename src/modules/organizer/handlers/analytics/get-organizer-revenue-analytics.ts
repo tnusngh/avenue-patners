@@ -9,7 +9,7 @@ import { EventTicketTransactionService } from "@/db/services/event-ticket-transa
 import { TransactionStatus } from "@/db/schema";
 import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 import { Timezones } from "@/constants/timezones-enum";
-import { convertTimezoneToUTC } from "@/lib/helpers";
+import { fromZonedTime } from "date-fns-tz";
 
 // Helper to convert UTC date to timezone and group by period
 function groupKeyFn(utcDate: Date, type: string, timezone: string) {
@@ -102,8 +102,8 @@ export const getOrganizerRevenueAnalyticsHandler = factory.createHandlers(
 
       // Convert the input dates from the specified timezone to UTC for database queries
       // This ensures we query the correct date range in UTC time
-      const utcFromDate = convertTimezoneToUTC(fromDate, timezone);
-      const utcToDate = convertTimezoneToUTC(toDate, timezone);
+      const utcFromDate = fromZonedTime(fromDate, timezone);
+      const utcToDate = fromZonedTime(toDate, timezone);
 
       let allTransactions;
 

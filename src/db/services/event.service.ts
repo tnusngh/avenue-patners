@@ -39,6 +39,7 @@ import { RBACService } from "./rbac.service";
 import { OrganizerService } from "./organizer.service";
 import { hash } from "bcrypt";
 import { UserRole } from "../schema/user/users.db";
+import { fromZonedTime } from "date-fns-tz";
 
 type CreateEventServicePayload = NewEvent & { lineUps?: Omit<NewEventLineUp, "eventId">[] } & {
   tickets?: Omit<NewEventTicket, "eventId" | "sold_quantity">[];
@@ -334,6 +335,11 @@ export namespace EventService {
       searchQuery?: string;
       organizerId?: string;
       withDrafts?: boolean;
+      fromDate?: Date;
+      toDate?: Date;
+      timezone?: string;
+      sortBy?: "startDate" | "endDate" | "name" | "createdAt";
+      sortOrder?: "asc" | "desc";
     } = {
       liveOnly: false,
       publicOnly: true,
@@ -343,6 +349,28 @@ export namespace EventService {
     },
   ) {
     try {
+      // Convert date range to UTC if timezone is provided
+      let fromDateUTC: Date | undefined;
+      let toDateUTC: Date | undefined;
+
+      if (options.fromDate && options.timezone) {
+        // Convert the local date to UTC in the specified timezone
+        fromDateUTC = fromZonedTime(options.fromDate, options.timezone);
+      } else if (options.fromDate) {
+        fromDateUTC = options.fromDate;
+      }
+
+      if (options.toDate && options.timezone) {
+        // For toDate, we want to include the entire day, so we add 1 day and convert
+        const nextDay = new Date(options.toDate);
+        nextDay.setDate(nextDay.getDate() + 1);
+        toDateUTC = fromZonedTime(nextDay, options.timezone);
+      } else if (options.toDate) {
+        // Add one day to include the entire day
+        toDateUTC = new Date(options.toDate);
+        toDateUTC.setDate(toDateUTC.getDate() + 1);
+      }
+
       const whereClause = and(
         options.publicOnly ? eq(eventsTable.isPublic, true) : undefined,
         options.activeOnly ? eq(eventsTable.isActive, true) : undefined,
@@ -356,6 +384,8 @@ export namespace EventService {
               eq(eventsTable.status, EventStatus.PUBLISHED),
             )
           : undefined,
+        fromDateUTC ? gte(eventsTable.startDate, fromDateUTC) : undefined,
+        toDateUTC ? lt(eventsTable.startDate, toDateUTC) : undefined,
         isNull(eventsTable.deletedAt),
       );
 
@@ -379,7 +409,23 @@ export namespace EventService {
           createdAt: true,
           updatedAt: true,
         },
-        orderBy: asc(eventsTable.startDate),
+        orderBy: (() => {
+          const sortBy = options.sortBy || "startDate";
+          const sortOrder = options.sortOrder || "asc";
+
+          switch (sortBy) {
+            case "startDate":
+              return sortOrder === "asc" ? asc(eventsTable.startDate) : desc(eventsTable.startDate);
+            case "endDate":
+              return sortOrder === "asc" ? asc(eventsTable.endDate) : desc(eventsTable.endDate);
+            case "name":
+              return sortOrder === "asc" ? asc(eventsTable.name) : desc(eventsTable.name);
+            case "createdAt":
+              return sortOrder === "asc" ? asc(eventsTable.createdAt) : desc(eventsTable.createdAt);
+            default:
+              return asc(eventsTable.startDate);
+          }
+        })(),
         offset: options.page && options.limit ? (options.page - 1) * options.limit : undefined,
         limit: options.page && options.limit ? options.limit : undefined,
         where: whereClause,
