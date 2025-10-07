@@ -4,7 +4,7 @@ import {
   type UserSavedEventsInsert,
   userSavedEventsTable,
 } from "../schema/user/users_saved_events.db";
-import { and, count, eq, isNull } from "drizzle-orm";
+import { and, count, eq, isNull, desc } from "drizzle-orm";
 
 export namespace UserSavedEventsService {
   /**
@@ -78,6 +78,7 @@ export namespace UserSavedEventsService {
           },
         },
         where: whereClause,
+        orderBy: [desc(userSavedEventsTable.createdAt)],
       });
 
       return events.map((event) => {
