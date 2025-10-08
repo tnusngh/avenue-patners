@@ -16,7 +16,7 @@ import {
   gte,
   inArray,
   isNull,
-  like,
+  ilike,
   lt,
   sql,
   or,
@@ -374,7 +374,14 @@ export namespace EventService {
       const whereClause = and(
         options.publicOnly ? eq(eventsTable.isPublic, true) : undefined,
         options.activeOnly ? eq(eventsTable.isActive, true) : undefined,
-        options.searchQuery ? like(eventsTable.name, `%${options.searchQuery}%`) : undefined,
+        options.searchQuery
+          ? or(
+              ilike(eventsTable.name, `%${options.searchQuery}%`),
+              ilike(eventsTable.venueName, `%${options.searchQuery}%`),
+              ilike(eventsTable.description, `%${options.searchQuery}%`),
+              ilike(eventsTable.venueAddress, `%${options.searchQuery}%`),
+            )
+          : undefined,
         options.organizerId ? eq(eventsTable.organizerId, options.organizerId) : undefined,
         options.liveOnly ? gte(eventsTable.endDate, new Date()) : undefined,
         !options.withDrafts ? eq(eventsTable.status, EventStatus.PUBLISHED) : undefined,
@@ -779,8 +786,10 @@ export namespace EventService {
         eq(eventsTable.organizerId, organizerId),
         options.searchQuery
           ? or(
-              like(eventsTable.name, `%${options.searchQuery}%`),
-              like(eventsTable.venueName, `%${options.searchQuery}%`),
+              ilike(eventsTable.name, `%${options.searchQuery}%`),
+              ilike(eventsTable.venueName, `%${options.searchQuery}%`),
+              ilike(eventsTable.description, `%${options.searchQuery}%`),
+              ilike(eventsTable.venueAddress, `%${options.searchQuery}%`),
             )
           : undefined,
         isNull(eventsTable.deletedAt),
