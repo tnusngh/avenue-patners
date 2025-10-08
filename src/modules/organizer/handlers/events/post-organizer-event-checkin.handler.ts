@@ -14,6 +14,7 @@ import { OrganizerMemberService } from "@/db/services/organizer-members.service"
 import { io } from "@/index";
 import { EventService } from "@/db/services/event.service";
 import { EventTicketService } from "@/db/services/event-ticket.service";
+import { EventTicketTransactionsQrsService } from "@/db/services/event-ticket-transactions-qr.service";
 
 // Helper function to get ticket details
 async function getTicketDetails(tickets: Array<{ id: string; quantity: number }>) {
@@ -29,6 +30,11 @@ async function getTicketDetails(tickets: Array<{ id: string; quantity: number }>
   );
 }
 
+/**
+ * Use postOrganizerEventQRCheckinHandler instead
+ *
+ * @deprecated
+ */
 export const postOrganizerEventCheckinHandler = factory.createHandlers(
   PermissionGuards.events.checkin(),
   customZValidator(
@@ -195,6 +201,12 @@ export const postOrganizerEventCheckinHandler = factory.createHandlers(
 
       const checkinQuantity = tickets.reduce((acc, ticket) => acc + ticket.quantity, 0);
 
+      // Get all QR codes for this transaction to support old QR logic
+      const allQrCodesForTransaction = await EventTicketTransactionsQrsService.getByTransactionId(
+        transaction.id,
+      );
+      const uncheckedQrCodes = allQrCodesForTransaction.filter((qr) => !qr.isCheckedIn);
+
       await db.transaction(async (tx) => {
         const checkin = await EventCheckinService.create(
           {
@@ -216,6 +228,24 @@ export const postOrganizerEventCheckinHandler = factory.createHandlers(
 
         await EventCheckinItemService.create(transformedCheckinItems, { tx });
 
+        // Mark all QR codes for this transaction as checked in (old QR support)
+        if (uncheckedQrCodes.length > 0) {
+          await Promise.all(
+            uncheckedQrCodes.map((qr) =>
+              EventTicketTransactionsQrsService.update(
+                qr.id,
+                {
+                  isCheckedIn: true,
+                  checkedInBy: c.var.user.id,
+                },
+                {
+                  tx,
+                },
+              ),
+            ),
+          );
+        }
+
         // Calculate total purchased quantity across all cart items
         const totalPurchasedQuantity =
           transaction.cart?.items.reduce((acc, item) => acc + item.quantity, 0) || 0;
@@ -223,12 +253,21 @@ export const postOrganizerEventCheckinHandler = factory.createHandlers(
         // Calculate total checked-in quantity (existing + current checkin)
         const newTotalCheckinQuantity = transaction.checkinQuantity + checkinQuantity;
 
-        // Determine checkin status
+        // Determine checkin status - for old QR support, check if all QR codes are checked in
         let checkinStatus: TicketTransactionCheckinStatus;
-        if (newTotalCheckinQuantity >= totalPurchasedQuantity) {
-          checkinStatus = TicketTransactionCheckinStatus.COMPLETE;
+        if (allQrCodesForTransaction.length > 0) {
+          // If there are QR codes, check if all are checked in
+          const allQrCodesCheckedIn = allQrCodesForTransaction.every((qr) => qr.isCheckedIn);
+          checkinStatus = allQrCodesCheckedIn
+            ? TicketTransactionCheckinStatus.COMPLETE
+            : TicketTransactionCheckinStatus.PARTIAL;
         } else {
-          checkinStatus = TicketTransactionCheckinStatus.PARTIAL;
+          // Fallback to quantity-based logic for transactions without QR codes
+          if (newTotalCheckinQuantity >= totalPurchasedQuantity) {
+            checkinStatus = TicketTransactionCheckinStatus.COMPLETE;
+          } else {
+            checkinStatus = TicketTransactionCheckinStatus.PARTIAL;
+          }
         }
 
         await EventTicketTransactionService.update(

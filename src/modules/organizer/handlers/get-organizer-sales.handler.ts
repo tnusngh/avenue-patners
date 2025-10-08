@@ -44,6 +44,10 @@ export const getOrganizerSalesHandler = factory.createHandlers(
           return new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
         })
         .optional(),
+      withQrs: z
+        .string()
+        .transform((val) => val === "true")
+        .optional(),
       sortBy: z
         .enum([
           "createdAt",
@@ -73,6 +77,7 @@ export const getOrganizerSalesHandler = factory.createHandlers(
         ...(toDate && { toDate }),
         ...(sortBy !== undefined && { sortBy }),
         ...(sortOrder !== undefined && { sortOrder }),
+        withQrs: true,
       });
 
       return c.json({

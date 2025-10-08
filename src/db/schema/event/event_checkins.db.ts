@@ -3,6 +3,7 @@ import { index, integer, timestamp, uuid } from "drizzle-orm/pg-core";
 import {
   eventCheckinsItemsTable,
   eventsTable,
+  eventTicketsTransactionsQrsTable,
   eventTicketTransactionTable,
   userTable,
 } from "@/db/schema";
@@ -23,6 +24,7 @@ export const eventCheckinsTable = eventSchema.table(
       .references(() => userTable.id)
       .notNull(),
     checkinQuantity: integer("checkin_quantity").notNull(),
+    qrId: uuid("qr_id").references(() => eventTicketsTransactionsQrsTable.id),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),

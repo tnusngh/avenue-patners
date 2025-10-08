@@ -29,6 +29,7 @@ import { format } from "date-fns";
 import { getCurrencySignFromCode } from "@/lib/helpers";
 import { TrackingLinksService } from "../../../db/services/tracking-link.service";
 import { formatInTimeZone } from "date-fns-tz";
+import { EventTicketTransactionsQrsService } from "../../../db/services/event-ticket-transactions-qr.service";
 
 /**
  * Create payment intent
@@ -218,6 +219,22 @@ export const postEventTicketIntentHandler = factory.createHandlers(
       let validatedPromo = null;
 
       if (promoCode) {
+        // First, check if there are any originally paid tickets (price > 0)
+        const originallyPaidTickets = ticketDetails.filter(({ ticket }) => (ticket.price || 0) > 0);
+        const originallyFreeTickets = ticketDetails.filter(
+          ({ ticket }) => (ticket.price || 0) === 0,
+        );
+
+        // If only originally free tickets are selected with promo code
+        if (originallyPaidTickets.length === 0 && originallyFreeTickets.length > 0) {
+          return c.json(
+            {
+              message: "Promo code not applicable on free tickets.",
+            },
+            StatusCodes.HTTP_400_BAD_REQUEST,
+          );
+        }
+
         // Get all ticket IDs for verification
         const allTicketIds = tickets.map((t) => t.ticketId);
 
@@ -256,9 +273,32 @@ export const postEventTicketIntentHandler = factory.createHandlers(
 
       // Subtract discount from totalBasePrice
       const discountedBasePrice = totalBasePrice - discountAmount;
-      const platformFee = discountedBasePrice * 0.09; // 9% platform fee
-      const transactionFee = discountedBasePrice > 0 ? 89 : 0;
-      const totalPrice = Math.floor(discountedBasePrice + platformFee + transactionFee);
+
+      // Calculate paid tickets count (only count tickets that have a price > 0)
+      const paidTicketsCount = ticketDetails.reduce((acc, { ticket, quantity }) => {
+        return acc + ((ticket.price || 0) > 0 ? quantity : 0);
+      }, 0);
+
+      // Check if there are any originally paid tickets (for platform fee calculation)
+      const hasPaidTickets = paidTicketsCount > 0;
+
+      let platformFee = 0;
+      let transactionFee = 0;
+
+      if (hasPaidTickets) {
+        // Platform fee percentage should be calculated on the discounted amount
+        const platformFeePercentage = Math.floor(
+          discountedBasePrice * (organizer.platformFeePercentage / 100),
+        );
+        transactionFee = organizer.platformFeePerTicket * paidTicketsCount;
+        platformFee = platformFeePercentage + transactionFee;
+      } else {
+        // No platform fees for free tickets only
+        platformFee = 0;
+        transactionFee = 0;
+      }
+
+      const totalPrice = Math.floor(discountedBasePrice + platformFee);
 
       // Cart is already created, so skip cart creation here
 
@@ -467,7 +507,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
             await EventPromoService.incrementStat(promoId, "totalRedeemed", discountedBasePrice, {
               tx,
             });
-            await EventPromoService.incrementStat(promoId, "timesUsed", totalTickets, { tx });
+            await EventPromoService.incrementStat(promoId, "timesUsed", paidTicketsCount, { tx });
           }
 
           // Update event and organizer stats using atomic increment
@@ -500,6 +540,26 @@ export const postEventTicketIntentHandler = factory.createHandlers(
               },
             );
           }
+
+          // Create QR records for the transaction - create one QR record per individual ticket
+          const qrRecords = [];
+          let qrIndex = 1;
+          for (const ticket of cart.tickets) {
+            for (let i = 0; i < ticket.quantity; i++) {
+              qrRecords.push({
+                transactionId: newTransaction.id,
+                ticketId: ticket.ticketId,
+                cartItemId: ticket.id,
+                ticketQuantity: 1,
+                isCheckedIn: false,
+                isAllowedToCheckin: true,
+                index: qrIndex,
+              });
+              qrIndex++;
+            }
+          }
+
+          const qrs = await EventTicketTransactionsQrsService.create(qrRecords, { tx });
 
           const emailTemplate = await generateTicketPurchaseSuccessTemplate({
             transactionNumber: newTransaction.transactionNumber?.toString() ?? "",
@@ -548,13 +608,58 @@ export const postEventTicketIntentHandler = factory.createHandlers(
               customerFirstName: newTransaction.customerFirstName,
               customerLastName: newTransaction.customerLastName || undefined,
               tickets:
-                cart?.tickets.map((ticket) => ({
-                  id: ticket.ticketId,
-                  name: ticket.name,
-                  quantity: ticket.quantity,
-                })) || [],
+                cart?.tickets.map((ticket) => {
+                  // Find all QR records for this cart item
+                  const qrRecords = qrs.filter((qr) => qr.cartItemId === ticket.id);
+                  return {
+                    id: ticket.ticketId,
+                    name: ticket.name,
+                    quantity: ticket.quantity,
+                    qrId: qrRecords[0]?.id, // Use the first QR ID for backward compatibility
+                    qrIndex: qrRecords[0]?.index, // Include QR index
+                  };
+                }) || [],
               totalTickets: totalTickets,
             },
+            individualTicketQRs: (() => {
+              // Generate individual ticket QR codes with proper QR ID mapping
+              const individualTicketQRs = [];
+              let ticketCounter = 1;
+
+              for (const ticket of cart.tickets) {
+                const qrRecords = qrs.filter((qr) => qr.cartItemId === ticket.id);
+                for (let i = 0; i < ticket.quantity; i++) {
+                  const qrRecord = qrRecords[i];
+                  if (qrRecord) {
+                    individualTicketQRs.push({
+                      ticketId: ticket.ticketId,
+                      ticketName: ticket.name,
+                      ticketIndex: ticketCounter,
+                      qrId: qrRecord.id,
+                      qrData: {
+                        transactionId: newTransaction.id,
+                        organizerId: newTransaction.organizerId,
+                        eventId: newTransaction.eventId,
+                        eventSlug: event.slug,
+                        customerId: newTransaction.customerId || "",
+                        customerEmail: newTransaction.customerEmail || "",
+                        customerFirstName: newTransaction.customerFirstName,
+                        customerLastName: newTransaction.customerLastName || undefined,
+                        ticketId: ticket.ticketId,
+                        ticketName: ticket.name,
+                        ticketIndex: ticketCounter,
+                        totalTicketsInTransaction: totalTickets,
+                        qrId: qrRecord.id,
+                        qrIndex: qrRecord.index,
+                      },
+                    });
+                    ticketCounter++;
+                  }
+                }
+              }
+
+              return individualTicketQRs;
+            })(),
           });
 
           const mailer = new Mailer();

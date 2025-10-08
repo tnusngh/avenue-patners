@@ -34,6 +34,7 @@ import { OrganizerMemberService } from "@/db/services/organizer-members.service"
 import { TrackingLinksService } from "@/db/services/tracking-link.service";
 import { io } from "@/index";
 import { formatInTimeZone } from "date-fns-tz";
+import { EventTicketTransactionsQrsService } from "../../../db/services/event-ticket-transactions-qr.service";
 
 // WARNING: 🚨 If you are editing the logic, make sure it's in sync with free ticket logic in post-event-ticket-intent.handler.ts
 
@@ -195,12 +196,34 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
       }
     }
 
-    const transactionFee = discountedBasePrice > 0 ? 89 : 0;
-    const platformFee = Math.floor(discountedBasePrice * 0.09) + transactionFee;
-    const platformShare = Math.floor(discountedBasePrice * 0.09) + transactionFee - stripeFee;
-    const organizerShare = discountedBasePrice;
-
     const totalTickets = cart.tickets.reduce((acc, ticket) => acc + ticket.quantity, 0);
+
+    // Calculate paid tickets count (only count tickets that have a price > 0)
+    const paidTicketsCount = cart.tickets.reduce((acc, ticket) => {
+      return acc + (ticket.price > 0 ? ticket.quantity : 0);
+    }, 0);
+
+    // Check if there are any originally paid tickets (for platform fee calculation)
+    const hasPaidTickets = paidTicketsCount > 0;
+
+    let platformFee = 0;
+    let transactionFee = 0;
+
+    if (hasPaidTickets) {
+      // Platform fee percentage should be calculated on the discounted amount
+      const platformFeePercentage = Math.floor(
+        discountedBasePrice * (organizer.platformFeePercentage / 100),
+      );
+      transactionFee = organizer.platformFeePerTicket * paidTicketsCount;
+      platformFee = platformFeePercentage + transactionFee;
+    } else {
+      // No platform fees for free tickets only
+      platformFee = 0;
+      transactionFee = 0;
+    }
+
+    const platformShare = platformFee - stripeFee;
+    const organizerShare = discountedBasePrice;
 
     // Validate all tickets are available
     for (const ticket of cart.tickets) {
@@ -315,7 +338,9 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
             discountedBasePrice,
             { tx },
           );
-          await EventPromoService.incrementStat(promoFromDb.id, "timesUsed", totalTickets, { tx });
+          await EventPromoService.incrementStat(promoFromDb.id, "timesUsed", paidTicketsCount, {
+            tx,
+          });
         }
       }
 
@@ -417,6 +442,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
 
       // Auto checkin if enabled in metadata (for walkin card or tap to pay payments)
       const shouldAutoCheckin = metaData.autoCheckin === "true";
+
       if (shouldAutoCheckin && isWalkinStripePayment && metaData.manualSellSoldBy) {
         const checkinItems: Omit<NewEventCheckinsItem, "checkinId">[] = [];
 
@@ -535,6 +561,26 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
         }
       }
 
+      // create qrs for the transaction - create one QR record per individual ticket
+      const qrRecords = [];
+      let qrIndex = 1;
+      for (const ticket of cart.tickets) {
+        for (let i = 0; i < ticket.quantity; i++) {
+          qrRecords.push({
+            transactionId: newTransaction.id,
+            ticketId: ticket.ticketId,
+            cartItemId: ticket.id,
+            ticketQuantity: 1,
+            isCheckedIn: shouldAutoCheckin,
+            checkedInBy: metaData.manualSellSoldBy || null,
+            index: qrIndex,
+          });
+          qrIndex++;
+        }
+      }
+
+      const qrs = await EventTicketTransactionsQrsService.create(qrRecords, { tx });
+
       // add sale ref in stripe
       await stripeService.updateConnectedAccountPaymentIntent(stripeIntentId!, {
         metadata: {
@@ -551,13 +597,55 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
         customerEmail: intentFromDb.customerEmail || "",
         customerFirstName: intentFromDb.customerFirstName,
         customerLastName: intentFromDb.customerLastName ?? undefined,
-        tickets: cart.tickets.map((ticket) => ({
-          id: ticket.ticketId,
-          name: ticket.name,
-          quantity: ticket.quantity,
-        })),
+        tickets: cart.tickets.map((ticket) => {
+          // Find all QR records for this cart item
+          const qrRecords = qrs.filter((qr) => qr.cartItemId === ticket.id);
+          return {
+            id: ticket.ticketId,
+            name: ticket.name,
+            quantity: ticket.quantity,
+            qrId: qrRecords[0]?.id, // Use the first QR ID for backward compatibility
+            qrIndex: qrRecords[0]?.index,
+          };
+        }),
         totalTickets: totalTickets,
       };
+
+      // Generate individual ticket QR codes with proper QR ID mapping
+      const individualTicketQRs = [];
+      let ticketCounter = 1;
+
+      for (const ticket of cart.tickets) {
+        const qrRecords = qrs.filter((qr) => qr.cartItemId === ticket.id);
+        for (let i = 0; i < ticket.quantity; i++) {
+          const qrRecord = qrRecords[i];
+          if (qrRecord) {
+            individualTicketQRs.push({
+              ticketId: ticket.ticketId,
+              ticketName: ticket.name,
+              ticketIndex: ticketCounter,
+              qrId: qrRecord.id,
+              qrData: {
+                transactionId: newTransaction.id,
+                organizerId: organizer.id,
+                eventId: eventFromDb.id,
+                eventSlug: eventFromDb.slug,
+                customerId: intentFromDb.customerId || "",
+                customerEmail: intentFromDb.customerEmail || "",
+                customerFirstName: intentFromDb.customerFirstName,
+                customerLastName: intentFromDb.customerLastName ?? undefined,
+                ticketId: ticket.ticketId,
+                ticketName: ticket.name,
+                ticketIndex: ticketCounter,
+                totalTicketsInTransaction: totalTickets,
+                qrId: qrRecord.id,
+                qrIndex: qrRecord.index,
+              },
+            });
+            ticketCounter++;
+          }
+        }
+      }
 
       const emailTemplate = await generateTicketPurchaseSuccessTemplate({
         transactionNumber: newTransaction.transactionNumber.toString(),
@@ -597,6 +685,7 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
           email: organizer.email || undefined,
         },
         qrData: qrData,
+        individualTicketQRs: individualTicketQRs,
       });
 
       const mailer = new Mailer();
