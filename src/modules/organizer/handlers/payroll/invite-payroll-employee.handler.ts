@@ -106,6 +106,7 @@ export const invitePayrollEmployeeHandler = factory.createHandlers(
           stripeAccountId: stripeAccount.id,
           isStripeOnboarded: false,
           isPayrollMember: true,
+          isPayrollEnabled: true, // Enable payroll for invited employee
         });
       } else {
         member = await TeamService.createTeamMember({
@@ -121,6 +122,7 @@ export const invitePayrollEmployeeHandler = factory.createHandlers(
           isStripeOnboarded: false,
           isActive: true,
           isPayrollMember: true,
+          isPayrollEnabled: true, // Enable payroll for invited employee
           totalPayoutPaidAmount: 0,
         });
       }

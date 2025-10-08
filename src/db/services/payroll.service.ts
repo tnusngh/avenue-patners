@@ -33,19 +33,22 @@ export namespace PayrollService {
       ];
 
       // Apply filter-specific conditions
+      // Note: isPayrollMember = true is already in base conditions
       if (filter === "active") {
-        // Active: payroll enabled and not deleted
+        // Active: payroll members who are enabled and not deleted
         whereConditions.push(eq(organizerMembersTable.isPayrollEnabled, true));
         whereConditions.push(isNull(organizerMembersTable.deletedAt));
       } else if (filter === "archived") {
-        // Archived: payroll disabled but not deleted
+        // Archived: payroll members who are disabled but not deleted
         whereConditions.push(eq(organizerMembersTable.isPayrollEnabled, false));
         whereConditions.push(isNull(organizerMembersTable.deletedAt));
       } else if (filter === "deleted") {
-        // Deleted: has deletedAt timestamp
+        // Deleted: payroll members with deletedAt timestamp
         whereConditions.push(isNotNull(organizerMembersTable.deletedAt));
+      } else if (filter === "all") {
+        // All: all non-deleted payroll members (both enabled and disabled)
+        whereConditions.push(isNull(organizerMembersTable.deletedAt));
       }
-      // For "all": no additional filtering (show active, archived, and deleted)
 
       const members = await db.query.organizerMembersTable.findMany({
         where: and(...whereConditions),
