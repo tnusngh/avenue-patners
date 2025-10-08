@@ -428,6 +428,13 @@
       "when": 1759329348079,
       "tag": "0060_wise_reavers",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1759931713081,
+      "tag": "0061_slow_lionheart",
+      "breakpoints": true
     }
   ]
 }
