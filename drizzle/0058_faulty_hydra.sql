@@ -1,4 +1,0 @@
-ALTER TABLE "event"."event_checkins_items" ADD COLUMN "qr_id" uuid;--> statement-breakpoint
-ALTER TABLE "event"."event_checkins" ADD COLUMN "qr_id" uuid;--> statement-breakpoint
-ALTER TABLE "event"."event_checkins_items" ADD CONSTRAINT "event_checkins_items_qr_id_event_tickets_transactions_qrs_id_fk" FOREIGN KEY ("qr_id") REFERENCES "event"."event_tickets_transactions_qrs"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "event"."event_checkins" ADD CONSTRAINT "event_checkins_qr_id_event_tickets_transactions_qrs_id_fk" FOREIGN KEY ("qr_id") REFERENCES "event"."event_tickets_transactions_qrs"("id") ON DELETE no action ON UPDATE no action;
