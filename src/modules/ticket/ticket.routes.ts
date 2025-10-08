@@ -6,6 +6,7 @@ import { deleteEventTicketHandler } from "./handlers/delete-event-ticket.handler
 import { updateEventTicketActiveStateHandler } from "./handlers/update-event-ticket-active-state.handle";
 import { postEventTicketQRCheckinHandler } from "./handlers/post-event-ticket-qr-checkin.handler";
 import { postEventTicketQRUndoCheckinHandler } from "./handlers/post-event-ticket-qr-undo-checkin.handler";
+import { updateEventTicketVisibilityHandler } from "./handlers/update-event-ticket-visibility.handler";
 
 const ticketRoutes = new Hono();
 
@@ -17,5 +18,6 @@ ticketRoutes.post("/delete", ...deleteEventTicketHandler);
 ticketRoutes.post("/update-active-state", ...updateEventTicketActiveStateHandler);
 ticketRoutes.post("/checkin", ...postEventTicketQRCheckinHandler);
 ticketRoutes.post("/undo-checkin", ...postEventTicketQRUndoCheckinHandler);
+ticketRoutes.patch("/update-visibility", ...updateEventTicketVisibilityHandler);
 
 export default ticketRoutes;

@@ -585,7 +585,12 @@ export namespace EventService {
                 },
                 where: and(
                   isNull(eventTicketsTable.deletedAt),
-                  options.serialize ? eq(eventTicketsTable.isActive, true) : undefined,
+                  options.serialize
+                    ? and(
+                        eq(eventTicketsTable.isActive, true),
+                        eq(eventTicketsTable.isPublic, true),
+                      )
+                    : undefined,
                 ),
               }
             : undefined,
@@ -1025,6 +1030,7 @@ export namespace EventService {
                       startDate: true,
                       endDate: true,
                       isActive: true,
+                      isPublic: true,
                       minPurchasePower: true,
                       maxPurchasePower: true,
                       description: true,
