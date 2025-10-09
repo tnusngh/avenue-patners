@@ -271,14 +271,15 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
           transactionFee = 0;
         }
 
-        const applicationFeesAmount = platformFee;
+        const totalPrice = Math.floor(totalAmount + platformFee);
+        const applicationFeesAmount = Math.floor(platformFee);
 
         // Create a cart for the walkin card or tap to pay payment
         const cart = await EventTicketCartService.create({
           customerId: customer?.id || null,
           eventId: event.id,
           organizerId: event.organizerId,
-          totalAmount,
+          totalAmount: totalAmount, // Use base amount without platform fees
           status: CartStatus.PURCHASED,
           currency: organizer.currency ?? "usd",
           tickets: ticketDetails.map(({ ticket, quantity, price }) => ({
@@ -291,7 +292,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
 
         // Create Stripe payment intent first
         const paymentIntent = await stripeService.createConnectedAccountPaymentIntent({
-          amount: totalAmount + applicationFeesAmount,
+          amount: totalPrice,
           currency: organizer.currency ?? "usd",
           applicationFeesAmount: applicationFeesAmount,
           connectedAccountId: organizer.stripeAccountId,
@@ -326,7 +327,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
           eventId: event.id,
           organizerId: event.organizerId,
           stripeIntentId: paymentIntent.id,
-          totalAmount,
+          totalAmount: totalPrice,
           currency: organizer.currency ?? "usd",
           stripeCustomerId: customer?.stripeCustomerId ?? null,
           cartId: cart.id,
@@ -374,13 +375,17 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
           }
         }
 
+        // For comp and cash payments, there are no platform fees
+        const platformFee = 0;
+        const totalPrice = totalAmount;
+
         // Create a cart
         const cart = await EventTicketCartService.create(
           {
             customerId: customer?.id || null,
             eventId: event.id,
             organizerId: event.organizerId,
-            totalAmount,
+            totalAmount: totalAmount, // Use base amount without platform fees
             status: CartStatus.PURCHASED,
             currency: organizer.currency || "usd",
             tickets: ticketDetails.map(({ ticket, quantity, price }) => ({
@@ -399,7 +404,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
             customerId: customer?.id || null,
             eventId: event.id,
             organizerId: event.organizerId,
-            totalAmount,
+            totalAmount: totalPrice,
             currency: organizer.currency || "usd",
             stripeCustomerId: customer?.stripeCustomerId ?? null,
             cartId: cart.id,
@@ -436,14 +441,15 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
             eventId: paymentIntent.eventId,
             intentId: paymentIntent.id,
             organizerId: paymentIntent.organizerId,
-            platformFee: 0,
+            platformFee: platformFee,
             organizerShare: totalAmount,
+            organizerShareWithoutPromo: totalAmount,
             status: TransactionStatus.COMPLETED,
             cartId: cart.id,
-            transactionAmount: totalAmount,
+            transactionAmount: totalPrice,
             stripeFee: 0,
             receiptUrl: null,
-            netTransactionAmount: totalAmount,
+            netTransactionAmount: totalPrice,
             customerFirstName: paymentIntent.customerFirstName,
             customerLastName: paymentIntent.customerLastName,
             customerEmail: paymentIntent.customerEmail ?? "",
@@ -493,7 +499,7 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
             {
               ticketsBought: organizerCustomer.ticketsBought + totalTickets,
               lastBoughtAt: new Date(),
-              totalTicketAmountSpent: (organizerCustomer.totalTicketAmountSpent ?? 0) + totalAmount,
+              totalTicketAmountSpent: (organizerCustomer.totalTicketAmountSpent ?? 0) + totalPrice,
             },
             { tx },
           );
@@ -503,14 +509,14 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
         await OrganizerService.incrementStat(organizer.id, "totalRevenueAmount", totalAmount, {
           tx,
         });
-        await OrganizerService.incrementStat(organizer.id, "totalSaleAmount", totalAmount, { tx });
+        await OrganizerService.incrementStat(organizer.id, "totalSaleAmount", totalPrice, { tx });
         await OrganizerService.incrementStat(organizer.id, "totalTicketsSold", totalTickets, {
           tx,
         });
 
         // Update event stats using atomic increment
         await EventService.incrementStat(event.id, "totalOrganizerEarnings", totalAmount, { tx });
-        // No platform fee for cash/comp tickets, so no platform earnings increment
+        await EventService.incrementStat(event.id, "totalPlatformEarnings", platformFee, { tx });
         await EventService.incrementStat(event.id, "totalTicketsSold", totalTickets, { tx });
 
         // auto checkin if enabled
@@ -668,8 +674,8 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
           },
           tickets: cleanTickets,
           totalQty: tickets.reduce((acc, ticket) => acc + ticket.quantity, 0),
-          platformFee: `${getCurrencySignFromCode(newTransaction.currency)}0`,
-          totalPrice: `${getCurrencySignFromCode(newTransaction.currency)}${totalAmount / 100}`,
+          platformFee: `${getCurrencySignFromCode(newTransaction.currency)}${platformFee / 100}`,
+          totalPrice: `${getCurrencySignFromCode(newTransaction.currency)}${totalPrice / 100}`,
           organizer: {
             // phone: organizer.phone || undefined,
             email: organizer.email || undefined,
