@@ -5,7 +5,6 @@ import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
 import logger from "@/lib/logger";
 import { EventTicketService } from "@/db/services/event-ticket.service";
-import { compare } from "bcrypt";
 import { EventService } from "@/db/services/event.service";
 import { EventPromoService } from "@/db/services/event-promo.service";
 import { EventPromoDiscountType, TicketTransactionPaymentMethod } from "@/db/schema";
@@ -112,30 +111,30 @@ export const postEventTicketIntentPaymentBreakdown = factory.createHandlers(
         }
 
         // Check if password is required then verify it
-        if (ticket.password) {
-          if (!ticketItem.password) {
-            throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-              res: c.json({
-                message: `Password is required for ${ticket.name}`,
-                errors: {
-                  password: "Password is required",
-                },
-              }),
-            });
-          }
+        // if (ticket.password) {
+        //   if (!ticketItem.password) {
+        //     throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+        //       res: c.json({
+        //         message: `Password is required for ${ticket.name}`,
+        //         errors: {
+        //           password: "Password is required",
+        //         },
+        //       }),
+        //     });
+        //   }
 
-          const isPasswordValid = await compare(ticketItem.password, ticket.password);
-          if (!isPasswordValid) {
-            throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-              res: c.json({
-                message: `Invalid password for ${ticket.name}`,
-                errors: {
-                  password: "Invalid password",
-                },
-              }),
-            });
-          }
-        }
+        //   const isPasswordValid = await compare(ticketItem.password, ticket.password);
+        //   if (!isPasswordValid) {
+        //     throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+        //       res: c.json({
+        //         message: `Invalid password for ${ticket.name}`,
+        //         errors: {
+        //           password: "Invalid password",
+        //         },
+        //       }),
+        //     });
+        //   }
+        // }
 
         // For comp tickets, price is always 0
         // For other payment methods, use ticket price from database
