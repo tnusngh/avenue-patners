@@ -343,7 +343,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
         const paymentIntent = await stripeService.createConnectedAccountPaymentIntent({
           amount: totalPrice,
           currency: organizer.currency, // Use organizer's currency
-          applicationFeesAmount: Math.floor(platformFee + transactionFee),
+          applicationFeesAmount: Math.floor(platformFee),
           connectedAccountId: event.organizer.stripeAccountId,
           customerAccountId: user?.stripeCustomerId ?? undefined,
           email: email ?? user.email ?? "",
