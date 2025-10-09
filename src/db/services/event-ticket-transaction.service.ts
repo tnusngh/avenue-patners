@@ -777,15 +777,30 @@ export namespace EventTicketTransactionService {
         switch (options.filter) {
           case "checkedin":
             whereConditions.push(
-              eq(
-                eventTicketTransactionTable.checkinStatus,
-                TicketTransactionCheckinStatus.COMPLETE,
-              ),
+              or(
+                eq(
+                  eventTicketTransactionTable.checkinStatus,
+                  TicketTransactionCheckinStatus.COMPLETE,
+                ),
+                eq(
+                  eventTicketTransactionTable.checkinStatus,
+                  TicketTransactionCheckinStatus.PARTIAL,
+                ),
+              )!,
             );
             break;
           case "pending":
             whereConditions.push(
-              eq(eventTicketTransactionTable.checkinStatus, TicketTransactionCheckinStatus.PENDING),
+              or(
+                eq(
+                  eventTicketTransactionTable.checkinStatus,
+                  TicketTransactionCheckinStatus.PENDING,
+                ),
+                eq(
+                  eventTicketTransactionTable.checkinStatus,
+                  TicketTransactionCheckinStatus.PARTIAL,
+                ),
+              )!,
             );
             break;
           case "all":
