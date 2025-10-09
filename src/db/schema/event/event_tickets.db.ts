@@ -20,6 +20,7 @@ export const eventTicketsTable = eventSchema.table(
     maxPurchasePower: integer("max_purchase_power"),
     description: text("description"),
     isActive: boolean("is_active").default(true),
+    isPublic: boolean("is_public").default(true),
     password: text("password"),
     order: integer("order").default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
