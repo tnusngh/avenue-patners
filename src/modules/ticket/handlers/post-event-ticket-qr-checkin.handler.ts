@@ -248,7 +248,7 @@ export const postEventTicketQRCheckinHandler = factory.createHandlers(
         );
 
         // Update event checkin stats using atomic increment
-        const event = await EventService.getById(transaction.eventId);
+        const event = await EventService.getById(transaction.eventId, { tx });
 
         if (!event) {
           throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
