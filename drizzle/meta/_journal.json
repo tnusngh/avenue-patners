@@ -407,6 +407,13 @@
       "when": 1759932054964,
       "tag": "0057_tan_talon",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1759942418905,
+      "tag": "0058_conscious_champions",
+      "breakpoints": true
     }
   ]
 }
