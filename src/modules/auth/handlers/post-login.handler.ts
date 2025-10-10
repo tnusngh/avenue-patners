@@ -25,10 +25,16 @@ export const postLoginHandler = factory.createHandlers(
 
       let user = await UserService.getByPhoneNumber(phoneNumber);
       let isNewUser = false;
+      let isRestored = false;
 
       if (!user) {
         [user] = await UserService.create(phoneNumber, {});
         isNewUser = true;
+      }
+
+      if (user.deletedAt) {
+        isRestored = true;
+        user = await UserService.update(user.id, { deletedAt: null });
       }
 
       // if user is not verified, set them as new user
@@ -70,6 +76,7 @@ export const postLoginHandler = factory.createHandlers(
           message: "Verification code sent to user",
           payload: {
             isNewUser,
+            isRestored,
             otp: env.NODE_ENV === "stage" || env.NODE_ENV === "development" ? otp : undefined,
           },
         },
