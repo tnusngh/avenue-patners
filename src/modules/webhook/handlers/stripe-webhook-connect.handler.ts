@@ -8,7 +8,6 @@ import { handleOrganizerVerification } from "@/modules/organizer/handlers/post-o
 import { handlePayrollEmployeeVerification } from "@/modules/organizer/handlers/post-payroll-employee-verify-onboarding.handler";
 import type { WebhookContext } from "../types";
 import { webhookPayoutHandler } from "@/modules/payments/handlers/webhook-payout.handler";
-import { webhookPayoutPaidHandler } from "../../payments/handlers/webhook-payout-paid.handler";
 
 export const stripeWebhookConnectHandler = factory.createHandlers(async (c: WebhookContext) => {
   try {
@@ -68,10 +67,6 @@ export const stripeWebhookConnectHandler = factory.createHandlers(async (c: Webh
         }
       }
       // Add more event types here as needed
-      case "payout.paid": {
-        return webhookPayoutPaidHandler(c);
-      }
-
       case "payout.paid": {
         return webhookPayoutHandler(c);
       }
