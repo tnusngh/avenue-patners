@@ -58,12 +58,18 @@ export const postEventTicketQRCheckinHandler = factory.createHandlers(
         qrIds.map((qrId) => EventTicketTransactionsQrsService.getById(qrId)),
       );
 
+      // Get ticket details for all QR codes (for error responses)
+      const ticketDetails = getTicketDetails(qrDetails);
+
       // Check if all QR codes exist
       const missingQrCodes = qrDetails.filter((qr) => !qr);
       if (missingQrCodes.length > 0) {
         throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
           res: c.json({
             message: "One or more QR codes not found",
+            payload: {
+              tickets: ticketDetails,
+            },
           }),
         });
       }
@@ -80,6 +86,9 @@ export const postEventTicketQRCheckinHandler = factory.createHandlers(
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           res: c.json({
             message: "All QR codes must belong to the same organizer, event, and transaction",
+            payload: {
+              tickets: ticketDetails,
+            },
           }),
         });
       }
@@ -90,12 +99,12 @@ export const postEventTicketQRCheckinHandler = factory.createHandlers(
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           res: c.json({
             message: "One or more QR codes already checked in",
+            payload: {
+              tickets: ticketDetails,
+            },
           }),
         });
       }
-
-      // Get ticket details for all QR codes
-      const ticketDetails = getTicketDetails(qrDetails);
 
       // Get transaction using the provided transactionId
       const transaction = await EventTicketTransactionService.getById(transactionId, {
@@ -106,6 +115,9 @@ export const postEventTicketQRCheckinHandler = factory.createHandlers(
         throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
           res: c.json({
             message: "Transaction not found",
+            payload: {
+              tickets: ticketDetails,
+            },
           }),
         });
       }
