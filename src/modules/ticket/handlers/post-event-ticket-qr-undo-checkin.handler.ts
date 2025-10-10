@@ -209,6 +209,10 @@ export const postEventTicketQRUndoCheckinHandler = factory.createHandlers(
           .flat()
           .reduce((acc, item) => acc + item.checkinQuantity, 0);
 
+        // Calculate total purchased quantity across all cart items
+        const totalPurchasedQuantity =
+          transaction.cart?.items.reduce((acc, item) => acc + item.quantity, 0) || 0;
+
         // Update all QR codes as not checked in
         const validQrDetails = qrDetails.filter(
           (qr): qr is NonNullable<typeof qr> => qr !== null && qr !== undefined,
@@ -229,19 +233,16 @@ export const postEventTicketQRUndoCheckinHandler = factory.createHandlers(
           ),
         );
 
-        // Calculate total purchased quantity across all cart items
-        const totalPurchasedQuantity =
-          transaction.cart?.items.reduce((acc, item) => acc + item.quantity, 0) || 0;
-
-        // Get all QR codes for this transaction to determine status correctly (after updating them)
+        // Get all QR codes for this transaction AFTER updating them
         const allQrCodesForTransaction = await EventTicketTransactionsQrsService.getByTransactionId(
           transaction.id,
+          { tx },
         );
 
         // Determine checkin status - for QR-based transactions, check if all QR codes are checked in
         let checkinStatus: TicketTransactionCheckinStatus;
         if (allQrCodesForTransaction.length > 0) {
-          // If there are QR codes, check if all are checked in
+          // Count checked-in QR codes after this undo operation
           const checkedInQrCodes = allQrCodesForTransaction.filter((qr) => qr.isCheckedIn).length;
           const totalQrCodes = allQrCodesForTransaction.length;
 
