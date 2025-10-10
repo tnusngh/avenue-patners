@@ -216,10 +216,12 @@ export const postEventTicketQRCheckinHandler = factory.createHandlers(
 
         // Determine checkin status based on QR codes
         let checkinStatus: TicketTransactionCheckinStatus;
-        if (totalCheckedInQrCodes >= totalQrCodesForTransaction) {
+        if (totalCheckedInQrCodes === totalQrCodesForTransaction) {
           checkinStatus = TicketTransactionCheckinStatus.COMPLETE;
-        } else {
+        } else if (totalCheckedInQrCodes > 0) {
           checkinStatus = TicketTransactionCheckinStatus.PARTIAL;
+        } else {
+          checkinStatus = TicketTransactionCheckinStatus.PENDING;
         }
 
         await EventTicketTransactionService.update(

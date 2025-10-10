@@ -242,12 +242,16 @@ export const postEventTicketQRUndoCheckinHandler = factory.createHandlers(
         let checkinStatus: TicketTransactionCheckinStatus;
         if (allQrCodesForTransaction.length > 0) {
           // If there are QR codes, check if all are checked in
-          const allQrCodesCheckedIn = allQrCodesForTransaction.every((qr) => qr.isCheckedIn);
-          checkinStatus = allQrCodesCheckedIn
-            ? TicketTransactionCheckinStatus.COMPLETE
-            : newTotalCheckinQuantity === 0
-              ? TicketTransactionCheckinStatus.PENDING
-              : TicketTransactionCheckinStatus.PARTIAL;
+          const checkedInQrCodes = allQrCodesForTransaction.filter((qr) => qr.isCheckedIn).length;
+          const totalQrCodes = allQrCodesForTransaction.length;
+
+          if (checkedInQrCodes === totalQrCodes) {
+            checkinStatus = TicketTransactionCheckinStatus.COMPLETE;
+          } else if (checkedInQrCodes > 0) {
+            checkinStatus = TicketTransactionCheckinStatus.PARTIAL;
+          } else {
+            checkinStatus = TicketTransactionCheckinStatus.PENDING;
+          }
         } else {
           // Fallback to quantity-based logic for transactions without QR codes
           if (newTotalCheckinQuantity === 0) {
