@@ -154,6 +154,14 @@ export {
   payoutScheduleTypeEnum,
 } from "./organizer/organizer_settings.db";
 export {
+  organizerTopupsTable,
+  organizerTopupsRelations,
+  OrganizerTopup,
+  NewOrganizerTopup,
+  TopupStatus,
+  topupStatusEnum,
+} from "./organizer/organizer_topups.db";
+export {
   eventCheckinsTable,
   eventTicketTransactionsCheckinsRelations,
   NewEventCheckin,

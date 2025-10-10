@@ -95,6 +95,11 @@ import {
 
 import { updateOrganizerPayoutScheduleHandler } from "./handlers/wallet/update-organizer-payout-schedule";
 import { getOrganizerPayoutScheduleConfig } from "./handlers/wallet/get-organizer-payout-schedule-config";
+import { postOrganizerSetupPaymentMethodIntentHandler } from "./handlers/wallet/post-organizer-setup-payment-method-intent.handler";
+import { getOrganizerPaymentMethodsHandler } from "./handlers/wallet/get-organizer-payment-methods.handler";
+import { deleteOrganizerPaymentMethodHandler } from "./handlers/wallet/delete-organizer-payment-method.handler";
+import { postOrganizerTopupHandler } from "./handlers/wallet/post-organizer-topup.handler";
+import { getOrganizerTopupHistoryHandler } from "./handlers/wallet/get-organizer-topup-history.handler";
 const organizerRouter = new Hono();
 
 // Add event customers route after router declaration
@@ -173,6 +178,20 @@ organizerRouter.get(
 );
 organizerRouter.get("/:organizerId/wallet/basic-stats", ...getOrganizerWalletStats);
 organizerRouter.get("/:organizerId/wallet/payout-schedules", ...getOrganizerPayoutSchedules);
+
+// Wallet topup and payment methods
+organizerRouter.post(
+  "/:organizerId/wallet/payment-methods/setup-intent",
+  ...postOrganizerSetupPaymentMethodIntentHandler,
+);
+organizerRouter.get("/:organizerId/wallet/payment-methods", ...getOrganizerPaymentMethodsHandler);
+organizerRouter.delete(
+  "/:organizerId/wallet/payment-methods/:paymentMethodId",
+  ...deleteOrganizerPaymentMethodHandler,
+);
+organizerRouter.post("/:organizerId/wallet/topup", ...postOrganizerTopupHandler);
+organizerRouter.get("/:organizerId/wallet/topup-history", ...getOrganizerTopupHistoryHandler);
+
 // Customer management
 organizerRouter.get("/:organizerId/customers", ...getOrganizerCustomersHandler);
 organizerRouter.get(

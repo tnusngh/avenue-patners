@@ -319,8 +319,11 @@ export namespace PayrollService {
     organizerId: string,
     options: {
       status?: PayrollTransactionStatus;
+      memberId?: string;
       limit?: number;
       offset?: number;
+      fromDate?: Date;
+      toDate?: Date;
     } = {},
   ): Promise<
     (PayrollTransaction & {
@@ -333,12 +336,27 @@ export namespace PayrollService {
     })[]
   > {
     try {
-      const { status } = options;
+      const { status, memberId, fromDate, toDate } = options;
 
       const whereConditions = [eq(payrollTransactionsTable.organizerId, organizerId)];
 
       if (status) {
         whereConditions.push(eq(payrollTransactionsTable.status, status));
+      }
+
+      if (memberId) {
+        whereConditions.push(eq(payrollTransactionsTable.memberId, memberId));
+      }
+
+      if (fromDate) {
+        whereConditions.push(sql`${payrollTransactionsTable.createdAt} >= ${fromDate}`);
+      }
+
+      if (toDate) {
+        // Add one day to toDate to include the entire day
+        const endDate = new Date(toDate);
+        endDate.setDate(endDate.getDate() + 1);
+        whereConditions.push(sql`${payrollTransactionsTable.createdAt} < ${endDate}`);
       }
 
       const transactions = await db.query.payrollTransactionsTable.findMany({
@@ -480,8 +498,16 @@ export namespace PayrollService {
   /**
    * Get payroll dashboard stats for an organizer
    */
-  export async function getPayrollDashboardStats(organizerId: string) {
+  export async function getPayrollDashboardStats(
+    organizerId: string,
+    options: {
+      fromDate?: Date;
+      toDate?: Date;
+    } = {},
+  ) {
     try {
+      const { fromDate, toDate } = options;
+
       // Get employee counts using SQL aggregation
       const [employeeCounts] = await db
         .select({
@@ -497,21 +523,37 @@ export namespace PayrollService {
           ),
         );
 
-      // Get total paid this month (simplified - you might want to add date filtering)
+      // Build date conditions for financial queries
+      const financialConditions = [
+        eq(payrollTransactionsTable.organizerId, organizerId),
+        eq(payrollTransactionsTable.status, PayrollTransactionStatus.SUCCESS),
+      ];
+
+      if (fromDate) {
+        financialConditions.push(sql`${payrollTransactionsTable.createdAt} >= ${fromDate}`);
+      } else {
+        // Default to this month if no fromDate provided
+        financialConditions.push(
+          sql`${payrollTransactionsTable.createdAt} >= date_trunc('month', CURRENT_DATE)`,
+        );
+      }
+
+      if (toDate) {
+        // Add one day to toDate to include the entire day
+        const endDate = new Date(toDate);
+        endDate.setDate(endDate.getDate() + 1);
+        financialConditions.push(sql`${payrollTransactionsTable.createdAt} < ${endDate}`);
+      }
+
+      // Get total paid in the specified period (or this month by default)
       const [totalPaidThisMonthResult] = await db
         .select({
           total: sql<string>`COALESCE(SUM(${payrollTransactionsTable.amount}), 0)`,
         })
         .from(payrollTransactionsTable)
-        .where(
-          and(
-            eq(payrollTransactionsTable.organizerId, organizerId),
-            eq(payrollTransactionsTable.status, PayrollTransactionStatus.SUCCESS),
-            sql`${payrollTransactionsTable.createdAt} >= date_trunc('month', CURRENT_DATE)`,
-          ),
-        );
+        .where(and(...financialConditions));
 
-      // Get total paid this year
+      // Get total paid this year (always year to date, not affected by date filter)
       const [totalPaidThisYearResult] = await db
         .select({
           total: sql<string>`COALESCE(SUM(${payrollTransactionsTable.amount}), 0)`,
@@ -525,9 +567,24 @@ export namespace PayrollService {
           ),
         );
 
-      // Get recent transactions
+      // Build conditions for recent transactions
+      const recentTransactionsConditions = [eq(payrollTransactionsTable.organizerId, organizerId)];
+
+      if (fromDate) {
+        recentTransactionsConditions.push(
+          sql`${payrollTransactionsTable.createdAt} >= ${fromDate}`,
+        );
+      }
+
+      if (toDate) {
+        const endDate = new Date(toDate);
+        endDate.setDate(endDate.getDate() + 1);
+        recentTransactionsConditions.push(sql`${payrollTransactionsTable.createdAt} < ${endDate}`);
+      }
+
+      // Get recent transactions (filtered by date range if provided)
       const recentTransactions = await db.query.payrollTransactionsTable.findMany({
-        where: eq(payrollTransactionsTable.organizerId, organizerId),
+        where: and(...recentTransactionsConditions),
         with: {
           member: {
             columns: {

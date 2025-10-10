@@ -166,7 +166,40 @@ export const processBulkPaymentsHandler = factory.createHandlers(
       let organizerBalance = 0;
 
       const stripeService = new StripeService();
-      const balance = await stripeService.getConnectAccountBalance(organizer.stripeAccountId);
+      let balance;
+
+      try {
+        balance = await stripeService.getConnectAccountBalance(organizer.stripeAccountId);
+      } catch (stripeError: any) {
+        logger.error("Failed to retrieve organizer Stripe account balance", {
+          module: "payroll",
+          action: "handler:processBulkPaymentsHandler",
+          organizerId,
+          stripeAccountId: organizer.stripeAccountId,
+          errorCode: stripeError?.code,
+          error: stripeError,
+        });
+
+        if (stripeError?.code === "account_invalid") {
+          throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+            res: c.json({
+              message: "Organizer's Stripe account is invalid or incomplete",
+              errors: {
+                stripeAccount:
+                  "The Stripe account linked to this organizer is invalid. Please complete Stripe onboarding or contact support.",
+              },
+            }),
+          });
+        }
+
+        throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
+          res: c.json({
+            message: "Failed to verify organizer balance",
+            errors: { stripe: "Unable to retrieve account balance from Stripe" },
+          }),
+        });
+      }
+
       // Sum up available balance across all currencies
       organizerBalance = balance.available.reduce((sum: number, bal: any) => sum + bal.amount, 0);
 

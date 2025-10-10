@@ -845,6 +845,159 @@ class StripeService {
       throw err;
     }
   }
+
+  /**
+   * Create a SetupIntent for adding payment methods
+   * @param customerId - The Stripe customer ID
+   * @returns The created SetupIntent
+   */
+  public async createSetupIntent(customerId: string) {
+    try {
+      const setupIntent = await this.stripe.setupIntents.create({
+        customer: customerId,
+        payment_method_types: ["card"],
+      });
+
+      logger.audit("SetupIntent created successfully:", {
+        module: "stripe",
+        action: "stripe:createSetupIntent",
+        setupIntent,
+        customerId,
+      });
+
+      return setupIntent;
+    } catch (err) {
+      logger.error("Error creating SetupIntent:", {
+        module: "stripe",
+        action: "stripe:createSetupIntent",
+        error: err,
+        customerId,
+      });
+      throw err;
+    }
+  }
+
+  /**
+   * Get payment methods for a customer
+   * @param customerId - The Stripe customer ID
+   * @returns List of payment methods
+   */
+  public async getPaymentMethods(customerId: string) {
+    try {
+      const paymentMethods = await this.stripe.paymentMethods.list({
+        customer: customerId,
+        type: "card",
+      });
+
+      logger.audit("Payment methods retrieved:", {
+        module: "stripe",
+        action: "stripe:getPaymentMethods",
+        customerId,
+        count: paymentMethods.data.length,
+      });
+
+      return paymentMethods.data;
+    } catch (err) {
+      logger.error("Error retrieving payment methods:", {
+        module: "stripe",
+        action: "stripe:getPaymentMethods",
+        error: err,
+        customerId,
+      });
+      throw err;
+    }
+  }
+
+  /**
+   * Detach a payment method from a customer
+   * @param paymentMethodId - The payment method ID to detach
+   * @returns The detached payment method
+   */
+  public async detachPaymentMethod(paymentMethodId: string) {
+    try {
+      const paymentMethod = await this.stripe.paymentMethods.detach(paymentMethodId);
+
+      logger.audit("Payment method detached:", {
+        module: "stripe",
+        action: "stripe:detachPaymentMethod",
+        paymentMethodId,
+      });
+
+      return paymentMethod;
+    } catch (err) {
+      logger.error("Error detaching payment method:", {
+        module: "stripe",
+        action: "stripe:detachPaymentMethod",
+        error: err,
+        paymentMethodId,
+      });
+      throw err;
+    }
+  }
+
+  /**
+   * Create a charge and transfer for topup functionality
+   * @param options - Charge and transfer options
+   * @returns Object containing charge and transfer details
+   */
+  public async createChargeAndTransfer(options: {
+    amount: number; // Amount in cents
+    currency: string;
+    paymentMethodId: string;
+    customerId: string;
+    connectedAccountId: string;
+    description?: string;
+    metadata?: { [key: string]: string };
+  }) {
+    try {
+      // First, create the charge on the platform account
+      const charge = await this.stripe.charges.create({
+        amount: options.amount,
+        currency: options.currency.toLowerCase(),
+        customer: options.customerId,
+        description: options.description || "Wallet top-up",
+        metadata: options.metadata,
+        payment_method: options.paymentMethodId,
+        confirm: true,
+      } as any);
+
+      logger.audit("Charge created for topup:", {
+        module: "stripe",
+        action: "stripe:createChargeAndTransfer:charge",
+        chargeId: charge.id,
+        amount: options.amount,
+      });
+
+      // Then create the transfer to the connected account
+      const transfer = await this.stripe.transfers.create({
+        amount: options.amount,
+        currency: options.currency.toLowerCase(),
+        destination: options.connectedAccountId,
+        description: options.description || "Wallet top-up",
+        metadata: options.metadata,
+      });
+
+      logger.audit("Transfer created for topup:", {
+        module: "stripe",
+        action: "stripe:createChargeAndTransfer:transfer",
+        transferId: transfer.id,
+        amount: options.amount,
+      });
+
+      return {
+        charge,
+        transfer,
+      };
+    } catch (err) {
+      logger.error("Error creating charge and transfer:", {
+        module: "stripe",
+        action: "stripe:createChargeAndTransfer",
+        error: err,
+        options,
+      });
+      throw err;
+    }
+  }
 }
 
 export default StripeService;

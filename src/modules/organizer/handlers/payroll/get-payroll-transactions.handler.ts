@@ -9,14 +9,32 @@ import logger from "@/lib/logger";
 import { requirePermission } from "@/middlewares/enforce-permission.middleware";
 import { PermissionKey } from "@/constants/permissions";
 import { PayrollTransactionStatus } from "@/db/schema/organizer/payroll_transactions.db";
+import { REGEX_PATTERNS } from "@/constants/regex-patterns";
 
 // Schema for payroll transaction filters
 const getPayrollTransactionsSchema = z.object({
   status: z.nativeEnum(PayrollTransactionStatus).optional(),
+  memberId: z.string().uuid("Invalid member ID format").optional(),
   limit: z.coerce.number().min(1).max(100).default(50).optional(),
   offset: z.coerce.number().min(0).default(0).optional(),
-  startDate: z.string().datetime().optional(),
-  endDate: z.string().datetime().optional(),
+  fromDate: z
+    .string()
+    .regex(REGEX_PATTERNS.MM_DD_YYYY_DATE, "fromDate must be in MM-DD-YYYY format")
+    .optional()
+    .transform((val) => {
+      if (!val) return undefined;
+      const [month, day, year] = val.split("-");
+      return new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
+    }),
+  toDate: z
+    .string()
+    .regex(REGEX_PATTERNS.MM_DD_YYYY_DATE, "toDate must be in MM-DD-YYYY format")
+    .optional()
+    .transform((val) => {
+      if (!val) return undefined;
+      const [month, day, year] = val.split("-");
+      return new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
+    }),
 });
 
 // Route parameter schema
@@ -43,8 +61,11 @@ export const getPayrollTransactionsHandler = factory.createHandlers(
       // Get transactions with filters
       const transactions = await PayrollService.getAllPayrollTransactions(organizerId, {
         status: filters.status,
+        memberId: filters.memberId,
         limit: filters.limit,
         offset: filters.offset,
+        fromDate: filters.fromDate,
+        toDate: filters.toDate,
       });
 
       // Transform transactions for frontend

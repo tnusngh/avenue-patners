@@ -8,27 +8,56 @@ import StatusCodes from "@/config/status-codes";
 import logger from "@/lib/logger";
 import { requirePermission } from "@/middlewares/enforce-permission.middleware";
 import { PermissionKey } from "@/constants/permissions";
+import { REGEX_PATTERNS } from "@/constants/regex-patterns";
 
 // Route parameter schema
 const organizerIdParamSchema = z.object({
   organizerId: z.string().uuid("Invalid organizer ID format"),
 });
 
+// Query parameter schema for date filtering
+const getDashboardQuerySchema = z.object({
+  fromDate: z
+    .string()
+    .regex(REGEX_PATTERNS.MM_DD_YYYY_DATE, "fromDate must be in MM-DD-YYYY format")
+    .optional()
+    .transform((val) => {
+      if (!val) return undefined;
+      const [month, day, year] = val.split("-");
+      return new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
+    }),
+  toDate: z
+    .string()
+    .regex(REGEX_PATTERNS.MM_DD_YYYY_DATE, "toDate must be in MM-DD-YYYY format")
+    .optional()
+    .transform((val) => {
+      if (!val) return undefined;
+      const [month, day, year] = val.split("-");
+      return new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
+    }),
+});
+
 /**
  * Get payroll dashboard statistics for an organizer
  *
  * @route GET /organizer/:organizerId/payroll/dashboard
+ * @query fromDate, toDate (optional) - Filter financial data and transactions by date range
  * @access Requires PAYROLL_READ permission
  */
 export const getPayrollDashboardHandler = factory.createHandlers(
   requirePermission(PermissionKey.PAYROLL_READ),
   customZValidator("param", organizerIdParamSchema),
+  customZValidator("query", getDashboardQuerySchema),
   async (c) => {
     try {
       const { organizerId } = c.req.valid("param");
+      const { fromDate, toDate } = c.req.valid("query");
 
       const organizer = await OrganizerService.getById(organizerId, { serialize: true });
-      const dashboardStats = await PayrollService.getPayrollDashboardStats(organizerId);
+      const dashboardStats = await PayrollService.getPayrollDashboardStats(organizerId, {
+        fromDate,
+        toDate,
+      });
 
       // Transform recent transactions for frontend
       const recentTransactions = dashboardStats.recentTransactions.map((transaction) => ({

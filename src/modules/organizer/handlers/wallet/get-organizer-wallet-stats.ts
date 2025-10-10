@@ -26,20 +26,73 @@ export const getOrganizerWalletStats = factory.createHandlers(
         });
       }
 
+      if (!organizer.stripeAccountId) {
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          res: c.json({
+            message: "Organizer does not have a Stripe account set up",
+          }),
+        });
+      }
+
       const stripe = new Stripe();
-      const stripeBalance = await stripe.getConnectAccountBalance(organizer.stripeAccountId);
-      const pendingBalance = stripeBalance?.pending?.reduce((acc, curr) => acc + curr.amount, 0);
+      let stripeBalance: any;
+      let bankAccounts: any[] = [];
+      let payoutSchedule: any = null;
+
+      try {
+        stripeBalance = await stripe.getConnectAccountBalance(organizer.stripeAccountId);
+      } catch (stripeError: any) {
+        logger.error("Failed to retrieve Stripe account balance", {
+          module: "organizer",
+          action: "handler:getOrganizerWalletStats",
+          organizerId,
+          stripeAccountId: organizer.stripeAccountId,
+          errorCode: stripeError?.code,
+          error: stripeError,
+        });
+
+        if (stripeError?.code === "account_invalid") {
+          throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+            res: c.json({
+              message: "Organizer's Stripe account is invalid or incomplete",
+              errors: {
+                stripeAccount:
+                  "The Stripe account is invalid. Please complete Stripe onboarding or contact support.",
+              },
+            }),
+          });
+        }
+
+        throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
+          res: c.json({ message: "Failed to retrieve wallet information from Stripe" }),
+        });
+      }
+
+      const pendingBalance = stripeBalance?.pending?.reduce(
+        (acc: number, curr: any) => acc + curr.amount,
+        0,
+      );
       const availableBalance = stripeBalance?.available?.reduce(
-        (acc, curr) => acc + curr.amount,
+        (acc: number, curr: any) => acc + curr.amount,
         0,
       );
       const balance = pendingBalance + availableBalance || 0;
 
       // Get bank accounts and payout schedule
-      const bankAccounts = await stripe.getConnectAccountBankAccounts(organizer.stripeAccountId);
-      const payoutSchedule = await stripe.getConnectAccountPayoutSchedule(
-        organizer.stripeAccountId,
-      );
+      try {
+        bankAccounts = await stripe.getConnectAccountBankAccounts(organizer.stripeAccountId);
+        payoutSchedule = await stripe.getConnectAccountPayoutSchedule(organizer.stripeAccountId);
+      } catch (error) {
+        logger.error("Failed to retrieve bank account or payout schedule", {
+          module: "organizer",
+          action: "handler:getOrganizerWalletStats",
+          organizerId,
+          error,
+        });
+        // Non-critical error, continue with null values
+        bankAccounts = [];
+        payoutSchedule = null;
+      }
 
       // Get first bank account
       const bankAccount = bankAccounts.find((account) => account.object === "bank_account");
@@ -58,11 +111,13 @@ export const getOrganizerWalletStats = factory.createHandlers(
           balance,
           availableBalance: availableBalance,
           bankAccount: bankAccountData,
-          payoutSchedule: {
-            schedule: payoutSchedule.payoutSchedule,
-            delay: payoutSchedule.payoutDelay,
-            nextPayoutAmount: payoutSchedule.nextPayoutAmount,
-          },
+          payoutSchedule: payoutSchedule
+            ? {
+                schedule: payoutSchedule.payoutSchedule,
+                delay: payoutSchedule.payoutDelay,
+                nextPayoutAmount: payoutSchedule.nextPayoutAmount,
+              }
+            : null,
         },
       });
     } catch (err) {
