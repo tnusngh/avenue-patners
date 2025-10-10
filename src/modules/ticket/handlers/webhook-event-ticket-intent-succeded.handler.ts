@@ -203,14 +203,26 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
       return acc + (ticket.price > 0 ? ticket.quantity : 0);
     }, 0);
 
-    const transactionFee =
-      paidTicketsCount > 0 ? organizer.platformFeePerTicket * paidTicketsCount : 0;
-    const platformFee =
-      Math.floor(discountedBasePrice * (organizer.platformFeePercentage / 100)) + transactionFee;
-    const platformShare =
-      Math.floor(discountedBasePrice * (organizer.platformFeePercentage / 100)) +
-      transactionFee -
-      stripeFee;
+    // Check if there are any originally paid tickets (for platform fee calculation)
+    const hasPaidTickets = paidTicketsCount > 0;
+
+    let platformFee = 0;
+    let transactionFee = 0;
+
+    if (hasPaidTickets) {
+      // Platform fee percentage should be calculated on the discounted amount
+      const platformFeePercentage = Math.floor(
+        discountedBasePrice * (organizer.platformFeePercentage / 100),
+      );
+      transactionFee = organizer.platformFeePerTicket * paidTicketsCount;
+      platformFee = platformFeePercentage + transactionFee;
+    } else {
+      // No platform fees for free tickets only
+      platformFee = 0;
+      transactionFee = 0;
+    }
+
+    const platformShare = platformFee - stripeFee;
     const organizerShare = discountedBasePrice;
 
     // Validate all tickets are available
@@ -326,7 +338,9 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
             discountedBasePrice,
             { tx },
           );
-          await EventPromoService.incrementStat(promoFromDb.id, "timesUsed", totalTickets, { tx });
+          await EventPromoService.incrementStat(promoFromDb.id, "timesUsed", paidTicketsCount, {
+            tx,
+          });
         }
       }
 

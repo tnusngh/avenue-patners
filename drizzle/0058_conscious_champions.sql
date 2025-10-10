@@ -1,0 +1,1 @@
+ALTER TABLE "event"."event_tickets" ADD COLUMN "is_public" boolean DEFAULT true;

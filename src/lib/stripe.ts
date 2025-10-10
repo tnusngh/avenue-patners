@@ -757,6 +757,60 @@ class StripeService {
   }
 
   /**
+   * Initiates a instant withdrawal
+   * @param stripeConnectAccountId - The ID of the connected account
+   * @param amount - The amount to withdraw
+   * @returns The created withdrawal object
+   */
+  public async initiateInstantWithdrawal(
+    stripeConnectAccountId: string,
+    amount: number,
+  ) {
+    try {
+      const balance = await this.stripe.balance.retrieve(
+        {
+          expand: ['instant_available.net_available'],
+        },
+        {
+          stripeAccount: stripeConnectAccountId
+        }
+      );
+
+      const instantAvailableUsd = balance?.instant_available?.reduce(
+        (total, bal) => bal.currency === "usd" ? total + bal.amount : total,
+        0
+      ) ?? 0;
+      
+      if (instantAvailableUsd <= 0 || instantAvailableUsd < amount) {
+        return { success: false };
+      }
+
+      // if we use platform pricing tool
+      const withdrawal = await this.stripe.payouts.create({
+        amount: amount,
+        currency: "usd",
+        method: "instant",
+      }, {
+        stripeAccount: stripeConnectAccountId,
+      });
+
+      return {
+        success: true,
+      };
+
+    } catch (err) {
+      logger.error("Error initiating instant withdrawal:", {
+        module: "stripe",
+        action: "stripe:initiateInstantWithdrawal",
+        error: err,
+        stripeConnectAccountId,
+        amount,
+      });
+      throw err;
+    }
+  }
+
+  /**
    * Public method to retrieve a Stripe account by ID
    */
   public async getAccount(accountId: string) {

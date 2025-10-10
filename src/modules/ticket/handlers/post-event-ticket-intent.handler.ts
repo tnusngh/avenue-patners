@@ -219,6 +219,22 @@ export const postEventTicketIntentHandler = factory.createHandlers(
       let validatedPromo = null;
 
       if (promoCode) {
+        // First, check if there are any originally paid tickets (price > 0)
+        const originallyPaidTickets = ticketDetails.filter(({ ticket }) => (ticket.price || 0) > 0);
+        const originallyFreeTickets = ticketDetails.filter(
+          ({ ticket }) => (ticket.price || 0) === 0,
+        );
+
+        // If only originally free tickets are selected with promo code
+        if (originallyPaidTickets.length === 0 && originallyFreeTickets.length > 0) {
+          return c.json(
+            {
+              message: "Promo code not applicable on free tickets.",
+            },
+            StatusCodes.HTTP_400_BAD_REQUEST,
+          );
+        }
+
         // Get all ticket IDs for verification
         const allTicketIds = tickets.map((t) => t.ticketId);
 
@@ -263,10 +279,26 @@ export const postEventTicketIntentHandler = factory.createHandlers(
         return acc + ((ticket.price || 0) > 0 ? quantity : 0);
       }, 0);
 
-      const platformFee = Math.floor(discountedBasePrice * (organizer.platformFeePercentage / 100)); // Dynamic platform fee percentage
-      const transactionFee =
-        paidTicketsCount > 0 ? organizer.platformFeePerTicket * paidTicketsCount : 0; // Dynamic platform fee per ticket × paid tickets only
-      const totalPrice = Math.floor(discountedBasePrice + platformFee + transactionFee);
+      // Check if there are any originally paid tickets (for platform fee calculation)
+      const hasPaidTickets = paidTicketsCount > 0;
+
+      let platformFee = 0;
+      let transactionFee = 0;
+
+      if (hasPaidTickets) {
+        // Platform fee percentage should be calculated on the discounted amount
+        const platformFeePercentage = Math.floor(
+          discountedBasePrice * (organizer.platformFeePercentage / 100),
+        );
+        transactionFee = organizer.platformFeePerTicket * paidTicketsCount;
+        platformFee = platformFeePercentage + transactionFee;
+      } else {
+        // No platform fees for free tickets only
+        platformFee = 0;
+        transactionFee = 0;
+      }
+
+      const totalPrice = Math.floor(discountedBasePrice + platformFee);
 
       // Cart is already created, so skip cart creation here
 
@@ -311,7 +343,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
         const paymentIntent = await stripeService.createConnectedAccountPaymentIntent({
           amount: totalPrice,
           currency: organizer.currency, // Use organizer's currency
-          applicationFeesAmount: Math.floor(platformFee + transactionFee),
+          applicationFeesAmount: Math.floor(platformFee),
           connectedAccountId: event.organizer.stripeAccountId,
           customerAccountId: user?.stripeCustomerId ?? undefined,
           email: email ?? user.email ?? "",
@@ -475,7 +507,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
             await EventPromoService.incrementStat(promoId, "totalRedeemed", discountedBasePrice, {
               tx,
             });
-            await EventPromoService.incrementStat(promoId, "timesUsed", totalTickets, { tx });
+            await EventPromoService.incrementStat(promoId, "timesUsed", paidTicketsCount, { tx });
           }
 
           // Update event and organizer stats using atomic increment

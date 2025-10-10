@@ -36,7 +36,8 @@ export const getOrganizerEventHandler = factory.createHandlers(
 
       const tickets = event?.tickets?.map((ticket) => ({
         ...ticket,
-        isDeleteable: ticket.soldQuantity === 0,
+        // isDeleteable: ticket.soldQuantity === 0,
+        isDeleteable: true,
       }));
 
       return c.json(

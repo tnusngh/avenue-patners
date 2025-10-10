@@ -1,6 +1,6 @@
 {
-  "id": "38f20030-2d3b-497b-b0a3-ac669d4d3d22",
-  "prevId": "059c6d45-bfae-447a-bf56-9ef49adca8c0",
+  "id": "8ff747bc-de7a-4420-a159-dfa9aa3b9cad",
+  "prevId": "c3729d7a-66ac-42cc-8e3b-e9acf9730eba",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -354,6 +354,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "qr_id": {
+          "name": "qr_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -464,6 +470,20 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
+        },
+        "event_checkins_items_qr_id_event_tickets_transactions_qrs_id_fk": {
+          "name": "event_checkins_items_qr_id_event_tickets_transactions_qrs_id_fk",
+          "tableFrom": "event_checkins_items",
+          "tableTo": "event_tickets_transactions_qrs",
+          "schemaTo": "event",
+          "columnsFrom": [
+            "qr_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -512,6 +532,12 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
+        },
+        "qr_id": {
+          "name": "qr_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -631,6 +657,20 @@
           "schemaTo": "user",
           "columnsFrom": [
             "checked_in_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "event_checkins_qr_id_event_tickets_transactions_qrs_id_fk": {
+          "name": "event_checkins_qr_id_event_tickets_transactions_qrs_id_fk",
+          "tableFrom": "event_checkins",
+          "tableTo": "event_tickets_transactions_qrs",
+          "schemaTo": "event",
+          "columnsFrom": [
+            "qr_id"
           ],
           "columnsTo": [
             "id"
@@ -1481,6 +1521,13 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
+        },
+        "index": {
+          "name": "index",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
         },
         "created_at": {
           "name": "created_at",
@@ -4653,6 +4700,85 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "organizer.organizer_settings": {
+      "name": "organizer_settings",
+      "schema": "organizer",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organizer_id": {
+          "name": "organizer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payout_schedule": {
+          "name": "payout_schedule",
+          "type": "payout_schedule_type",
+          "typeSchema": "organizer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'daily'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "organizer_settings_organizer_id_idx": {
+          "name": "organizer_settings_organizer_id_idx",
+          "columns": [
+            {
+              "expression": "organizer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "organizer_settings_organizer_id_organizers_id_fk": {
+          "name": "organizer_settings_organizer_id_organizers_id_fk",
+          "tableFrom": "organizer_settings",
+          "tableTo": "organizers",
+          "schemaTo": "organizer",
+          "columnsFrom": [
+            "organizer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "organizer.organizer_socials": {
       "name": "organizer_socials",
       "schema": "organizer",
@@ -4826,6 +4952,20 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'USD'"
+        },
+        "platform_fee_percentage": {
+          "name": "platform_fee_percentage",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 9
+        },
+        "platform_fee_per_ticket": {
+          "name": "platform_fee_per_ticket",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 89
         },
         "stats": {
           "name": "stats",
@@ -5047,6 +5187,13 @@
         "stripe_payout_id": {
           "name": "stripe_payout_id",
           "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payout_type": {
+          "name": "payout_type",
+          "type": "payout_type",
+          "typeSchema": "payments",
           "primaryKey": false,
           "notNull": true
         },
@@ -5654,6 +5801,14 @@
         "login"
       ]
     },
+    "organizer.payout_schedule_type": {
+      "name": "payout_schedule_type",
+      "schema": "organizer",
+      "values": [
+        "daily",
+        "manual"
+      ]
+    },
     "payments.payout_status": {
       "name": "payout_status",
       "schema": "payments",
@@ -5714,6 +5869,7 @@
         "payments.refunds.update",
         "payments.refunds.delete",
         "payments.simulate",
+        "payments.wallet.update",
         "analytics.create",
         "analytics.read",
         "analytics.update",
@@ -5772,6 +5928,14 @@
         "marketing.tracking.links.read",
         "marketing.tracking.links.update",
         "marketing.tracking.links.delete"
+      ]
+    },
+    "payments.payout_type": {
+      "name": "payout_type",
+      "schema": "payments",
+      "values": [
+        "instant",
+        "standard"
       ]
     }
   },

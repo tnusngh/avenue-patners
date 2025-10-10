@@ -16,7 +16,7 @@ import {
   gte,
   inArray,
   isNull,
-  like,
+  ilike,
   lt,
   sql,
   or,
@@ -39,6 +39,7 @@ import { RBACService } from "./rbac.service";
 import { OrganizerService } from "./organizer.service";
 import { hash } from "bcrypt";
 import { UserRole } from "../schema/user/users.db";
+import { fromZonedTime } from "date-fns-tz";
 
 type CreateEventServicePayload = NewEvent & { lineUps?: Omit<NewEventLineUp, "eventId">[] } & {
   tickets?: Omit<NewEventTicket, "eventId" | "sold_quantity">[];
@@ -126,7 +127,11 @@ async function _updateEvent(
               maxPurchasePower: ticket.maxPurchasePower,
               description: ticket.description,
               isActive: ticket.isActive,
-              password: ticket.isPasswordProtected ? hashedPassword : undefined,
+              password: ticket.isPasswordProtected
+                ? hashedPassword
+                : ticket.isPasswordProtected === false
+                  ? null
+                  : undefined,
               order: ticket.order,
             })
             .where(eq(eventTicketsTable.id, ticket.id))
@@ -329,6 +334,11 @@ export namespace EventService {
       searchQuery?: string;
       organizerId?: string;
       withDrafts?: boolean;
+      fromDate?: Date;
+      toDate?: Date;
+      timezone?: string;
+      sortBy?: "startDate" | "endDate" | "name" | "createdAt";
+      sortOrder?: "asc" | "desc";
     } = {
       liveOnly: false,
       publicOnly: true,
@@ -338,10 +348,39 @@ export namespace EventService {
     },
   ) {
     try {
+      // Convert date range to UTC if timezone is provided
+      let fromDateUTC: Date | undefined;
+      let toDateUTC: Date | undefined;
+
+      if (options.fromDate && options.timezone) {
+        // Convert the local date to UTC in the specified timezone
+        fromDateUTC = fromZonedTime(options.fromDate, options.timezone);
+      } else if (options.fromDate) {
+        fromDateUTC = options.fromDate;
+      }
+
+      if (options.toDate && options.timezone) {
+        // For toDate, we want to include the entire day, so we add 1 day and convert
+        const nextDay = new Date(options.toDate);
+        nextDay.setDate(nextDay.getDate() + 1);
+        toDateUTC = fromZonedTime(nextDay, options.timezone);
+      } else if (options.toDate) {
+        // Add one day to include the entire day
+        toDateUTC = new Date(options.toDate);
+        toDateUTC.setDate(toDateUTC.getDate() + 1);
+      }
+
       const whereClause = and(
         options.publicOnly ? eq(eventsTable.isPublic, true) : undefined,
         options.activeOnly ? eq(eventsTable.isActive, true) : undefined,
-        options.searchQuery ? like(eventsTable.name, `%${options.searchQuery}%`) : undefined,
+        options.searchQuery
+          ? or(
+              ilike(eventsTable.name, `%${options.searchQuery}%`),
+              ilike(eventsTable.venueName, `%${options.searchQuery}%`),
+              ilike(eventsTable.description, `%${options.searchQuery}%`),
+              ilike(eventsTable.venueAddress, `%${options.searchQuery}%`),
+            )
+          : undefined,
         options.organizerId ? eq(eventsTable.organizerId, options.organizerId) : undefined,
         options.liveOnly ? gte(eventsTable.endDate, new Date()) : undefined,
         !options.withDrafts ? eq(eventsTable.status, EventStatus.PUBLISHED) : undefined,
@@ -351,6 +390,8 @@ export namespace EventService {
               eq(eventsTable.status, EventStatus.PUBLISHED),
             )
           : undefined,
+        fromDateUTC ? gte(eventsTable.startDate, fromDateUTC) : undefined,
+        toDateUTC ? lt(eventsTable.startDate, toDateUTC) : undefined,
         isNull(eventsTable.deletedAt),
       );
 
@@ -374,7 +415,23 @@ export namespace EventService {
           createdAt: true,
           updatedAt: true,
         },
-        orderBy: asc(eventsTable.startDate),
+        orderBy: (() => {
+          const sortBy = options.sortBy || "startDate";
+          const sortOrder = options.sortOrder || "asc";
+
+          switch (sortBy) {
+            case "startDate":
+              return sortOrder === "asc" ? asc(eventsTable.startDate) : desc(eventsTable.startDate);
+            case "endDate":
+              return sortOrder === "asc" ? asc(eventsTable.endDate) : desc(eventsTable.endDate);
+            case "name":
+              return sortOrder === "asc" ? asc(eventsTable.name) : desc(eventsTable.name);
+            case "createdAt":
+              return sortOrder === "asc" ? asc(eventsTable.createdAt) : desc(eventsTable.createdAt);
+            default:
+              return asc(eventsTable.startDate);
+          }
+        })(),
         offset: options.page && options.limit ? (options.page - 1) * options.limit : undefined,
         limit: options.page && options.limit ? options.limit : undefined,
         where: whereClause,
@@ -448,6 +505,8 @@ export namespace EventService {
               isShowAttendee: true,
               stats: true,
               status: true,
+              latitude: true,
+              longitude: true,
             }
           : undefined,
         with: {
@@ -525,7 +584,12 @@ export namespace EventService {
                 },
                 where: and(
                   isNull(eventTicketsTable.deletedAt),
-                  options.serialize ? eq(eventTicketsTable.isActive, true) : undefined,
+                  options.serialize
+                    ? and(
+                        eq(eventTicketsTable.isActive, true),
+                        eq(eventTicketsTable.isPublic, true),
+                      )
+                    : undefined,
                 ),
               }
             : undefined,
@@ -725,8 +789,10 @@ export namespace EventService {
         eq(eventsTable.organizerId, organizerId),
         options.searchQuery
           ? or(
-              like(eventsTable.name, `%${options.searchQuery}%`),
-              like(eventsTable.venueName, `%${options.searchQuery}%`),
+              ilike(eventsTable.name, `%${options.searchQuery}%`),
+              ilike(eventsTable.venueName, `%${options.searchQuery}%`),
+              ilike(eventsTable.description, `%${options.searchQuery}%`),
+              ilike(eventsTable.venueAddress, `%${options.searchQuery}%`),
             )
           : undefined,
         isNull(eventsTable.deletedAt),
@@ -962,6 +1028,7 @@ export namespace EventService {
                       startDate: true,
                       endDate: true,
                       isActive: true,
+                      isPublic: true,
                       minPurchasePower: true,
                       maxPurchasePower: true,
                       description: true,
