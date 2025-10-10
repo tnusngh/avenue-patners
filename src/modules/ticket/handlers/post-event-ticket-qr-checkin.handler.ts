@@ -199,26 +199,38 @@ export const postEventTicketQRCheckinHandler = factory.createHandlers(
         // Calculate total checked-in quantity (existing + current checkin)
         const newTotalCheckinQuantity = transaction.checkinQuantity + checkinQuantity;
 
+        // Update all QR codes as checked in FIRST
+        await Promise.all(
+          validQrDetails.map((qr) =>
+            EventTicketTransactionsQrsService.update(
+              qr.id,
+              {
+                isCheckedIn: true,
+                checkedInBy: c.var.user.id,
+              },
+              {
+                tx,
+              },
+            ),
+          ),
+        );
+
         // For QR-based checkins, we need to check if all QR codes for this transaction are checked in
-        // Get all QR codes for this transaction to determine if checkin is complete
+        // Get all QR codes for this transaction to determine if checkin is complete (AFTER updating)
         const allQrCodesForTransaction = await EventTicketTransactionsQrsService.getByTransactionId(
           transaction.id,
+          { tx },
         );
         const totalQrCodesForTransaction = allQrCodesForTransaction.length;
 
-        // Count currently checked-in QR codes (before this checkin)
-        const previouslyCheckedInQrCodes = allQrCodesForTransaction.filter(
-          (qr) => qr.isCheckedIn,
-        ).length;
-        // Add the QR codes we're checking in now
-        const newlyCheckedInQrCodes = validQrDetails.length;
-        const totalCheckedInQrCodes = previouslyCheckedInQrCodes + newlyCheckedInQrCodes;
+        // Count checked-in QR codes (after this checkin)
+        const checkedInQrCodes = allQrCodesForTransaction.filter((qr) => qr.isCheckedIn).length;
 
         // Determine checkin status based on QR codes
         let checkinStatus: TicketTransactionCheckinStatus;
-        if (totalCheckedInQrCodes === totalQrCodesForTransaction) {
+        if (checkedInQrCodes === totalQrCodesForTransaction) {
           checkinStatus = TicketTransactionCheckinStatus.COMPLETE;
-        } else if (totalCheckedInQrCodes > 0) {
+        } else if (checkedInQrCodes > 0) {
           checkinStatus = TicketTransactionCheckinStatus.PARTIAL;
         } else {
           checkinStatus = TicketTransactionCheckinStatus.PENDING;
@@ -233,22 +245,6 @@ export const postEventTicketQRCheckinHandler = factory.createHandlers(
           {
             tx,
           },
-        );
-
-        // Update all QR codes as checked in
-        await Promise.all(
-          validQrDetails.map((qr) =>
-            EventTicketTransactionsQrsService.update(
-              qr.id,
-              {
-                isCheckedIn: true,
-                checkedInBy: c.var.user.id,
-              },
-              {
-                tx,
-              },
-            ),
-          ),
         );
 
         // Update event checkin stats using atomic increment

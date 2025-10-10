@@ -40,9 +40,14 @@ export namespace EventTicketTransactionsQrsService {
     }
   }
 
-  export async function getByTransactionId(transactionId: string) {
+  export async function getByTransactionId(
+    transactionId: string,
+    options?: { tx?: DBTransaction },
+  ) {
     try {
-      const qrs = await db.query.eventTicketsTransactionsQrsTable.findMany({
+      const queryBuilder = options?.tx ?? db;
+
+      const qrs = await queryBuilder.query.eventTicketsTransactionsQrsTable.findMany({
         where: eq(eventTicketsTransactionsQrsTable.transactionId, transactionId),
       });
 
