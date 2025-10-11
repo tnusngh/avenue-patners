@@ -70,6 +70,7 @@ export const deleteUserHandler = factory.createHandlers(
         message: "User deleted successfully",
       });
     } catch (err) {
+      console.log(err);
       if (err instanceof HTTPException) {
         throw err;
       }
