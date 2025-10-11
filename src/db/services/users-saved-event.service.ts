@@ -5,6 +5,7 @@ import {
   userSavedEventsTable,
 } from "../schema/user/users_saved_events.db";
 import { and, count, eq, isNull, desc } from "drizzle-orm";
+import type { DBTransaction } from "../schema";
 
 export namespace UserSavedEventsService {
   /**
@@ -46,18 +47,21 @@ export namespace UserSavedEventsService {
    * @param userId - The user ID
    * @returns The saved event for the user
    */
-  export async function getSavedEventsByUserId(userId: string) {
+  export async function getSavedEventsByUserId(userId: string, options?: { tx?: DBTransaction }) {
+    const queryBuilder = options?.tx ?? db;
+
     try {
       const whereClause = and(
         eq(userSavedEventsTable.userId, userId),
         isNull(userSavedEventsTable.deletedAt),
       );
 
-      const events = await db.query.userSavedEventsTable.findMany({
+      const events = await queryBuilder.query.userSavedEventsTable.findMany({
         columns: {},
         with: {
           event: {
             columns: {
+              id: true,
               name: true,
               slug: true,
               type: true,
@@ -119,9 +123,15 @@ export namespace UserSavedEventsService {
     }
   }
 
-  export async function deleteSavedEvent(userId: string, eventId: string) {
+  export async function deleteSavedEvent(
+    userId: string,
+    eventId: string,
+    options?: { tx?: DBTransaction },
+  ) {
+    const queryBuilder = options?.tx ?? db;
+
     try {
-      const deletedEvent = await db
+      const deletedEvent = await queryBuilder
         .update(userSavedEventsTable)
         .set({ deletedAt: new Date() })
         .where(

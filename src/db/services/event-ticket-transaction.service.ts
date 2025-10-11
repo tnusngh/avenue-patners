@@ -11,7 +11,7 @@ import {
   TransactionStatus,
 } from "@/db/schema";
 import { db } from "../connection";
-import { and, count, eq, gte, lte, ilike, or, sql, ne } from "drizzle-orm";
+import { and, count, eq, gte, lte, ilike, or, sql, ne, isNull } from "drizzle-orm";
 import { type DBTransaction } from "@/db/schema";
 
 export namespace EventTicketTransactionService {
@@ -133,11 +133,15 @@ export namespace EventTicketTransactionService {
       withQrs?: boolean;
       sortBy?: "createdAt" | "transactionAmount" | "transactionNumber" | "status" | "paymentMethod";
       sortOrder?: "asc" | "desc";
+      tx?: DBTransaction;
     },
   ) {
     try {
       // Build where conditions
-      const whereConditions = [eq(eventTicketTransactionTable.customerId, customerId)];
+      const whereConditions = [
+        eq(eventTicketTransactionTable.customerId, customerId),
+        isNull(eventTicketTransactionTable.deletedByUserAt),
+      ];
 
       // Add search conditions if searchQuery is provided
       if (options?.searchQuery?.trim()) {
@@ -1999,6 +2003,37 @@ export namespace EventTicketTransactionService {
         error: err,
         organizerId,
         customerId,
+      });
+      throw err;
+    }
+  }
+
+  export async function deleteForUserById(userId: string, options?: { tx?: DBTransaction }) {
+    try {
+      const queryBuilder = options?.tx ?? db;
+
+      const [deletedTransaction] = await queryBuilder
+        .update(eventTicketTransactionTable)
+        .set({
+          deletedByUserAt: new Date(),
+        })
+        .where(eq(eventTicketTransactionTable.customerId, userId))
+        .returning();
+
+      logger.audit("Event ticket transaction deleted for user by id", {
+        module: "ticket",
+        action: "service:eventTicketTransaction:deleteForUserById",
+        userId,
+        transactionId: deletedTransaction.id,
+      });
+
+      return deletedTransaction;
+    } catch (err) {
+      logger.error("Error deleting event ticket transaction for user by id", {
+        module: "ticket",
+        action: "service:eventTicketTransaction:deleteForUserById",
+        error: err,
+        userId,
       });
       throw err;
     }

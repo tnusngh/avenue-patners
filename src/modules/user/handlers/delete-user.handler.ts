@@ -6,6 +6,9 @@ import { customZValidator, enforceAuthMiddleware } from "@/middlewares";
 import { z } from "zod";
 import { UserService } from "@/db/services/user.service";
 import { UserRole } from "@/db/schema";
+import { db } from "../../../db/connection";
+import { UserSavedEventsService } from "../../../db/services/users-saved-event.service";
+import { EventTicketTransactionService } from "../../../db/services/event-ticket-transaction.service";
 
 export const deleteUserHandler = factory.createHandlers(
   enforceAuthMiddleware,
@@ -26,7 +29,42 @@ export const deleteUserHandler = factory.createHandlers(
         });
       }
 
-      await UserService.deleteById(userId);
+      await db.transaction(async (tx) => {
+        // mark account as deleted
+        await UserService.deleteById(userId, { tx });
+
+        // remove personal data
+        await UserService.update(
+          userId,
+          {
+            avatarUrl: null,
+            firstName: null,
+            lastName: null,
+            email: null,
+            isShowInAttendees: false,
+            updatedAt: new Date(),
+          },
+          { tx },
+        );
+
+        // delete saved events
+        const savedEvents = await UserSavedEventsService.getSavedEventsByUserId(userId, { tx });
+
+        await Promise.all(
+          savedEvents.map((event) =>
+            UserSavedEventsService.deleteSavedEvent(userId, event.id, { tx }),
+          ),
+        );
+
+        // delete transactions associated with the user
+        const transactions = await EventTicketTransactionService.getByCustomerId(userId, { tx });
+
+        await Promise.all(
+          transactions.map((transaction) =>
+            EventTicketTransactionService.deleteForUserById(transaction.id, { tx }),
+          ),
+        );
+      });
 
       return c.json({
         message: "User deleted successfully",

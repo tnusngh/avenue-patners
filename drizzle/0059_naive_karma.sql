@@ -1,0 +1,1 @@
+ALTER TABLE "event"."event_ticket_transactions" ADD COLUMN "deleted_by_user_at" timestamp with time zone;
