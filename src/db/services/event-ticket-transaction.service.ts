@@ -2008,11 +2008,11 @@ export namespace EventTicketTransactionService {
     }
   }
 
-  export async function deleteForUserById(userId: string, options?: { tx?: DBTransaction }) {
+  export async function deleteAllForUserByUserId(userId: string, options?: { tx?: DBTransaction }) {
     try {
       const queryBuilder = options?.tx ?? db;
 
-      const [deletedTransaction] = await queryBuilder
+      const deletedTransactions = await queryBuilder
         .update(eventTicketTransactionTable)
         .set({
           deletedByUserAt: new Date(),
@@ -2024,16 +2024,16 @@ export namespace EventTicketTransactionService {
         module: "ticket",
         action: "service:eventTicketTransaction:deleteForUserById",
         userId,
-        transactionId: deletedTransaction.id,
+        deletedTransactions,
       });
 
-      return deletedTransaction;
+      return deletedTransactions;
     } catch (err) {
       logger.error("Error deleting event ticket transaction for user by id", {
         module: "ticket",
         action: "service:eventTicketTransaction:deleteForUserById",
         error: err,
-        userId,
+        userId: userId,
       });
       throw err;
     }

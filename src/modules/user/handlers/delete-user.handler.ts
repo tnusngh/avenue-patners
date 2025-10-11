@@ -57,20 +57,14 @@ export const deleteUserHandler = factory.createHandlers(
         );
 
         // delete transactions associated with the user
-        const transactions = await EventTicketTransactionService.getByCustomerId(userId, { tx });
 
-        await Promise.all(
-          transactions.map((transaction) =>
-            EventTicketTransactionService.deleteForUserById(transaction.id, { tx }),
-          ),
-        );
+        await EventTicketTransactionService.deleteAllForUserByUserId(userId, { tx });
       });
 
       return c.json({
         message: "User deleted successfully",
       });
     } catch (err) {
-      console.log(err);
       if (err instanceof HTTPException) {
         throw err;
       }
