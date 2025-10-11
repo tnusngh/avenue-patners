@@ -414,6 +414,13 @@
       "when": 1759942418905,
       "tag": "0058_conscious_champions",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1760152819639,
+      "tag": "0059_naive_karma",
+      "breakpoints": true
     }
   ]
 }
