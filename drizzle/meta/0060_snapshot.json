@@ -1,6 +1,6 @@
 {
-  "id": "72954956-0652-48ff-a29d-60e9c19d0ae6",
-  "prevId": "61e1ee1a-e7ba-4564-809c-14e3f100b8ee",
+  "id": "c3c3ddfd-514b-48e2-a628-eefb1630e689",
+  "prevId": "71264d3e-cf68-41af-9f1c-3d4d3fa88f48",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1918,6 +1918,12 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "deleted_by_user_at": {
+          "name": "deleted_by_user_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -2236,6 +2242,13 @@
         },
         "is_active": {
           "name": "is_active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": true
+        },
+        "is_public": {
+          "name": "is_public",
           "type": "boolean",
           "primaryKey": false,
           "notNull": false,
@@ -5112,6 +5125,164 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "organizer.organizer_topups": {
+      "name": "organizer_topups",
+      "schema": "organizer",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organizer_id": {
+          "name": "organizer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount": {
+          "name": "amount",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'USD'"
+        },
+        "stripe_charge_id": {
+          "name": "stripe_charge_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stripe_transfer_id": {
+          "name": "stripe_transfer_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stripe_payment_method_id": {
+          "name": "stripe_payment_method_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "topup_status",
+          "typeSchema": "organizer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "error_message": {
+          "name": "error_message",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "organizer_topups_organizer_id_idx": {
+          "name": "organizer_topups_organizer_id_idx",
+          "columns": [
+            {
+              "expression": "organizer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "organizer_topups_status_idx": {
+          "name": "organizer_topups_status_idx",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "organizer_topups_created_at_idx": {
+          "name": "organizer_topups_created_at_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "organizer_topups_organizer_id_organizers_id_fk": {
+          "name": "organizer_topups_organizer_id_organizers_id_fk",
+          "tableFrom": "organizer_topups",
+          "tableTo": "organizers",
+          "schemaTo": "organizer",
+          "columnsFrom": [
+            "organizer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "organizer.organizers": {
       "name": "organizers",
       "schema": "organizer",
@@ -5437,6 +5608,13 @@
         "stripe_payout_id": {
           "name": "stripe_payout_id",
           "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payout_type": {
+          "name": "payout_type",
+          "type": "payout_type",
+          "typeSchema": "payments",
           "primaryKey": false,
           "notNull": true
         },
@@ -6340,6 +6518,15 @@
         "cancelled"
       ]
     },
+    "organizer.topup_status": {
+      "name": "topup_status",
+      "schema": "organizer",
+      "values": [
+        "pending",
+        "completed",
+        "failed"
+      ]
+    },
     "user.user_role": {
       "name": "user_role",
       "schema": "user",
@@ -6456,6 +6643,14 @@
         "payroll.delete",
         "payroll.process",
         "payroll.reports"
+      ]
+    },
+    "payments.payout_type": {
+      "name": "payout_type",
+      "schema": "payments",
+      "values": [
+        "instant",
+        "standard"
       ]
     }
   },
