@@ -11,7 +11,7 @@ import {
   TransactionStatus,
 } from "@/db/schema";
 import { db } from "../connection";
-import { and, count, eq, gte, lte, ilike, or, sql, ne, isNull } from "drizzle-orm";
+import { and, count, eq, gte, lte, ilike, or, sql, ne, isNull, inArray } from "drizzle-orm";
 import { type DBTransaction } from "@/db/schema";
 
 export namespace EventTicketTransactionService {
@@ -137,6 +137,7 @@ export namespace EventTicketTransactionService {
       toDate?: Date;
       eventFromDate?: Date;
       eventToDate?: Date;
+
       tx?: DBTransaction;
     },
   ) {
@@ -172,7 +173,13 @@ export namespace EventTicketTransactionService {
         if (eventDateConditions.length > 0) {
           const eventDateCondition = and(...eventDateConditions);
           if (eventDateCondition) {
-            whereConditions.push(eventDateCondition);
+            // Use a subquery to filter by event dates
+            const eventIdsSubquery = db
+              .select({ id: eventsTable.id })
+              .from(eventsTable)
+              .where(eventDateCondition);
+
+            whereConditions.push(inArray(eventTicketTransactionTable.eventId, eventIdsSubquery));
           }
         }
       }
