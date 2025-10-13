@@ -133,6 +133,8 @@ export namespace EventTicketTransactionService {
       withQrs?: boolean;
       sortBy?: "createdAt" | "transactionAmount" | "transactionNumber" | "status" | "paymentMethod";
       sortOrder?: "asc" | "desc";
+      fromDate?: Date;
+      toDate?: Date;
       tx?: DBTransaction;
     },
   ) {
@@ -142,6 +144,14 @@ export namespace EventTicketTransactionService {
         eq(eventTicketTransactionTable.customerId, customerId),
         isNull(eventTicketTransactionTable.deletedByUserAt),
       ];
+
+      if (options?.fromDate) {
+        whereConditions.push(gte(eventTicketTransactionTable.createdAt, options.fromDate));
+      }
+
+      if (options?.toDate) {
+        whereConditions.push(lte(eventTicketTransactionTable.createdAt, options.toDate));
+      }
 
       // Add search conditions if searchQuery is provided
       if (options?.searchQuery?.trim()) {
