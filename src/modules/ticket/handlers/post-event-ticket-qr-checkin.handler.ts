@@ -58,12 +58,18 @@ export const postEventTicketQRCheckinHandler = factory.createHandlers(
         qrIds.map((qrId) => EventTicketTransactionsQrsService.getById(qrId)),
       );
 
+      // Get ticket details for all QR codes (for error responses)
+      const ticketDetails = getTicketDetails(qrDetails);
+
       // Check if all QR codes exist
       const missingQrCodes = qrDetails.filter((qr) => !qr);
       if (missingQrCodes.length > 0) {
         throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
           res: c.json({
             message: "One or more QR codes not found",
+            payload: {
+              tickets: ticketDetails,
+            },
           }),
         });
       }
@@ -80,6 +86,9 @@ export const postEventTicketQRCheckinHandler = factory.createHandlers(
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           res: c.json({
             message: "All QR codes must belong to the same organizer, event, and transaction",
+            payload: {
+              tickets: ticketDetails,
+            },
           }),
         });
       }
@@ -90,12 +99,12 @@ export const postEventTicketQRCheckinHandler = factory.createHandlers(
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           res: c.json({
             message: "One or more QR codes already checked in",
+            payload: {
+              tickets: ticketDetails,
+            },
           }),
         });
       }
-
-      // Get ticket details for all QR codes
-      const ticketDetails = getTicketDetails(qrDetails);
 
       // Get transaction using the provided transactionId
       const transaction = await EventTicketTransactionService.getById(transactionId, {
@@ -106,6 +115,9 @@ export const postEventTicketQRCheckinHandler = factory.createHandlers(
         throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
           res: c.json({
             message: "Transaction not found",
+            payload: {
+              tickets: ticketDetails,
+            },
           }),
         });
       }
@@ -187,41 +199,7 @@ export const postEventTicketQRCheckinHandler = factory.createHandlers(
         // Calculate total checked-in quantity (existing + current checkin)
         const newTotalCheckinQuantity = transaction.checkinQuantity + checkinQuantity;
 
-        // For QR-based checkins, we need to check if all QR codes for this transaction are checked in
-        // Get all QR codes for this transaction to determine if checkin is complete
-        const allQrCodesForTransaction = await EventTicketTransactionsQrsService.getByTransactionId(
-          transaction.id,
-        );
-        const totalQrCodesForTransaction = allQrCodesForTransaction.length;
-
-        // Count currently checked-in QR codes (before this checkin)
-        const previouslyCheckedInQrCodes = allQrCodesForTransaction.filter(
-          (qr) => qr.isCheckedIn,
-        ).length;
-        // Add the QR codes we're checking in now
-        const newlyCheckedInQrCodes = validQrDetails.length;
-        const totalCheckedInQrCodes = previouslyCheckedInQrCodes + newlyCheckedInQrCodes;
-
-        // Determine checkin status based on QR codes
-        let checkinStatus: TicketTransactionCheckinStatus;
-        if (totalCheckedInQrCodes >= totalQrCodesForTransaction) {
-          checkinStatus = TicketTransactionCheckinStatus.COMPLETE;
-        } else {
-          checkinStatus = TicketTransactionCheckinStatus.PARTIAL;
-        }
-
-        await EventTicketTransactionService.update(
-          transaction.id,
-          {
-            checkinStatus: checkinStatus,
-            checkinQuantity: newTotalCheckinQuantity,
-          },
-          {
-            tx,
-          },
-        );
-
-        // Update all QR codes as checked in
+        // Update all QR codes as checked in FIRST
         await Promise.all(
           validQrDetails.map((qr) =>
             EventTicketTransactionsQrsService.update(
@@ -237,8 +215,40 @@ export const postEventTicketQRCheckinHandler = factory.createHandlers(
           ),
         );
 
+        // For QR-based checkins, we need to check if all QR codes for this transaction are checked in
+        // Get all QR codes for this transaction to determine if checkin is complete (AFTER updating)
+        const allQrCodesForTransaction = await EventTicketTransactionsQrsService.getByTransactionId(
+          transaction.id,
+          { tx },
+        );
+        const totalQrCodesForTransaction = allQrCodesForTransaction.length;
+
+        // Count checked-in QR codes (after this checkin)
+        const checkedInQrCodes = allQrCodesForTransaction.filter((qr) => qr.isCheckedIn).length;
+
+        // Determine checkin status based on QR codes
+        let checkinStatus: TicketTransactionCheckinStatus;
+        if (checkedInQrCodes === totalQrCodesForTransaction) {
+          checkinStatus = TicketTransactionCheckinStatus.COMPLETE;
+        } else if (checkedInQrCodes > 0) {
+          checkinStatus = TicketTransactionCheckinStatus.PARTIAL;
+        } else {
+          checkinStatus = TicketTransactionCheckinStatus.PENDING;
+        }
+
+        await EventTicketTransactionService.update(
+          transaction.id,
+          {
+            checkinStatus: checkinStatus,
+            checkinQuantity: newTotalCheckinQuantity,
+          },
+          {
+            tx,
+          },
+        );
+
         // Update event checkin stats using atomic increment
-        const event = await EventService.getById(transaction.eventId);
+        const event = await EventService.getById(transaction.eventId, { tx });
 
         if (!event) {
           throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {

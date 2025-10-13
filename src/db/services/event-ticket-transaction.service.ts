@@ -11,7 +11,7 @@ import {
   TransactionStatus,
 } from "@/db/schema";
 import { db } from "../connection";
-import { and, count, eq, gte, lte, ilike, or, sql, ne } from "drizzle-orm";
+import { and, count, eq, gte, lte, ilike, or, sql, ne, isNull } from "drizzle-orm";
 import { type DBTransaction } from "@/db/schema";
 
 export namespace EventTicketTransactionService {
@@ -133,11 +133,49 @@ export namespace EventTicketTransactionService {
       withQrs?: boolean;
       sortBy?: "createdAt" | "transactionAmount" | "transactionNumber" | "status" | "paymentMethod";
       sortOrder?: "asc" | "desc";
+      fromDate?: Date;
+      toDate?: Date;
+      eventFromDate?: Date;
+      eventToDate?: Date;
+      tx?: DBTransaction;
     },
   ) {
     try {
       // Build where conditions
-      const whereConditions = [eq(eventTicketTransactionTable.customerId, customerId)];
+      const whereConditions = [
+        eq(eventTicketTransactionTable.customerId, customerId),
+        isNull(eventTicketTransactionTable.deletedByUserAt),
+      ];
+
+      if (options?.fromDate) {
+        whereConditions.push(gte(eventTicketTransactionTable.createdAt, options.fromDate));
+      }
+
+      if (options?.toDate) {
+        whereConditions.push(lte(eventTicketTransactionTable.createdAt, options.toDate));
+      }
+
+      // Add event date filtering if provided
+      if (options?.eventFromDate || options?.eventToDate) {
+        const eventDateConditions = [];
+
+        if (options?.eventFromDate) {
+          // Event ends on or after the from date (event is still ongoing)
+          eventDateConditions.push(gte(eventsTable.endDate, options.eventFromDate));
+        }
+
+        if (options?.eventToDate) {
+          // Event starts on or before the to date (event has started)
+          eventDateConditions.push(lte(eventsTable.startDate, options.eventToDate));
+        }
+
+        if (eventDateConditions.length > 0) {
+          const eventDateCondition = and(...eventDateConditions);
+          if (eventDateCondition) {
+            whereConditions.push(eventDateCondition);
+          }
+        }
+      }
 
       // Add search conditions if searchQuery is provided
       if (options?.searchQuery?.trim()) {
@@ -1999,6 +2037,37 @@ export namespace EventTicketTransactionService {
         error: err,
         organizerId,
         customerId,
+      });
+      throw err;
+    }
+  }
+
+  export async function deleteAllForUserByUserId(userId: string, options?: { tx?: DBTransaction }) {
+    try {
+      const queryBuilder = options?.tx ?? db;
+
+      const deletedTransactions = await queryBuilder
+        .update(eventTicketTransactionTable)
+        .set({
+          deletedByUserAt: new Date(),
+        })
+        .where(eq(eventTicketTransactionTable.customerId, userId))
+        .returning();
+
+      logger.audit("Event ticket transaction deleted for user by id", {
+        module: "ticket",
+        action: "service:eventTicketTransaction:deleteForUserById",
+        userId,
+        deletedTransactions,
+      });
+
+      return deletedTransactions;
+    } catch (err) {
+      logger.error("Error deleting event ticket transaction for user by id", {
+        module: "ticket",
+        action: "service:eventTicketTransaction:deleteForUserById",
+        error: err,
+        userId: userId,
       });
       throw err;
     }

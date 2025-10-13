@@ -416,6 +416,13 @@
       "breakpoints": true
     },
     {
+      "idx": 59,
+      "version": "7",
+      "when": 1760152819639,
+      "tag": "0059_naive_karma",
+      "breakpoints": true
+    },
+    {
       "idx": 61,
       "version": "7",
       "when": 1759399440426,

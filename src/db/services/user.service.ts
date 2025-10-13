@@ -189,4 +189,32 @@ export namespace UserService {
       throw error;
     }
   }
+
+  export async function deleteById(userId: string, options?: { tx?: DBTransaction }) {
+    try {
+      const queryBuilder = options?.tx ?? db;
+
+      const deletedUser = await queryBuilder
+        .update(userTable)
+        .set({ deletedAt: new Date() })
+        .where(eq(userTable.id, userId))
+        .returning();
+
+      logger.audit("User deleted", {
+        module: "user",
+        action: "service:deleteById",
+        userId: userId,
+      });
+
+      return deletedUser;
+    } catch (err) {
+      logger.error("Error deleting user:", {
+        module: "user",
+        action: "service:deleteById",
+        error: err,
+      });
+
+      throw err;
+    }
+  }
 }

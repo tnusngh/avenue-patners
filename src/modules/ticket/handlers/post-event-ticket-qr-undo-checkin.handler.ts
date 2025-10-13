@@ -60,12 +60,18 @@ export const postEventTicketQRUndoCheckinHandler = factory.createHandlers(
         qrIds.map((qrId) => EventTicketTransactionsQrsService.getById(qrId)),
       );
 
+      // Get ticket details for all QR codes (for error responses)
+      const ticketDetails = getTicketDetails(qrDetails);
+
       // Check if all QR codes exist
       const missingQrCodes = qrDetails.filter((qr) => !qr);
       if (missingQrCodes.length > 0) {
         throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
           res: c.json({
             message: "One or more QR codes not found",
+            payload: {
+              tickets: ticketDetails,
+            },
           }),
         });
       }
@@ -82,6 +88,9 @@ export const postEventTicketQRUndoCheckinHandler = factory.createHandlers(
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           res: c.json({
             message: "All QR codes must belong to the same organizer, event, and transaction",
+            payload: {
+              tickets: ticketDetails,
+            },
           }),
         });
       }
@@ -92,12 +101,12 @@ export const postEventTicketQRUndoCheckinHandler = factory.createHandlers(
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           res: c.json({
             message: "One or more QR codes are not checked in",
+            payload: {
+              tickets: ticketDetails,
+            },
           }),
         });
       }
-
-      // Get ticket details for all QR codes
-      const ticketDetails = getTicketDetails(qrDetails);
 
       // Get transaction using the provided transactionId
       const transaction = await EventTicketTransactionService.getById(transactionId, {
@@ -108,6 +117,9 @@ export const postEventTicketQRUndoCheckinHandler = factory.createHandlers(
         throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
           res: c.json({
             message: "Transaction not found",
+            payload: {
+              tickets: ticketDetails,
+            },
           }),
         });
       }
@@ -201,27 +213,6 @@ export const postEventTicketQRUndoCheckinHandler = factory.createHandlers(
         const totalPurchasedQuantity =
           transaction.cart?.items.reduce((acc, item) => acc + item.quantity, 0) || 0;
 
-        // Determine checkin status
-        let checkinStatus: TicketTransactionCheckinStatus;
-        if (newTotalCheckinQuantity === 0) {
-          checkinStatus = TicketTransactionCheckinStatus.PENDING;
-        } else if (newTotalCheckinQuantity >= totalPurchasedQuantity) {
-          checkinStatus = TicketTransactionCheckinStatus.COMPLETE;
-        } else {
-          checkinStatus = TicketTransactionCheckinStatus.PARTIAL;
-        }
-
-        await EventTicketTransactionService.update(
-          transaction.id,
-          {
-            checkinStatus: checkinStatus,
-            checkinQuantity: newTotalCheckinQuantity,
-          },
-          {
-            tx,
-          },
-        );
-
         // Update all QR codes as not checked in
         const validQrDetails = qrDetails.filter(
           (qr): qr is NonNullable<typeof qr> => qr !== null && qr !== undefined,
@@ -242,8 +233,50 @@ export const postEventTicketQRUndoCheckinHandler = factory.createHandlers(
           ),
         );
 
+        // Get all QR codes for this transaction AFTER updating them
+        const allQrCodesForTransaction = await EventTicketTransactionsQrsService.getByTransactionId(
+          transaction.id,
+          { tx },
+        );
+
+        // Determine checkin status - for QR-based transactions, check if all QR codes are checked in
+        let checkinStatus: TicketTransactionCheckinStatus;
+        if (allQrCodesForTransaction.length > 0) {
+          // Count checked-in QR codes after this undo operation
+          const checkedInQrCodes = allQrCodesForTransaction.filter((qr) => qr.isCheckedIn).length;
+          const totalQrCodes = allQrCodesForTransaction.length;
+
+          if (checkedInQrCodes === totalQrCodes) {
+            checkinStatus = TicketTransactionCheckinStatus.COMPLETE;
+          } else if (checkedInQrCodes > 0) {
+            checkinStatus = TicketTransactionCheckinStatus.PARTIAL;
+          } else {
+            checkinStatus = TicketTransactionCheckinStatus.PENDING;
+          }
+        } else {
+          // Fallback to quantity-based logic for transactions without QR codes
+          if (newTotalCheckinQuantity === 0) {
+            checkinStatus = TicketTransactionCheckinStatus.PENDING;
+          } else if (newTotalCheckinQuantity >= totalPurchasedQuantity) {
+            checkinStatus = TicketTransactionCheckinStatus.COMPLETE;
+          } else {
+            checkinStatus = TicketTransactionCheckinStatus.PARTIAL;
+          }
+        }
+
+        await EventTicketTransactionService.update(
+          transaction.id,
+          {
+            checkinStatus: checkinStatus,
+            checkinQuantity: newTotalCheckinQuantity,
+          },
+          {
+            tx,
+          },
+        );
+
         // Update event checkin stats using atomic decrement
-        const event = await EventService.getById(transaction.eventId);
+        const event = await EventService.getById(transaction.eventId, { tx });
         if (!event) {
           throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
             res: c.json({

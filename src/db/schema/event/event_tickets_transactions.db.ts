@@ -116,6 +116,7 @@ export const eventTicketTransactionTable = eventSchema.table(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    deletedByUserAt: timestamp("deleted_by_user_at", { withTimezone: true }), // This will be used to delete the transaction by user only
   },
   (table: any) => [
     index("event_ticket_transaction_event_id_idx").on(table.eventId),
