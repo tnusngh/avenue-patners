@@ -11,7 +11,7 @@ import {
   TransactionStatus,
 } from "@/db/schema";
 import { db } from "../connection";
-import { and, count, eq, gte, lte, ilike, or, sql, ne, isNull } from "drizzle-orm";
+import { and, count, eq, gte, lte, ilike, or, sql, ne, isNull, inArray } from "drizzle-orm";
 import { type DBTransaction } from "@/db/schema";
 
 export namespace EventTicketTransactionService {
@@ -133,6 +133,11 @@ export namespace EventTicketTransactionService {
       withQrs?: boolean;
       sortBy?: "createdAt" | "transactionAmount" | "transactionNumber" | "status" | "paymentMethod";
       sortOrder?: "asc" | "desc";
+      fromDate?: Date;
+      toDate?: Date;
+      eventFromDate?: Date;
+      eventToDate?: Date;
+
       tx?: DBTransaction;
     },
   ) {
@@ -142,6 +147,42 @@ export namespace EventTicketTransactionService {
         eq(eventTicketTransactionTable.customerId, customerId),
         isNull(eventTicketTransactionTable.deletedByUserAt),
       ];
+
+      if (options?.fromDate) {
+        whereConditions.push(gte(eventTicketTransactionTable.createdAt, options.fromDate));
+      }
+
+      if (options?.toDate) {
+        whereConditions.push(lte(eventTicketTransactionTable.createdAt, options.toDate));
+      }
+
+      // Add event date filtering if provided
+      if (options?.eventFromDate || options?.eventToDate) {
+        const eventDateConditions = [];
+
+        if (options?.eventFromDate) {
+          // Event ends on or after the from date (event is still ongoing)
+          eventDateConditions.push(gte(eventsTable.endDate, options.eventFromDate));
+        }
+
+        if (options?.eventToDate) {
+          // Event starts on or before the to date (event has started)
+          eventDateConditions.push(lte(eventsTable.startDate, options.eventToDate));
+        }
+
+        if (eventDateConditions.length > 0) {
+          const eventDateCondition = and(...eventDateConditions);
+          if (eventDateCondition) {
+            // Use a subquery to filter by event dates
+            const eventIdsSubquery = db
+              .select({ id: eventsTable.id })
+              .from(eventsTable)
+              .where(eventDateCondition);
+
+            whereConditions.push(inArray(eventTicketTransactionTable.eventId, eventIdsSubquery));
+          }
+        }
+      }
 
       // Add search conditions if searchQuery is provided
       if (options?.searchQuery?.trim()) {

@@ -57,7 +57,6 @@ export const deleteUserHandler = factory.createHandlers(
         );
 
         // delete transactions associated with the user
-
         await EventTicketTransactionService.deleteAllForUserByUserId(userId, { tx });
       });
 
