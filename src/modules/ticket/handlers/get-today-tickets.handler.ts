@@ -5,7 +5,8 @@ import StatusCodes from "@/config/status-codes";
 import logger from "@/lib/logger";
 import { z } from "zod";
 import { Timezones } from "@/constants/timezones-enum";
-import { fromZonedTime } from "date-fns-tz";
+import { toZonedTime, fromZonedTime } from "date-fns-tz";
+import { startOfDay, endOfDay } from "date-fns";
 import { EventTicketTransactionService } from "@/db/services/event-ticket-transaction.service";
 
 export const getTodayTicketsHandler = factory.createHandlers(
@@ -21,13 +22,18 @@ export const getTodayTicketsHandler = factory.createHandlers(
       const { timezone } = c.req.valid("query");
       const userId = c.var.user.id;
 
-      // today in the timezone
-      const today = new Date();
-      const todayInTimezone = fromZonedTime(today, timezone);
+      const now = new Date();
+      const todayInTimezone = toZonedTime(now, timezone);
+
+      const startOfDayInTimezone = startOfDay(todayInTimezone);
+      const endOfDayInTimezone = endOfDay(todayInTimezone);
+
+      const startOfDayUTC = fromZonedTime(startOfDayInTimezone, timezone);
+      const endOfDayUTC = fromZonedTime(endOfDayInTimezone, timezone);
 
       const tickets = await EventTicketTransactionService.getByCustomerId(userId, {
-        fromDate: todayInTimezone,
-        toDate: todayInTimezone,
+        eventFromDate: startOfDayUTC,
+        eventToDate: endOfDayUTC,
         withQrs: true,
       });
 

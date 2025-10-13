@@ -135,6 +135,8 @@ export namespace EventTicketTransactionService {
       sortOrder?: "asc" | "desc";
       fromDate?: Date;
       toDate?: Date;
+      eventFromDate?: Date;
+      eventToDate?: Date;
       tx?: DBTransaction;
     },
   ) {
@@ -151,6 +153,28 @@ export namespace EventTicketTransactionService {
 
       if (options?.toDate) {
         whereConditions.push(lte(eventTicketTransactionTable.createdAt, options.toDate));
+      }
+
+      // Add event date filtering if provided
+      if (options?.eventFromDate || options?.eventToDate) {
+        const eventDateConditions = [];
+
+        if (options?.eventFromDate) {
+          // Event ends on or after the from date (event is still ongoing)
+          eventDateConditions.push(gte(eventsTable.endDate, options.eventFromDate));
+        }
+
+        if (options?.eventToDate) {
+          // Event starts on or before the to date (event has started)
+          eventDateConditions.push(lte(eventsTable.startDate, options.eventToDate));
+        }
+
+        if (eventDateConditions.length > 0) {
+          const eventDateCondition = and(...eventDateConditions);
+          if (eventDateCondition) {
+            whereConditions.push(eventDateCondition);
+          }
+        }
       }
 
       // Add search conditions if searchQuery is provided
