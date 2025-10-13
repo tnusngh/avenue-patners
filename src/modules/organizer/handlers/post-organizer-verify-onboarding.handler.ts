@@ -12,17 +12,6 @@ export async function handleOrganizerVerification(c: WebhookContext) {
     const capability = event.data.object as Stripe.Capability;
     const prev = (event.data.previous_attributes as Partial<Stripe.Capability>) || {};
 
-    logger.info("Capability: ", {
-      module: "organizer",
-      action: "handler:handleOrganizerVerification",
-      capability,
-    });
-    logger.info("Previous: ", {
-      module: "organizer",
-      action: "handler:handleOrganizerVerification",
-      prev,
-    });
-
     if (prev.status !== "active" && capability.status === "active") {
       logger.info(
         `Stripe capability "${capability.id}" is now active for account ${capability.account as string}.`,
@@ -37,12 +26,6 @@ export async function handleOrganizerVerification(c: WebhookContext) {
       await OrganizerService.markAsOnboarded(capability.account as string);
 
       const organizer = await OrganizerService.getByStripeAccountId(capability.account as string);
-
-      logger.info("Organizer", {
-        module: "organizer",
-        action: "handler:handleOrganizerVerification",
-        organizer,
-      });
 
       if (organizer) {
         const stripeService = new StripeService();

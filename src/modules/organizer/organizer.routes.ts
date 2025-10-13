@@ -40,7 +40,6 @@ import { getUserRolesHandler } from "./handlers/team/get-user-roles.handler";
 import { getUserPermissionsHandler } from "./handlers/team/get-user-permissions.handler";
 import { seedDefaultRolesHandler } from "./handlers/team/seed-default-roles.handler";
 import { updateDefaultRolesHandler } from "./handlers/team/update-default-roles.handler";
-import { getAuditLogHandler } from "./handlers/team/get-audit-log.handler";
 
 import { postOrganizerEventTransactionRefundHandler } from "./handlers/events/post-organizer-event-transaction-refund.handler";
 import { postOrganizerContactListHandler } from "./handlers/marketing/post-organizer-contact-list";
@@ -64,6 +63,8 @@ import { getOrganizerRevenueAnalyticsHandler } from "./handlers/analytics/get-or
 import { getOrganizerBankAccountUpdateLinkHandler } from "./handlers/profile/get-organizer-profile.handler";
 import { postOrganizerEventWalkinTicketHandler } from "./handlers/events/post-organizer-event-walkin-ticket.handler";
 import { addTeamMemberHandler } from "./handlers/team/add-team-member.handler";
+import { assignMemberToEventsHandler } from "./handlers/team/assign-member-to-events.handler";
+import { deleteTeamMemberHandler } from "./handlers/team/delete-team-member.handler";
 import { deleteOrganizerContactListHandler } from "./handlers/marketing/delete-organizer-contact-list.handler";
 import { updateOrganizerContactListContactHandler } from "./handlers/marketing/update-organizer-contact-list-contact.handler";
 import { getOrganizerEventSaleHandler } from "./handlers/events/get-organizer-event-sale.handler";
@@ -76,10 +77,29 @@ import { getOrganizerTicketSalesAnalyticsHandler } from "./handlers/analytics/ge
 import { postOrganizerCustomerExportHandler } from "./handlers/customers/post-organizer-customer-export";
 import { postOrganizerTransactionExportHandler } from "./handlers/sales/post-organizer-sales-export";
 import { postOrganizerCustomerHandler } from "./handlers/customers/post-organizer-customer.handler";
+import {
+  getPayrollEmployeesHandler,
+  addPayrollEmployeeFromMemberHandler,
+  updatePayrollEmployeeHandler,
+  getPayrollDashboardHandler,
+  processBulkPaymentsHandler,
+  getPayrollTransactionsHandler,
+  invitePayrollEmployeeHandler,
+  triggerStripeOnboardingHandler,
+  getPayrollPayoutTrendHandler,
+  deletePayrollEmployeeHandler,
+  restorePayrollEmployeeHandler,
+} from "./handlers/payroll";
+
 import { postOrganizerInstantPayout } from "./handlers/wallet/post-organizer-instant-payout";
 
 import { updateOrganizerPayoutScheduleHandler } from "./handlers/wallet/update-organizer-payout-schedule";
 import { getOrganizerPayoutScheduleConfig } from "./handlers/wallet/get-organizer-payout-schedule-config";
+import { postOrganizerSetupPaymentMethodIntentHandler } from "./handlers/wallet/post-organizer-setup-payment-method-intent.handler";
+import { getOrganizerPaymentMethodsHandler } from "./handlers/wallet/get-organizer-payment-methods.handler";
+import { deleteOrganizerPaymentMethodHandler } from "./handlers/wallet/delete-organizer-payment-method.handler";
+import { postOrganizerTopupHandler } from "./handlers/wallet/post-organizer-topup.handler";
+import { getOrganizerTopupHistoryHandler } from "./handlers/wallet/get-organizer-topup-history.handler";
 const organizerRouter = new Hono();
 
 // Add event customers route after router declaration
@@ -152,9 +172,26 @@ organizerRouter.get("/:organizerId/sales", ...getOrganizerSalesHandler);
 // Wallet and payout information - highly sensitive
 organizerRouter.get("/:organizerId/wallet/payouts", ...getOrganizerPayoutsHandler);
 organizerRouter.post("/wallet/update-payout-schedule", ...updateOrganizerPayoutScheduleHandler);
-organizerRouter.get("/:organizerId/wallet/get-payout-schedule-config", ...getOrganizerPayoutScheduleConfig);
+organizerRouter.get(
+  "/:organizerId/wallet/get-payout-schedule-config",
+  ...getOrganizerPayoutScheduleConfig,
+);
 organizerRouter.get("/:organizerId/wallet/basic-stats", ...getOrganizerWalletStats);
 organizerRouter.get("/:organizerId/wallet/payout-schedules", ...getOrganizerPayoutSchedules);
+
+// Wallet topup and payment methods
+organizerRouter.post(
+  "/:organizerId/wallet/payment-methods/setup-intent",
+  ...postOrganizerSetupPaymentMethodIntentHandler,
+);
+organizerRouter.get("/:organizerId/wallet/payment-methods", ...getOrganizerPaymentMethodsHandler);
+organizerRouter.delete(
+  "/:organizerId/wallet/payment-methods/:paymentMethodId",
+  ...deleteOrganizerPaymentMethodHandler,
+);
+organizerRouter.post("/:organizerId/wallet/topup", ...postOrganizerTopupHandler);
+organizerRouter.get("/:organizerId/wallet/topup-history", ...getOrganizerTopupHistoryHandler);
+
 // Customer management
 organizerRouter.get("/:organizerId/customers", ...getOrganizerCustomersHandler);
 organizerRouter.get(
@@ -277,6 +314,10 @@ organizerRouter.post("/:organizerId/team/members", ...addTeamMemberHandler);
 
 organizerRouter.put("/:organizerId/team/members/:userId", ...updateTeamMemberHandler);
 
+organizerRouter.delete("/:organizerId/team/members/:memberId", ...deleteTeamMemberHandler);
+
+organizerRouter.post("/:organizerId/team/assign-events", ...assignMemberToEventsHandler);
+
 // New RBAC endpoints
 organizerRouter.delete("/:organizerId/team/assign-roles", ...removeRoleAssignmentHandler);
 
@@ -288,14 +329,37 @@ organizerRouter.post("/:organizerId/team/seed-default-roles", ...seedDefaultRole
 
 organizerRouter.post("/:organizerId/team/update-default-roles", ...updateDefaultRolesHandler);
 
-organizerRouter.get("/:organizerId/team/audit-log", ...getAuditLogHandler);
-
 organizerRouter.post("/customers/export", ...postOrganizerCustomerExportHandler);
 organizerRouter.post("/customers", ...postOrganizerCustomerHandler);
 
 organizerRouter.post("/sales/export", ...postOrganizerTransactionExportHandler);
 
 organizerRouter.get("/", ...getAllOrganizersHandler);
+
+// Payroll routes
+organizerRouter.get("/:organizerId/payroll/dashboard", ...getPayrollDashboardHandler);
+organizerRouter.get("/:organizerId/payroll/employees", ...getPayrollEmployeesHandler);
+organizerRouter.get("/:organizerId/payroll/transactions", ...getPayrollTransactionsHandler);
+organizerRouter.get("/:organizerId/payroll/payout-trend", ...getPayrollPayoutTrendHandler);
+organizerRouter.post(
+  "/:organizerId/payroll/employees/from-member",
+  ...addPayrollEmployeeFromMemberHandler,
+);
+organizerRouter.post("/:organizerId/payroll/employees/invite", ...invitePayrollEmployeeHandler);
+organizerRouter.patch("/:organizerId/payroll/employees/:memberId", ...updatePayrollEmployeeHandler);
+organizerRouter.delete(
+  "/:organizerId/payroll/employees/:memberId",
+  ...deletePayrollEmployeeHandler,
+);
+organizerRouter.post(
+  "/:organizerId/payroll/employees/:memberId/restore",
+  ...restorePayrollEmployeeHandler,
+);
+organizerRouter.post(
+  "/:organizerId/payroll/employees/:memberId/stripe-onboarding",
+  ...triggerStripeOnboardingHandler,
+);
+organizerRouter.post("/:organizerId/payroll/process-payments", ...processBulkPaymentsHandler);
 
 organizerRouter.post("/wallet/instant-payout", ...postOrganizerInstantPayout);
 

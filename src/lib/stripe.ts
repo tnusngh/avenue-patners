@@ -2,6 +2,11 @@ import Stripe from "stripe";
 import { env } from "@/config/env";
 import logger from "./logger";
 
+export enum StripeAccountType {
+  ORGANIZER = "organizer",
+  PAYROLL_EMPLOYEE = "payroll_employee",
+}
+
 class StripeService {
   private stripe = new Stripe(env.STRIPE_LIVE_SECRET_KEY);
   private stripeWebhookSecret = env.STRIPE_WEBHOOK_SECRET;
@@ -66,11 +71,15 @@ class StripeService {
       name,
       userId,
       website,
+      metadata,
     }: {
       email: string;
       name: string;
       userId: string;
       website?: string;
+      metadata?: {
+        [key: string]: string;
+      };
     },
   ) {
     try {
@@ -91,6 +100,7 @@ class StripeService {
         },
         metadata: {
           userId: userId,
+          ...metadata,
         },
       });
 
@@ -600,26 +610,23 @@ class StripeService {
    */
   public async updateConnectAccountPayoutSchedule(
     stripeConnectAccountId: string,
-    schedule: "manual" | "daily"
+    schedule: "manual" | "daily",
   ) {
     try {
-      const payoutSchedule = await this.stripe.accounts.update(
-        stripeConnectAccountId,
-        {
-          settings: {
-            payouts: {
-              schedule: { interval: schedule },
-            },
+      const payoutSchedule = await this.stripe.accounts.update(stripeConnectAccountId, {
+        settings: {
+          payouts: {
+            schedule: { interval: schedule },
           },
-        }
-      );
-  
+        },
+      });
+
       logger.audit("Payout schedule updated:", {
         module: "stripe",
         action: "stripe:updateConnectAccountPayoutSchedule",
         stripeConnectAccountId,
       });
-  
+
       return payoutSchedule;
     } catch (err) {
       logger.error("Error updating payout schedule:", {
@@ -631,7 +638,6 @@ class StripeService {
       throw err;
     }
   }
-  
 
   /**
    * @description
@@ -813,6 +819,238 @@ class StripeService {
 
   public async createTerminalConnectionToken() {
     return this.stripe.terminal.connectionTokens.create();
+  }
+
+  public async createCharge(options: {
+    amount: number;
+    currency: string;
+    source: string;
+    description?: string;
+    batchId?: string;
+    metadata?: { [key: string]: string };
+  }) {
+    try {
+      const charge = await this.stripe.charges.create({
+        amount: options.amount,
+        currency: options.currency.toLowerCase(),
+        source: options.source,
+        description: options.description,
+        metadata: options.metadata,
+        transfer_group: options.batchId,
+      });
+
+      logger.audit("Charge created successfully:", {
+        module: "stripe",
+        action: "stripe:createCharge",
+        charge,
+        options,
+      });
+
+      return charge;
+    } catch (error) {
+      logger.error("Error Initiating charge:", {
+        module: "stripe",
+        action: "stripe:createCharge",
+        error: error,
+        options,
+      });
+      throw error;
+    }
+  }
+
+  /**
+   * Create a transfer to a connected account
+   * @param options - Transfer options including amount, currency, destination, and metadata
+   * @returns The created transfer object
+   */
+  public async createTransfer(options: {
+    amount: number; // Amount in cents
+    currency: string;
+    destination: string; // Connected account ID
+    description?: string;
+    batchId?: string;
+    metadata?: { [key: string]: string };
+  }) {
+    try {
+      const transfer = await this.stripe.transfers.create({
+        amount: options.amount,
+        currency: options.currency.toLowerCase(),
+        destination: options.destination,
+        description: options.description,
+        metadata: options.metadata,
+        transfer_group: options.batchId,
+      });
+
+      logger.audit("Transfer created successfully:", {
+        module: "stripe",
+        action: "stripe:createTransfer",
+        transfer,
+        options,
+      });
+
+      return transfer;
+    } catch (err) {
+      logger.error("Error creating transfer:", {
+        module: "stripe",
+        action: "stripe:createTransfer",
+        error: err,
+        options,
+      });
+      throw err;
+    }
+  }
+
+  /**
+   * Create a SetupIntent for adding payment methods
+   * @param customerId - The Stripe customer ID
+   * @returns The created SetupIntent
+   */
+  public async createSetupIntent(customerId: string) {
+    try {
+      const setupIntent = await this.stripe.setupIntents.create({
+        customer: customerId,
+        payment_method_types: ["card"],
+      });
+
+      logger.audit("SetupIntent created successfully:", {
+        module: "stripe",
+        action: "stripe:createSetupIntent",
+        setupIntent,
+        customerId,
+      });
+
+      return setupIntent;
+    } catch (err) {
+      logger.error("Error creating SetupIntent:", {
+        module: "stripe",
+        action: "stripe:createSetupIntent",
+        error: err,
+        customerId,
+      });
+      throw err;
+    }
+  }
+
+  /**
+   * Get payment methods for a customer
+   * @param customerId - The Stripe customer ID
+   * @returns List of payment methods
+   */
+  public async getPaymentMethods(customerId: string) {
+    try {
+      const paymentMethods = await this.stripe.paymentMethods.list({
+        customer: customerId,
+        type: "card",
+      });
+
+      logger.audit("Payment methods retrieved:", {
+        module: "stripe",
+        action: "stripe:getPaymentMethods",
+        customerId,
+        count: paymentMethods.data.length,
+      });
+
+      return paymentMethods.data;
+    } catch (err) {
+      logger.error("Error retrieving payment methods:", {
+        module: "stripe",
+        action: "stripe:getPaymentMethods",
+        error: err,
+        customerId,
+      });
+      throw err;
+    }
+  }
+
+  /**
+   * Detach a payment method from a customer
+   * @param paymentMethodId - The payment method ID to detach
+   * @returns The detached payment method
+   */
+  public async detachPaymentMethod(paymentMethodId: string) {
+    try {
+      const paymentMethod = await this.stripe.paymentMethods.detach(paymentMethodId);
+
+      logger.audit("Payment method detached:", {
+        module: "stripe",
+        action: "stripe:detachPaymentMethod",
+        paymentMethodId,
+      });
+
+      return paymentMethod;
+    } catch (err) {
+      logger.error("Error detaching payment method:", {
+        module: "stripe",
+        action: "stripe:detachPaymentMethod",
+        error: err,
+        paymentMethodId,
+      });
+      throw err;
+    }
+  }
+
+  /**
+   * Create a charge and transfer for topup functionality
+   * @param options - Charge and transfer options
+   * @returns Object containing charge and transfer details
+   */
+  public async createChargeAndTransfer(options: {
+    amount: number; // Amount in cents
+    currency: string;
+    paymentMethodId: string;
+    customerId: string;
+    connectedAccountId: string;
+    description?: string;
+    metadata?: { [key: string]: string };
+  }) {
+    try {
+      // First, create the charge on the platform account
+      const charge = await this.stripe.charges.create({
+        amount: options.amount,
+        currency: options.currency.toLowerCase(),
+        customer: options.customerId,
+        description: options.description || "Wallet top-up",
+        metadata: options.metadata,
+        payment_method: options.paymentMethodId,
+        confirm: true,
+      } as any);
+
+      logger.audit("Charge created for topup:", {
+        module: "stripe",
+        action: "stripe:createChargeAndTransfer:charge",
+        chargeId: charge.id,
+        amount: options.amount,
+      });
+
+      // Then create the transfer to the connected account
+      const transfer = await this.stripe.transfers.create({
+        amount: options.amount,
+        currency: options.currency.toLowerCase(),
+        destination: options.connectedAccountId,
+        description: options.description || "Wallet top-up",
+        metadata: options.metadata,
+      });
+
+      logger.audit("Transfer created for topup:", {
+        module: "stripe",
+        action: "stripe:createChargeAndTransfer:transfer",
+        transferId: transfer.id,
+        amount: options.amount,
+      });
+
+      return {
+        charge,
+        transfer,
+      };
+    } catch (err) {
+      logger.error("Error creating charge and transfer:", {
+        module: "stripe",
+        action: "stripe:createChargeAndTransfer",
+        error: err,
+        options,
+      });
+      throw err;
+    }
   }
 }
 

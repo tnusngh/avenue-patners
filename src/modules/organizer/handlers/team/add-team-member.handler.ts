@@ -5,6 +5,7 @@ import logger from "@/lib/logger";
 import factory from "@/lib/factory";
 import { customZValidator } from "@/middlewares";
 import { UserService } from "@/db/services/user.service";
+import { TeamService } from "@/db/services/team.service";
 import { REGEX_PATTERNS } from "@/constants/regex-patterns";
 import { PermissionGuards } from "../../../../middlewares/enforce-permission.middleware";
 
@@ -16,6 +17,11 @@ const addTeamMemberSchema = z.object({
   firstName: z.string().min(1, "First name is required for new users").optional(),
   lastName: z.string().optional(),
   email: z.string().email("Invalid email address").optional(),
+  roleIds: z
+    .array(z.string().uuid("Invalid role ID format"))
+    .min(1, "At least one role is required")
+    .optional(),
+  eventId: z.string().uuid("Invalid event ID format").optional(),
 });
 
 const addTeamMemberParamSchema = z.object({
@@ -48,45 +54,69 @@ export const addTeamMemberHandler = factory.createHandlers(
           });
         }
 
-        const [newUser] = await UserService.create(phoneNumber, {
+        const [newUser] = await UserService.create(phoneNumber);
+
+        user = newUser;
+      }
+
+      // Check if user is already a payroll member for this organizer by phone number
+      const existingPayrollMember = await TeamService.getByOrganizerIdAndPhoneNumber(
+        organizerId,
+        phoneNumber,
+      );
+
+      let newMember;
+      if (existingPayrollMember && existingPayrollMember.isPayrollMember) {
+        // User is already a payroll member, update to also be a team member
+        newMember = await TeamService.updateById(existingPayrollMember.id, {
+          isTeamMember: true,
+          firstName: firstName || existingPayrollMember.firstName,
+          lastName: lastName || existingPayrollMember.lastName,
+          email: email || existingPayrollMember.email,
+        });
+      } else {
+        // User is not a payroll member, create a new team member
+        newMember = await TeamService.createTeamMember({
           firstName,
           lastName,
           email,
+          phone: phoneNumber,
+          organizerId,
+          userId: user.id,
+          isTeamMember: true,
         });
-
-        user = newUser;
-
-        return c.json(
-          {
-            message: "New user created successfully",
-            payload: {
-              id: user.id,
-              firstName: user.firstName,
-              lastName: user.lastName,
-              email: user.email,
-              phoneNumber: user.phoneNumber,
-            },
-          },
-          StatusCodes.HTTP_201_CREATED,
-        );
       }
+
+      const isExistingMember = existingPayrollMember && existingPayrollMember.isPayrollMember;
 
       return c.json(
         {
-          message: "User already exists",
-          payload: {
-            id: user.id,
-            firstName: user.firstName,
-            lastName: user.lastName,
-            email: user.email,
-            phoneNumber: user.phoneNumber,
-          },
+          message: isExistingMember
+            ? "Team member status updated successfully"
+            : "Team member added successfully",
+          payload: newMember,
         },
-        StatusCodes.HTTP_200_OK,
+        StatusCodes.HTTP_201_CREATED,
       );
+
+      // create new member for organizer
     } catch (err: any) {
       if (err instanceof HTTPException) {
         throw err;
+      }
+
+      if (err.message === "User not found") {
+        throw new HTTPException(StatusCodes.HTTP_404_NOT_FOUND, {
+          res: c.json({ message: "User not found" }),
+        });
+      }
+
+      if (err.message === "One or more roles not found or do not belong to this organizer") {
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          res: c.json({
+            message: "One or more roles not found or do not belong to this organizer",
+          }),
+        });
       }
 
       logger.error("Failed to add team member", {

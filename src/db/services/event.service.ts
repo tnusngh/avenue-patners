@@ -301,7 +301,6 @@ export namespace EventService {
           );
         }
 
-        // 1. Execute all insertion tasks (lineups, tickets, attachments)
         await Promise.all(tasks);
 
         return newEvent;
@@ -731,12 +730,11 @@ export namespace EventService {
           if (!hasOrgLevelEventRead) {
             // User doesn't have org-level permission, get only events they're assigned to
             // First, get all user's event-specific role assignments
-            const userEventAssignments = await db.query.organizerMembersTable.findMany({
-              where: (members, { and, eq, isNotNull }) =>
+            const userEventAssignments = await db.query.organizerMembersEventsTable.findMany({
+              where: (assignments, { and, eq }) =>
                 and(
-                  eq(members.userId, options.userId!),
-                  eq(members.organizerId, organizerId),
-                  isNotNull(members.eventId), // Only event-specific assignments
+                  eq(assignments.userId, options.userId!),
+                  eq(assignments.organizerId, organizerId),
                 ),
               with: {
                 role: {

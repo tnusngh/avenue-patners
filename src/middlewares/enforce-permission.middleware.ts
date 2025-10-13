@@ -9,6 +9,7 @@ import { UserRole } from "@/db/schema/user/users.db";
 import { RBACService } from "@/db/services/rbac.service";
 import { PermissionKey } from "@/constants/permissions";
 import { OrganizerService } from "../db/services/organizer.service";
+import { EventService } from "@/db/services/event.service";
 
 interface Env {
   Variables: {
@@ -106,7 +107,6 @@ export function createOrganizerIdFromEventExtractor(slugParam: string = "slug"):
     } catch (error) {
       const slug = c.req.param(slugParam);
       if (slug) {
-        const { EventService } = await import("@/db/services/event.service");
         const event = await EventService.getBySlug(slug);
         if (event?.organizerId) {
           return event.organizerId;

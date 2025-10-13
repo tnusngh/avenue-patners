@@ -77,6 +77,10 @@ export const postOrganizerOnboardingHandler = factory.createHandlers(
         name,
         userId: user.id,
         website,
+        metadata: {
+          userId: user.id,
+          accountType: "Organizer",
+        },
       });
 
       const organizer = await OrganizerService.create({

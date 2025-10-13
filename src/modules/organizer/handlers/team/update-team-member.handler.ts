@@ -26,7 +26,7 @@ export const updateTeamMemberHandler = factory.createHandlers(
         return c.json({ error: "User ID is required" }, 400);
       }
 
-      const result = await TeamService.updateTeamMember({
+      const result = await TeamService.updateTeamMemberRoles({
         userId,
         organizerId,
         roleIds,
