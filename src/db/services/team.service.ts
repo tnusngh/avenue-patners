@@ -1614,6 +1614,25 @@ export namespace TeamService {
     });
   }
 
+  export async function getByOrganizerIdAndMemberId(
+    organizerId: string,
+    memberId: string,
+    options?: {
+      tx?: DBTransaction;
+    },
+  ) {
+    const queryBuilder = options?.tx ?? db;
+
+    return await queryBuilder.query.organizerMembersTable.findFirst({
+      where: and(
+        eq(organizerMembersTable.organizerId, organizerId),
+        eq(organizerMembersTable.id, memberId),
+        eq(organizerMembersTable.isActive, true),
+        isNull(organizerMembersTable.deletedAt),
+      ),
+    });
+  }
+
   export async function updateById(
     memberId: string,
     payload: UpdateOrganizerMember,

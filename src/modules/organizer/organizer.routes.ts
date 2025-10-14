@@ -27,6 +27,7 @@ import { updateOrganizerEventPromo } from "@/modules/organizer/handlers/events/u
 import { getOrganizerEventPromoHandler } from "./handlers/events/get-organizer-event-promo";
 import { assignRolesHandler } from "./handlers/team/assign-roles.handler";
 import { updateTeamMemberHandler } from "./handlers/team/update-team-member.handler";
+import { updateTeamMemberDetailsHandler } from "./handlers/team/update-team-member-details.handler";
 import { getAllPermissionsHandler } from "./handlers/team/get-all-permissions.handler";
 import { getOrganizerRolesHandler } from "./handlers/team/get-organizer-roles.handler";
 import { createRoleHandler } from "./handlers/team/create-role.handler";
@@ -313,6 +314,11 @@ organizerRouter.get("/:organizerId/team/members", ...getTeamMembersHandler);
 organizerRouter.post("/:organizerId/team/members", ...addTeamMemberHandler);
 
 organizerRouter.put("/:organizerId/team/members/:userId", ...updateTeamMemberHandler);
+
+organizerRouter.patch(
+  "/:organizerId/team/members/:memberId/details",
+  ...updateTeamMemberDetailsHandler,
+);
 
 organizerRouter.delete("/:organizerId/team/members/:memberId", ...deleteTeamMemberHandler);
 
