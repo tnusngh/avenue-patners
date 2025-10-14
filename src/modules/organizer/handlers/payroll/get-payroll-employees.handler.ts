@@ -50,6 +50,8 @@ export const getPayrollEmployeesHandler = factory.createHandlers(
           id: employee.id,
           userId: employee.userId,
           name: employee.firstName + " " + employee.lastName,
+          firstName: employee.firstName,
+          lastName: employee.lastName,
           email: employee.email,
           phone: employee.phone,
           country: employee.country,

@@ -44,8 +44,9 @@ export const updatePayrollEmployeeHandler = factory.createHandlers(
       const { organizerId, memberId } = c.req.valid("param");
       const updateData = c.req.valid("json");
 
-      // Handle payroll enable/disable
       let updatedMember;
+
+      // Handle payroll enable/disable
       if (updateData.isPayrollEnabled !== undefined) {
         if (updateData.isPayrollEnabled) {
           updatedMember = await PayrollService.enablePayrollForMember(organizerId, memberId);
@@ -54,8 +55,15 @@ export const updatePayrollEmployeeHandler = factory.createHandlers(
         }
       }
 
-      // TODO: Handle other updates like name, email, phone when we implement those methods
-      // For now, we only handle payroll enable/disable
+      // Handle other updates (name, email, phone)
+      const { isPayrollEnabled, ...otherUpdates } = updateData;
+      if (Object.keys(otherUpdates).length > 0) {
+        updatedMember = await PayrollService.updatePayrollEmployee(
+          organizerId,
+          memberId,
+          otherUpdates,
+        );
+      }
 
       logger.audit(`Updated payroll employee ${memberId} for organizer ${organizerId}`, {
         module: "payroll",
