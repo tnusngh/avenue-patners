@@ -10,6 +10,7 @@ import { EventAttachmentType } from "@/db/schema";
 import { postEventDraftSchema } from "../event.schema";
 import { hash } from "bcrypt";
 import timezones from "../../../constants/timezones";
+import { isValidCoordinate } from "@/lib/geospatial";
 
 export const postEventDraftHandler = factory.createHandlers(
   PermissionGuards.events.create(),
@@ -48,6 +49,21 @@ export const postEventDraftHandler = factory.createHandlers(
         throw new HTTPException(StatusCodes.HTTP_403_FORBIDDEN, {
           res: c.json({ message: "You are not authorized to create this event" }),
         });
+      }
+
+      // Convert latitude and longitude to location field
+      let location: [number, number] | null = null;
+      if (latitude && longitude) {
+        const lat = parseFloat(latitude);
+        const lng = parseFloat(longitude);
+
+        if (isValidCoordinate(lat, lng)) {
+          location = [lng, lat]; // Drizzle expects [longitude, latitude] format
+        } else {
+          throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+            res: c.json({ message: "Invalid latitude or longitude coordinates" }),
+          });
+        }
       }
 
       // Process common data transformations
@@ -160,6 +176,7 @@ export const postEventDraftHandler = factory.createHandlers(
             slug,
             latitude,
             longitude,
+            location,
             tickets: transformedTickets,
             lineUps: transformedLineUps,
             attachments: transformedAttachments,
@@ -199,6 +216,7 @@ export const postEventDraftHandler = factory.createHandlers(
           createdAt: new Date(),
           latitude,
           longitude,
+          location,
           status: EventStatus.DRAFT,
           stats: {
             totalTicketsAmount: totalTickets,

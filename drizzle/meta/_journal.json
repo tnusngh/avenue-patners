@@ -421,6 +421,20 @@
       "when": 1760152819639,
       "tag": "0059_naive_karma",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1760452358253,
+      "tag": "0060_wise_sue_storm",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1760452436331,
+      "tag": "0061_familiar_moonstone",
+      "breakpoints": true
     }
   ]
 }

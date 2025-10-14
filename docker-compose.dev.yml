@@ -9,7 +9,8 @@ services:
   #     - avenue-valkey-data:/data
 
   avenue-postgres-service:
-    image: postgres
+    image: postgis/postgis
+    platform: linux/amd64
     container_name: avenue-postgres
     environment:
       - POSTGRES_USER=postgres
