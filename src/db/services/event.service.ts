@@ -382,13 +382,13 @@ export namespace EventService {
         locationConditions.push(ilike(eventsTable.venueAddress, `%${options.city}%`));
       }
 
-      // Radius search using PostGIS - 50km radius
+      // Radius search using PostGIS - 50 mile radius (~80467 meters)
       if (options.latitude && options.longitude) {
         locationConditions.push(
           sql`${eventsTable.location} IS NOT NULL AND ST_DWithin(
             ${eventsTable.location}::geography, 
             ST_SetSRID(ST_MakePoint(${options.longitude}, ${options.latitude}), 4326)::geography, 
-            50000
+            80467
           )`,
         );
       }
