@@ -339,6 +339,9 @@ export namespace EventService {
       timezone?: string;
       sortBy?: "startDate" | "endDate" | "name" | "createdAt";
       sortOrder?: "asc" | "desc";
+      latitude?: number;
+      longitude?: number;
+      city?: string;
     } = {
       liveOnly: false,
       publicOnly: true,
@@ -370,6 +373,25 @@ export namespace EventService {
         toDateUTC.setDate(toDateUTC.getDate() + 1);
       }
 
+      // Build location-based search conditions
+      const locationConditions: SQL[] = [];
+
+      // City search - search in venue address
+      if (options.city) {
+        locationConditions.push(ilike(eventsTable.venueAddress, `%${options.city}%`));
+      }
+
+      // Radius search using PostGIS - 50 mile radius (~80467 meters)
+      if (options.latitude && options.longitude) {
+        locationConditions.push(
+          sql`${eventsTable.location} IS NOT NULL AND ST_DWithin(
+            ${eventsTable.location}::geography, 
+            ST_SetSRID(ST_MakePoint(${options.longitude}, ${options.latitude}), 4326)::geography, 
+            80467
+          )`,
+        );
+      }
+
       const whereClause = and(
         options.publicOnly ? eq(eventsTable.isPublic, true) : undefined,
         options.activeOnly ? eq(eventsTable.isActive, true) : undefined,
@@ -393,6 +415,8 @@ export namespace EventService {
         fromDateUTC ? gte(eventsTable.startDate, fromDateUTC) : undefined,
         toDateUTC ? lt(eventsTable.startDate, toDateUTC) : undefined,
         isNull(eventsTable.deletedAt),
+        // Add location conditions
+        locationConditions.length > 0 ? and(...locationConditions) : undefined,
       );
 
       const [{ count: totalItems }] = await db
@@ -507,6 +531,7 @@ export namespace EventService {
               status: true,
               latitude: true,
               longitude: true,
+              location: true,
             }
           : undefined,
         with: {

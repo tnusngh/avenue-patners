@@ -11,6 +11,7 @@ import {
 } from "@/middlewares";
 import { EventService } from "@/db/services/event.service";
 import timezones from "@/constants/timezones";
+import { isValidCoordinate } from "@/lib/geospatial";
 
 export const updateEventHandler = factory.createHandlers(
   getUserMiddleware,
@@ -49,6 +50,21 @@ export const updateEventHandler = factory.createHandlers(
         longitude,
         latitude,
       } = c.req.valid("json");
+
+      // Convert latitude and longitude to location field
+      let location: [number, number] | null = null;
+      if (latitude && longitude) {
+        const lat = parseFloat(latitude);
+        const lng = parseFloat(longitude);
+
+        if (isValidCoordinate(lat, lng)) {
+          location = [lng, lat]; // Drizzle expects [longitude, latitude] format
+        } else {
+          throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+            res: c.json({ message: "Invalid latitude or longitude coordinates" }),
+          });
+        }
+      }
 
       const checkForSlug = await EventService.getBySlug(slug, { withOrganizer: true });
       const timezoneAbbreviation = timezones.find(
@@ -149,8 +165,7 @@ export const updateEventHandler = factory.createHandlers(
         flyer,
         lineUps,
         tickets,
-        longitude,
-        latitude,
+        location,
         attachments,
         stats: {
           totalTicketsAmount: totalTickets,

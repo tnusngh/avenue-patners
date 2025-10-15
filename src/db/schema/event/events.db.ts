@@ -9,6 +9,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { geometry } from "drizzle-orm/pg-core";
 import { organizersTable } from "@/db/schema/organizer/organizers.db";
 import { enumToPgEnum } from "@/lib";
 import { eventCategoryTable } from "./event_category.db";
@@ -84,8 +85,11 @@ export const eventsTable = eventSchema.table(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    // Legacy fields - will be removed after migration
     latitude: text("latitude"),
     longitude: text("longitude"),
+    // New PostGIS geometry field
+    location: geometry("location", { type: "point", srid: 4326 }),
   },
   (table: any) => [
     uniqueIndex("event_slug_idx").on(table.slug),
@@ -100,6 +104,7 @@ export const eventsTable = eventSchema.table(
     index("event_end_date_idx").on(table.endDate),
     index("event_category_idx").on(table.categoryId),
     index("event_status_idx").on(table.status),
+    index("event_location_idx").using("gist", table.location),
   ],
 );
 
