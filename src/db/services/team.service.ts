@@ -166,6 +166,8 @@ export namespace TeamService {
 
       return result;
     } catch (error) {
+      console.log(error);
+
       logger.error("Error getting team members:", {
         module: "team",
         action: "service:getTeamMembers",
