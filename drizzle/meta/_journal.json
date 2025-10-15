@@ -435,6 +435,13 @@
       "when": 1760452436331,
       "tag": "0061_familiar_moonstone",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1760522847620,
+      "tag": "0062_past_pretty_boy",
+      "breakpoints": true
     }
   ]
 }
