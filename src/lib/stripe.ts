@@ -762,42 +762,42 @@ class StripeService {
    * @param amount - The amount to withdraw
    * @returns The created withdrawal object
    */
-  public async initiateInstantWithdrawal(
-    stripeConnectAccountId: string,
-    amount: number,
-  ) {
+  public async initiateInstantWithdrawal(stripeConnectAccountId: string, amount: number) {
     try {
       const balance = await this.stripe.balance.retrieve(
         {
-          expand: ['instant_available.net_available'],
+          expand: ["instant_available.net_available"],
         },
         {
-          stripeAccount: stripeConnectAccountId
-        }
+          stripeAccount: stripeConnectAccountId,
+        },
       );
 
-      const instantAvailableUsd = balance?.instant_available?.reduce(
-        (total, bal) => bal.currency === "usd" ? total + bal.amount : total,
-        0
-      ) ?? 0;
-      
+      const instantAvailableUsd =
+        balance?.instant_available?.reduce(
+          (total, bal) => (bal.currency === "usd" ? total + bal.amount : total),
+          0,
+        ) ?? 0;
+
       if (instantAvailableUsd <= 0 || instantAvailableUsd < amount) {
         return { success: false };
       }
 
       // if we use platform pricing tool
-      const withdrawal = await this.stripe.payouts.create({
-        amount: amount,
-        currency: "usd",
-        method: "instant",
-      }, {
-        stripeAccount: stripeConnectAccountId,
-      });
+      const withdrawal = await this.stripe.payouts.create(
+        {
+          amount: amount,
+          currency: "usd",
+          method: "instant",
+        },
+        {
+          stripeAccount: stripeConnectAccountId,
+        },
+      );
 
       return {
         success: true,
       };
-
     } catch (err) {
       logger.error("Error initiating instant withdrawal:", {
         module: "stripe",
@@ -869,17 +869,29 @@ class StripeService {
     destination: string; // Connected account ID
     description?: string;
     batchId?: string;
+    sourceAccount?: string; // Source connected account ID for account-to-account transfers
     metadata?: { [key: string]: string };
   }) {
     try {
-      const transfer = await this.stripe.transfers.create({
+      const transferParams: any = {
         amount: options.amount,
         currency: options.currency.toLowerCase(),
         destination: options.destination,
         description: options.description,
         metadata: options.metadata,
         transfer_group: options.batchId,
-      });
+      };
+
+      // If source account is specified, transfer from that connected account instead of platform
+      if (options.sourceAccount) {
+        transferParams.source_type = "bank_account";
+        // Note: Stripe will handle the debit from source account's balance
+      }
+
+      const transfer = await this.stripe.transfers.create(
+        transferParams,
+        options.sourceAccount ? { stripeAccount: options.sourceAccount } : undefined,
+      );
 
       logger.audit("Transfer created successfully:", {
         module: "stripe",

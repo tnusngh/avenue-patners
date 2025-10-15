@@ -248,7 +248,6 @@ export const processBulkPaymentsHandler = factory.createHandlers(
           }
 
           let transactionId = null;
-          let chargeId = null;
 
           try {
             // Step 1: Create payroll transaction record (PENDING status)
@@ -270,12 +269,13 @@ export const processBulkPaymentsHandler = factory.createHandlers(
 
             transactionId = transaction.id;
 
-            // Step 2: Create charge from organizer's payment method to platform
-
-            const charge = await stripeService.createCharge({
+            // Step 2: Create transfer from organizer's connected account to employee's connected account
+            // This is an internal platform transfer with NO Stripe fees (both are connected accounts)
+            const transfer = await stripeService.createTransfer({
               amount: payment.amount,
               currency: (employee.currency || "USD").toLowerCase(),
-              source: organizer.stripeAccountId,
+              destination: employee.stripeAccountId || "",
+              sourceAccount: organizer.stripeAccountId, // Transfer from organizer's Stripe balance
               description:
                 payment.description ||
                 `Payroll payment for ${employee.firstName} ${employee.lastName}`,
@@ -288,34 +288,16 @@ export const processBulkPaymentsHandler = factory.createHandlers(
               },
             });
 
-            chargeId = charge.id;
-
-            // Step 3: Create transfer from platform to employee's connected account
-            const transfer = await stripeService.createTransfer({
-              amount: payment.amount,
-              currency: (employee.currency || "USD").toLowerCase(),
-              destination: employee.stripeAccountId || "",
-              description: payment.description || "Payroll payment",
-              batchId,
-              metadata: {
-                organizerId,
-                memberId: validPayment.memberId,
-                batchId,
-                transactionId: transaction.id,
-                chargeId: charge.id,
-              },
-            });
-
-            // Step 4: Update transaction status to SUCCESS
+            // Step 3: Update transaction status to SUCCESS
             const processedAt = new Date();
             await PayrollService.updatePayrollTransaction(transaction.id, {
               status: PayrollTransactionStatus.SUCCESS,
               stripeTransferId: transfer.id,
-              stripeCharges: [charge.id], // Store the charge ID in the array
+              stripeCharges: [], // No charges for internal transfers
               processedAt,
             });
 
-            // Step 5: Update member's lastPayoutDate
+            // Step 4: Update member's lastPayoutDate
             await PayrollService.updatePayrollEmployee(organizerId, validPayment.memberId, {
               lastPayoutDate: processedAt,
             });
@@ -324,7 +306,6 @@ export const processBulkPaymentsHandler = factory.createHandlers(
               memberId: validPayment.memberId,
               status: "success",
               transactionId: transaction.id,
-              chargeId: charge.id,
               stripeTransferId: transfer.id,
               amount: payment.amount,
               employee: validPayment.employee,
@@ -337,7 +318,6 @@ export const processBulkPaymentsHandler = factory.createHandlers(
               memberId: validPayment.memberId,
               amount: payment.amount,
               transactionId: transaction.id,
-              chargeId: charge.id,
               stripeTransferId: transfer.id,
             });
           } catch (error) {
@@ -348,7 +328,7 @@ export const processBulkPaymentsHandler = factory.createHandlers(
                   status: PayrollTransactionStatus.FAILED,
                   error: error instanceof Error ? error.message : "Unknown error",
                   stripeFailureReason: error instanceof Error ? error.message : "Unknown error",
-                  stripeCharges: chargeId ? [chargeId] : [],
+                  stripeCharges: [], // No charges for internal transfers
                   metadata: {}, // Keep empty for now, will be used for truly dynamic data
                 });
               } catch (updateError) {
