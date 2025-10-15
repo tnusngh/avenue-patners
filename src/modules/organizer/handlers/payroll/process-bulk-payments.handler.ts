@@ -297,10 +297,17 @@ export const processBulkPaymentsHandler = factory.createHandlers(
               processedAt,
             });
 
-            // Step 4: Update member's lastPayoutDate
-            await PayrollService.updatePayrollEmployee(organizerId, validPayment.memberId, {
-              lastPayoutDate: processedAt,
-            });
+            // Step 4: Update member's lastPayoutDate and increment totalPayoutPaidAmount
+            await Promise.all([
+              PayrollService.updatePayrollEmployee(organizerId, validPayment.memberId, {
+                lastPayoutDate: processedAt,
+              }),
+              PayrollService.incrementTotalPayoutPaidAmount(
+                organizerId,
+                validPayment.memberId,
+                payment.amount,
+              ),
+            ]);
 
             results.push({
               memberId: validPayment.memberId,

@@ -713,6 +713,61 @@ export namespace PayrollService {
   }
 
   /**
+   * Atomically increment the total payout paid amount for a payroll employee
+   * This prevents race conditions when multiple payments are processed simultaneously
+   */
+  export async function incrementTotalPayoutPaidAmount(
+    organizerId: string,
+    memberId: string,
+    incrementBy: number,
+  ): Promise<OrganizerMember> {
+    try {
+      // Atomically increment the totalPayoutPaidAmount
+      const [updatedMember] = await db
+        .update(organizerMembersTable)
+        .set({
+          totalPayoutPaidAmount: sql`COALESCE(${organizerMembersTable.totalPayoutPaidAmount}, 0) + ${incrementBy}`,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(organizerMembersTable.id, memberId),
+            eq(organizerMembersTable.organizerId, organizerId),
+            eq(organizerMembersTable.isActive, true),
+            eq(organizerMembersTable.isPayrollMember, true),
+            isNull(organizerMembersTable.deletedAt),
+          ),
+        )
+        .returning();
+
+      if (!updatedMember) {
+        throw new Error("Payroll employee not found or not active");
+      }
+
+      logger.audit(`Incremented totalPayoutPaidAmount for employee ${memberId} by ${incrementBy}`, {
+        module: "payroll",
+        action: "service:incrementTotalPayoutPaidAmount",
+        organizerId,
+        memberId,
+        incrementBy,
+        newTotal: updatedMember.totalPayoutPaidAmount,
+      });
+
+      return updatedMember;
+    } catch (error) {
+      logger.error("Error incrementing totalPayoutPaidAmount:", {
+        module: "payroll",
+        action: "service:incrementTotalPayoutPaidAmount",
+        organizerId,
+        memberId,
+        incrementBy,
+        error: error,
+      });
+      throw error;
+    }
+  }
+
+  /**
    * Archive a payroll employee (disable payroll without deleting)
    * Sets isPayrollEnabled to false
    */
