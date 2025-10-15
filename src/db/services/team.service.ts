@@ -34,9 +34,30 @@ export namespace TeamService {
       const rows = await db.query.organizerMembersTable.findMany({
         where: and(...whereClauses),
         with: {
-          user: true,
-          role: true,
-          event: true,
+          user: {
+            columns: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              email: true,
+              phoneNumber: true,
+            },
+          },
+          role: {
+            columns: {
+              id: true,
+              name: true,
+              description: true,
+              state: true,
+            },
+          },
+          // Only select minimal event fields to avoid parsing PostGIS geometry
+          event: {
+            columns: {
+              id: true,
+              name: true,
+            },
+          },
         },
       });
 
@@ -120,8 +141,21 @@ export namespace TeamService {
               eq(organizerMembersTable.organizerId, organizerId),
             ),
             with: {
-              role: true,
-              event: true,
+              role: {
+                columns: {
+                  id: true,
+                  name: true,
+                  description: true,
+                  state: true,
+                },
+              },
+              // Only select minimal event fields to avoid parsing PostGIS geometry
+              event: {
+                columns: {
+                  id: true,
+                  name: true,
+                },
+              },
             },
           });
 
@@ -166,8 +200,6 @@ export namespace TeamService {
 
       return result;
     } catch (error) {
-      console.log(error);
-
       logger.error("Error getting team members:", {
         module: "team",
         action: "service:getTeamMembers",
