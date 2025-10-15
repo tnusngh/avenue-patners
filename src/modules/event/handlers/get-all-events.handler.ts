@@ -57,6 +57,22 @@ const getAllEventsQuerySchema = z.object({
     })
     .optional()
     .default("asc"),
+  // Location-based search parameters
+  lat: z
+    .string()
+    .transform((val) => parseFloat(val))
+    .refine((val) => !isNaN(val) && val >= -90 && val <= 90, {
+      message: "Latitude must be a valid number between -90 and 90",
+    })
+    .optional(),
+  lng: z
+    .string()
+    .transform((val) => parseFloat(val))
+    .refine((val) => !isNaN(val) && val >= -180 && val <= 180, {
+      message: "Longitude must be a valid number between -180 and 180",
+    })
+    .optional(),
+  city: z.string().optional(),
 });
 
 export const getAllEventsHandler = factory.createHandlers(
@@ -64,8 +80,19 @@ export const getAllEventsHandler = factory.createHandlers(
   customZValidator("query", getAllEventsQuerySchema),
   async (c) => {
     try {
-      const { page, limit, searchQuery, fromDate, toDate, timezone, sortBy, sortOrder } =
-        c.req.valid("query");
+      const {
+        page,
+        limit,
+        searchQuery,
+        fromDate,
+        toDate,
+        timezone,
+        sortBy,
+        sortOrder,
+        lat,
+        lng,
+        city,
+      } = c.req.valid("query");
       const userId = c.var.user?.id;
 
       const result = await EventService.getAll({
@@ -81,6 +108,9 @@ export const getAllEventsHandler = factory.createHandlers(
         timezone,
         sortBy,
         sortOrder,
+        latitude: lat,
+        longitude: lng,
+        city,
       });
 
       if (userId) {
