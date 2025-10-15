@@ -106,7 +106,12 @@ export namespace TeamService {
           ),
           with: {
             role: true,
-            event: true,
+            event: {
+              columns: {
+                id: true,
+                name: true,
+              },
+            },
           },
         });
 
