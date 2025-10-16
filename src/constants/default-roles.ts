@@ -10,17 +10,19 @@ export const defaultRoles = [
     ],
   },
   {
-    name: "Event Coordinator",
-    description: "Can manage events and basic operations.",
+    name: "Event Manager",
+    description: "Event-level access with ability to manage events, tickets, and basic operations.",
     isDefault: true,
     permissions: [
-      // Event Management
+      // Dashboard - View overview metrics
+      PermissionKey.ANALYTICS_READ,
+      PermissionKey.ORGANIZER_STATS_READ,
+
+      // Events - Create/Edit/Publish events, Manage tickets & pricing, Archive/Delete events
       PermissionKey.EVENT_CREATE,
       PermissionKey.EVENT_READ,
       PermissionKey.EVENT_UPDATE,
-      PermissionKey.EVENT_CHECKIN,
-
-      // Event Tickets
+      PermissionKey.EVENT_DELETE,
       PermissionKey.EVENT_TICKET_CREATE,
       PermissionKey.EVENT_TICKET_READ,
       PermissionKey.EVENT_TICKET_UPDATE,
@@ -28,36 +30,89 @@ export const defaultRoles = [
       PermissionKey.EVENT_TICKET_COMP,
       PermissionKey.EVENT_TICKET_WALKIN,
 
-      // Event Promos
+      // Wallet - View payouts summary only
+      PermissionKey.PAYMENTS_PAYOUTS_READ,
+
+      // Customers - View customer data, Issue refunds/resend tickets
+      PermissionKey.CUSTOMER_READ,
+      PermissionKey.CUSTOMER_UPDATE,
+      PermissionKey.SALES_REFUND,
+
+      // Marketing - Create campaigns/promo codes, View analytics & conversions
+      PermissionKey.MARKETING_CREATE,
+      PermissionKey.MARKETING_READ,
+      PermissionKey.MARKETING_UPDATE,
+      PermissionKey.MARKETING_CAMPAIGN_CREATE,
+      PermissionKey.MARKETING_CAMPAIGN_READ,
+      PermissionKey.MARKETING_CAMPAIGN_UPDATE,
+      PermissionKey.MARKETING_CAMPAIGN_TRIGGER,
       PermissionKey.EVENT_PROMO_CREATE,
       PermissionKey.EVENT_PROMO_READ,
       PermissionKey.EVENT_PROMO_UPDATE,
-
-      // Sales & Analytics
-      PermissionKey.SALES_CREATE,
-      PermissionKey.SALES_READ,
-      PermissionKey.SALES_UPDATE,
-      PermissionKey.ANALYTICS_READ,
-
+      PermissionKey.EVENT_PROMO_DELETE,
       PermissionKey.EVENT_TRACKING_LINK_CREATE,
       PermissionKey.EVENT_TRACKING_LINK_READ,
       PermissionKey.EVENT_TRACKING_LINK_UPDATE,
       PermissionKey.EVENT_TRACKING_LINK_DELETE,
 
+      // Team - View team roles only
+      PermissionKey.TEAM_READ,
+      PermissionKey.TEAM_ROLE_READ,
+
+      // Analytics & Reports - View sales & attendance
+      PermissionKey.SALES_READ,
+      PermissionKey.SALES_CREATE,
+      PermissionKey.SALES_UPDATE,
+
+      // Profile - View only
+      PermissionKey.ORGANIZER_PROFILE_READ,
+
+      // Payroll - View own payout summary
+      PermissionKey.PAYROLL_READ,
+
       // Upload Management
       PermissionKey.UPLOAD_CREATE,
       PermissionKey.UPLOAD_READ,
-
-      // Organizer Profile
-      PermissionKey.ORGANIZER_PROFILE_READ,
     ],
   },
   {
-    name: "Payroll Manager",
-    description: "Can manage payroll employees and process payments.",
+    name: "Finance Manager",
+    description:
+      "Finance & reports only access with ability to manage payments, payouts, and financial data.",
     isDefault: true,
     permissions: [
-      // Payroll Management
+      // Dashboard - View overview metrics
+      PermissionKey.ANALYTICS_READ,
+      PermissionKey.ORGANIZER_STATS_READ,
+
+      // Wallet - View payouts summary, Manage payouts/Stripe account
+      PermissionKey.PAYMENTS_READ,
+      PermissionKey.PAYMENTS_PAYOUTS_READ,
+      PermissionKey.PAYMENTS_PAYOUTS_UPDATE,
+      PermissionKey.PAYMENTS_WALLET_UPDATE,
+
+      // Customers - View customer data, Issue refunds/resend tickets
+      PermissionKey.CUSTOMER_READ,
+      PermissionKey.CUSTOMER_UPDATE,
+      PermissionKey.SALES_REFUND,
+
+      // Marketing - View analytics & conversions only
+      PermissionKey.ANALYTICS_READ,
+
+      // Team - View team roles only
+      PermissionKey.TEAM_READ,
+      PermissionKey.TEAM_ROLE_READ,
+
+      // Analytics & Reports - View sales & attendance, Export financial reports
+      PermissionKey.SALES_READ,
+      PermissionKey.SALES_CREATE,
+      PermissionKey.SALES_UPDATE,
+      PermissionKey.ANALYTICS_EXPORT,
+
+      // Profile - View only
+      PermissionKey.ORGANIZER_PROFILE_READ,
+
+      // Payroll - All payroll permissions
       PermissionKey.PAYROLL_CREATE,
       PermissionKey.PAYROLL_READ,
       PermissionKey.PAYROLL_UPDATE,
@@ -65,159 +120,85 @@ export const defaultRoles = [
       PermissionKey.PAYROLL_PROCESS,
       PermissionKey.PAYROLL_REPORTS,
 
-      // Team Management (to view existing team members)
-      PermissionKey.TEAM_READ,
-
-      // Basic organizer access
-      PermissionKey.ORGANIZER_PROFILE_READ,
-
-      // Financial data access (needed for payroll)
-      PermissionKey.PAYMENTS_READ,
-      PermissionKey.ANALYTICS_READ,
+      // Upload Management
+      PermissionKey.UPLOAD_READ,
     ],
   },
   {
-    name: "Event Staff",
-    description:
-      "Can only access specific events they are assigned to. Limited to assigned events only.",
+    name: "Door Staff",
+    description: "Live event check-in only access for event day operations.",
     isDefault: true,
     permissions: [
-      // Event Management (limited to assigned events)
+      // Events - Check-in only
       PermissionKey.EVENT_READ,
       PermissionKey.EVENT_CHECKIN,
 
-      // Event Tickets (limited to assigned events)
+      // Event Tickets - Walk-in tickets only
       PermissionKey.EVENT_TICKET_READ,
       PermissionKey.EVENT_TICKET_WALKIN,
 
-      // Basic organizer access
+      // Customers - View customer data only
+      PermissionKey.CUSTOMER_READ,
+
+      // Analytics & Reports - View sales & attendance
+      PermissionKey.SALES_READ,
+
+      // Profile - View only
       PermissionKey.ORGANIZER_PROFILE_READ,
+
+      // Payroll - View own payout summary
+      PermissionKey.PAYROLL_READ,
     ],
   },
-  // {
-  //   name: "Receptionist",
-  //   description: "Can view events and check in tickets.",
-  //   isDefault: true,
-  //   permissions: [
-  //     // Event Management
-  //     PermissionKey.EVENT_READ,
-  //     PermissionKey.EVENT_CHECKIN,
+  {
+    name: "Marketing Manager",
+    description:
+      "Marketing & outreach only access with ability to create campaigns and manage marketing operations.",
+    isDefault: true,
+    permissions: [
+      // Dashboard - View overview metrics
+      PermissionKey.ANALYTICS_READ,
+      PermissionKey.ORGANIZER_STATS_READ,
 
-  //     // Event Tickets
-  //     PermissionKey.EVENT_TICKET_READ,
-  //     PermissionKey.EVENT_TICKET_WALKIN,
+      // Customers - View customer data only
+      PermissionKey.CUSTOMER_READ,
 
-  //     // Customer Management
-  //     PermissionKey.CUSTOMER_READ,
-  //     PermissionKey.CUSTOMER_UPDATE,
+      // Marketing - Create campaigns/promo codes, View analytics & conversions
+      PermissionKey.MARKETING_CREATE,
+      PermissionKey.MARKETING_READ,
+      PermissionKey.MARKETING_UPDATE,
+      PermissionKey.MARKETING_CAMPAIGN_CREATE,
+      PermissionKey.MARKETING_CAMPAIGN_READ,
+      PermissionKey.MARKETING_CAMPAIGN_UPDATE,
+      PermissionKey.MARKETING_CAMPAIGN_TRIGGER,
+      PermissionKey.MARKETING_CONTACT_LIST_CREATE,
+      PermissionKey.MARKETING_CONTACT_LIST_READ,
+      PermissionKey.MARKETING_CONTACT_LIST_UPDATE,
+      PermissionKey.EVENT_PROMO_CREATE,
+      PermissionKey.EVENT_PROMO_READ,
+      PermissionKey.EVENT_PROMO_UPDATE,
+      PermissionKey.EVENT_PROMO_DELETE,
+      PermissionKey.EVENT_TRACKING_LINK_CREATE,
+      PermissionKey.EVENT_TRACKING_LINK_READ,
+      PermissionKey.EVENT_TRACKING_LINK_UPDATE,
+      PermissionKey.EVENT_TRACKING_LINK_DELETE,
 
-  //     // Organizer Profile
-  //     PermissionKey.ORGANIZER_PROFILE_READ,
-  //   ],
-  // },
-  // {
-  //   name: "Sales Analyst",
-  //   description: "Can view sales data and analytics.",
-  //   isDefault: true,
-  //   permissions: [
-  //     // Event Management
-  //     PermissionKey.EVENT_READ,
+      // Team - View team roles only
+      PermissionKey.TEAM_READ,
+      PermissionKey.TEAM_ROLE_READ,
 
-  //     // Sales & Analytics
-  //     PermissionKey.SALES_READ,
-  //     PermissionKey.ANALYTICS_READ,
-  //     PermissionKey.ANALYTICS_EXPORT,
+      // Analytics & Reports - View sales & attendance
+      PermissionKey.SALES_READ,
 
-  //     // Customer Management
-  //     PermissionKey.CUSTOMER_READ,
+      // Profile - View only
+      PermissionKey.ORGANIZER_PROFILE_READ,
 
-  //     // Organizer Profile
-  //     PermissionKey.ORGANIZER_PROFILE_READ,
-  //     PermissionKey.ORGANIZER_STATS_READ,
+      // Payroll - View own payout summary
+      PermissionKey.PAYROLL_READ,
 
-  //     // Payments
-  //     PermissionKey.PAYMENTS_READ,
-  //     PermissionKey.PAYMENTS_PAYOUTS_READ,
-  //   ],
-  // },
-  // {
-  //   name: "Marketing Manager",
-  //   description: "Can manage marketing campaigns and contact lists.",
-  //   isDefault: true,
-  //   permissions: [
-  //     // Event Management
-  //     PermissionKey.EVENT_READ,
-
-  //     // Marketing
-  //     PermissionKey.MARKETING_CREATE,
-  //     PermissionKey.MARKETING_READ,
-  //     PermissionKey.MARKETING_UPDATE,
-
-  //     // Marketing Campaigns
-  //     PermissionKey.MARKETING_CAMPAIGN_CREATE,
-  //     PermissionKey.MARKETING_CAMPAIGN_READ,
-  //     PermissionKey.MARKETING_CAMPAIGN_UPDATE,
-  //     PermissionKey.MARKETING_CAMPAIGN_TRIGGER,
-
-  //     // Contact Lists
-  //     PermissionKey.MARKETING_CONTACT_LIST_CREATE,
-  //     PermissionKey.MARKETING_CONTACT_LIST_READ,
-  //     PermissionKey.MARKETING_CONTACT_LIST_UPDATE,
-
-  //     // Analytics
-  //     PermissionKey.ANALYTICS_READ,
-
-  //     // Customer Management
-  //     PermissionKey.CUSTOMER_READ,
-  //   ],
-  // },
-  // {
-  //   name: "Financial Manager",
-  //   description: "Can manage payments, payouts, and financial data.",
-  //   isDefault: true,
-  //   permissions: [
-  //     // Sales & Analytics
-  //     PermissionKey.SALES_READ,
-  //     PermissionKey.SALES_UPDATE,
-  //     PermissionKey.SALES_REFUND,
-  //     PermissionKey.ANALYTICS_READ,
-  //     PermissionKey.ANALYTICS_EXPORT,
-
-  //     // Payments
-  //     PermissionKey.PAYMENTS_READ,
-  //     PermissionKey.PAYMENTS_PAYOUTS_READ,
-  //     PermissionKey.PAYMENTS_PAYOUTS_UPDATE,
-  //     PermissionKey.PAYMENTS_REFUNDS_READ,
-  //     PermissionKey.PAYMENTS_REFUNDS_UPDATE,
-
-  //     // Customer Management
-  //     PermissionKey.CUSTOMER_READ,
-  //     PermissionKey.CUSTOMER_RESTRICT,
-
-  //     // Organizer Profile
-  //     PermissionKey.ORGANIZER_PROFILE_READ,
-  //     PermissionKey.ORGANIZER_STATS_READ,
-  //   ],
-  // },
-  // {
-  //   name: "Team Manager",
-  //   description: "Can manage team members and roles.",
-  //   isDefault: true,
-  //   permissions: [
-  //     // Event Management
-  //     PermissionKey.EVENT_READ,
-
-  //     // Team Management
-  //     PermissionKey.TEAM_READ,
-  //     PermissionKey.TEAM_MANAGE,
-  //     PermissionKey.TEAM_ROLE_READ,
-  //     PermissionKey.TEAM_ROLE_MANAGE,
-  //     PermissionKey.TEAM_PERMISSION_READ,
-  //     PermissionKey.TEAM_PERMISSION_VIEW,
-
-  //     // Organizer Profile
-  //     PermissionKey.ORGANIZER_PROFILE_READ,
-  //     PermissionKey.ORGANIZER_STATS_READ,
-  //   ],
-  // },
+      // Upload Management
+      PermissionKey.UPLOAD_CREATE,
+      PermissionKey.UPLOAD_READ,
+    ],
+  },
 ];
