@@ -88,8 +88,8 @@ export const postOrganizerTopupHandler = factory.createHandlers(
       });
 
       try {
-        // Create charge and transfer
-        const { charge, transfer } = await stripe.createChargeAndTransfer({
+        // Create payment intent and transfer
+        const { charge: paymentIntent, transfer } = await stripe.createChargeAndTransfer({
           amount,
           currency: organizer.currency || "USD",
           paymentMethodId,
@@ -106,7 +106,7 @@ export const postOrganizerTopupHandler = factory.createHandlers(
         // Update topup record with success
         await OrganizerTopupsService.update(topup.id, {
           status: TopupStatus.COMPLETED,
-          stripeChargeId: charge.id,
+          stripeChargeId: paymentIntent.id,
           stripeTransferId: transfer.id,
         });
 
@@ -116,7 +116,7 @@ export const postOrganizerTopupHandler = factory.createHandlers(
           topupId: topup.id,
           organizerId,
           amount,
-          chargeId: charge.id,
+          paymentIntentId: paymentIntent.id,
           transferId: transfer.id,
         });
 

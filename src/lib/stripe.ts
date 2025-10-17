@@ -1002,9 +1002,9 @@ class StripeService {
   }
 
   /**
-   * Create a charge and transfer for topup functionality
-   * @param options - Charge and transfer options
-   * @returns Object containing charge and transfer details
+   * Create a payment intent and transfer for topup functionality
+   * @param options - Payment intent and transfer options
+   * @returns Object containing payment intent and transfer details
    */
   public async createChargeAndTransfer(options: {
     amount: number; // Amount in cents
@@ -1016,8 +1016,8 @@ class StripeService {
     metadata?: { [key: string]: string };
   }) {
     try {
-      // First, create the charge on the platform account
-      const charge = await this.stripe.charges.create({
+      // First, create the payment intent on the platform account
+      const paymentIntent = await this.stripe.paymentIntents.create({
         amount: options.amount,
         currency: options.currency.toLowerCase(),
         customer: options.customerId,
@@ -1025,12 +1025,26 @@ class StripeService {
         metadata: options.metadata,
         payment_method: options.paymentMethodId,
         confirm: true,
-      } as any);
+        automatic_payment_methods: {
+          enabled: false, // Disable since we're providing a specific payment method
+        },
+      });
 
-      logger.audit("Charge created for topup:", {
+      // Wait for the payment intent to be processed
+      if (paymentIntent.status === "requires_action") {
+        // If additional authentication is required, we need to handle it
+        // For now, we'll throw an error as this requires frontend interaction
+        throw new Error("Payment requires additional authentication");
+      }
+
+      if (paymentIntent.status !== "succeeded") {
+        throw new Error(`Payment intent failed with status: ${paymentIntent.status}`);
+      }
+
+      logger.audit("Payment intent created for topup:", {
         module: "stripe",
-        action: "stripe:createChargeAndTransfer:charge",
-        chargeId: charge.id,
+        action: "stripe:createChargeAndTransfer:paymentIntent",
+        paymentIntentId: paymentIntent.id,
         amount: options.amount,
       });
 
@@ -1051,11 +1065,11 @@ class StripeService {
       });
 
       return {
-        charge,
+        charge: paymentIntent, // Return payment intent as 'charge' for backward compatibility
         transfer,
       };
     } catch (err) {
-      logger.error("Error creating charge and transfer:", {
+      logger.error("Error creating payment intent and transfer:", {
         module: "stripe",
         action: "stripe:createChargeAndTransfer",
         error: err,
