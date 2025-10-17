@@ -78,32 +78,54 @@ export const postEventSchema = z
         startDate: z
           .string({ required_error: "Ticket start date is required" })
           .datetime({ message: "Date must be in ISO format", offset: true })
-          .transform((date) => new Date(date)),
+          .transform((date) => new Date(date))
+          .optional(),
         endDate: z
           .string({ required_error: "Ticket end date is required" })
           .datetime({ message: "Date must be in ISO format", offset: true })
-          .transform((date) => new Date(date)),
+          .transform((date) => new Date(date))
+          .optional(),
         minPurchasePower: z
           .number({ required_error: "Ticket min purchase power is required" })
           .int()
-          .min(1, "Ticket min purchase power must be greater than 0"),
+          .min(1, "Ticket min purchase power must be greater than 0")
+          .optional(),
         maxPurchasePower: z
           .number({ required_error: "Ticket max purchase power is required" })
           .int()
-          .min(1, "Ticket max purchase power must be greater than 0"),
+          .min(1, "Ticket max purchase power must be greater than 0")
+          .optional(),
         isActive: z.boolean().default(true),
         isPasswordProtected: z.boolean().default(false).optional(),
         password: z.string().min(6, "Password must be at least 6 characters").optional(),
         order: z.number().int().min(0).default(0).optional(),
       })
-      .refine((tic) => tic.endDate > tic.startDate, {
-        message: "End date should be after start date",
-        path: ["endDate"],
-      })
-      .refine((tic) => tic.maxPurchasePower >= tic.minPurchasePower, {
-        message: "Max purchase power must be greater than or equal to min purchase power",
-        path: ["maxPurchasePower"],
-      })
+      .refine(
+        (tic) => {
+          // Only validate if both dates exist
+          if (tic.endDate && tic.startDate) {
+            return tic.endDate > tic.startDate;
+          }
+          return true;
+        },
+        {
+          message: "End date should be after start date",
+          path: ["endDate"],
+        },
+      )
+      .refine(
+        (tic) => {
+          // Only validate if both purchase powers exist
+          if (tic.maxPurchasePower && tic.minPurchasePower) {
+            return tic.maxPurchasePower >= tic.minPurchasePower;
+          }
+          return true;
+        },
+        {
+          message: "Max purchase power must be greater than or equal to min purchase power",
+          path: ["maxPurchasePower"],
+        },
+      )
       .array(),
 
     attachments: z

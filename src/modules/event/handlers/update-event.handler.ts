@@ -164,7 +164,12 @@ export const updateEventHandler = factory.createHandlers(
         venueName,
         flyer,
         lineUps,
-        tickets,
+        tickets: tickets?.map((ticket) => ({
+          ...ticket,
+          startDate: ticket.startDate || new Date(),
+          endDate: ticket.endDate || endDate,
+          minPurchasePower: ticket.minPurchasePower || 0,
+        })),
         location,
         attachments,
         stats: {

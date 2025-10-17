@@ -121,9 +121,9 @@ async function _updateEvent(
               name: ticket.name,
               price: ticket.price,
               quantity: ticket.quantity,
-              startDate: ticket.startDate,
+              startDate: ticket.startDate || new Date(),
               endDate: ticket.endDate,
-              minPurchasePower: ticket.minPurchasePower,
+              minPurchasePower: ticket.minPurchasePower || 0,
               maxPurchasePower: ticket.maxPurchasePower,
               description: ticket.description,
               isActive: ticket.isActive,
@@ -142,11 +142,11 @@ async function _updateEvent(
             !ticket.name ||
             ticket.price === undefined ||
             ticket.price === null ||
-            !ticket.quantity ||
-            !ticket.startDate ||
-            !ticket.endDate ||
-            !ticket.minPurchasePower ||
-            !ticket.maxPurchasePower
+            !ticket.quantity 
+            // !ticket.startDate ||
+            // !ticket.endDate ||
+            // !ticket.minPurchasePower ||
+            // !ticket.maxPurchasePower
           ) {
             throw new Error("Missing required fields for new ticket");
           }
@@ -157,10 +157,10 @@ async function _updateEvent(
             name: ticket.name,
             price: ticket.price,
             quantity: ticket.quantity,
-            startDate: ticket.startDate,
-            endDate: ticket.endDate,
-            minPurchasePower: ticket.minPurchasePower,
-            maxPurchasePower: ticket.maxPurchasePower,
+            startDate: ticket.startDate || new Date(),
+            endDate: ticket.endDate || updatedEvent.endDate,
+            minPurchasePower: ticket.minPurchasePower || 0,
+            maxPurchasePower: ticket.maxPurchasePower || ticket.quantity,
             description: ticket.description,
             isActive: ticket.isActive ?? true,
             soldQuantity: 0,
