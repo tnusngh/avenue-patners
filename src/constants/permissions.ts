@@ -22,6 +22,7 @@ export enum PermissionKey {
   EVENT_TICKET_DELETE = "events.tickets.delete",
   EVENT_TICKET_COMP = "events.tickets.comp",
   EVENT_TICKET_WALKIN = "events.tickets.walkin",
+  EVENT_TICKET_EMAIL = "events.tickets.email",
 
   // Promo Codes
   EVENT_PROMO_CREATE = "events.promos.create",
@@ -171,6 +172,7 @@ export const permissions: Permission[] = [
   { key: PermissionKey.EVENT_TICKET_DELETE, label: "Delete Event Tickets" },
   { key: PermissionKey.EVENT_TICKET_COMP, label: "Create Comp Tickets" },
   { key: PermissionKey.EVENT_TICKET_WALKIN, label: "Create Walk-in Tickets" },
+  { key: PermissionKey.EVENT_TICKET_EMAIL, label: "Email tickets to attendees" },
 
   // Promo Codes
   { key: PermissionKey.EVENT_PROMO_CREATE, label: "Create Promo Codes" },

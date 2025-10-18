@@ -29,6 +29,7 @@ export const defaultRoles = [
       PermissionKey.EVENT_TICKET_DELETE,
       PermissionKey.EVENT_TICKET_COMP,
       PermissionKey.EVENT_TICKET_WALKIN,
+      PermissionKey.EVENT_TICKET_EMAIL,
 
       // Wallet - View payouts summary only
       PermissionKey.PAYMENTS_PAYOUTS_READ,
@@ -68,7 +69,7 @@ export const defaultRoles = [
       PermissionKey.ORGANIZER_PROFILE_READ,
 
       // Payroll - View own payout summary
-      PermissionKey.PAYROLL_READ,
+      // PermissionKey.PAYROLL_READ,
 
       // Upload Management
       PermissionKey.UPLOAD_CREATE,
@@ -136,6 +137,7 @@ export const defaultRoles = [
       // Event Tickets - Walk-in tickets only
       PermissionKey.EVENT_TICKET_READ,
       PermissionKey.EVENT_TICKET_WALKIN,
+      PermissionKey.EVENT_TICKET_EMAIL,
 
       // Customers - View customer data only
       PermissionKey.CUSTOMER_READ,
@@ -147,7 +149,7 @@ export const defaultRoles = [
       PermissionKey.ORGANIZER_PROFILE_READ,
 
       // Payroll - View own payout summary
-      PermissionKey.PAYROLL_READ,
+      // PermissionKey.PAYROLL_READ,
     ],
   },
   {
@@ -194,7 +196,7 @@ export const defaultRoles = [
       PermissionKey.ORGANIZER_PROFILE_READ,
 
       // Payroll - View own payout summary
-      PermissionKey.PAYROLL_READ,
+      // PermissionKey.PAYROLL_READ,
 
       // Upload Management
       PermissionKey.UPLOAD_CREATE,

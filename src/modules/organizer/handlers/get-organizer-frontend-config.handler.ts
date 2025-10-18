@@ -1,12 +1,54 @@
 import logger from "@/lib/logger";
 import { enforceAuthMiddleware } from "@/middlewares/enforce-auth-middleware";
 import factory from "@/lib/factory";
-import { getUserMiddleware, customZValidator } from "@/middlewares";
+import { customZValidator, getUserMiddleware } from "@/middlewares";
 import { RBACService } from "@/db/services/rbac.service";
 import { OrganizerService } from "@/db/services/organizer.service";
 import { UserRole } from "@/db/schema/user/users.db";
-import { permissions, PermissionKey } from "@/constants/permissions";
+import { PermissionKey, permissions } from "@/constants/permissions";
 import { z } from "zod";
+
+/**
+ * This function will check if the user has required permission
+ * @param organizerLevelPermissions organizer level permissions assigned to a user
+ * @param eventLevelPermissions event level permissions assigned to a user
+ * @param permission the permission which needs to be checked
+ * @param level level on this the permission will be checked
+ */
+function hasPermission(
+  organizerLevelPermissions: PermissionKey[],
+  eventLevelPermissions: PermissionKey[],
+  permission: PermissionKey,
+  level: "organizer" | "event",
+) {
+  if (organizerLevelPermissions.includes(PermissionKey.SYSTEM_ADMIN)) {
+    return true;
+  }
+
+  if (level === "organizer" && organizerLevelPermissions.includes(permission)) {
+    return true;
+  }
+
+  if (level === "event" && eventLevelPermissions.includes(permission)) {
+    return true;
+  }
+
+  return false;
+}
+
+/**
+ * Helper function to check if user has permission at either organizer or event level
+ */
+function hasPermissionAtAnyLevel(
+  organizerLevelPermissions: PermissionKey[],
+  eventLevelPermissions: PermissionKey[],
+  permission: PermissionKey,
+) {
+  return (
+    hasPermission(organizerLevelPermissions, eventLevelPermissions, permission, "organizer") ||
+    hasPermission(organizerLevelPermissions, eventLevelPermissions, permission, "event")
+  );
+}
 
 // Route parameter schema
 const organizerIdParamSchema = z.object({
@@ -86,16 +128,47 @@ export const getOrganizerFrontendConfigHandler = factory.createHandlers(
         }
       }
 
-      // Build tabs object conditionally based on organizer-level permissions
+      // Build tabs object conditionally based on permissions using hasPermission function
       const tabs: Record<string, any> = {};
 
       // Dashboard tab - uses organizer-level permissions
       const dashboardTab = {
-        basicStats: organizerLevelPermissions.includes(PermissionKey.ORGANIZER_STATS_READ),
-        upcomingEvents:
-          organizerLevelPermissions.includes(PermissionKey.EVENT_READ) ||
-          eventLevelPermissions.includes(PermissionKey.EVENT_READ),
-        recentSales: organizerLevelPermissions.includes(PermissionKey.SALES_READ),
+        basicStats: hasPermission(
+          organizerLevelPermissions,
+          eventLevelPermissions,
+          PermissionKey.ORGANIZER_STATS_READ,
+          "organizer",
+        ),
+        upcomingEvents: hasPermissionAtAnyLevel(
+          organizerLevelPermissions,
+          eventLevelPermissions,
+          PermissionKey.EVENT_READ,
+        ),
+        recentSales: {
+          list: hasPermission(
+            organizerLevelPermissions,
+            eventLevelPermissions,
+            PermissionKey.SALES_READ,
+            "organizer",
+          ),
+          actions: {
+            resendEmail: hasPermissionAtAnyLevel(
+              organizerLevelPermissions,
+              eventLevelPermissions,
+              PermissionKey.EVENT_TICKET_EMAIL,
+            ),
+            checkin: hasPermissionAtAnyLevel(
+              organizerLevelPermissions,
+              eventLevelPermissions,
+              PermissionKey.EVENT_CHECKIN,
+            ),
+            refund: hasPermissionAtAnyLevel(
+              organizerLevelPermissions,
+              eventLevelPermissions,
+              PermissionKey.SALES_REFUND,
+            ),
+          },
+        },
       };
 
       // Only include dashboard if user has at least one permission
@@ -104,12 +177,16 @@ export const getOrganizerFrontendConfigHandler = factory.createHandlers(
       }
 
       const eventsTab = {
-        eventList:
-          organizerLevelPermissions.includes(PermissionKey.EVENT_READ) ||
-          eventLevelPermissions.includes(PermissionKey.EVENT_READ),
-        sellTickets:
-          organizerLevelPermissions.includes(PermissionKey.EVENT_TICKET_WALKIN) ||
-          eventLevelPermissions.includes(PermissionKey.EVENT_TICKET_WALKIN),
+        eventList: hasPermissionAtAnyLevel(
+          organizerLevelPermissions,
+          eventLevelPermissions,
+          PermissionKey.EVENT_READ,
+        ),
+        sellTickets: hasPermissionAtAnyLevel(
+          organizerLevelPermissions,
+          eventLevelPermissions,
+          PermissionKey.EVENT_TICKET_WALKIN,
+        ),
       };
 
       if (Object.values(eventsTab).some((value) => value === true)) {
@@ -117,8 +194,18 @@ export const getOrganizerFrontendConfigHandler = factory.createHandlers(
       }
 
       const walletTab = {
-        stats: organizerLevelPermissions.includes(PermissionKey.PAYMENTS_PAYOUTS_READ),
-        sales: organizerLevelPermissions.includes(PermissionKey.SALES_READ),
+        stats: hasPermission(
+          organizerLevelPermissions,
+          eventLevelPermissions,
+          PermissionKey.PAYMENTS_PAYOUTS_READ,
+          "organizer",
+        ),
+        sales: hasPermission(
+          organizerLevelPermissions,
+          eventLevelPermissions,
+          PermissionKey.SALES_READ,
+          "organizer",
+        ),
       };
 
       if (Object.values(walletTab).some((value) => value === true)) {
@@ -126,7 +213,12 @@ export const getOrganizerFrontendConfigHandler = factory.createHandlers(
       }
 
       const customersTab = {
-        list: organizerLevelPermissions.includes(PermissionKey.CUSTOMER_READ),
+        list: hasPermission(
+          organizerLevelPermissions,
+          eventLevelPermissions,
+          PermissionKey.CUSTOMER_READ,
+          "organizer",
+        ),
       };
 
       if (Object.values(customersTab).some((value) => value === true)) {
@@ -134,7 +226,12 @@ export const getOrganizerFrontendConfigHandler = factory.createHandlers(
       }
 
       const marketingTab = {
-        campaigns: organizerLevelPermissions.includes(PermissionKey.MARKETING_CAMPAIGN_READ),
+        campaigns: hasPermission(
+          organizerLevelPermissions,
+          eventLevelPermissions,
+          PermissionKey.MARKETING_CAMPAIGN_READ,
+          "organizer",
+        ),
       };
 
       if (Object.values(marketingTab).some((value) => value === true)) {
@@ -142,7 +239,12 @@ export const getOrganizerFrontendConfigHandler = factory.createHandlers(
       }
 
       const teamTab = {
-        list: organizerLevelPermissions.includes(PermissionKey.TEAM_READ),
+        list: hasPermission(
+          organizerLevelPermissions,
+          eventLevelPermissions,
+          PermissionKey.TEAM_READ,
+          "organizer",
+        ),
       };
 
       if (Object.values(teamTab).some((value) => value === true)) {
@@ -150,7 +252,12 @@ export const getOrganizerFrontendConfigHandler = factory.createHandlers(
       }
 
       const payrollTab = {
-        list: organizerLevelPermissions.includes(PermissionKey.PAYROLL_READ),
+        list: hasPermission(
+          organizerLevelPermissions,
+          eventLevelPermissions,
+          PermissionKey.PAYROLL_READ,
+          "organizer",
+        ),
       };
 
       if (Object.values(payrollTab).some((value) => value === true)) {
@@ -158,7 +265,12 @@ export const getOrganizerFrontendConfigHandler = factory.createHandlers(
       }
 
       const analyticsTab = {
-        analytics: organizerLevelPermissions.includes(PermissionKey.ANALYTICS_READ),
+        view: hasPermission(
+          organizerLevelPermissions,
+          eventLevelPermissions,
+          PermissionKey.ANALYTICS_READ,
+          "organizer",
+        ),
       };
 
       if (Object.values(analyticsTab).some((value) => value === true)) {
@@ -166,7 +278,12 @@ export const getOrganizerFrontendConfigHandler = factory.createHandlers(
       }
 
       const reportsTab = {
-        sales: organizerLevelPermissions.includes(PermissionKey.SALES_READ),
+        sales: hasPermission(
+          organizerLevelPermissions,
+          eventLevelPermissions,
+          PermissionKey.SALES_READ,
+          "organizer",
+        ),
       };
 
       if (Object.values(reportsTab).some((value) => value === true)) {
@@ -174,7 +291,12 @@ export const getOrganizerFrontendConfigHandler = factory.createHandlers(
       }
 
       const profileTab = {
-        profile: organizerLevelPermissions.includes(PermissionKey.ORGANIZER_PROFILE_READ),
+        view: hasPermission(
+          organizerLevelPermissions,
+          eventLevelPermissions,
+          PermissionKey.ORGANIZER_PROFILE_READ,
+          "organizer",
+        ),
       };
 
       if (Object.values(profileTab).some((value) => value === true)) {

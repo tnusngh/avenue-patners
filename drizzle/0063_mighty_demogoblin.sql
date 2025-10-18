@@ -1,0 +1,1 @@
+ALTER TYPE "organizer"."permission_key" ADD VALUE 'events.tickets.email' BEFORE 'events.promos.create';
