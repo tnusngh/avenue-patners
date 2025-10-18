@@ -173,6 +173,14 @@ export const getOrganizerFrontendConfigHandler = factory.createHandlers(
         tabs.reports = reportsTab;
       }
 
+      const profileTab = {
+        profile: organizerLevelPermissions.includes(PermissionKey.ORGANIZER_PROFILE_READ),
+      };
+
+      if (Object.values(profileTab).some((value) => value === true)) {
+        tabs.profile = profileTab;
+      }
+
       return c.json({
         message: "Organizer frontend configuration fetched successfully",
         payload: {
