@@ -4,19 +4,13 @@ import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
 import { customZValidator } from "@/middlewares/validate-request.middleware";
 import { updateEventSchema } from "../event.schema";
-import {
-  enforceAuthMiddleware,
-  enforceOrganizerMiddleware,
-  getUserMiddleware,
-} from "@/middlewares";
+import { PermissionGuards } from "@/middlewares";
 import { EventService } from "@/db/services/event.service";
 import timezones from "@/constants/timezones";
 import { isValidCoordinate } from "@/lib/geospatial";
 
 export const updateEventHandler = factory.createHandlers(
-  getUserMiddleware,
-  enforceAuthMiddleware,
-  enforceOrganizerMiddleware,
+  PermissionGuards.events.update(),
   customZValidator("json", updateEventSchema),
   async (c) => {
     try {

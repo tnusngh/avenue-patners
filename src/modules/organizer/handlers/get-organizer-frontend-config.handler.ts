@@ -9,6 +9,39 @@ import { PermissionKey, permissions } from "@/constants/permissions";
 import { z } from "zod";
 
 /**
+ * Recursively remove keys that have no meaningful data:
+ * - false, null, undefined
+ * - empty strings
+ * - empty arrays
+ * - empty objects (after pruning children)
+ * Returns the pruned object/array/primitive or undefined if it becomes empty.
+ */
+function deepPrune(value: unknown): unknown {
+  // Primitives
+  if (value === null || value === undefined) return undefined;
+  if (typeof value === "boolean") return value ? true : undefined;
+  if (typeof value === "string") return value.trim() === "" ? undefined : value;
+  if (typeof value !== "object") return value; // numbers, bigint, symbol, function
+
+  // Arrays
+  if (Array.isArray(value)) {
+    const prunedArr = value.map((item) => deepPrune(item)).filter((item) => item !== undefined);
+    return prunedArr.length > 0 ? prunedArr : undefined;
+  }
+
+  // Objects
+  const input = value as Record<string, unknown>;
+  const prunedObj: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(input)) {
+    const prunedVal = deepPrune(v);
+    if (prunedVal !== undefined) {
+      prunedObj[k] = prunedVal;
+    }
+  }
+  return Object.keys(prunedObj).length > 0 ? prunedObj : undefined;
+}
+
+/**
  * This function will check if the user has required permission
  * @param organizerLevelPermissions organizer level permissions assigned to a user
  * @param eventLevelPermissions event level permissions assigned to a user
@@ -177,16 +210,84 @@ export const getOrganizerFrontendConfigHandler = factory.createHandlers(
       }
 
       const eventsTab = {
-        eventList: hasPermissionAtAnyLevel(
-          organizerLevelPermissions,
-          eventLevelPermissions,
-          PermissionKey.EVENT_READ,
-        ),
+        eventList: {
+          list: hasPermissionAtAnyLevel(
+            organizerLevelPermissions,
+            eventLevelPermissions,
+            PermissionKey.EVENT_READ,
+          ),
+          actions: {
+            editEvent: hasPermissionAtAnyLevel(
+              organizerLevelPermissions,
+              eventLevelPermissions,
+              PermissionKey.EVENT_UPDATE,
+            ),
+            duplicateEvent: hasPermission(
+              organizerLevelPermissions,
+              eventLevelPermissions,
+              PermissionKey.EVENT_CREATE,
+              "organizer",
+            ),
+            deactivateEvent: hasPermissionAtAnyLevel(
+              organizerLevelPermissions,
+              eventLevelPermissions,
+              PermissionKey.EVENT_CREATE,
+            ),
+          },
+        },
         sellTickets: hasPermissionAtAnyLevel(
           organizerLevelPermissions,
           eventLevelPermissions,
           PermissionKey.EVENT_TICKET_WALKIN,
         ),
+        editEvent: hasPermissionAtAnyLevel(
+          organizerLevelPermissions,
+          eventLevelPermissions,
+          PermissionKey.EVENT_UPDATE,
+        ),
+        trackingLinks: {
+          list: hasPermissionAtAnyLevel(
+            organizerLevelPermissions,
+            eventLevelPermissions,
+            PermissionKey.EVENT_TRACKING_LINK_READ,
+          ),
+          create: hasPermissionAtAnyLevel(
+            organizerLevelPermissions,
+            eventLevelPermissions,
+            PermissionKey.EVENT_TRACKING_LINK_CREATE,
+          ),
+        },
+        sales: {
+          list: hasPermissionAtAnyLevel(
+            organizerLevelPermissions,
+            eventLevelPermissions,
+            PermissionKey.SALES_READ,
+          ),
+          actions: {
+            resendEmail: hasPermissionAtAnyLevel(
+              organizerLevelPermissions,
+              eventLevelPermissions,
+              PermissionKey.EVENT_TICKET_EMAIL,
+            ),
+            checkin: hasPermissionAtAnyLevel(
+              organizerLevelPermissions,
+              eventLevelPermissions,
+              PermissionKey.EVENT_CHECKIN,
+            ),
+            refund: hasPermissionAtAnyLevel(
+              organizerLevelPermissions,
+              eventLevelPermissions,
+              PermissionKey.SALES_REFUND,
+            ),
+          },
+        },
+        analytics: {
+          view: hasPermissionAtAnyLevel(
+            organizerLevelPermissions,
+            eventLevelPermissions,
+            PermissionKey.ANALYTICS_READ,
+          ),
+        },
       };
 
       if (Object.values(eventsTab).some((value) => value === true)) {
@@ -303,10 +404,13 @@ export const getOrganizerFrontendConfigHandler = factory.createHandlers(
         tabs.profile = profileTab;
       }
 
+      // Deep prune the tabs to remove empty/falsey nested keys (e.g., trackingLinks when all inside are false)
+      const prunedTabs = (deepPrune(tabs) as Record<string, unknown> | undefined) ?? {};
+
       return c.json({
         message: "Organizer frontend configuration fetched successfully",
         payload: {
-          tabs,
+          ...prunedTabs,
         },
       });
     } catch (err) {
