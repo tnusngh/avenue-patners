@@ -1,6 +1,10 @@
 import { getOrganizerEventCustomersHandler } from "@/modules/organizer/handlers/events/get-organizer-event-customers.handler";
 import { Hono } from "hono";
-import { postOrganizerOnboardingHandler, getOrganizerBySlugHandler } from "./handlers";
+import {
+  postOrganizerOnboardingHandler,
+  getOrganizerBySlugHandler,
+  getOrganizerFrontendConfigHandler,
+} from "./handlers";
 import { getAllOrganizerEventsHandler } from "@/modules/organizer/handlers/events/get-all-organizer-events.handler";
 import { getOrganizerSalesHandler } from "@/modules/organizer/handlers/get-organizer-sales.handler";
 import { getOrganizerEventHandler } from "@/modules/organizer/handlers/events/get-organizer-event.handler";
@@ -116,6 +120,9 @@ organizerRouter.get("/:slug", ...getOrganizerBySlugHandler);
 
 // Basic stats - require read access
 organizerRouter.get("/:organizerId/basic-stats", ...getOrganizerBasicStats);
+
+// Frontend configuration - returns visible tabs based on RBAC permissions
+organizerRouter.get("/:organizerId/frontend-config", ...getOrganizerFrontendConfigHandler);
 
 // Event management routes
 organizerRouter.get("/:organizerId/events", ...getAllOrganizerEventsHandler);

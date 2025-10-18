@@ -98,7 +98,7 @@ export const getOrganizerWalletStats = factory.createHandlers(
       const bankAccount = bankAccounts.find((account) => account.object === "bank_account");
       const bankAccountData = bankAccount
         ? {
-            bankName: (bankAccount as any).bank_name,
+            bankName: bankAccount.bank_name,
             last4: bankAccount.last4,
           }
         : null;
