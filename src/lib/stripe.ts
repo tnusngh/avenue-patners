@@ -250,9 +250,14 @@ class StripeService {
     customerAccountId?: string;
   }) {
     try {
+      // Validate customer ID exists
+      if (!options?.customerAccountId) {
+        throw new Error("Customer account ID is required for ephemeral key creation");
+      }
+
       const ephemeralKey = await this.stripe.ephemeralKeys.create(
-        { customer: options?.customerAccountId },
-        { apiVersion: '2024-04-10' } // Use a recent API version
+        {customer: options.customerAccountId},
+        { apiVersion: "2024-04-10" }
       );
 
       return ephemeralKey;
