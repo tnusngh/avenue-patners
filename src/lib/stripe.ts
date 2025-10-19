@@ -246,6 +246,27 @@ class StripeService {
     }
   }
 
+  public async createEphemeralKey(options: {
+    customerAccountId?: string;
+  }) {
+    try {
+      const ephemeralKey = await this.stripe.ephemeralKeys.create(
+        { customer: options?.customerAccountId },
+        { apiVersion: '2024-04-10' } // Use a recent API version
+      );
+
+      return ephemeralKey;
+    } catch (err) {
+      logger.error("Error creating ephemeral key:", {
+        module: "stripe",
+        action: "stripe:createEphemeralKey",
+        error: err,
+      });
+
+      throw err;
+    }
+  }
+
   public async updateConnectedAccountPaymentIntent(
     stripeIntentId: string,
     options: {
@@ -1121,7 +1142,7 @@ class StripeService {
       if (err?.code === "balance_insufficient") {
         throw new Error(
           "Organizer has insufficient funds in their Stripe account. " +
-            "Available balance is less than the requested amount.",
+          "Available balance is less than the requested amount.",
         );
       }
       if (err?.code === "account_invalid") {
