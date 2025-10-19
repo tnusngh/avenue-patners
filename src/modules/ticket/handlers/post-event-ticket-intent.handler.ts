@@ -372,8 +372,10 @@ export const postEventTicketIntentHandler = factory.createHandlers(
         });
 
         const ephemeralKey = await stripeService.createEphemeralKey({
-          customerAccountId: user?.stripeCustomerId ?? undefined,
+          customerAccountId: user?.stripeCustomerId,
+          connectedAccountId: event.organizer.stripeAccountId, // ✅ add this
         });
+        
 
         // Create intent in a database
         await EventTicketIntentService.create({
