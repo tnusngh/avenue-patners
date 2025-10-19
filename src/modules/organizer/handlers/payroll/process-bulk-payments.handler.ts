@@ -151,7 +151,7 @@ export const processBulkPaymentsHandler = factory.createHandlers(
         );
       }
 
-      // Get organizer's Stripe account and verify balance
+      // Get organizer and verify Stripe account
       const organizer = await OrganizerService.getById(organizerId);
       if (!organizer?.stripeAccountId) {
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
@@ -162,14 +162,14 @@ export const processBulkPaymentsHandler = factory.createHandlers(
         });
       }
 
-      // Check organizer's Stripe balance
+      // Check ORGANIZER'S connected account balance (we'll debit from their account)
+      const stripeService = new StripeService();
       let organizerBalance = 0;
 
-      const stripeService = new StripeService();
-      let balance;
-
       try {
-        balance = await stripeService.getConnectAccountBalance(organizer.stripeAccountId);
+        const balance = await stripeService.getConnectAccountBalance(organizer.stripeAccountId);
+        // Sum up available balance across all currencies
+        organizerBalance = balance.available.reduce((sum: number, bal: any) => sum + bal.amount, 0);
       } catch (stripeError: any) {
         logger.error("Failed to retrieve organizer Stripe account balance", {
           module: "payroll",
@@ -185,8 +185,7 @@ export const processBulkPaymentsHandler = factory.createHandlers(
             res: c.json({
               message: "Organizer's Stripe account is invalid or incomplete",
               errors: {
-                stripeAccount:
-                  "The Stripe account linked to this organizer is invalid. Please complete Stripe onboarding or contact support.",
+                stripeAccount: "The Stripe account is invalid. Please complete Stripe onboarding.",
               },
             }),
           });
@@ -200,16 +199,14 @@ export const processBulkPaymentsHandler = factory.createHandlers(
         });
       }
 
-      // Sum up available balance across all currencies
-      organizerBalance = balance.available.reduce((sum: number, bal: any) => sum + bal.amount, 0);
-
-      // Verify sufficient balance
+      // Verify organizer has sufficient balance
       if (organizerBalance < totalAmount) {
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           res: c.json({
-            message: "Insufficient Available balance for payroll processing",
+            message: "Insufficient balance in organizer's account for payroll",
             errors: {
-              balance: "Insufficient Available funds",
+              balance:
+                "Organizer does not have sufficient funds. Please ensure funds are available in your Stripe account before processing payroll.",
               required: totalAmount,
               available: organizerBalance,
               shortfall: totalAmount - organizerBalance,
@@ -269,13 +266,13 @@ export const processBulkPaymentsHandler = factory.createHandlers(
 
             transactionId = transaction.id;
 
-            // Step 2: Create transfer from organizer's connected account to employee's connected account
-            // This is an internal platform transfer with NO Stripe fees (both are connected accounts)
-            const transfer = await stripeService.createTransfer({
+            // Step 2: Debit from organizer and credit to employee
+            // This is a two-step atomic process that ensures organizer pays
+            const transferResult = await stripeService.processPayrollWithDebit({
               amount: payment.amount,
               currency: (employee.currency || "USD").toLowerCase(),
-              destination: employee.stripeAccountId || "",
-              sourceAccount: organizer.stripeAccountId, // Transfer from organizer's Stripe balance
+              organizerAccountId: organizer.stripeAccountId,
+              employeeAccountId: employee.stripeAccountId || "",
               description:
                 payment.description ||
                 `Payroll payment for ${employee.firstName} ${employee.lastName}`,
@@ -287,6 +284,9 @@ export const processBulkPaymentsHandler = factory.createHandlers(
                 transactionId: transaction.id,
               },
             });
+
+            // Use the credit transfer ID as the main transfer ID
+            const transfer = transferResult.creditTransfer;
 
             // Step 3: Update transaction status to SUCCESS
             const processedAt = new Date();

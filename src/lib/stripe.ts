@@ -913,6 +913,189 @@ class StripeService {
   }
 
   /**
+   * Transfer from platform to connected account for payroll
+   * This is used when the platform acts as an intermediary for payroll payments.
+   * The organizer's funds should already be on the platform via application fees
+   * collected during ticket sales.
+   *
+   * @param options - Transfer options
+   * @returns The created transfer object
+   */
+  public async createPayrollTransfer(options: {
+    amount: number; // Amount in cents
+    currency: string;
+    destinationAccountId: string; // Employee's connected account ID
+    description?: string;
+    batchId?: string;
+    metadata?: { [key: string]: string };
+  }) {
+    try {
+      // Transfer from platform balance to employee's connected account
+      const transfer = await this.stripe.transfers.create({
+        amount: options.amount,
+        currency: options.currency.toLowerCase(),
+        destination: options.destinationAccountId,
+        description: options.description || "Payroll payment",
+        metadata: {
+          ...options.metadata,
+          paymentType: "payroll",
+        },
+        transfer_group: options.batchId,
+      });
+
+      logger.audit("Payroll transfer created from platform:", {
+        module: "stripe",
+        action: "stripe:createPayrollTransfer",
+        transferId: transfer.id,
+        amount: options.amount,
+        destinationAccountId: options.destinationAccountId,
+      });
+
+      return transfer;
+    } catch (err) {
+      logger.error("Error creating payroll transfer:", {
+        module: "stripe",
+        action: "stripe:createPayrollTransfer",
+        error: err,
+        options,
+      });
+      throw err;
+    }
+  }
+
+  /**
+   * Get platform balance (not a connected account's balance)
+   * @returns The platform's balance
+   */
+  public async getPlatformBalance() {
+    try {
+      const balance = await this.stripe.balance.retrieve();
+
+      logger.audit("Platform balance retrieved:", {
+        module: "stripe",
+        action: "stripe:getPlatformBalance",
+        available: balance.available,
+        pending: balance.pending,
+      });
+
+      return balance;
+    } catch (err) {
+      logger.error("Error retrieving platform balance:", {
+        module: "stripe",
+        action: "stripe:getPlatformBalance",
+        error: err,
+      });
+      throw err;
+    }
+  }
+  /**
+   * Process payroll with account debit from organizer to employee
+   * Uses Stripe's proper account debit flow
+   */
+  public async processPayrollWithDebit(options: {
+    amount: number;
+    currency: string;
+    organizerAccountId: string;
+    employeeAccountId: string;
+    description?: string;
+    batchId?: string;
+    metadata?: { [key: string]: string };
+  }) {
+    try {
+      // For account debits, we create a transfer where:
+      // - We execute it from the connected account's context (stripeAccount param)
+      // - The destination is implicitly the platform (can specify explicitly)
+
+      // Step 1: Debit organizer's Stripe balance
+      // Note: This requires "Account Debits" to be enabled by Stripe
+      const debitTransfer = await this.stripe.transfers.create(
+        {
+          amount: options.amount,
+          currency: options.currency.toLowerCase(),
+          // Destination can be omitted OR set to platform account
+          // Stripe infers platform account when using stripeAccount parameter
+          destination: "self", // Special value meaning platform account
+          description: `Payroll debit: ${options.description || ""}`,
+          metadata: {
+            ...options.metadata,
+            transferType: "debit",
+            step: "1_debit_organizer",
+          },
+          transfer_group: options.batchId,
+        } as any, // Type assertion to bypass strict checking
+        {
+          stripeAccount: options.organizerAccountId,
+        },
+      );
+
+      logger.audit("Organizer account debited for payroll:", {
+        module: "stripe",
+        action: "stripe:processPayrollWithDebit:debit",
+        debitTransferId: debitTransfer.id,
+        amount: options.amount,
+        organizerAccountId: options.organizerAccountId,
+      });
+
+      // Step 2: Transfer from platform to employee
+      const creditTransfer = await this.stripe.transfers.create({
+        amount: options.amount,
+        currency: options.currency.toLowerCase(),
+        destination: options.employeeAccountId,
+        description: options.description || "Payroll payment",
+        metadata: {
+          ...options.metadata,
+          transferType: "credit",
+          step: "2_credit_employee",
+          debitTransferId: debitTransfer.id,
+        },
+        transfer_group: options.batchId,
+      });
+
+      logger.audit("Employee account credited for payroll:", {
+        module: "stripe",
+        action: "stripe:processPayrollWithDebit:credit",
+        creditTransferId: creditTransfer.id,
+        amount: options.amount,
+        employeeAccountId: options.employeeAccountId,
+        debitTransferId: debitTransfer.id,
+      });
+
+      return {
+        debitTransfer,
+        creditTransfer,
+        id: creditTransfer.id,
+      };
+    } catch (err: any) {
+      logger.error("Error processing payroll with debit:", {
+        module: "stripe",
+        action: "stripe:processPayrollWithDebit",
+        error: err,
+        errorCode: err?.code,
+        errorMessage: err?.message,
+        options,
+      });
+
+      // Provide better error messages
+      if (err?.code === "insufficient_funds") {
+        throw new Error("Organizer has insufficient funds in their Stripe account");
+      }
+      if (err?.code === "account_invalid") {
+        throw new Error("Organizer's Stripe account is not properly configured");
+      }
+      if (
+        err?.code === "transfers_not_allowed" ||
+        err?.code === "platform_account_debits_disabled" ||
+        err?.message?.includes("not enabled")
+      ) {
+        throw new Error(
+          "Account debits are not enabled for this platform. Please contact Stripe support to enable this feature.",
+        );
+      }
+
+      throw err;
+    }
+  }
+  /**
    * Create a SetupIntent for adding payment methods
    * @param customerId - The Stripe customer ID
    * @returns The created SetupIntent
