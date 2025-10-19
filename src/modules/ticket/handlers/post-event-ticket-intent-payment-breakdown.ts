@@ -217,7 +217,16 @@ export const postEventTicketIntentPaymentBreakdown = factory.createHandlers(
       // Check if there are any originally paid tickets (for platform fee calculation)
       const hasPaidTickets = paidTicketsCount > 0;
 
-      if (
+      // If a promo code fully discounts the payable amount, we should not charge any fees.
+      // Note: We only waive fees when discounted via promo (i.e., base price > 0 and promo applied)
+      const isFullyDiscountedByPromo =
+        !!promoCode && totalBasePrice > 0 && discountedBasePrice === 0;
+
+      if (isFullyDiscountedByPromo) {
+        platformFee = 0;
+        transactionFee = 0;
+        totalPrice = 0;
+      } else if (
         paymentMethod === TicketTransactionPaymentMethod.COMP ||
         paymentMethod === TicketTransactionPaymentMethod.CASH
       ) {
