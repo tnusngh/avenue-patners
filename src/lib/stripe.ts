@@ -12,6 +12,17 @@ class StripeService {
   private stripeWebhookSecret = env.STRIPE_WEBHOOK_SECRET;
   private stripeWebhookConnectSecret = env.STRIPE_WEBHOOK_CONNECT_SECRET;
 
+  constructor() {
+    // Log key type for debugging
+    const keyType = env.STRIPE_LIVE_SECRET_KEY.startsWith('sk_test_') ? 'test' : 'live';
+    logger.info("Stripe service initialized:", {
+      module: "stripe",
+      action: "stripe:constructor",
+      keyType: keyType,
+      keyPrefix: env.STRIPE_LIVE_SECRET_KEY.substring(0, 10) + "...",
+    });
+  }
+
   /**
    * @description
    * Checks if an account is onboarded
@@ -250,16 +261,38 @@ class StripeService {
     customerAccountId?: string;
   }) {
     try {
+      logger.info("Creating ephemeral key:", {
+        module: "stripe",
+        action: "stripe:createEphemeralKey",
+        customerId: options?.customerAccountId,
+      });
+
+      // Validate customer ID exists
+      if (!options?.customerAccountId) {
+        throw new Error("Customer account ID is required for ephemeral key creation");
+      }
+
       const ephemeralKey = await this.stripe.ephemeralKeys.create({
-        customer: options?.customerAccountId,
+        customer: options.customerAccountId,
+      });
+
+      logger.info("Ephemeral key created successfully:", {
+        module: "stripe",
+        action: "stripe:createEphemeralKey",
+        ephemeralKeyId: ephemeralKey.id,
+        customerId: options?.customerAccountId,
       });
 
       return ephemeralKey;
-    } catch (err) {
+    } catch (err: any) {
       logger.error("Error creating ephemeral key:", {
         module: "stripe",
         action: "stripe:createEphemeralKey",
-        error: err,
+        error: err?.message || err,
+        errorCode: err?.code,
+        errorType: err?.type,
+        customerId: options?.customerAccountId,
+        fullError: JSON.stringify(err, Object.getOwnPropertyNames(err)),
       });
 
       throw err;
@@ -804,7 +837,7 @@ class StripeService {
       }
 
       // if we use platform pricing tool
-      const withdrawal = await this.stripe.payouts.create(
+      await this.stripe.payouts.create(
         {
           amount: amount,
           currency: "usd",

@@ -379,9 +379,21 @@ export const postEventTicketIntentHandler = factory.createHandlers(
 
         let ephemeralKey = null;
         if (user?.stripeCustomerId) {
-          ephemeralKey = await stripeService.createEphemeralKey({
-            customerAccountId: user.stripeCustomerId,
-          });
+          try {
+            ephemeralKey = await stripeService.createEphemeralKey({
+              customerAccountId: user.stripeCustomerId,
+            });
+          } catch (ephemeralKeyError: any) {
+            logger.error("Failed to create ephemeral key:", {
+              module: "ticket",
+              action: "handler:postEventTicketIntentHandler:createEphemeralKey",
+              error: ephemeralKeyError?.message || ephemeralKeyError,
+              errorCode: ephemeralKeyError?.code,
+              customerId: user.stripeCustomerId,
+            });
+            // Continue without ephemeral key - the payment can still work
+            ephemeralKey = null;
+          }
         }
 
         // Create intent in a database
