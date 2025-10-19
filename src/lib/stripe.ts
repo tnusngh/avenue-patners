@@ -8,7 +8,7 @@ export enum StripeAccountType {
 }
 
 class StripeService {
-  private stripe = new Stripe(env.STRIPE_LIVE_SECRET_KEY);
+  public stripe = new Stripe(env.STRIPE_LIVE_SECRET_KEY);
   private stripeWebhookSecret = env.STRIPE_WEBHOOK_SECRET;
   private stripeWebhookConnectSecret = env.STRIPE_WEBHOOK_CONNECT_SECRET;
 
@@ -989,6 +989,17 @@ class StripeService {
     }
   }
   /**
+   * Calculate Stripe fee for account debit
+   * Stripe charges approximately 1.5% for account debits via charges.create
+   */
+  private calculateDebitFee(amount: number): number {
+    // Stripe's account debit fee is approximately 1.5%
+    // Round up to ensure we cover the full fee
+    const STRIPE_DEBIT_FEE_PERCENTAGE = 0.015;
+    return Math.ceil(amount * STRIPE_DEBIT_FEE_PERCENTAGE);
+  }
+
+  /**
    * Process payroll with account debit from organizer to employee
    * Uses Stripe's Charges API to debit connected account (correct approach per Stripe docs)
    *
@@ -996,6 +1007,9 @@ class StripeService {
    * - Account Debits feature enabled by Stripe
    * - Currency must match organizer's default currency
    * - Maximum amount: $100,000 per transaction
+   *
+   * Note: Stripe charges approximately 1.5% fee on account debits via charges.create
+   * The fee is added to the debit amount so the employee receives the full requested amount
    *
    * @throws Error with code 'balance_insufficient' if organizer has insufficient funds
    * @throws Error with code 'account_debits_disabled' if feature not enabled
@@ -1015,19 +1029,33 @@ class StripeService {
         throw new Error("Amount exceeds Stripe's maximum of $100,000 per transaction");
       }
 
-      // Step 1: Create charge to debit organizer's account
+      // Calculate Stripe fee for the debit (approximately 1.5%)
+      const stripeFee = this.calculateDebitFee(options.amount);
+      const totalDebitAmount = options.amount + stripeFee;
+
+      logger.info("Calculated payroll debit with fees", {
+        module: "stripe",
+        action: "stripe:processPayrollWithDebit:feeCalculation",
+        payrollAmount: options.amount,
+        stripeFee,
+        totalDebitAmount,
+      });
+
+      // Step 1: Create charge to debit organizer's account (INCLUDING FEE)
       // Using charges.create with source = connected account ID
       // This creates a Payment on the platform account
       const debitCharge = await this.stripe.charges.create({
-        amount: options.amount,
+        amount: totalDebitAmount, // Includes Stripe fee
         currency: options.currency.toLowerCase(),
         source: options.organizerAccountId, // KEY: This debits from this account
-        description: `Payroll debit: ${options.description || ""}`,
+        description: `Payroll debit (incl. ${(stripeFee / 100).toFixed(2)} fee): ${options.description || ""}`,
         metadata: {
           ...options.metadata,
           transferType: "debit",
           step: "1_debit_organizer",
           payrollBatchId: options.batchId || "",
+          payrollAmount: options.amount.toString(),
+          stripeFee: stripeFee.toString(),
         },
         transfer_group: options.batchId,
       });
@@ -1036,7 +1064,9 @@ class StripeService {
         module: "stripe",
         action: "stripe:processPayrollWithDebit:debit",
         chargeId: debitCharge.id,
-        amount: options.amount,
+        payrollAmount: options.amount,
+        stripeFee,
+        totalCharged: totalDebitAmount,
         organizerAccountId: options.organizerAccountId,
         status: debitCharge.status,
       });
@@ -1074,6 +1104,8 @@ class StripeService {
         debitCharge, // Payment object from the charge
         creditTransfer, // Transfer object to employee
         id: creditTransfer.id, // For backward compatibility
+        stripeFee, // Fee charged by Stripe
+        totalCharged: totalDebitAmount, // Total amount debited (payroll + fee)
       };
     } catch (err: any) {
       logger.error("Error processing payroll with debit:", {

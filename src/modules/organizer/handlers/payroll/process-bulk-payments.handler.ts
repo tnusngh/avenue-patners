@@ -63,7 +63,7 @@ export const processBulkPaymentsHandler = factory.createHandlers(
         action: "handler:processBulkPaymentsHandler",
         organizerId,
         paymentCount: payments.length,
-        totalAmount: payments.reduce((sum, p) => sum + p.amount, 0),
+        totalPayrollAmount: payments.reduce((sum, p) => sum + p.amount, 0),
       });
 
       // Generate a unique batch ID for this payment run
@@ -76,6 +76,8 @@ export const processBulkPaymentsHandler = factory.createHandlers(
       // Validate all payments first
       const validationResults = [];
       let totalAmount = 0;
+      let totalWithFees = 0;
+      const STRIPE_DEBIT_FEE_PERCENTAGE = 0.015; // 1.5% Stripe fee for account debits
 
       for (const payment of payments) {
         const employee = employeeMap.get(payment.memberId);
@@ -112,6 +114,8 @@ export const processBulkPaymentsHandler = factory.createHandlers(
         }
 
         // Validation passed
+        const stripeFee = Math.ceil(payment.amount * STRIPE_DEBIT_FEE_PERCENTAGE);
+
         validationResults.push({
           memberId: payment.memberId,
           status: "validated",
@@ -121,9 +125,12 @@ export const processBulkPaymentsHandler = factory.createHandlers(
             stripeAccountId: employee.stripeAccountId,
           },
           amount: payment.amount,
+          stripeFee, // Include fee in validation
+          totalWithFee: payment.amount + stripeFee,
         });
 
         totalAmount += payment.amount;
+        totalWithFees += payment.amount + stripeFee;
       }
 
       // Check if any payments can be processed
@@ -209,20 +216,23 @@ export const processBulkPaymentsHandler = factory.createHandlers(
 
       // Calculate total available funds
       const totalAvailableFunds = stripeBalance + platformBalance;
+      const estimatedTotalStripeFees = totalWithFees - totalAmount;
 
-      // Verify sufficient combined balance
-      if (totalAvailableFunds < totalAmount) {
+      // Verify sufficient combined balance (including Stripe fees)
+      if (totalAvailableFunds < totalWithFees) {
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           res: c.json({
-            message: "Insufficient funds for payroll",
+            message: "Insufficient funds for payroll (including Stripe fees)",
             errors: {
               balance:
-                "You don't have enough funds in your Stripe account or platform balance. Please add funds to continue.",
-              required: totalAmount,
+                "You don't have enough funds to cover payroll and Stripe processing fees. Please add funds to continue.",
+              payrollAmount: totalAmount,
+              estimatedStripeFees: estimatedTotalStripeFees,
+              totalRequired: totalWithFees,
               stripeBalance,
               platformBalance,
               totalAvailable: totalAvailableFunds,
-              shortfall: totalAmount - totalAvailableFunds,
+              shortfall: totalWithFees - totalAvailableFunds,
             },
           }),
         });
@@ -235,7 +245,9 @@ export const processBulkPaymentsHandler = factory.createHandlers(
         stripeBalance,
         platformBalance,
         totalAvailableFunds,
-        requiredAmount: totalAmount,
+        payrollAmount: totalAmount,
+        estimatedStripeFees: estimatedTotalStripeFees,
+        totalRequired: totalWithFees,
       });
 
       // Process payments using database transaction for atomicity
@@ -284,6 +296,8 @@ export const processBulkPaymentsHandler = factory.createHandlers(
             let usedStripeBalance = false;
             let usedPlatformBalance = false;
             let platformAmountUsed = 0;
+            let stripeFee = 0;
+            let totalCharged = payment.amount;
 
             // Try Stripe debit first (from ticket sales)
             try {
@@ -306,6 +320,8 @@ export const processBulkPaymentsHandler = factory.createHandlers(
               });
 
               transfer = transferResult.creditTransfer;
+              stripeFee = transferResult.stripeFee || 0;
+              totalCharged = transferResult.totalCharged || payment.amount;
               usedStripeBalance = true;
 
               logger.info("Payment processed via Stripe account debit", {
@@ -313,7 +329,9 @@ export const processBulkPaymentsHandler = factory.createHandlers(
                 action: "handler:processBulkPaymentsHandler:stripeDebit",
                 organizerId,
                 memberId: validPayment.memberId,
-                amount: payment.amount,
+                payrollAmount: payment.amount,
+                stripeFee,
+                totalCharged,
               });
             } catch (stripeError: any) {
               // If Stripe debit fails (balance_insufficient or account_debits_disabled),
@@ -404,6 +422,9 @@ export const processBulkPaymentsHandler = factory.createHandlers(
               transactionId: transaction.id,
               stripeTransferId: transfer.id,
               amount: payment.amount,
+              stripeFee,
+              totalCharged,
+              paymentSource: usedStripeBalance ? "stripe_account" : "platform_balance",
               employee: validPayment.employee,
             });
 
@@ -506,12 +527,25 @@ export const processBulkPaymentsHandler = factory.createHandlers(
         );
       }
 
+      // Calculate total fees charged
+      const totalFeesCharged = processedResults.reduce((sum, r) => sum + (r.stripeFee || 0), 0);
+      const totalAmountCharged = processedResults.reduce(
+        (sum, r) => sum + (r.totalCharged || r.amount || 0),
+        0,
+      );
+
       return c.json(
         {
           message: `Successfully processed ${processedResults.length} payroll payments`,
           payload: {
             batchId,
             results: processedResults,
+            summary: {
+              totalPayments: processedResults.length,
+              totalPayrollAmount: totalAmount,
+              totalStripeFees: totalFeesCharged,
+              totalCharged: totalAmountCharged,
+            },
           },
         },
         StatusCodes.HTTP_200_OK,

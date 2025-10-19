@@ -45,7 +45,7 @@ export class OrganizerPlatformBalanceService {
     const updated = await OrganizerService.incrementStat(organizerId, "platformBalance", amount);
 
     logger.audit("Added funds to organizer platform balance", {
-      module: "balance",
+      module: "organizer",
       action: "service:addFunds",
       organizerId,
       amount,
@@ -78,7 +78,7 @@ export class OrganizerPlatformBalanceService {
     const updated = await OrganizerService.incrementStat(organizerId, "platformBalance", -amount);
 
     logger.audit("Deducted funds from organizer platform balance", {
-      module: "balance",
+      module: "organizer",
       action: "service:deductFunds",
       organizerId,
       amount,
