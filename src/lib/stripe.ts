@@ -261,12 +261,6 @@ class StripeService {
     customerAccountId?: string;
   }) {
     try {
-      logger.info("Creating ephemeral key:", {
-        module: "stripe",
-        action: "stripe:createEphemeralKey",
-        customerId: options?.customerAccountId,
-      });
-
       // Validate customer ID exists
       if (!options?.customerAccountId) {
         throw new Error("Customer account ID is required for ephemeral key creation");
@@ -276,13 +270,6 @@ class StripeService {
         {customer: options.customerAccountId},
         { apiVersion: "2024-04-10" }
       );
-
-      logger.info("Ephemeral key created successfully:", {
-        module: "stripe",
-        action: "stripe:createEphemeralKey",
-        ephemeralKeyId: ephemeralKey.id,
-        customerId: options?.customerAccountId,
-      });
 
       return ephemeralKey;
     } catch (err: any) {
