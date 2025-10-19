@@ -228,11 +228,6 @@ class StripeService {
         capture_method: "automatic",
       });
 
-      const ephemeralKey = await this.stripe.ephemeralKeys.create(
-        { customer: options?.customerAccountId },
-        { apiVersion: '2024-04-10' } // Use a recent API version
-      );
-
       logger.audit("Payment intent created:", {
         module: "stripe",
         action: "stripe:createConnectedAccountPaymentIntent",
