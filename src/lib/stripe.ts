@@ -248,16 +248,11 @@ class StripeService {
 
   public async createEphemeralKey(options: {
     customerAccountId?: string;
-    connectedAccountId?: string;
   }) {
     try {
-      const ephemeralKey = await this.stripe.ephemeralKeys.create(
-        { customer: options?.customerAccountId },
-        {
-          apiVersion: '2024-04-10',
-          stripeAccount: options?.connectedAccountId, // ✅ add this line
-        }
-      );
+      const ephemeralKey = await this.stripe.ephemeralKeys.create({
+        customer: options?.customerAccountId,
+      });
 
       return ephemeralKey;
     } catch (err) {
@@ -270,7 +265,6 @@ class StripeService {
       throw err;
     }
   }
-
 
   public async updateConnectedAccountPaymentIntent(
     stripeIntentId: string,

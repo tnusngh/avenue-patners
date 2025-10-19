@@ -370,12 +370,19 @@ export const postEventTicketIntentHandler = factory.createHandlers(
             promoCode: promoCode ?? "",
           },
         });
-
-        const ephemeralKey = await stripeService.createEphemeralKey({
-          customerAccountId: user?.stripeCustomerId,
-          connectedAccountId: event.organizer.stripeAccountId, // ✅ add this
-        });
         
+        logger.info("customer account id", {
+          module: "ticket",
+          action: "handler:postEventTicketIntentHandler",
+          customerAccountId: user?.stripeCustomerId ?? undefined,
+        });
+
+        let ephemeralKey = null;
+        if (user?.stripeCustomerId) {
+          ephemeralKey = await stripeService.createEphemeralKey({
+            customerAccountId: user.stripeCustomerId,
+          });
+        }
 
         // Create intent in a database
         await EventTicketIntentService.create({
@@ -413,7 +420,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
               clientSecret: paymentIntent.client_secret,
               paymentIntentId: paymentIntent.id,
               totalPrice: totalPrice,
-              ephemeralKey: ephemeralKey.secret,
+              ephemeralKey: ephemeralKey?.secret || null,
             },
           },
           StatusCodes.HTTP_201_CREATED,
