@@ -371,6 +371,10 @@ export const postEventTicketIntentHandler = factory.createHandlers(
           },
         });
 
+        const ephemeralKey = await stripeService.createEphemeralKey({
+          customerAccountId: user?.stripeCustomerId ?? undefined,
+        });
+
         // Create intent in a database
         await EventTicketIntentService.create({
           customerId: user.id,
@@ -407,6 +411,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
               clientSecret: paymentIntent.client_secret,
               paymentIntentId: paymentIntent.id,
               totalPrice: totalPrice,
+              ephemeralKey: ephemeralKey.secret,
             },
           },
           StatusCodes.HTTP_201_CREATED,
