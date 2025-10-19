@@ -433,6 +433,7 @@ export const postEventTicketIntentHandler = factory.createHandlers(
               paymentIntentId: paymentIntent.id,
               totalPrice: totalPrice,
               ephemeralKey: ephemeralKey?.secret || null,
+              customerAccountId: user.stripeCustomerId,
             },
           },
           StatusCodes.HTTP_201_CREATED,
