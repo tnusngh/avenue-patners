@@ -209,7 +209,14 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
     let platformFee = 0;
     let transactionFee = 0;
 
-    if (hasPaidTickets) {
+    // If a promo code fully discounts the payable amount, we should not charge any fees.
+    const isFullyDiscountedByPromo =
+      !!intentFromDb.promoCode && basePrice > 0 && discountedBasePrice === 0;
+
+    if (isFullyDiscountedByPromo) {
+      platformFee = 0;
+      transactionFee = 0;
+    } else if (hasPaidTickets) {
       // Platform fee percentage should be calculated on the discounted amount
       const platformFeePercentage = Math.floor(
         discountedBasePrice * (organizer.platformFeePercentage / 100),
