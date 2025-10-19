@@ -11,6 +11,7 @@ import { PermissionKey } from "@/constants/permissions";
 import { PayrollTransactionStatus } from "@/db/schema";
 import StripeService from "@/lib/stripe";
 import { db } from "@/db/connection";
+import { OrganizerPlatformBalanceService } from "@/db/services/organizer-platform-balance.service";
 
 // Schema for bulk payment processing
 const processBulkPaymentsSchema = z.object({
@@ -151,7 +152,7 @@ export const processBulkPaymentsHandler = factory.createHandlers(
         );
       }
 
-      // Get organizer and verify Stripe account
+      // Get organizer and verify
       const organizer = await OrganizerService.getById(organizerId);
       if (!organizer?.stripeAccountId) {
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
@@ -162,67 +163,79 @@ export const processBulkPaymentsHandler = factory.createHandlers(
         });
       }
 
-      // Check ORGANIZER'S connected account balance (we'll debit from their account)
-      const stripeService = new StripeService();
-      let organizerBalance = 0;
-
-      try {
-        const balance = await stripeService.getConnectAccountBalance(organizer.stripeAccountId);
-        // Sum up available balance across all currencies
-        organizerBalance = balance.available.reduce((sum: number, bal: any) => sum + bal.amount, 0);
-      } catch (stripeError: any) {
-        logger.error("Failed to retrieve organizer Stripe account balance", {
-          module: "payroll",
-          action: "handler:processBulkPaymentsHandler",
-          organizerId,
-          stripeAccountId: organizer.stripeAccountId,
-          errorCode: stripeError?.code,
-          error: stripeError,
-        });
-
-        if (stripeError?.code === "account_invalid") {
-          throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-            res: c.json({
-              message: "Organizer's Stripe account is invalid or incomplete",
-              errors: {
-                stripeAccount: "The Stripe account is invalid. Please complete Stripe onboarding.",
-              },
-            }),
-          });
-        }
-
-        throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
-          res: c.json({
-            message: "Failed to verify organizer balance",
-            errors: { stripe: "Unable to retrieve account balance from Stripe" },
-          }),
-        });
-      }
-
-      // Verify organizer has sufficient balance
-      if (organizerBalance < totalAmount) {
+      // Validate individual payment amounts don't exceed Stripe limit
+      const MAX_SINGLE_PAYMENT = 10000000; // $100,000 in cents
+      const paymentsExceedingLimit = payments.filter((p) => p.amount > MAX_SINGLE_PAYMENT);
+      if (paymentsExceedingLimit.length > 0) {
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           res: c.json({
-            message: "Insufficient balance in organizer's account for payroll",
+            message: "Payment amount exceeds Stripe limit",
             errors: {
-              balance:
-                "Organizer does not have sufficient funds. Please ensure funds are available in your Stripe account before processing payroll.",
-              required: totalAmount,
-              available: organizerBalance,
-              shortfall: totalAmount - organizerBalance,
+              amount: `Individual payments cannot exceed $100,000. Found ${paymentsExceedingLimit.length} payment(s) exceeding this limit.`,
             },
           }),
         });
       }
 
-      logger.info(`Organizer balance verified for payroll processing`, {
+      const stripeService = new StripeService();
+
+      // Check BOTH balances: Stripe (primary) and Platform (backup)
+      let stripeBalance = 0;
+      let platformBalance = 0;
+
+      try {
+        // Get Stripe balance
+        const balance = await stripeService.getConnectAccountBalance(organizer.stripeAccountId);
+        stripeBalance = balance.available.reduce((sum: number, bal: any) => sum + bal.amount, 0);
+
+        // Get platform balance
+        platformBalance = await OrganizerPlatformBalanceService.getBalance(organizerId);
+      } catch (error: any) {
+        logger.error("Failed to retrieve balances", {
+          module: "payroll",
+          action: "handler:processBulkPaymentsHandler",
+          organizerId,
+          errorCode: error?.code,
+          error: error,
+        });
+
+        throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
+          res: c.json({
+            message: "Failed to verify balances",
+            errors: { balance: "Unable to retrieve account balances" },
+          }),
+        });
+      }
+
+      // Calculate total available funds
+      const totalAvailableFunds = stripeBalance + platformBalance;
+
+      // Verify sufficient combined balance
+      if (totalAvailableFunds < totalAmount) {
+        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          res: c.json({
+            message: "Insufficient funds for payroll",
+            errors: {
+              balance:
+                "You don't have enough funds in your Stripe account or platform balance. Please add funds to continue.",
+              required: totalAmount,
+              stripeBalance,
+              platformBalance,
+              totalAvailable: totalAvailableFunds,
+              shortfall: totalAmount - totalAvailableFunds,
+            },
+          }),
+        });
+      }
+
+      logger.info(`Balances verified for payroll processing`, {
         module: "payroll",
         action: "handler:processBulkPaymentsHandler:balanceVerified",
         organizerId,
-        stripeAccountId: organizer.stripeAccountId,
-        availableBalance: organizerBalance,
+        stripeBalance,
+        platformBalance,
+        totalAvailableFunds,
         requiredAmount: totalAmount,
-        remainingBalance: organizerBalance - totalAmount,
       });
 
       // Process payments using database transaction for atomicity
@@ -266,27 +279,94 @@ export const processBulkPaymentsHandler = factory.createHandlers(
 
             transactionId = transaction.id;
 
-            // Step 2: Debit from organizer and credit to employee
-            // This is a two-step atomic process that ensures organizer pays
-            const transferResult = await stripeService.processPayrollWithDebit({
-              amount: payment.amount,
-              currency: (employee.currency || "USD").toLowerCase(),
-              organizerAccountId: organizer.stripeAccountId,
-              employeeAccountId: employee.stripeAccountId || "",
-              description:
-                payment.description ||
-                `Payroll payment for ${employee.firstName} ${employee.lastName}`,
-              batchId,
-              metadata: {
+            // Step 2: Process payment using hybrid approach (Stripe first, platform backup)
+            let transfer;
+            let usedStripeBalance = false;
+            let usedPlatformBalance = false;
+            let platformAmountUsed = 0;
+
+            // Try Stripe debit first (from ticket sales)
+            try {
+              const transferResult = await stripeService.processPayrollWithDebit({
+                amount: payment.amount,
+                currency: (employee.currency || "USD").toLowerCase(),
+                organizerAccountId: organizer.stripeAccountId,
+                employeeAccountId: employee.stripeAccountId || "",
+                description:
+                  payment.description ||
+                  `Payroll payment for ${employee.firstName} ${employee.lastName}`,
+                batchId,
+                metadata: {
+                  organizerId,
+                  memberId: validPayment.memberId,
+                  batchId,
+                  transactionId: transaction.id,
+                  paymentSource: "stripe_account",
+                },
+              });
+
+              transfer = transferResult.creditTransfer;
+              usedStripeBalance = true;
+
+              logger.info("Payment processed via Stripe account debit", {
+                module: "payroll",
+                action: "handler:processBulkPaymentsHandler:stripeDebit",
                 organizerId,
                 memberId: validPayment.memberId,
-                batchId,
-                transactionId: transaction.id,
-              },
-            });
+                amount: payment.amount,
+              });
+            } catch (stripeError: any) {
+              // If Stripe debit fails (balance_insufficient or account_debits_disabled),
+              // fall back to platform balance
+              logger.warn("Stripe debit failed, falling back to platform balance", {
+                module: "payroll",
+                action: "handler:processBulkPaymentsHandler:stripeFallback",
+                organizerId,
+                memberId: validPayment.memberId,
+                errorCode: stripeError?.code,
+                errorMessage: stripeError?.message,
+              });
 
-            // Use the credit transfer ID as the main transfer ID
-            const transfer = transferResult.creditTransfer;
+              // Use platform balance
+              const hasSufficientPlatformBalance =
+                await OrganizerPlatformBalanceService.hasSufficientBalance(
+                  organizerId,
+                  payment.amount,
+                );
+
+              if (!hasSufficientPlatformBalance) {
+                throw new Error("Insufficient funds in both Stripe account and platform balance");
+              }
+
+              // Transfer from platform to employee using platform funds
+              transfer = await stripeService.createPayrollTransfer({
+                amount: payment.amount,
+                currency: (employee.currency || "USD").toLowerCase(),
+                destinationAccountId: employee.stripeAccountId || "",
+                description:
+                  payment.description ||
+                  `Payroll payment for ${employee.firstName} ${employee.lastName}`,
+                batchId,
+                metadata: {
+                  organizerId,
+                  memberId: validPayment.memberId,
+                  batchId,
+                  transactionId: transaction.id,
+                  paymentSource: "platform_balance",
+                },
+              });
+
+              usedPlatformBalance = true;
+              platformAmountUsed = payment.amount;
+
+              logger.info("Payment processed via platform balance", {
+                module: "payroll",
+                action: "handler:processBulkPaymentsHandler:platformBalance",
+                organizerId,
+                memberId: validPayment.memberId,
+                amount: payment.amount,
+              });
+            }
 
             // Step 3: Update transaction status to SUCCESS
             const processedAt = new Date();
@@ -308,6 +388,15 @@ export const processBulkPaymentsHandler = factory.createHandlers(
                 payment.amount,
               ),
             ]);
+
+            // If platform balance was used, deduct the amount (separate from Promise.all due to different return type)
+            if (usedPlatformBalance && platformAmountUsed > 0) {
+              await OrganizerPlatformBalanceService.deductFunds(
+                organizerId,
+                platformAmountUsed,
+                `Payroll to ${employee.firstName} ${employee.lastName}`,
+              );
+            }
 
             results.push({
               memberId: validPayment.memberId,

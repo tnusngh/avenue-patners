@@ -990,10 +990,18 @@ class StripeService {
   }
   /**
    * Process payroll with account debit from organizer to employee
-   * Uses Stripe's proper account debit flow
+   * Uses Stripe's Charges API to debit connected account (correct approach per Stripe docs)
+   *
+   * Requirements:
+   * - Account Debits feature enabled by Stripe
+   * - Currency must match organizer's default currency
+   * - Maximum amount: $100,000 per transaction
+   *
+   * @throws Error with code 'balance_insufficient' if organizer has insufficient funds
+   * @throws Error with code 'account_debits_disabled' if feature not enabled
    */
   public async processPayrollWithDebit(options: {
-    amount: number;
+    amount: number; // Amount in cents, max 10,000,000 ($100,000)
     currency: string;
     organizerAccountId: string;
     employeeAccountId: string;
@@ -1002,39 +1010,41 @@ class StripeService {
     metadata?: { [key: string]: string };
   }) {
     try {
-      // For account debits, we create a transfer where:
-      // - We execute it from the connected account's context (stripeAccount param)
-      // - The destination is implicitly the platform (can specify explicitly)
+      // Validate amount (Stripe limit: $100,000)
+      if (options.amount > 10000000) {
+        throw new Error("Amount exceeds Stripe's maximum of $100,000 per transaction");
+      }
 
-      // Step 1: Debit organizer's Stripe balance
-      // Note: This requires "Account Debits" to be enabled by Stripe
-      const debitTransfer = await this.stripe.transfers.create(
-        {
-          amount: options.amount,
-          currency: options.currency.toLowerCase(),
-          // Destination can be omitted OR set to platform account
-          // Stripe infers platform account when using stripeAccount parameter
-          destination: "self", // Special value meaning platform account
-          description: `Payroll debit: ${options.description || ""}`,
-          metadata: {
-            ...options.metadata,
-            transferType: "debit",
-            step: "1_debit_organizer",
-          },
-          transfer_group: options.batchId,
-        } as any, // Type assertion to bypass strict checking
-        {
-          stripeAccount: options.organizerAccountId,
+      // Step 1: Create charge to debit organizer's account
+      // Using charges.create with source = connected account ID
+      // This creates a Payment on the platform account
+      const debitCharge = await this.stripe.charges.create({
+        amount: options.amount,
+        currency: options.currency.toLowerCase(),
+        source: options.organizerAccountId, // KEY: This debits from this account
+        description: `Payroll debit: ${options.description || ""}`,
+        metadata: {
+          ...options.metadata,
+          transferType: "debit",
+          step: "1_debit_organizer",
+          payrollBatchId: options.batchId || "",
         },
-      );
+        transfer_group: options.batchId,
+      });
 
-      logger.audit("Organizer account debited for payroll:", {
+      logger.audit("Organizer account debited via charge:", {
         module: "stripe",
         action: "stripe:processPayrollWithDebit:debit",
-        debitTransferId: debitTransfer.id,
+        chargeId: debitCharge.id,
         amount: options.amount,
         organizerAccountId: options.organizerAccountId,
+        status: debitCharge.status,
       });
+
+      // Verify charge succeeded
+      if (debitCharge.status !== "succeeded") {
+        throw new Error(`Charge failed with status: ${debitCharge.status}`);
+      }
 
       // Step 2: Transfer from platform to employee
       const creditTransfer = await this.stripe.transfers.create({
@@ -1046,24 +1056,24 @@ class StripeService {
           ...options.metadata,
           transferType: "credit",
           step: "2_credit_employee",
-          debitTransferId: debitTransfer.id,
+          debitChargeId: debitCharge.id,
         },
         transfer_group: options.batchId,
       });
 
-      logger.audit("Employee account credited for payroll:", {
+      logger.audit("Employee account credited:", {
         module: "stripe",
         action: "stripe:processPayrollWithDebit:credit",
-        creditTransferId: creditTransfer.id,
+        transferId: creditTransfer.id,
         amount: options.amount,
         employeeAccountId: options.employeeAccountId,
-        debitTransferId: debitTransfer.id,
+        debitChargeId: debitCharge.id,
       });
 
       return {
-        debitTransfer,
-        creditTransfer,
-        id: creditTransfer.id,
+        debitCharge, // Payment object from the charge
+        creditTransfer, // Transfer object to employee
+        id: creditTransfer.id, // For backward compatibility
       };
     } catch (err: any) {
       logger.error("Error processing payroll with debit:", {
@@ -1075,21 +1085,28 @@ class StripeService {
         options,
       });
 
-      // Provide better error messages
-      if (err?.code === "insufficient_funds") {
-        throw new Error("Organizer has insufficient funds in their Stripe account");
+      // Provide specific error messages based on Stripe error codes
+      if (err?.code === "balance_insufficient") {
+        throw new Error(
+          "Organizer has insufficient funds in their Stripe account. " +
+            "Available balance is less than the requested amount.",
+        );
       }
       if (err?.code === "account_invalid") {
-        throw new Error("Organizer's Stripe account is not properly configured");
+        throw new Error("Organizer's Stripe account is not properly configured for debits");
       }
-      if (
-        err?.code === "transfers_not_allowed" ||
-        err?.code === "platform_account_debits_disabled" ||
-        err?.message?.includes("not enabled")
-      ) {
+      if (err?.code === "charge_not_allowed" || err?.code === "account_debits_disabled") {
         throw new Error(
-          "Account debits are not enabled for this platform. Please contact Stripe support to enable this feature.",
+          "Account debits are not enabled for this platform. Contact Stripe support to enable this feature.",
         );
+      }
+      if (err?.code === "currency_not_supported") {
+        throw new Error(
+          "Currency mismatch. The debit currency must match the organizer's account default currency.",
+        );
+      }
+      if (err?.code === "rate_limit") {
+        throw new Error("Rate limit exceeded. Please wait a moment and try again.");
       }
 
       throw err;
