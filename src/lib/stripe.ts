@@ -12,17 +12,6 @@ class StripeService {
   private stripeWebhookSecret = env.STRIPE_WEBHOOK_SECRET;
   private stripeWebhookConnectSecret = env.STRIPE_WEBHOOK_CONNECT_SECRET;
 
-  constructor() {
-    // Log key type for debugging
-    const keyType = env.STRIPE_LIVE_SECRET_KEY.startsWith('sk_test_') ? 'test' : 'live';
-    logger.info("Stripe service initialized:", {
-      module: "stripe",
-      action: "stripe:constructor",
-      keyType: keyType,
-      keyPrefix: env.STRIPE_LIVE_SECRET_KEY.substring(0, 10) + "...",
-    });
-  }
-
   /**
    * @description
    * Checks if an account is onboarded
@@ -272,15 +261,11 @@ class StripeService {
       );
 
       return ephemeralKey;
-    } catch (err: any) {
+    } catch (err) {
       logger.error("Error creating ephemeral key:", {
         module: "stripe",
         action: "stripe:createEphemeralKey",
-        error: err?.message || err,
-        errorCode: err?.code,
-        errorType: err?.type,
-        customerId: options?.customerAccountId,
-        fullError: JSON.stringify(err, Object.getOwnPropertyNames(err)),
+        error: err,
       });
 
       throw err;
@@ -825,7 +810,7 @@ class StripeService {
       }
 
       // if we use platform pricing tool
-      await this.stripe.payouts.create(
+      const withdrawal = await this.stripe.payouts.create(
         {
           amount: amount,
           currency: "usd",
