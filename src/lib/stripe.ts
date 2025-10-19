@@ -272,9 +272,10 @@ class StripeService {
         throw new Error("Customer account ID is required for ephemeral key creation");
       }
 
-      const ephemeralKey = await this.stripe.ephemeralKeys.create({
-        customer: options.customerAccountId,
-      });
+      const ephemeralKey = await this.stripe.ephemeralKeys.create(
+        {customer: options.customerAccountId},
+        { apiVersion: "2024-04-10" }
+      );
 
       logger.info("Ephemeral key created successfully:", {
         module: "stripe",
