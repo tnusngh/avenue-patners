@@ -115,49 +115,22 @@ export const getOrganizerFrontendConfigHandler = factory.createHandlers(
           // Owner has all permissions at organizer level
           organizerLevelPermissions = permissions.map((p) => p.key);
         } else {
-          // Get organizer-level permissions only (not event-specific)
-          // This fetches permissions from organizerMembersTable (parent table)
-          const roles = await RBACService.getUserRoles({
+          // Get all permissions using the new service
+          const allPermissions = await RBACService.getAllUserPermissions({
             userId: user.id,
-            organizerId: organizerId,
-            eventId: null, // Don't include event-specific roles
+            organizerId,
           });
 
-          // Extract permissions from organizer-level roles
-          const organizerPermissionsSet = new Set<PermissionKey>();
+          // Set organizer level permissions
+          organizerLevelPermissions = allPermissions.organizerPermissions;
 
-          roles.forEach((roleAssignment) => {
-            // Check if this is an organizer-level assignment (not event-specific)
-            if (!("eventId" in roleAssignment.assignment) || !roleAssignment.assignment.eventId) {
-              roleAssignment.role.permissions
-                .filter((perm) => perm.state === "active")
-                .forEach((perm) => organizerPermissionsSet.add(perm.permissionKey));
-            }
+          // Combine all event-level permissions into a single array
+          // This ensures backward compatibility with the existing permission checks
+          const eventPermissionSet = new Set<PermissionKey>();
+          Object.values(allPermissions.eventPermissions).forEach((eventPerms) => {
+            eventPerms.forEach((perm) => eventPermissionSet.add(perm));
           });
-
-          organizerLevelPermissions = Array.from(organizerPermissionsSet);
-
-          // Get event-level permissions
-          // Fetch all roles including event-specific ones
-          const allRoles = await RBACService.getUserRoles({
-            userId: user.id,
-            organizerId: organizerId,
-            eventId: undefined, // Get all roles including event-specific
-          });
-
-          // Extract permissions from event-level roles
-          const eventPermissionsSet = new Set<PermissionKey>();
-
-          allRoles.forEach((roleAssignment) => {
-            // Check if this is an event-level assignment (event-specific)
-            if ("eventId" in roleAssignment.assignment && roleAssignment.assignment.eventId) {
-              roleAssignment.role.permissions
-                .filter((perm) => perm.state === "active")
-                .forEach((perm) => eventPermissionsSet.add(perm.permissionKey));
-            }
-          });
-
-          eventLevelPermissions = Array.from(eventPermissionsSet);
+          eventLevelPermissions = Array.from(eventPermissionSet);
         }
       }
 
