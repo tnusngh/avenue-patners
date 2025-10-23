@@ -62,6 +62,8 @@ export const defaultRoles = [
       PermissionKey.SALES_CREATE,
       PermissionKey.SALES_UPDATE,
 
+      PermissionKey.ORGANIZER_PROFILE_READ,
+
       // Upload Management
       PermissionKey.UPLOAD_CREATE,
       PermissionKey.UPLOAD_READ,
@@ -110,6 +112,8 @@ export const defaultRoles = [
       // Upload Management
       PermissionKey.UPLOAD_READ,
       PermissionKey.UPLOAD_CREATE,
+
+      PermissionKey.ORGANIZER_PROFILE_READ,
     ],
   },
   {
@@ -181,6 +185,8 @@ export const defaultRoles = [
       // Upload Management
       PermissionKey.UPLOAD_CREATE,
       PermissionKey.UPLOAD_READ,
+
+      PermissionKey.ORGANIZER_PROFILE_READ,
     ],
   },
 ];
