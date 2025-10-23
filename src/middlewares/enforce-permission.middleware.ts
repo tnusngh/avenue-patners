@@ -31,6 +31,7 @@ type PermissionMiddlewareOptions = {
    * that should not be restricted to specific events.
    */
   enforceOrganizerLevel?: boolean;
+  getFromAllEvents?: boolean;
 };
 
 export function createOrganizerIdExtractor(
@@ -162,15 +163,13 @@ export function enforcePermissionMiddleware(
       // If enforceOrganizerLevel is true, don't pass eventId to enforce organizer-level permissions
       const finalEventId = options.enforceOrganizerLevel ? null : eventId;
 
-      console.log(permissions);
-
       const hasPermission = await RBACService.userHasAnyPermission({
         userId: user.id,
         organizerId: organizerIdStr,
         eventId: finalEventId,
         permissionKeys: [...permissions, PermissionKey.SYSTEM_ADMIN],
+        getFromAllEvents: options.getFromAllEvents,
       });
-      console.log(hasPermission);
       if (!hasPermission) {
         logger.warn("Permission denied", {
           module: "auth",
