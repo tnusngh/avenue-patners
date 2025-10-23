@@ -89,8 +89,8 @@ export const postEventHandler = factory.createHandlers(
           description: ticket.description,
           quantity: ticket.quantity,
           price: ticket.price,
-          startDate: ticket.startDate,
-          endDate: ticket.endDate,
+          startDate: ticket.startDate || new Date(),
+          endDate: ticket.endDate || endDate,
           minPurchasePower: ticket.minPurchasePower,
           maxPurchasePower: ticket.maxPurchasePower,
           isActive: ticket.isActive ?? true,
@@ -177,7 +177,13 @@ export const postEventHandler = factory.createHandlers(
                   order: attachment.order,
                 }))
               : [],
-          tickets: transformedTickets,
+          tickets: transformedTickets.map((ticket) => ({
+            ...ticket,
+            startDate: ticket.startDate || new Date(),
+            endDate: ticket.endDate || endDate,
+            minPurchasePower: ticket.minPurchasePower || 0,
+            maxPurchasePower: ticket.maxPurchasePower,
+          })),
         };
 
         const updatedEvent = await EventService.updateById(draftEventId, updateData);

@@ -364,6 +364,22 @@ export namespace OrganizerService {
               userId: payload.userId,
               organizerId: organizer[0].id,
               roleId: adminRoleId,
+              phone: payload.phone || "",
+              email: payload.email || "",
+              firstName: payload.name.split(" ")[0] || payload.name,
+              lastName: payload.name.split(" ").slice(1).join(" ") || "",
+              description: "",
+              stripeAccountId: payload.stripeAccountId,
+              isStripeOnboarded: payload.isStripeOnboarded || false,
+              isActive: payload.isActive || true,
+              country: payload.country || "",
+              currency: payload.currency || "",
+              totalPayoutPaidAmount: 0,
+              isPayrollEnabled: false,
+              lastPayoutDate: null,
+              createdAt: new Date(),
+              updatedAt: new Date(),
+              deletedAt: null,
             });
           }
         }
@@ -558,7 +574,13 @@ export namespace OrganizerService {
       })
       .from(organizerMembersTable)
       .innerJoin(organizersTable, eq(organizerMembersTable.organizerId, organizersTable.id))
-      .where(and(eq(organizerMembersTable.userId, userId)));
+      .where(
+        and(
+          eq(organizerMembersTable.userId, userId),
+          eq(organizerMembersTable.isTeamMember, true),
+          isNull(organizerMembersTable.deletedAt),
+        ),
+      );
 
     // Get unique organizer IDs to avoid duplicates
     const ownedOrganizerIds = new Set(ownedOrganizers.map((org) => org.id));

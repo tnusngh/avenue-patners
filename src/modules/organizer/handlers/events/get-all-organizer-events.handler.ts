@@ -1,14 +1,15 @@
 import factory from "@/lib/factory";
-import { customZValidator } from "@/middlewares";
+import { customZValidator, enforceAuthMiddleware } from "@/middlewares";
 import { z } from "zod";
 import { HTTPException } from "hono/http-exception";
 import logger from "@/lib/logger";
 import StatusCodes from "@/config/status-codes";
 import { EventService } from "@/db/services/event.service";
-import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
+// import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 
 export const getAllOrganizerEventsHandler = factory.createHandlers(
-  PermissionGuards.events.read(),
+  // PermissionGuards.events.read(),
+  enforceAuthMiddleware,
   customZValidator(
     "param",
     z.object({

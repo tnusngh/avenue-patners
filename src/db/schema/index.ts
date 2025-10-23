@@ -44,7 +44,17 @@ export {
 export {
   organizerMembersTable,
   organizerMembersTableRelations,
+  OrganizerMember,
+  NewOrganizerMember,
+  UpdateOrganizerMember,
 } from "./organizer/organizer_members.db";
+export {
+  organizerMembersEventsTable,
+  organizerMembersEventsTableRelations,
+  OrganizerMemberEvents,
+  NewOrganizerMemberEvents,
+  UpdateOrganizerMemberEvents,
+} from "./organizer/organizer_members_events.db";
 export {
   organizerRolesTable,
   NewOrganizerRole,
@@ -143,6 +153,14 @@ export {
   PayoutScheduleType,
   payoutScheduleTypeEnum,
 } from "./organizer/organizer_settings.db";
+export {
+  organizerTopupsTable,
+  organizerTopupsRelations,
+  OrganizerTopup,
+  NewOrganizerTopup,
+  TopupStatus,
+  topupStatusEnum,
+} from "./organizer/organizer_topups.db";
 export {
   eventCheckinsTable,
   eventTicketTransactionsCheckinsRelations,
@@ -245,6 +263,17 @@ export {
   CampaignEventTargetAudience,
   campaignEventTargetAudienceEnum,
 } from "./marketing/campaign_events.db";
+
+export {
+  payrollTransactionsTable,
+  payrollTransactionsTableRelations,
+  PayrollTransaction,
+  NewPayrollTransaction,
+  UpdatePayrollTransaction,
+  PayrollTransactionStatus,
+  payrollTransactionStatusEnum,
+  PayrollTransactionMetadata,
+} from "./organizer/payroll_transactions.db";
 
 export {
   eventTicketsTransactionsQrsTable,

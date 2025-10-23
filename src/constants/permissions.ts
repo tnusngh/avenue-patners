@@ -22,6 +22,7 @@ export enum PermissionKey {
   EVENT_TICKET_DELETE = "events.tickets.delete",
   EVENT_TICKET_COMP = "events.tickets.comp",
   EVENT_TICKET_WALKIN = "events.tickets.walkin",
+  EVENT_TICKET_EMAIL = "events.tickets.email",
 
   // Promo Codes
   EVENT_PROMO_CREATE = "events.promos.create",
@@ -51,6 +52,8 @@ export enum PermissionKey {
   PAYMENTS_REFUNDS_DELETE = "payments.refunds.delete",
   PAYMENTS_SIMULATE = "payments.simulate",
   PAYMENTS_WALLET_UPDATE = "payments.wallet.update",
+  PAYMENTS_WALLET_WITHDRAW = "payments.wallet.withdraw",
+  PAYMENTS_WALLET_DEPOSIT = "payments.wallet.deposit",
 
   // Analytics
   ANALYTICS_CREATE = "analytics.create",
@@ -125,6 +128,14 @@ export enum PermissionKey {
   EVENT_TRACKING_LINK_READ = "marketing.tracking.links.read",
   EVENT_TRACKING_LINK_UPDATE = "marketing.tracking.links.update",
   EVENT_TRACKING_LINK_DELETE = "marketing.tracking.links.delete",
+
+  // Payroll Management
+  PAYROLL_CREATE = "payroll.create",
+  PAYROLL_READ = "payroll.read",
+  PAYROLL_UPDATE = "payroll.update",
+  PAYROLL_DELETE = "payroll.delete",
+  PAYROLL_PROCESS = "payroll.process",
+  PAYROLL_REPORTS = "payroll.reports",
 }
 
 export type Permission = {
@@ -163,6 +174,7 @@ export const permissions: Permission[] = [
   { key: PermissionKey.EVENT_TICKET_DELETE, label: "Delete Event Tickets" },
   { key: PermissionKey.EVENT_TICKET_COMP, label: "Create Comp Tickets" },
   { key: PermissionKey.EVENT_TICKET_WALKIN, label: "Create Walk-in Tickets" },
+  { key: PermissionKey.EVENT_TICKET_EMAIL, label: "Email tickets to attendees" },
 
   // Promo Codes
   { key: PermissionKey.EVENT_PROMO_CREATE, label: "Create Promo Codes" },
@@ -260,4 +272,12 @@ export const permissions: Permission[] = [
   { key: PermissionKey.MARKETING_CONTACT_LIST_READ, label: "View Contact Lists" },
   { key: PermissionKey.MARKETING_CONTACT_LIST_UPDATE, label: "Update Contact Lists" },
   { key: PermissionKey.MARKETING_CONTACT_LIST_DELETE, label: "Delete Contact Lists" },
+
+  // Payroll Management
+  { key: PermissionKey.PAYROLL_CREATE, label: "Add Payroll Employees" },
+  { key: PermissionKey.PAYROLL_READ, label: "View Payroll Data" },
+  { key: PermissionKey.PAYROLL_UPDATE, label: "Update Payroll Information" },
+  { key: PermissionKey.PAYROLL_DELETE, label: "Remove Payroll Employees" },
+  { key: PermissionKey.PAYROLL_PROCESS, label: "Process Payroll Payments" },
+  { key: PermissionKey.PAYROLL_REPORTS, label: "View Payroll Reports" },
 ];

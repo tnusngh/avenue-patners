@@ -37,7 +37,7 @@ function getTicketsFromTransaction(transaction: any) {
 }
 
 export const postOrganizerEventEmailTicketHandler = factory.createHandlers(
-  PermissionGuards.events.read(),
+  PermissionGuards.events.tickets.email(),
   customZValidator(
     "param",
     z.object({

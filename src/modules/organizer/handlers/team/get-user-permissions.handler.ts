@@ -1,16 +1,10 @@
 import { z } from "zod";
-import { db } from "@/db/connection";
-import { organizerMembersTable } from "@/db/schema/organizer/organizer_members.db";
-import {
-  organizerRolesTable,
-  organizerRolePermissionsTable,
-} from "@/db/schema/organizer/organizer_roles.db";
-import { eq, and, isNull } from "drizzle-orm";
 import logger from "@/lib/logger";
 import { enforceAuthMiddleware } from "@/middlewares/enforce-auth-middleware";
 import factory from "@/lib/factory";
 import { getUserMiddleware } from "@/middlewares";
 import { customZValidator } from "@/middlewares";
+import { RBACService } from "@/db/services/rbac.service";
 
 const getUserPermissionsSchema = z.object({
   userId: z.string().uuid(),
@@ -26,55 +20,36 @@ export const getUserPermissionsHandler = factory.createHandlers(
     try {
       const { userId, organizerId, eventId } = c.req.valid("query");
 
-      // Build where clause for fetching user's role assignments
-      const whereClauses = [
-        eq(organizerMembersTable.userId, userId),
-        eq(organizerMembersTable.organizerId, organizerId),
-        eq(organizerRolesTable.state, "active"),
-        eq(organizerRolePermissionsTable.state, "active"),
-      ];
+      // Get user's effective permissions using the RBAC service
+      const permissions = await RBACService.getUserEffectivePermissions({
+        userId,
+        organizerId,
+        eventId: eventId || undefined,
+      });
 
-      if (eventId) {
-        whereClauses.push(eq(organizerMembersTable.eventId, eventId));
-      } else {
-        whereClauses.push(isNull(organizerMembersTable.eventId));
-      }
+      // Get user's roles for additional context
+      const roles = await RBACService.getUserRoles({
+        userId,
+        organizerId,
+        eventId: eventId || undefined,
+      });
 
-      // Fetch all permissions from all roles assigned to the user
-      const userPermissions = await db
-        .select({
-          permissionKey: organizerRolePermissionsTable.permissionKey,
-          roleName: organizerRolesTable.name,
-          roleId: organizerRolesTable.id,
-        })
-        .from(organizerMembersTable)
-        .innerJoin(organizerRolesTable, eq(organizerMembersTable.roleId, organizerRolesTable.id))
-        .innerJoin(
-          organizerRolePermissionsTable,
-          eq(organizerRolesTable.id, organizerRolePermissionsTable.roleId),
-        )
-        .where(and(...whereClauses));
-
-      // Deduplicate permissions and group by permission with roles that grant it
-      const permissionMap = new Map<
-        string,
-        { permissionKey: string; grantedByRoles: Array<{ roleId: string; roleName: string }> }
-      >();
-
-      for (const row of userPermissions) {
-        if (!permissionMap.has(row.permissionKey)) {
-          permissionMap.set(row.permissionKey, {
-            permissionKey: row.permissionKey,
-            grantedByRoles: [],
-          });
-        }
-        permissionMap.get(row.permissionKey)!.grantedByRoles.push({
-          roleId: row.roleId,
-          roleName: row.roleName,
-        });
-      }
-
-      const effectivePermissions = Array.from(permissionMap.values());
+      // Format permissions for response
+      const effectivePermissions = permissions.map((permissionKey) => ({
+        permissionKey,
+        grantedByRoles: roles
+          .filter(
+            (role) =>
+              role.role &&
+              role.role.permissions?.some(
+                (perm: any) => perm.permissionKey === permissionKey && perm.state === "active",
+              ),
+          )
+          .map((role) => ({
+            roleId: role.role.id,
+            roleName: role.role.name,
+          })),
+      }));
 
       logger.info("User permissions fetched", {
         module: "organizer",
@@ -94,7 +69,7 @@ export const getUserPermissionsHandler = factory.createHandlers(
         effectivePermissions,
         summary: {
           totalUniquePermissions: effectivePermissions.length,
-          totalRolePermissions: userPermissions.length,
+          totalRoles: roles.length,
         },
       });
     } catch (err: any) {

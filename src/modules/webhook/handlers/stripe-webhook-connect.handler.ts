@@ -2,9 +2,10 @@ import factory from "@/lib/factory";
 import logger from "@/lib/logger";
 import { HTTPException } from "hono/http-exception";
 import StatusCodes from "@/config/status-codes";
-import StripeService from "@/lib/stripe";
+import StripeService, { StripeAccountType } from "@/lib/stripe";
 import type { Stripe } from "stripe";
 import { handleOrganizerVerification } from "@/modules/organizer/handlers/post-organizer-verify-onboarding.handler";
+import { handlePayrollEmployeeVerification } from "@/modules/organizer/handlers/post-payroll-employee-verify-onboarding.handler";
 import type { WebhookContext } from "../types";
 import { webhookPayoutHandler } from "@/modules/payments/handlers/webhook-payout.handler";
 
@@ -36,9 +37,36 @@ export const stripeWebhookConnectHandler = factory.createHandlers(async (c: Webh
     // Route to appropriate handler based on event type
     switch (event.type) {
       case "capability.updated": {
-        return handleOrganizerVerification(c);
-      }
+        // Get the account ID from the capability object
+        const capability = event.data.object;
+        const accountId = capability.account as string;
 
+        // Fetch the account to get metadata
+        const stripeService = new StripeService();
+        let account;
+        try {
+          account = await stripeService.getAccount(accountId);
+        } catch (error) {
+          logger.error("Failed to retrieve account for capability update", {
+            module: "webhook",
+            action: "handler:stripeWebhookConnectHandler",
+            accountId,
+            error,
+          });
+          // Fallback to organizer verification if we can't get account details
+          return handleOrganizerVerification(c);
+        }
+
+        const accountType = account.metadata?.accountType;
+
+        if (accountType === StripeAccountType.PAYROLL_EMPLOYEE) {
+          return handlePayrollEmployeeVerification(c);
+        } else {
+          // Default to organizer verification for all other cases
+          return handleOrganizerVerification(c);
+        }
+      }
+      // Add more event types here as needed
       case "payout.paid": {
         return webhookPayoutHandler(c);
       }

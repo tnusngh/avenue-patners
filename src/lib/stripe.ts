@@ -2,8 +2,13 @@ import Stripe from "stripe";
 import { env } from "@/config/env";
 import logger from "./logger";
 
+export enum StripeAccountType {
+  ORGANIZER = "organizer",
+  PAYROLL_EMPLOYEE = "payroll_employee",
+}
+
 class StripeService {
-  private stripe = new Stripe(env.STRIPE_LIVE_SECRET_KEY);
+  public stripe = new Stripe(env.STRIPE_LIVE_SECRET_KEY);
   private stripeWebhookSecret = env.STRIPE_WEBHOOK_SECRET;
   private stripeWebhookConnectSecret = env.STRIPE_WEBHOOK_CONNECT_SECRET;
 
@@ -66,11 +71,15 @@ class StripeService {
       name,
       userId,
       website,
+      metadata,
     }: {
       email: string;
       name: string;
       userId: string;
       website?: string;
+      metadata?: {
+        [key: string]: string;
+      };
     },
   ) {
     try {
@@ -91,6 +100,7 @@ class StripeService {
         },
         metadata: {
           userId: userId,
+          ...metadata,
         },
       });
 
@@ -229,6 +239,30 @@ class StripeService {
       logger.error("Error creating payment intent:", {
         module: "stripe",
         action: "stripe:createPaymentIntent",
+        error: err,
+      });
+
+      throw err;
+    }
+  }
+
+  public async createEphemeralKey(options: { customerAccountId?: string }) {
+    try {
+      // Validate customer ID exists
+      if (!options?.customerAccountId) {
+        throw new Error("Customer account ID is required for ephemeral key creation");
+      }
+
+      const ephemeralKey = await this.stripe.ephemeralKeys.create(
+        {customer: options.customerAccountId},
+        { apiVersion: "2024-04-10" },
+      );
+
+      return ephemeralKey;
+    } catch (err) {
+      logger.error("Error creating ephemeral key:", {
+        module: "stripe",
+        action: "stripe:createEphemeralKey",
         error: err,
       });
 
@@ -600,26 +634,23 @@ class StripeService {
    */
   public async updateConnectAccountPayoutSchedule(
     stripeConnectAccountId: string,
-    schedule: "manual" | "daily"
+    schedule: "manual" | "daily",
   ) {
     try {
-      const payoutSchedule = await this.stripe.accounts.update(
-        stripeConnectAccountId,
-        {
-          settings: {
-            payouts: {
-              schedule: { interval: schedule },
-            },
+      const payoutSchedule = await this.stripe.accounts.update(stripeConnectAccountId, {
+        settings: {
+          payouts: {
+            schedule: { interval: schedule },
           },
-        }
-      );
-  
+        },
+      });
+
       logger.audit("Payout schedule updated:", {
         module: "stripe",
         action: "stripe:updateConnectAccountPayoutSchedule",
         stripeConnectAccountId,
       });
-  
+
       return payoutSchedule;
     } catch (err) {
       logger.error("Error updating payout schedule:", {
@@ -631,7 +662,6 @@ class StripeService {
       throw err;
     }
   }
-  
 
   /**
    * @description
@@ -756,42 +786,42 @@ class StripeService {
    * @param amount - The amount to withdraw
    * @returns The created withdrawal object
    */
-  public async initiateInstantWithdrawal(
-    stripeConnectAccountId: string,
-    amount: number,
-  ) {
+  public async initiateInstantWithdrawal(stripeConnectAccountId: string, amount: number) {
     try {
       const balance = await this.stripe.balance.retrieve(
         {
-          expand: ['instant_available.net_available'],
+          expand: ["instant_available.net_available"],
         },
         {
-          stripeAccount: stripeConnectAccountId
-        }
+          stripeAccount: stripeConnectAccountId,
+        },
       );
 
-      const instantAvailableUsd = balance?.instant_available?.reduce(
-        (total, bal) => bal.currency === "usd" ? total + bal.amount : total,
-        0
-      ) ?? 0;
-      
+      const instantAvailableUsd =
+        balance?.instant_available?.reduce(
+          (total, bal) => (bal.currency === "usd" ? total + bal.amount : total),
+          0,
+        ) ?? 0;
+
       if (instantAvailableUsd <= 0 || instantAvailableUsd < amount) {
         return { success: false };
       }
 
       // if we use platform pricing tool
-      const withdrawal = await this.stripe.payouts.create({
-        amount: amount,
-        currency: "usd",
-        method: "instant",
-      }, {
-        stripeAccount: stripeConnectAccountId,
-      });
+      const withdrawal = await this.stripe.payouts.create(
+        {
+          amount: amount,
+          currency: "usd",
+          method: "instant",
+        },
+        {
+          stripeAccount: stripeConnectAccountId,
+        },
+      );
 
       return {
         success: true,
       };
-
     } catch (err) {
       logger.error("Error initiating instant withdrawal:", {
         module: "stripe",
@@ -813,6 +843,502 @@ class StripeService {
 
   public async createTerminalConnectionToken() {
     return this.stripe.terminal.connectionTokens.create();
+  }
+
+  public async createCharge(options: {
+    amount: number;
+    currency: string;
+    source: string;
+    description?: string;
+    batchId?: string;
+    metadata?: { [key: string]: string };
+  }) {
+    try {
+      const charge = await this.stripe.charges.create({
+        amount: options.amount,
+        currency: options.currency.toLowerCase(),
+        source: options.source,
+        description: options.description,
+        metadata: options.metadata,
+        transfer_group: options.batchId,
+      });
+
+      logger.audit("Charge created successfully:", {
+        module: "stripe",
+        action: "stripe:createCharge",
+        charge,
+        options,
+      });
+
+      return charge;
+    } catch (error) {
+      logger.error("Error Initiating charge:", {
+        module: "stripe",
+        action: "stripe:createCharge",
+        error: error,
+        options,
+      });
+      throw error;
+    }
+  }
+
+  /**
+   * Create a transfer to a connected account
+   * @param options - Transfer options including amount, currency, destination, and metadata
+   * @returns The created transfer object
+   */
+  public async createTransfer(options: {
+    amount: number; // Amount in cents
+    currency: string;
+    destination: string; // Connected account ID
+    description?: string;
+    batchId?: string;
+    sourceAccount?: string; // Source connected account ID for account-to-account transfers
+    metadata?: { [key: string]: string };
+  }) {
+    try {
+      const transferParams: any = {
+        amount: options.amount,
+        currency: options.currency.toLowerCase(),
+        destination: options.destination,
+        description: options.description,
+        metadata: options.metadata,
+        transfer_group: options.batchId,
+      };
+
+      // If source account is specified, transfer from that connected account instead of platform
+      if (options.sourceAccount) {
+        transferParams.source_type = "bank_account";
+        // Note: Stripe will handle the debit from source account's balance
+      }
+
+      const transfer = await this.stripe.transfers.create(
+        transferParams,
+        options.sourceAccount ? { stripeAccount: options.sourceAccount } : undefined,
+      );
+
+      logger.audit("Transfer created successfully:", {
+        module: "stripe",
+        action: "stripe:createTransfer",
+        transfer,
+        options,
+      });
+
+      return transfer;
+    } catch (err) {
+      logger.error("Error creating transfer:", {
+        module: "stripe",
+        action: "stripe:createTransfer",
+        error: err,
+        options,
+      });
+      throw err;
+    }
+  }
+
+  /**
+   * Transfer from platform to connected account for payroll
+   * This is used when the platform acts as an intermediary for payroll payments.
+   * The organizer's funds should already be on the platform via application fees
+   * collected during ticket sales.
+   *
+   * @param options - Transfer options
+   * @returns The created transfer object
+   */
+  public async createPayrollTransfer(options: {
+    amount: number; // Amount in cents
+    currency: string;
+    destinationAccountId: string; // Employee's connected account ID
+    description?: string;
+    batchId?: string;
+    metadata?: { [key: string]: string };
+  }) {
+    try {
+      // Transfer from platform balance to employee's connected account
+      const transfer = await this.stripe.transfers.create({
+        amount: options.amount,
+        currency: options.currency.toLowerCase(),
+        destination: options.destinationAccountId,
+        description: options.description || "Payroll payment",
+        metadata: {
+          ...options.metadata,
+          paymentType: "payroll",
+        },
+        transfer_group: options.batchId,
+      });
+
+      logger.audit("Payroll transfer created from platform:", {
+        module: "stripe",
+        action: "stripe:createPayrollTransfer",
+        transferId: transfer.id,
+        amount: options.amount,
+        destinationAccountId: options.destinationAccountId,
+      });
+
+      return transfer;
+    } catch (err) {
+      logger.error("Error creating payroll transfer:", {
+        module: "stripe",
+        action: "stripe:createPayrollTransfer",
+        error: err,
+        options,
+      });
+      throw err;
+    }
+  }
+
+  /**
+   * Get platform balance (not a connected account's balance)
+   * @returns The platform's balance
+   */
+  public async getPlatformBalance() {
+    try {
+      const balance = await this.stripe.balance.retrieve();
+
+      logger.audit("Platform balance retrieved:", {
+        module: "stripe",
+        action: "stripe:getPlatformBalance",
+        available: balance.available,
+        pending: balance.pending,
+      });
+
+      return balance;
+    } catch (err) {
+      logger.error("Error retrieving platform balance:", {
+        module: "stripe",
+        action: "stripe:getPlatformBalance",
+        error: err,
+      });
+      throw err;
+    }
+  }
+  /**
+   * Calculate Stripe fee for account debit
+   * Stripe charges approximately 1.5% for account debits via charges.create
+   */
+  private calculateDebitFee(amount: number): number {
+    // Stripe's account debit fee is approximately 1.5%
+    // Round up to ensure we cover the full fee
+    const STRIPE_DEBIT_FEE_PERCENTAGE = 0.015;
+    return Math.ceil(amount * STRIPE_DEBIT_FEE_PERCENTAGE);
+  }
+
+  /**
+   * Process payroll using direct transfer (Stripe's recommended approach - NO FEES!)
+   * Per Stripe support: Use direct transfers.create when funds are already in Stripe balance
+   * This avoids the 1.5% fee from charges.create
+   *
+   * @throws Error with code 'balance_insufficient' if organizer has insufficient funds
+   * @throws Error if transfers between connected accounts not allowed
+   */
+  public async processPayrollWithDirectTransfer(options: {
+    amount: number;
+    currency: string;
+    organizerAccountId: string;
+    employeeAccountId: string;
+    description?: string;
+    batchId?: string;
+    metadata?: { [key: string]: string };
+  }) {
+    try {
+      // Direct transfer from organizer's Stripe balance to employee
+      // Stripe support confirmed this should have NO additional fees
+      const transfer = await this.stripe.transfers.create(
+        {
+          amount: options.amount,
+          currency: options.currency.toLowerCase(),
+          destination: options.employeeAccountId,
+          source_type: "card", // As per Stripe support recommendation
+          description: options.description || "Payroll payment",
+          transfer_group: options.batchId,
+          metadata: {
+            ...options.metadata,
+            payroll_id: options.batchId || "",
+            payment_source: "organizer_stripe_balance",
+          },
+        },
+        {
+          stripeAccount: options.organizerAccountId, // Execute from organizer's account
+        },
+      );
+
+      logger.audit("Direct payroll transfer completed (fee-free):", {
+        module: "stripe",
+        action: "stripe:processPayrollWithDirectTransfer",
+        transferId: transfer.id,
+        amount: options.amount,
+        organizerAccountId: options.organizerAccountId,
+        employeeAccountId: options.employeeAccountId,
+        fees: 0,
+      });
+
+      return {
+        transfer,
+        id: transfer.id,
+        stripeFee: 0, // No fees for direct transfers!
+        totalCharged: options.amount, // Exact amount, no additional fees
+      };
+    } catch (err: any) {
+      logger.error("Error processing direct payroll transfer:", {
+        module: "stripe",
+        action: "stripe:processPayrollWithDirectTransfer",
+        error: err,
+        errorCode: err?.code,
+        errorMessage: err?.message,
+        options,
+      });
+
+      // Provide specific error messages
+      if (err?.code === "balance_insufficient") {
+        throw new Error("Organizer has insufficient funds in their Stripe account");
+      }
+      if (err?.code === "transfers_not_allowed" || err?.message?.includes("not allowed")) {
+        throw new Error(
+          "Direct transfers between connected accounts are not enabled. Using platform balance as fallback.",
+        );
+      }
+
+      throw err;
+    }
+  }
+
+  /**
+   * OLD METHOD: Process payroll with account debit (HAS 1.5% FEE - Use only as fallback)
+   * Uses Stripe's Charges API to debit connected account
+   *
+   * @deprecated Use processPayrollWithDirectTransfer instead for fee-free transfers
+   */
+  public async processPayrollWithDebit(options: {
+    amount: number;
+    currency: string;
+    organizerAccountId: string;
+    employeeAccountId: string;
+    description?: string;
+    batchId?: string;
+    metadata?: { [key: string]: string };
+  }) {
+    try {
+      // Calculate Stripe fee (1.5%)
+      const stripeFee = this.calculateDebitFee(options.amount);
+      const totalDebitAmount = options.amount + stripeFee;
+
+      // Step 1: Charge organizer (with fee)
+      const debitCharge = await this.stripe.charges.create({
+        amount: totalDebitAmount,
+        currency: options.currency.toLowerCase(),
+        source: options.organizerAccountId,
+        description: `Payroll debit (incl. ${(stripeFee / 100).toFixed(2)} fee): ${options.description || ""}`,
+        metadata: {
+          ...options.metadata,
+          payrollAmount: options.amount.toString(),
+          stripeFee: stripeFee.toString(),
+        },
+        transfer_group: options.batchId,
+      });
+
+      if (debitCharge.status !== "succeeded") {
+        throw new Error(`Charge failed with status: ${debitCharge.status}`);
+      }
+
+      // Step 2: Transfer to employee
+      const creditTransfer = await this.stripe.transfers.create({
+        amount: options.amount,
+        currency: options.currency.toLowerCase(),
+        destination: options.employeeAccountId,
+        description: options.description || "Payroll payment",
+        metadata: options.metadata,
+        transfer_group: options.batchId,
+      });
+
+      logger.warn("Used charges.create method (1.5% fee applied)", {
+        module: "stripe",
+        action: "stripe:processPayrollWithDebit",
+        stripeFee,
+        totalCharged: totalDebitAmount,
+      });
+
+      return {
+        debitCharge,
+        creditTransfer,
+        id: creditTransfer.id,
+        stripeFee,
+        totalCharged: totalDebitAmount,
+      };
+    } catch (err: any) {
+      logger.error("Error in charge-based payroll:", {
+        module: "stripe",
+        action: "stripe:processPayrollWithDebit",
+        error: err,
+      });
+      throw err;
+    }
+  }
+  /**
+   * Create a SetupIntent for adding payment methods
+   * @param customerId - The Stripe customer ID
+   * @returns The created SetupIntent
+   */
+  public async createSetupIntent(customerId: string) {
+    try {
+      const setupIntent = await this.stripe.setupIntents.create({
+        customer: customerId,
+        payment_method_types: ["card"],
+      });
+
+      logger.audit("SetupIntent created successfully:", {
+        module: "stripe",
+        action: "stripe:createSetupIntent",
+        setupIntent,
+        customerId,
+      });
+
+      return setupIntent;
+    } catch (err) {
+      logger.error("Error creating SetupIntent:", {
+        module: "stripe",
+        action: "stripe:createSetupIntent",
+        error: err,
+        customerId,
+      });
+      throw err;
+    }
+  }
+
+  /**
+   * Get payment methods for a customer
+   * @param customerId - The Stripe customer ID
+   * @returns List of payment methods
+   */
+  public async getPaymentMethods(customerId: string) {
+    try {
+      const paymentMethods = await this.stripe.paymentMethods.list({
+        customer: customerId,
+        type: "card",
+      });
+
+      logger.audit("Payment methods retrieved:", {
+        module: "stripe",
+        action: "stripe:getPaymentMethods",
+        customerId,
+        count: paymentMethods.data.length,
+      });
+
+      return paymentMethods.data;
+    } catch (err) {
+      logger.error("Error retrieving payment methods:", {
+        module: "stripe",
+        action: "stripe:getPaymentMethods",
+        error: err,
+        customerId,
+      });
+      throw err;
+    }
+  }
+
+  /**
+   * Detach a payment method from a customer
+   * @param paymentMethodId - The payment method ID to detach
+   * @returns The detached payment method
+   */
+  public async detachPaymentMethod(paymentMethodId: string) {
+    try {
+      const paymentMethod = await this.stripe.paymentMethods.detach(paymentMethodId);
+
+      logger.audit("Payment method detached:", {
+        module: "stripe",
+        action: "stripe:detachPaymentMethod",
+        paymentMethodId,
+      });
+
+      return paymentMethod;
+    } catch (err) {
+      logger.error("Error detaching payment method:", {
+        module: "stripe",
+        action: "stripe:detachPaymentMethod",
+        error: err,
+        paymentMethodId,
+      });
+      throw err;
+    }
+  }
+
+  /**
+   * Create a payment intent and transfer for topup functionality
+   * @param options - Payment intent and transfer options
+   * @returns Object containing payment intent and transfer details
+   */
+  public async createChargeAndTransfer(options: {
+    amount: number; // Amount in cents
+    currency: string;
+    paymentMethodId: string;
+    customerId: string;
+    connectedAccountId: string;
+    description?: string;
+    metadata?: { [key: string]: string };
+  }) {
+    try {
+      // First, create the payment intent on the platform account
+      const paymentIntent = await this.stripe.paymentIntents.create({
+        amount: options.amount,
+        currency: options.currency.toLowerCase(),
+        customer: options.customerId,
+        description: options.description || "Wallet top-up",
+        metadata: options.metadata,
+        payment_method: options.paymentMethodId,
+        payment_method_types: ["card"], // Required when automatic_payment_methods is disabled
+        confirm: true,
+        automatic_payment_methods: {
+          enabled: false, // Disable since we're providing a specific payment method
+        },
+      });
+
+      // Wait for the payment intent to be processed
+      if (paymentIntent.status === "requires_action") {
+        // If additional authentication is required, we need to handle it
+        // For now, we'll throw an error as this requires frontend interaction
+        throw new Error("Payment requires additional authentication");
+      }
+
+      if (paymentIntent.status !== "succeeded") {
+        throw new Error(`Payment intent failed with status: ${paymentIntent.status}`);
+      }
+
+      logger.audit("Payment intent created for topup:", {
+        module: "stripe",
+        action: "stripe:createChargeAndTransfer:paymentIntent",
+        paymentIntentId: paymentIntent.id,
+        amount: options.amount,
+      });
+
+      // Then create the transfer to the connected account
+      const transfer = await this.stripe.transfers.create({
+        amount: options.amount,
+        currency: options.currency.toLowerCase(),
+        destination: options.connectedAccountId,
+        description: options.description || "Wallet top-up",
+        metadata: options.metadata,
+      });
+
+      logger.audit("Transfer created for topup:", {
+        module: "stripe",
+        action: "stripe:createChargeAndTransfer:transfer",
+        transferId: transfer.id,
+        amount: options.amount,
+      });
+
+      return {
+        charge: paymentIntent, // Return payment intent as 'charge' for backward compatibility
+        transfer,
+      };
+    } catch (err) {
+      logger.error("Error creating payment intent and transfer:", {
+        module: "stripe",
+        action: "stripe:createChargeAndTransfer",
+        error: err,
+        options,
+      });
+      throw err;
+    }
   }
 }
 

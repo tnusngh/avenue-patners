@@ -26,6 +26,7 @@ export const getTeamMembersHandler = factory.createHandlers(
       const members = await TeamService.getTeamMembers({
         organizerId,
         eventId,
+        filterBy: "team",
       });
 
       return c.json({ members });

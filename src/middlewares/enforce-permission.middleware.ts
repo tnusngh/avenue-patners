@@ -9,6 +9,7 @@ import { UserRole } from "@/db/schema/user/users.db";
 import { RBACService } from "@/db/services/rbac.service";
 import { PermissionKey } from "@/constants/permissions";
 import { OrganizerService } from "../db/services/organizer.service";
+import { EventService } from "@/db/services/event.service";
 
 interface Env {
   Variables: {
@@ -106,7 +107,6 @@ export function createOrganizerIdFromEventExtractor(slugParam: string = "slug"):
     } catch (error) {
       const slug = c.req.param(slugParam);
       if (slug) {
-        const { EventService } = await import("@/db/services/event.service");
         const event = await EventService.getBySlug(slug);
         if (event?.organizerId) {
           return event.organizerId;
@@ -282,6 +282,8 @@ export const PermissionGuards = {
         requirePermission(PermissionKey.EVENT_TICKET_UPDATE, options),
       delete: (options?: Partial<PermissionMiddlewareOptions>) =>
         requirePermission(PermissionKey.EVENT_TICKET_DELETE, options),
+      email: (options?: Partial<PermissionMiddlewareOptions>) =>
+        requirePermission(PermissionKey.EVENT_TICKET_EMAIL, options),
     },
     trackingLinks: {
       create: (options?: Partial<PermissionMiddlewareOptions>) =>
@@ -346,6 +348,10 @@ export const PermissionGuards = {
         requirePermission(PermissionKey.PAYMENTS_PAYOUTS_UPDATE, options),
       delete: (options?: Partial<PermissionMiddlewareOptions>) =>
         requirePermission(PermissionKey.PAYMENTS_PAYOUTS_DELETE, options),
+      withdraw: (options?: Partial<PermissionMiddlewareOptions>) =>
+        requirePermission(PermissionKey.PAYMENTS_WALLET_WITHDRAW, options),
+      deposit: (options?: Partial<PermissionMiddlewareOptions>) =>
+        requirePermission(PermissionKey.PAYMENTS_WALLET_DEPOSIT, options),
     },
     refunds: {
       create: (options?: Partial<PermissionMiddlewareOptions>) =>

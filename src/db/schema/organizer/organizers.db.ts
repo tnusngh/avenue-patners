@@ -20,6 +20,7 @@ export interface OrganizerStats {
   totalTicketsSold?: number;
   totalSaleAmount?: number;
   totalRefundAmount?: number;
+  platformBalance?: number; // Balance held on platform for payroll (from topups)
 }
 
 export const organizersTable = organizerSchema.table(

@@ -121,9 +121,9 @@ async function _updateEvent(
               name: ticket.name,
               price: ticket.price,
               quantity: ticket.quantity,
-              startDate: ticket.startDate,
+              startDate: ticket.startDate || new Date(),
               endDate: ticket.endDate,
-              minPurchasePower: ticket.minPurchasePower,
+              minPurchasePower: ticket.minPurchasePower || 0,
               maxPurchasePower: ticket.maxPurchasePower,
               description: ticket.description,
               isActive: ticket.isActive,
@@ -142,11 +142,11 @@ async function _updateEvent(
             !ticket.name ||
             ticket.price === undefined ||
             ticket.price === null ||
-            !ticket.quantity ||
-            !ticket.startDate ||
-            !ticket.endDate ||
-            !ticket.minPurchasePower ||
-            !ticket.maxPurchasePower
+            !ticket.quantity 
+            // !ticket.startDate ||
+            // !ticket.endDate ||
+            // !ticket.minPurchasePower ||
+            // !ticket.maxPurchasePower
           ) {
             throw new Error("Missing required fields for new ticket");
           }
@@ -157,10 +157,10 @@ async function _updateEvent(
             name: ticket.name,
             price: ticket.price,
             quantity: ticket.quantity,
-            startDate: ticket.startDate,
-            endDate: ticket.endDate,
-            minPurchasePower: ticket.minPurchasePower,
-            maxPurchasePower: ticket.maxPurchasePower,
+            startDate: ticket.startDate || new Date(),
+            endDate: ticket.endDate || updatedEvent.endDate,
+            minPurchasePower: ticket.minPurchasePower || 0,
+            maxPurchasePower: ticket.maxPurchasePower || ticket.quantity,
             description: ticket.description,
             isActive: ticket.isActive ?? true,
             soldQuantity: 0,
@@ -301,7 +301,6 @@ export namespace EventService {
           );
         }
 
-        // 1. Execute all insertion tasks (lineups, tickets, attachments)
         await Promise.all(tasks);
 
         return newEvent;
@@ -756,12 +755,11 @@ export namespace EventService {
           if (!hasOrgLevelEventRead) {
             // User doesn't have org-level permission, get only events they're assigned to
             // First, get all user's event-specific role assignments
-            const userEventAssignments = await db.query.organizerMembersTable.findMany({
-              where: (members, { and, eq, isNotNull }) =>
+            const userEventAssignments = await db.query.organizerMembersEventsTable.findMany({
+              where: (assignments, { and, eq }) =>
                 and(
-                  eq(members.userId, options.userId!),
-                  eq(members.organizerId, organizerId),
-                  isNotNull(members.eventId), // Only event-specific assignments
+                  eq(assignments.userId, options.userId!),
+                  eq(assignments.organizerId, organizerId),
                 ),
               with: {
                 role: {

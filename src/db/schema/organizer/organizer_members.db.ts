@@ -1,9 +1,9 @@
-import { uuid, timestamp, index } from "drizzle-orm/pg-core";
+import { uuid, timestamp, index, text, boolean, integer } from "drizzle-orm/pg-core";
 import { organizerSchema } from ".";
 import { organizerRolesTable } from "./organizer_roles.db";
-import { eventsTable } from "../event/events.db";
 import { userTable } from "../user/users.db";
 import { relations } from "drizzle-orm";
+import { countryTable } from "@/db/schema";
 
 export const organizerMembersTable = organizerSchema.table(
   "organizer_members",
@@ -11,17 +11,29 @@ export const organizerMembersTable = organizerSchema.table(
     id: uuid("id").primaryKey().defaultRandom(),
     userId: uuid("user_id").notNull(),
     organizerId: uuid("organizer_id").notNull(),
-    eventId: uuid("event_id"), // nullable: if null, applies to all events/tabs for organizer
-    roleId: uuid("role_id")
-      .notNull()
-      .references(() => organizerRolesTable.id),
+    roleId: uuid("role_id").references(() => organizerRolesTable.id),
+    firstName: text("first_name"),
+    lastName: text("last_name"),
+    description: text("description"),
+    email: text("email"),
+    phone: text("phone").notNull(),
+    stripeAccountId: text("stripe_account_id"),
+    isStripeOnboarded: boolean("is_stripe_onboarded").default(false),
+    isActive: boolean("is_active").notNull().default(true), // in case you want to deactivate/archive/pause a member
+    country: uuid("country").references(() => countryTable.id),
+    currency: text("currency").default("USD"),
+    totalPayoutPaidAmount: integer("total_payout_paid_amount").default(0),
+    isPayrollEnabled: boolean("is_payroll_enabled").default(false),
+    lastPayoutDate: timestamp("last_payout_date", { withTimezone: true }),
+    isTeamMember: boolean("is_team_member").default(false),
+    isPayrollMember: boolean("is_payroll_member").default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
   (table: any) => [
     index("organizer_members_user_id_idx").on(table.userId),
     index("organizer_members_organizer_id_idx").on(table.organizerId),
-    index("organizer_members_event_id_idx").on(table.eventId),
   ],
 );
 
@@ -33,10 +45,6 @@ export const organizerMembersTableRelations = relations(organizerMembersTable, (
   role: one(organizerRolesTable, {
     fields: [organizerMembersTable.roleId],
     references: [organizerRolesTable.id],
-  }),
-  event: one(eventsTable, {
-    fields: [organizerMembersTable.eventId],
-    references: [eventsTable.id],
   }),
 }));
 
