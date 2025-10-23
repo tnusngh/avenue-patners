@@ -7,7 +7,7 @@ import StatusCodes from "@/config/status-codes";
 import logger from "@/lib/logger";
 
 export const getOrganizerEventSaleHandler = factory.createHandlers(
-  PermissionGuards.payments.read(),
+  PermissionGuards.sales.read(),
   customZValidator(
     "param",
     z.object({
