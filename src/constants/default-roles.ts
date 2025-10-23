@@ -149,9 +149,6 @@ export const defaultRoles = [
       PermissionKey.ANALYTICS_READ,
       PermissionKey.ORGANIZER_STATS_READ,
 
-      // Customers - View customer data only
-      PermissionKey.CUSTOMER_READ,
-
       // Marketing - Create campaigns/promo codes, View analytics & conversions
       PermissionKey.MARKETING_CREATE,
       PermissionKey.MARKETING_READ,
@@ -163,20 +160,20 @@ export const defaultRoles = [
       PermissionKey.MARKETING_CONTACT_LIST_CREATE,
       PermissionKey.MARKETING_CONTACT_LIST_READ,
       PermissionKey.MARKETING_CONTACT_LIST_UPDATE,
-      PermissionKey.EVENT_PROMO_CREATE,
-      PermissionKey.EVENT_PROMO_READ,
-      PermissionKey.EVENT_PROMO_UPDATE,
-      PermissionKey.EVENT_PROMO_DELETE,
-      PermissionKey.EVENT_TRACKING_LINK_CREATE,
-      PermissionKey.EVENT_TRACKING_LINK_READ,
-      PermissionKey.EVENT_TRACKING_LINK_UPDATE,
-      PermissionKey.EVENT_TRACKING_LINK_DELETE,
+      // PermissionKey.EVENT_PROMO_CREATE,
+      // PermissionKey.EVENT_PROMO_READ,
+      // PermissionKey.EVENT_PROMO_UPDATE,
+      // PermissionKey.EVENT_PROMO_DELETE,
+      // PermissionKey.EVENT_TRACKING_LINK_CREATE,
+      // PermissionKey.EVENT_TRACKING_LINK_READ,
+      // PermissionKey.EVENT_TRACKING_LINK_UPDATE,
+      // PermissionKey.EVENT_TRACKING_LINK_DELETE,
 
       // Analytics & Reports - View sales & attendance
-      PermissionKey.SALES_READ,
+      // PermissionKey.SALES_READ,
 
       // Profile - View only
-      PermissionKey.ORGANIZER_PROFILE_READ,
+      // PermissionKey.ORGANIZER_PROFILE_READ,
 
       // Payroll - View own payout summary
       // PermissionKey.PAYROLL_READ,
