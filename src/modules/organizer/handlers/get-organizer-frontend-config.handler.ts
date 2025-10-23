@@ -274,6 +274,32 @@ export const getOrganizerFrontendConfigHandler = factory.createHandlers(
           PermissionKey.PAYMENTS_PAYOUTS_READ,
           "organizer",
         ),
+        actions: {
+          payouts: hasPermission(
+            organizerLevelPermissions,
+            eventLevelPermissions,
+            PermissionKey.PAYMENTS_PAYOUTS_READ,
+            "organizer",
+          ),
+          withdrawInstantly: hasPermission(
+            organizerLevelPermissions,
+            eventLevelPermissions,
+            PermissionKey.PAYMENTS_WALLET_WITHDRAW,
+            "organizer",
+          ),
+          addMoney: hasPermission(
+            organizerLevelPermissions,
+            eventLevelPermissions,
+            PermissionKey.PAYMENTS_WALLET_DEPOSIT,
+            "organizer",
+          ),
+          editPayoutSchedule: hasPermission(
+            organizerLevelPermissions,
+            eventLevelPermissions,
+            PermissionKey.PAYMENTS_PAYOUTS_UPDATE,
+            "organizer",
+          ),
+        },
         sales: hasPermission(
           organizerLevelPermissions,
           eventLevelPermissions,

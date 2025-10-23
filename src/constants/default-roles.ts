@@ -57,20 +57,10 @@ export const defaultRoles = [
       PermissionKey.EVENT_TRACKING_LINK_UPDATE,
       PermissionKey.EVENT_TRACKING_LINK_DELETE,
 
-      // Team - View team roles only
-      PermissionKey.TEAM_READ,
-      PermissionKey.TEAM_ROLE_READ,
-
       // Analytics & Reports - View sales & attendance
       PermissionKey.SALES_READ,
       PermissionKey.SALES_CREATE,
       PermissionKey.SALES_UPDATE,
-
-      // Profile - View only
-      PermissionKey.ORGANIZER_PROFILE_READ,
-
-      // Payroll - View own payout summary
-      // PermissionKey.PAYROLL_READ,
 
       // Upload Management
       PermissionKey.UPLOAD_CREATE,
@@ -92,6 +82,8 @@ export const defaultRoles = [
       PermissionKey.PAYMENTS_PAYOUTS_READ,
       PermissionKey.PAYMENTS_PAYOUTS_UPDATE,
       PermissionKey.PAYMENTS_WALLET_UPDATE,
+      PermissionKey.PAYMENTS_WALLET_WITHDRAW,
+      PermissionKey.PAYMENTS_WALLET_DEPOSIT,
 
       // Customers - View customer data, Issue refunds/resend tickets
       PermissionKey.CUSTOMER_READ,
@@ -101,18 +93,11 @@ export const defaultRoles = [
       // Marketing - View analytics & conversions only
       PermissionKey.ANALYTICS_READ,
 
-      // Team - View team roles only
-      PermissionKey.TEAM_READ,
-      PermissionKey.TEAM_ROLE_READ,
-
       // Analytics & Reports - View sales & attendance, Export financial reports
       PermissionKey.SALES_READ,
       PermissionKey.SALES_CREATE,
       PermissionKey.SALES_UPDATE,
       PermissionKey.ANALYTICS_EXPORT,
-
-      // Profile - View only
-      PermissionKey.ORGANIZER_PROFILE_READ,
 
       // Payroll - All payroll permissions
       PermissionKey.PAYROLL_CREATE,
@@ -124,6 +109,7 @@ export const defaultRoles = [
 
       // Upload Management
       PermissionKey.UPLOAD_READ,
+      PermissionKey.UPLOAD_CREATE,
     ],
   },
   {
@@ -185,10 +171,6 @@ export const defaultRoles = [
       PermissionKey.EVENT_TRACKING_LINK_READ,
       PermissionKey.EVENT_TRACKING_LINK_UPDATE,
       PermissionKey.EVENT_TRACKING_LINK_DELETE,
-
-      // Team - View team roles only
-      PermissionKey.TEAM_READ,
-      PermissionKey.TEAM_ROLE_READ,
 
       // Analytics & Reports - View sales & attendance
       PermissionKey.SALES_READ,

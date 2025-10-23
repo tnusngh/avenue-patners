@@ -348,6 +348,10 @@ export const PermissionGuards = {
         requirePermission(PermissionKey.PAYMENTS_PAYOUTS_UPDATE, options),
       delete: (options?: Partial<PermissionMiddlewareOptions>) =>
         requirePermission(PermissionKey.PAYMENTS_PAYOUTS_DELETE, options),
+      withdraw: (options?: Partial<PermissionMiddlewareOptions>) =>
+        requirePermission(PermissionKey.PAYMENTS_WALLET_WITHDRAW, options),
+      deposit: (options?: Partial<PermissionMiddlewareOptions>) =>
+        requirePermission(PermissionKey.PAYMENTS_WALLET_DEPOSIT, options),
     },
     refunds: {
       create: (options?: Partial<PermissionMiddlewareOptions>) =>

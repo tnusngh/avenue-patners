@@ -1,0 +1,2 @@
+ALTER TYPE "organizer"."permission_key" ADD VALUE 'payments.wallet.withdraw' BEFORE 'analytics.create';--> statement-breakpoint
+ALTER TYPE "organizer"."permission_key" ADD VALUE 'payments.wallet.deposit' BEFORE 'analytics.create';

@@ -52,6 +52,8 @@ export enum PermissionKey {
   PAYMENTS_REFUNDS_DELETE = "payments.refunds.delete",
   PAYMENTS_SIMULATE = "payments.simulate",
   PAYMENTS_WALLET_UPDATE = "payments.wallet.update",
+  PAYMENTS_WALLET_WITHDRAW = "payments.wallet.withdraw",
+  PAYMENTS_WALLET_DEPOSIT = "payments.wallet.deposit",
 
   // Analytics
   ANALYTICS_CREATE = "analytics.create",
