@@ -16,6 +16,10 @@ export type GetUserEffectivePermissionsParams = {
   userId: string;
   organizerId: string;
   eventId?: string | null;
+  /**
+   * If true, when eventId is not provided, fetch permissions from all events under the organizer
+   */
+  getFromAllEvents?: boolean;
 };
 
 export type UserHasAnyPermissionParams = GetUserEffectivePermissionsParams & {
@@ -56,6 +60,7 @@ export namespace RBACService {
     userId,
     organizerId,
     eventId,
+    getFromAllEvents = false,
   }: GetUserEffectivePermissionsParams): Promise<PermissionKey[]> {
     const permissions = new Set<PermissionKey>();
 
@@ -110,29 +115,31 @@ export namespace RBACService {
             .forEach((perm) => permissions.add(perm.permissionKey));
         });
     } else {
-      // if event id is not provided, check all event assignments for this organizer
-      const eventAssignments = await db.query.organizerMembersEventsTable.findMany({
-        where: and(
-          eq(organizerMembersEventsTable.userId, userId),
-          eq(organizerMembersEventsTable.organizerId, organizerId),
-        ),
-        with: {
-          role: {
-            with: {
-              permissions: true,
+      if (getFromAllEvents) {
+        // if event id is not provided, check all event assignments for this organizer
+        const eventAssignments = await db.query.organizerMembersEventsTable.findMany({
+          where: and(
+            eq(organizerMembersEventsTable.userId, userId),
+            eq(organizerMembersEventsTable.organizerId, organizerId),
+          ),
+          with: {
+            role: {
+              with: {
+                permissions: true,
+              },
             },
           },
-        },
-      });
-
-      // Add event-specific permissions from all events under this organizer
-      eventAssignments
-        .filter((assignment) => assignment.role && assignment.role.state === "active")
-        .forEach((assignment) => {
-          assignment.role.permissions
-            .filter((perm) => perm.state === "active")
-            .forEach((perm) => permissions.add(perm.permissionKey));
         });
+
+        // Add event-specific permissions from all events under this organizer
+        eventAssignments
+          .filter((assignment) => assignment.role && assignment.role.state === "active")
+          .forEach((assignment) => {
+            assignment.role.permissions
+              .filter((perm) => perm.state === "active")
+              .forEach((perm) => permissions.add(perm.permissionKey));
+          });
+      }
     }
 
     return Array.from(permissions);
@@ -146,8 +153,14 @@ export namespace RBACService {
     organizerId,
     eventId,
     permissionKeys,
+    getFromAllEvents = false,
   }: UserHasAnyPermissionParams): Promise<boolean> {
-    const permissions = await getUserEffectivePermissions({ userId, organizerId, eventId });
+    const permissions = await getUserEffectivePermissions({
+      userId,
+      organizerId,
+      eventId,
+      getFromAllEvents,
+    });
     const hasPermission = permissionKeys.some((key) => permissions.includes(key));
 
     return hasPermission;

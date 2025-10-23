@@ -9,7 +9,7 @@ import StripeService from "@/lib/stripe";
 import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 
 export const getOrganizerProfileHandler = factory.createHandlers(
-  PermissionGuards.organizer.profileRead(),
+  PermissionGuards.organizer.profileRead({ getFromAllEvents: true }),
   customZValidator("param", z.object({ organizerId: z.string().uuid() })),
   async (c) => {
     const { organizerId } = c.req.valid("param");
