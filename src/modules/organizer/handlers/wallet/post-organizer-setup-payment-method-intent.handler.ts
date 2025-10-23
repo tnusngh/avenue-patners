@@ -4,6 +4,7 @@ import { z } from "zod";
 import { HTTPException } from "hono/http-exception";
 import logger from "@/lib/logger";
 import { OrganizerService } from "@/db/services/organizer.service";
+import { UserService } from "@/db/services/user.service";
 import StatusCodes from "@/config/status-codes";
 import StripeService from "@/lib/stripe";
 
@@ -29,12 +30,40 @@ export const postOrganizerSetupPaymentMethodIntentHandler = factory.createHandle
 
       // Get the user's stripe customer ID
       const user = c.var.user;
+
+      // If no Stripe customer ID exists, create one automatically
       if (!user?.stripeCustomerId) {
-        throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-          res: c.json({ message: "No Stripe customer ID found for user" }),
+        const stripe = new StripeService();
+        const newStripeCustomer = await stripe.createCustomerId(user.id, {
+          email: user.email || "",
+          name: `${user.firstName || ""} ${user.lastName || ""}`.trim(),
+          phoneNumber: user.phoneNumber,
+        });
+
+        if (!newStripeCustomer) {
+          throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
+            res: c.json({
+              message: "Error creating stripe customer",
+            }),
+          });
+        }
+
+        // Update user in memory
+        user.stripeCustomerId = newStripeCustomer;
+
+        // Update user in database
+        await UserService.update(user.id, {
+          stripeCustomerId: newStripeCustomer,
+        });
+
+        logger.info("Created new Stripe customer for user:", {
+          module: "organizer",
+          action: "handler:postOrganizerSetupPaymentMethodIntent",
+          userId: user.id,
+          stripeCustomerId: newStripeCustomer,
         });
       }
-      console.log("creating setup intent", user);
+
       const stripe = new StripeService();
       const setupIntent = await stripe.createSetupIntent(user.stripeCustomerId);
 

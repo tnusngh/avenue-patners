@@ -62,6 +62,21 @@ export async function webhookEventTicketIntentSuccessHandler(c: WebhookContext) 
     const netAmount = intentFromAPI.latest_charge.balance_transaction.net ?? 0;
     const metaData = intentFromAPI.metadata;
 
+    // Skip processing for platform topup payments (they have their own flow)
+    if (metaData.type === "platform_balance_topup") {
+      logger.info("Skipping platform topup payment in ticket webhook handler", {
+        module: "ticket",
+        action: "webhook:handleEventTicketIntentSucceeded:skipPlatformTopup",
+        stripeIntentId,
+        organizerId: metaData.organizerId,
+      });
+
+      return c.json(
+        { message: "Platform topup payment - skipped ticket processing" },
+        StatusCodes.HTTP_200_OK,
+      );
+    }
+
     // Check if an organizer exists in db
     const organizer = await OrganizerService.getById(metaData.organizerId);
 

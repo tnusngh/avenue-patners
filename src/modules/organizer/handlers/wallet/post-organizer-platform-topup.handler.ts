@@ -6,14 +6,13 @@ import logger from "@/lib/logger";
 import { OrganizerService } from "@/db/services/organizer.service";
 import StatusCodes from "@/config/status-codes";
 import StripeService from "@/lib/stripe";
-import { OrganizerPlatformBalanceService } from "@/db/services/organizer-platform-balance.service";
 
 const MIN_TOPUP_AMOUNT = 100; // $1.00
 const MAX_TOPUP_AMOUNT = 1000000; // $10,000.00
 
 /**
- * Add funds to organizer's platform balance for payroll
- * This keeps funds on the platform instead of transferring to their connected account
+ * Add funds to organizer's Stripe account for payroll
+ * Money goes directly to organizer's connected account for payroll use
  *
  * @route POST /organizer/:organizerId/wallet/platform-topup
  * @access Requires payouts.read permission
@@ -71,7 +70,24 @@ export const postOrganizerPlatformTopupHandler = factory.createHandlers(
       });
 
       try {
-        // Charge the user's card (payment stays on platform)
+        // First, verify the organizer's Stripe account is properly configured
+        const stripeService = new StripeService();
+        const accountDetails = await stripeService.getConnectedAccountDetails(
+          organizer.stripeAccountId,
+        );
+
+        logger.info("Organizer Stripe account details:", {
+          module: "organizer",
+          action: "handler:postOrganizerPlatformTopup:accountCheck",
+          organizerId,
+          stripeAccountId: organizer.stripeAccountId,
+          chargesEnabled: accountDetails.charges_enabled,
+          payoutsEnabled: accountDetails.payouts_enabled,
+          detailsSubmitted: accountDetails.details_submitted,
+          capabilities: accountDetails.capabilities,
+        });
+
+        // Charge the user's card and send to organizer's connected account
         const paymentIntent = await stripe.stripe.paymentIntents.create({
           amount,
           currency: (organizer.currency || "USD").toLowerCase(),
@@ -79,43 +95,57 @@ export const postOrganizerPlatformTopupHandler = factory.createHandlers(
           payment_method: paymentMethodId,
           confirm: true,
           description: `Platform balance topup for ${organizer.name}`,
+          payment_method_types: ["card"],
+          transfer_data: {
+            destination: organizer.stripeAccountId,
+          },
+          on_behalf_of: organizer.stripeAccountId,
           metadata: {
             organizerId,
             userId: user.id,
             type: "platform_balance_topup",
             note: note || "",
           },
-          automatic_payment_methods: {
-            enabled: false,
-          },
+        });
+
+        logger.info("Payment intent created:", {
+          module: "organizer",
+          action: "handler:postOrganizerPlatformTopup:paymentIntent",
+          organizerId,
+          paymentIntentId: paymentIntent.id,
+          status: paymentIntent.status,
+          amount: paymentIntent.amount,
+          currency: paymentIntent.currency,
+          transferData: paymentIntent.transfer_data,
         });
 
         if (paymentIntent.status !== "succeeded") {
+          logger.error("Payment intent failed:", {
+            module: "organizer",
+            action: "handler:postOrganizerPlatformTopup:paymentFailed",
+            organizerId,
+            paymentIntentId: paymentIntent.id,
+            status: paymentIntent.status,
+            lastPaymentError: paymentIntent.last_payment_error,
+          });
           throw new Error(`Payment failed with status: ${paymentIntent.status}`);
         }
 
-        // Add funds to organizer's platform balance
-        const newBalance = await OrganizerPlatformBalanceService.addFunds(
-          organizerId,
-          amount,
-          note || `Topup via card ending in ${paymentMethodId.slice(-4)}`,
-        );
+        // Money is now in organizer's Stripe account (no platform balance tracking needed)
 
-        logger.info("Platform balance topup successful:", {
+        logger.info("Stripe account topup successful:", {
           module: "organizer",
           action: "handler:postOrganizerPlatformTopup:success",
           organizerId,
           amount,
-          newBalance,
           paymentIntentId: paymentIntent.id,
         });
 
         return c.json(
           {
-            message: "Funds added successfully",
+            message: "Funds added to your Stripe account successfully",
             payload: {
               amount,
-              newBalance,
               currency: organizer.currency || "USD",
               paymentIntentId: paymentIntent.id,
             },

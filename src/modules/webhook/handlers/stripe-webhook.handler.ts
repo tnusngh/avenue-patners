@@ -9,7 +9,6 @@ import type { WebhookContext } from "../types";
 import { webhookEventTicketIntentSuccessHandler } from "../../ticket/handlers/webhook-event-ticket-intent-succeded.handler";
 import { handlePayrollEmployeeVerification } from "../../organizer/handlers/post-payroll-employee-verify-onboarding.handler";
 
-
 export const stripeWebhookHandler = factory.createHandlers(async (c: WebhookContext) => {
   try {
     const rawBody = await c.req.text();
@@ -69,6 +68,24 @@ export const stripeWebhookHandler = factory.createHandlers(async (c: WebhookCont
       }
 
       case "payment_intent.succeeded": {
+        // Check if this is a platform topup payment and skip ticket processing
+        const eventObj = event.data.object;
+        const metaData = eventObj.metadata;
+
+        if (metaData?.type === "platform_balance_topup") {
+          logger.info("Skipping platform topup payment in main webhook handler", {
+            module: "webhook",
+            action: "handler:stripeWebhookHandler:skipPlatformTopup",
+            stripeIntentId: eventObj.id,
+            organizerId: metaData.organizerId,
+          });
+
+          return c.json(
+            { message: "Platform topup payment - skipped ticket processing" },
+            StatusCodes.HTTP_200_OK,
+          );
+        }
+
         return webhookEventTicketIntentSuccessHandler(c);
       }
 

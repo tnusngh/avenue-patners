@@ -11,7 +11,6 @@ import { PermissionKey } from "@/constants/permissions";
 import { PayrollTransactionStatus } from "@/db/schema";
 import StripeService from "@/lib/stripe";
 import { db } from "@/db/connection";
-import { OrganizerPlatformBalanceService } from "@/db/services/organizer-platform-balance.service";
 
 // Schema for bulk payment processing
 const processBulkPaymentsSchema = z.object({
@@ -188,17 +187,13 @@ export const processBulkPaymentsHandler = factory.createHandlers(
 
       // Check BOTH balances: Stripe (primary) and Platform (backup)
       let stripeBalance = 0;
-      let platformBalance = 0;
 
       try {
-        // Get Stripe balance
+        // Get Stripe balance (money from ticket sales)
         const balance = await stripeService.getConnectAccountBalance(organizer.stripeAccountId);
         stripeBalance = balance.available.reduce((sum: number, bal: any) => sum + bal.amount, 0);
-
-        // Get platform balance
-        platformBalance = await OrganizerPlatformBalanceService.getBalance(organizerId);
       } catch (error: any) {
-        logger.error("Failed to retrieve balances", {
+        logger.error("Failed to retrieve Stripe balance", {
           module: "payroll",
           action: "handler:processBulkPaymentsHandler",
           organizerId,
@@ -208,29 +203,28 @@ export const processBulkPaymentsHandler = factory.createHandlers(
 
         throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
           res: c.json({
-            message: "Failed to verify balances",
-            errors: { balance: "Unable to retrieve account balances" },
+            message: "Failed to verify Stripe balance",
+            errors: { balance: "Unable to retrieve account balance" },
           }),
         });
       }
 
-      // Calculate total available funds
-      const totalAvailableFunds = stripeBalance + platformBalance;
+      // Use only Stripe balance (from ticket sales)
+      const totalAvailableFunds = stripeBalance;
       const estimatedTotalStripeFees = totalWithFees - totalAmount;
 
-      // Verify sufficient combined balance (including Stripe fees)
+      // Verify sufficient Stripe balance (including Stripe fees)
       if (totalAvailableFunds < totalWithFees) {
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           res: c.json({
             message: "Insufficient funds for payroll (including Stripe fees)",
             errors: {
               balance:
-                "You don't have enough funds to cover payroll and Stripe processing fees. Please add funds to continue.",
+                "You don't have enough funds in your Stripe account to cover payroll and processing fees. Please add funds to your Stripe account to continue.",
               payrollAmount: totalAmount,
               estimatedStripeFees: estimatedTotalStripeFees,
               totalRequired: totalWithFees,
               stripeBalance,
-              platformBalance,
               totalAvailable: totalAvailableFunds,
               shortfall: totalWithFees - totalAvailableFunds,
             },
@@ -238,12 +232,11 @@ export const processBulkPaymentsHandler = factory.createHandlers(
         });
       }
 
-      logger.info(`Balances verified for payroll processing`, {
+      logger.info(`Stripe balance verified for payroll processing`, {
         module: "payroll",
         action: "handler:processBulkPaymentsHandler:balanceVerified",
         organizerId,
         stripeBalance,
-        platformBalance,
         totalAvailableFunds,
         payrollAmount: totalAmount,
         estimatedStripeFees: estimatedTotalStripeFees,
@@ -292,11 +285,8 @@ export const processBulkPaymentsHandler = factory.createHandlers(
             transactionId = transaction.id;
 
             // Step 2: Process payment with fee-optimization priority
-            // Try methods in order: Direct Transfer (0% fee) → Platform (0% fee) → Charges (1.5% fee)
+            // Use direct transfer from organizer's Stripe account
             let transfer;
-            let usedStripeBalance = false;
-            let usedPlatformBalance = false;
-            let platformAmountUsed = 0;
             let stripeFee = 0;
             let totalCharged = payment.amount;
 
@@ -323,7 +313,6 @@ export const processBulkPaymentsHandler = factory.createHandlers(
               transfer = transferResult.transfer;
               stripeFee = 0; // Direct transfer has NO fees!
               totalCharged = payment.amount;
-              usedStripeBalance = true;
 
               logger.info("Payment processed via direct Stripe transfer (fee-free)", {
                 module: "payroll",
@@ -334,60 +323,17 @@ export const processBulkPaymentsHandler = factory.createHandlers(
                 fees: 0,
               });
             } catch (directTransferError: any) {
-              // PRIORITY 2: Direct transfer failed, try platform balance (also fee-free)
-              logger.warn("Direct transfer failed, trying platform balance", {
+              // Direct transfer failed - throw error (no fallback)
+              logger.error("Direct transfer failed", {
                 module: "payroll",
-                action: "handler:processBulkPaymentsHandler:directTransferFallback",
+                action: "handler:processBulkPaymentsHandler:directTransferFailed",
                 errorCode: directTransferError?.code,
                 errorMessage: directTransferError?.message,
               });
 
-              const hasSufficientPlatformBalance =
-                await OrganizerPlatformBalanceService.hasSufficientBalance(
-                  organizerId,
-                  payment.amount,
-                );
-
-              if (hasSufficientPlatformBalance) {
-                // Use platform balance (also NO FEES!)
-                transfer = await stripeService.createPayrollTransfer({
-                  amount: payment.amount,
-                  currency: (employee.currency || "USD").toLowerCase(),
-                  destinationAccountId: employee.stripeAccountId || "",
-                  description:
-                    payment.description ||
-                    `Payroll payment for ${employee.firstName} ${employee.lastName}`,
-                  batchId,
-                  metadata: {
-                    organizerId,
-                    memberId: validPayment.memberId,
-                    batchId,
-                    transactionId: transaction.id,
-                    paymentSource: "platform_balance",
-                  },
-                });
-
-                usedPlatformBalance = true;
-                platformAmountUsed = payment.amount;
-                stripeFee = 0;
-
-                logger.info("Payment processed via platform balance (fee-free)", {
-                  module: "payroll",
-                  action: "handler:processBulkPaymentsHandler:platformBalance",
-                  organizerId,
-                  memberId: validPayment.memberId,
-                  amount: payment.amount,
-                  fees: 0,
-                });
-              } else {
-                // PRIORITY 3: Last resort - use charges.create (has 1.5% fee)
-                logger.warn("Using charges.create as last resort (has fees)", {
-                  module: "payroll",
-                  action: "handler:processBulkPaymentsHandler:chargesFallback",
-                });
-
-                throw new Error("Insufficient funds in both Stripe account and platform balance");
-              }
+              throw new Error(
+                `Direct transfer failed: ${directTransferError?.message || "Unknown error"}`,
+              );
             }
 
             // Step 3: Update transaction status to SUCCESS
@@ -411,15 +357,6 @@ export const processBulkPaymentsHandler = factory.createHandlers(
               ),
             ]);
 
-            // If platform balance was used, deduct the amount (separate from Promise.all due to different return type)
-            if (usedPlatformBalance && platformAmountUsed > 0) {
-              await OrganizerPlatformBalanceService.deductFunds(
-                organizerId,
-                platformAmountUsed,
-                `Payroll to ${employee.firstName} ${employee.lastName}`,
-              );
-            }
-
             results.push({
               memberId: validPayment.memberId,
               status: "success",
@@ -428,7 +365,7 @@ export const processBulkPaymentsHandler = factory.createHandlers(
               amount: payment.amount,
               stripeFee,
               totalCharged,
-              paymentSource: usedStripeBalance ? "stripe_account" : "platform_balance",
+              paymentSource: "stripe_account",
               employee: validPayment.employee,
             });
 
