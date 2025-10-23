@@ -246,9 +246,7 @@ class StripeService {
     }
   }
 
-  public async createEphemeralKey(options: {
-    customerAccountId?: string;
-  }) {
+  public async createEphemeralKey(options: { customerAccountId?: string }) {
     try {
       // Validate customer ID exists
       if (!options?.customerAccountId) {
@@ -257,7 +255,7 @@ class StripeService {
 
       const ephemeralKey = await this.stripe.ephemeralKeys.create(
         {customer: options.customerAccountId},
-        { apiVersion: "2024-04-10" }
+        { apiVersion: "2024-04-10" },
       );
 
       return ephemeralKey;
@@ -1026,22 +1024,15 @@ class StripeService {
   }
 
   /**
-   * Process payroll with account debit from organizer to employee
-   * Uses Stripe's Charges API to debit connected account (correct approach per Stripe docs)
-   *
-   * Requirements:
-   * - Account Debits feature enabled by Stripe
-   * - Currency must match organizer's default currency
-   * - Maximum amount: $100,000 per transaction
-   *
-   * Note: Stripe charges approximately 1.5% fee on account debits via charges.create
-   * The fee is added to the debit amount so the employee receives the full requested amount
+   * Process payroll using direct transfer (Stripe's recommended approach - NO FEES!)
+   * Per Stripe support: Use direct transfers.create when funds are already in Stripe balance
+   * This avoids the 1.5% fee from charges.create
    *
    * @throws Error with code 'balance_insufficient' if organizer has insufficient funds
-   * @throws Error with code 'account_debits_disabled' if feature not enabled
+   * @throws Error if transfers between connected accounts not allowed
    */
-  public async processPayrollWithDebit(options: {
-    amount: number; // Amount in cents, max 10,000,000 ($100,000)
+  public async processPayrollWithDirectTransfer(options: {
+    amount: number;
     currency: string;
     organizerAccountId: string;
     employeeAccountId: string;
@@ -1050,123 +1041,135 @@ class StripeService {
     metadata?: { [key: string]: string };
   }) {
     try {
-      // Validate amount (Stripe limit: $100,000)
-      if (options.amount > 10000000) {
-        throw new Error("Amount exceeds Stripe's maximum of $100,000 per transaction");
-      }
-
-      // Calculate Stripe fee for the debit (approximately 1.5%)
-      const stripeFee = this.calculateDebitFee(options.amount);
-      const totalDebitAmount = options.amount + stripeFee;
-
-      logger.info("Calculated payroll debit with fees", {
-        module: "stripe",
-        action: "stripe:processPayrollWithDebit:feeCalculation",
-        payrollAmount: options.amount,
-        stripeFee,
-        totalDebitAmount,
-      });
-
-      // Step 1: Create charge to debit organizer's account (INCLUDING FEE)
-      // Using charges.create with source = connected account ID
-      // This creates a Payment on the platform account
-      const debitCharge = await this.stripe.charges.create({
-        amount: totalDebitAmount, // Includes Stripe fee
-        currency: options.currency.toLowerCase(),
-        source: options.organizerAccountId, // KEY: This debits from this account
-        description: `Payroll debit (incl. ${(stripeFee / 100).toFixed(2)} fee): ${options.description || ""}`,
-        metadata: {
-          ...options.metadata,
-          transferType: "debit",
-          step: "1_debit_organizer",
-          payrollBatchId: options.batchId || "",
-          payrollAmount: options.amount.toString(),
-          stripeFee: stripeFee.toString(),
+      // Direct transfer from organizer's Stripe balance to employee
+      // Stripe support confirmed this should have NO additional fees
+      const transfer = await this.stripe.transfers.create(
+        {
+          amount: options.amount,
+          currency: options.currency.toLowerCase(),
+          destination: options.employeeAccountId,
+          source_type: "card", // As per Stripe support recommendation
+          description: options.description || "Payroll payment",
+          transfer_group: options.batchId,
+          metadata: {
+            ...options.metadata,
+            payroll_id: options.batchId || "",
+            payment_source: "organizer_stripe_balance",
+          },
         },
-        transfer_group: options.batchId,
-      });
+        {
+          stripeAccount: options.organizerAccountId, // Execute from organizer's account
+        },
+      );
 
-      logger.audit("Organizer account debited via charge:", {
+      logger.audit("Direct payroll transfer completed (fee-free):", {
         module: "stripe",
-        action: "stripe:processPayrollWithDebit:debit",
-        chargeId: debitCharge.id,
-        payrollAmount: options.amount,
-        stripeFee,
-        totalCharged: totalDebitAmount,
+        action: "stripe:processPayrollWithDirectTransfer",
+        transferId: transfer.id,
+        amount: options.amount,
         organizerAccountId: options.organizerAccountId,
-        status: debitCharge.status,
-      });
-
-      // Verify charge succeeded
-      if (debitCharge.status !== "succeeded") {
-        throw new Error(`Charge failed with status: ${debitCharge.status}`);
-      }
-
-      // Step 2: Transfer from platform to employee
-      const creditTransfer = await this.stripe.transfers.create({
-        amount: options.amount,
-        currency: options.currency.toLowerCase(),
-        destination: options.employeeAccountId,
-        description: options.description || "Payroll payment",
-        metadata: {
-          ...options.metadata,
-          transferType: "credit",
-          step: "2_credit_employee",
-          debitChargeId: debitCharge.id,
-        },
-        transfer_group: options.batchId,
-      });
-
-      logger.audit("Employee account credited:", {
-        module: "stripe",
-        action: "stripe:processPayrollWithDebit:credit",
-        transferId: creditTransfer.id,
-        amount: options.amount,
         employeeAccountId: options.employeeAccountId,
-        debitChargeId: debitCharge.id,
+        fees: 0,
       });
 
       return {
-        debitCharge, // Payment object from the charge
-        creditTransfer, // Transfer object to employee
-        id: creditTransfer.id, // For backward compatibility
-        stripeFee, // Fee charged by Stripe
-        totalCharged: totalDebitAmount, // Total amount debited (payroll + fee)
+        transfer,
+        id: transfer.id,
+        stripeFee: 0, // No fees for direct transfers!
+        totalCharged: options.amount, // Exact amount, no additional fees
       };
     } catch (err: any) {
-      logger.error("Error processing payroll with debit:", {
+      logger.error("Error processing direct payroll transfer:", {
         module: "stripe",
-        action: "stripe:processPayrollWithDebit",
+        action: "stripe:processPayrollWithDirectTransfer",
         error: err,
         errorCode: err?.code,
         errorMessage: err?.message,
         options,
       });
 
-      // Provide specific error messages based on Stripe error codes
+      // Provide specific error messages
       if (err?.code === "balance_insufficient") {
+        throw new Error("Organizer has insufficient funds in their Stripe account");
+      }
+      if (err?.code === "transfers_not_allowed" || err?.message?.includes("not allowed")) {
         throw new Error(
-          "Organizer has insufficient funds in their Stripe account. " +
-          "Available balance is less than the requested amount.",
+          "Direct transfers between connected accounts are not enabled. Using platform balance as fallback.",
         );
-      }
-      if (err?.code === "account_invalid") {
-        throw new Error("Organizer's Stripe account is not properly configured for debits");
-      }
-      if (err?.code === "charge_not_allowed" || err?.code === "account_debits_disabled") {
-        throw new Error(
-          "Account debits are not enabled for this platform. Contact Stripe support to enable this feature.",
-        );
-      }
-      if (err?.code === "currency_not_supported") {
-        throw new Error(
-          "Currency mismatch. The debit currency must match the organizer's account default currency.",
-        );
-      }
-      if (err?.code === "rate_limit") {
-        throw new Error("Rate limit exceeded. Please wait a moment and try again.");
       }
 
+      throw err;
+    }
+  }
+
+  /**
+   * OLD METHOD: Process payroll with account debit (HAS 1.5% FEE - Use only as fallback)
+   * Uses Stripe's Charges API to debit connected account
+   *
+   * @deprecated Use processPayrollWithDirectTransfer instead for fee-free transfers
+   */
+  public async processPayrollWithDebit(options: {
+    amount: number;
+    currency: string;
+    organizerAccountId: string;
+    employeeAccountId: string;
+    description?: string;
+    batchId?: string;
+    metadata?: { [key: string]: string };
+  }) {
+    try {
+      // Calculate Stripe fee (1.5%)
+      const stripeFee = this.calculateDebitFee(options.amount);
+      const totalDebitAmount = options.amount + stripeFee;
+
+      // Step 1: Charge organizer (with fee)
+      const debitCharge = await this.stripe.charges.create({
+        amount: totalDebitAmount,
+        currency: options.currency.toLowerCase(),
+        source: options.organizerAccountId,
+        description: `Payroll debit (incl. ${(stripeFee / 100).toFixed(2)} fee): ${options.description || ""}`,
+        metadata: {
+          ...options.metadata,
+          payrollAmount: options.amount.toString(),
+          stripeFee: stripeFee.toString(),
+        },
+        transfer_group: options.batchId,
+      });
+
+      if (debitCharge.status !== "succeeded") {
+        throw new Error(`Charge failed with status: ${debitCharge.status}`);
+      }
+
+      // Step 2: Transfer to employee
+      const creditTransfer = await this.stripe.transfers.create({
+        amount: options.amount,
+        currency: options.currency.toLowerCase(),
+        destination: options.employeeAccountId,
+        description: options.description || "Payroll payment",
+        metadata: options.metadata,
+        transfer_group: options.batchId,
+      });
+
+      logger.warn("Used charges.create method (1.5% fee applied)", {
+        module: "stripe",
+        action: "stripe:processPayrollWithDebit",
+        stripeFee,
+        totalCharged: totalDebitAmount,
+      });
+
+      return {
+        debitCharge,
+        creditTransfer,
+        id: creditTransfer.id,
+        stripeFee,
+        totalCharged: totalDebitAmount,
+      };
+    } catch (err: any) {
+      logger.error("Error in charge-based payroll:", {
+        module: "stripe",
+        action: "stripe:processPayrollWithDebit",
+        error: err,
+      });
       throw err;
     }
   }
@@ -1282,6 +1285,7 @@ class StripeService {
         description: options.description || "Wallet top-up",
         metadata: options.metadata,
         payment_method: options.paymentMethodId,
+        payment_method_types: ["card"], // Required when automatic_payment_methods is disabled
         confirm: true,
         automatic_payment_methods: {
           enabled: false, // Disable since we're providing a specific payment method

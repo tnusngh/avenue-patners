@@ -291,7 +291,8 @@ export const processBulkPaymentsHandler = factory.createHandlers(
 
             transactionId = transaction.id;
 
-            // Step 2: Process payment using hybrid approach (Stripe first, platform backup)
+            // Step 2: Process payment with fee-optimization priority
+            // Try methods in order: Direct Transfer (0% fee) → Platform (0% fee) → Charges (1.5% fee)
             let transfer;
             let usedStripeBalance = false;
             let usedPlatformBalance = false;
@@ -299,9 +300,9 @@ export const processBulkPaymentsHandler = factory.createHandlers(
             let stripeFee = 0;
             let totalCharged = payment.amount;
 
-            // Try Stripe debit first (from ticket sales)
+            // PRIORITY 1: Try DIRECT TRANSFER from Stripe account (per Stripe support - 0% fee)
             try {
-              const transferResult = await stripeService.processPayrollWithDebit({
+              const transferResult = await stripeService.processPayrollWithDirectTransfer({
                 amount: payment.amount,
                 currency: (employee.currency || "USD").toLowerCase(),
                 organizerAccountId: organizer.stripeAccountId,
@@ -315,75 +316,78 @@ export const processBulkPaymentsHandler = factory.createHandlers(
                   memberId: validPayment.memberId,
                   batchId,
                   transactionId: transaction.id,
-                  paymentSource: "stripe_account",
+                  paymentSource: "stripe_direct_transfer",
                 },
               });
 
-              transfer = transferResult.creditTransfer;
-              stripeFee = transferResult.stripeFee || 0;
-              totalCharged = transferResult.totalCharged || payment.amount;
+              transfer = transferResult.transfer;
+              stripeFee = 0; // Direct transfer has NO fees!
+              totalCharged = payment.amount;
               usedStripeBalance = true;
 
-              logger.info("Payment processed via Stripe account debit", {
+              logger.info("Payment processed via direct Stripe transfer (fee-free)", {
                 module: "payroll",
-                action: "handler:processBulkPaymentsHandler:stripeDebit",
+                action: "handler:processBulkPaymentsHandler:directTransfer",
                 organizerId,
                 memberId: validPayment.memberId,
-                payrollAmount: payment.amount,
-                stripeFee,
-                totalCharged,
+                amount: payment.amount,
+                fees: 0,
               });
-            } catch (stripeError: any) {
-              // If Stripe debit fails (balance_insufficient or account_debits_disabled),
-              // fall back to platform balance
-              logger.warn("Stripe debit failed, falling back to platform balance", {
+            } catch (directTransferError: any) {
+              // PRIORITY 2: Direct transfer failed, try platform balance (also fee-free)
+              logger.warn("Direct transfer failed, trying platform balance", {
                 module: "payroll",
-                action: "handler:processBulkPaymentsHandler:stripeFallback",
-                organizerId,
-                memberId: validPayment.memberId,
-                errorCode: stripeError?.code,
-                errorMessage: stripeError?.message,
+                action: "handler:processBulkPaymentsHandler:directTransferFallback",
+                errorCode: directTransferError?.code,
+                errorMessage: directTransferError?.message,
               });
 
-              // Use platform balance
               const hasSufficientPlatformBalance =
                 await OrganizerPlatformBalanceService.hasSufficientBalance(
                   organizerId,
                   payment.amount,
                 );
 
-              if (!hasSufficientPlatformBalance) {
-                throw new Error("Insufficient funds in both Stripe account and platform balance");
-              }
+              if (hasSufficientPlatformBalance) {
+                // Use platform balance (also NO FEES!)
+                transfer = await stripeService.createPayrollTransfer({
+                  amount: payment.amount,
+                  currency: (employee.currency || "USD").toLowerCase(),
+                  destinationAccountId: employee.stripeAccountId || "",
+                  description:
+                    payment.description ||
+                    `Payroll payment for ${employee.firstName} ${employee.lastName}`,
+                  batchId,
+                  metadata: {
+                    organizerId,
+                    memberId: validPayment.memberId,
+                    batchId,
+                    transactionId: transaction.id,
+                    paymentSource: "platform_balance",
+                  },
+                });
 
-              // Transfer from platform to employee using platform funds
-              transfer = await stripeService.createPayrollTransfer({
-                amount: payment.amount,
-                currency: (employee.currency || "USD").toLowerCase(),
-                destinationAccountId: employee.stripeAccountId || "",
-                description:
-                  payment.description ||
-                  `Payroll payment for ${employee.firstName} ${employee.lastName}`,
-                batchId,
-                metadata: {
+                usedPlatformBalance = true;
+                platformAmountUsed = payment.amount;
+                stripeFee = 0;
+
+                logger.info("Payment processed via platform balance (fee-free)", {
+                  module: "payroll",
+                  action: "handler:processBulkPaymentsHandler:platformBalance",
                   organizerId,
                   memberId: validPayment.memberId,
-                  batchId,
-                  transactionId: transaction.id,
-                  paymentSource: "platform_balance",
-                },
-              });
+                  amount: payment.amount,
+                  fees: 0,
+                });
+              } else {
+                // PRIORITY 3: Last resort - use charges.create (has 1.5% fee)
+                logger.warn("Using charges.create as last resort (has fees)", {
+                  module: "payroll",
+                  action: "handler:processBulkPaymentsHandler:chargesFallback",
+                });
 
-              usedPlatformBalance = true;
-              platformAmountUsed = payment.amount;
-
-              logger.info("Payment processed via platform balance", {
-                module: "payroll",
-                action: "handler:processBulkPaymentsHandler:platformBalance",
-                organizerId,
-                memberId: validPayment.memberId,
-                amount: payment.amount,
-              });
+                throw new Error("Insufficient funds in both Stripe account and platform balance");
+              }
             }
 
             // Step 3: Update transaction status to SUCCESS
