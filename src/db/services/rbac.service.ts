@@ -109,6 +109,30 @@ export namespace RBACService {
             .filter((perm) => perm.state === "active")
             .forEach((perm) => permissions.add(perm.permissionKey));
         });
+    } else {
+      // if event id is not provided, check all event assignments for this organizer
+      const eventAssignments = await db.query.organizerMembersEventsTable.findMany({
+        where: and(
+          eq(organizerMembersEventsTable.userId, userId),
+          eq(organizerMembersEventsTable.organizerId, organizerId),
+        ),
+        with: {
+          role: {
+            with: {
+              permissions: true,
+            },
+          },
+        },
+      });
+
+      // Add event-specific permissions from all events under this organizer
+      eventAssignments
+        .filter((assignment) => assignment.role && assignment.role.state === "active")
+        .forEach((assignment) => {
+          assignment.role.permissions
+            .filter((perm) => perm.state === "active")
+            .forEach((perm) => permissions.add(perm.permissionKey));
+        });
     }
 
     return Array.from(permissions);

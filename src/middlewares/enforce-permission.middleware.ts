@@ -138,6 +138,7 @@ export function enforcePermissionMiddleware(
       if (user.role === UserRole.SUPER_ADMIN) {
         return await next();
       }
+
       const organizerId = await options.getOrganizerId(c);
       if (typeof organizerId !== "string" || !organizerId) {
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
@@ -161,12 +162,15 @@ export function enforcePermissionMiddleware(
       // If enforceOrganizerLevel is true, don't pass eventId to enforce organizer-level permissions
       const finalEventId = options.enforceOrganizerLevel ? null : eventId;
 
+      console.log(permissions);
+
       const hasPermission = await RBACService.userHasAnyPermission({
         userId: user.id,
         organizerId: organizerIdStr,
         eventId: finalEventId,
         permissionKeys: [...permissions, PermissionKey.SYSTEM_ADMIN],
       });
+      console.log(hasPermission);
       if (!hasPermission) {
         logger.warn("Permission denied", {
           module: "auth",
