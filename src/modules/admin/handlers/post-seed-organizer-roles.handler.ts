@@ -33,7 +33,8 @@ export const postSeedOrganizerRolesHandler = factory.createHandlers(
       }
 
       let totalRolesCreated = 0;
-      let totalPermissionsCreated = 0;
+      let totalPermissionsAdded = 0;
+      let totalPermissionsRemoved = 0;
 
       // Process each organizer
       for (const organizer of organizers) {
@@ -75,16 +76,16 @@ export const postSeedOrganizerRolesHandler = factory.createHandlers(
           totalRolesCreated += insertedRoles.length;
         }
 
-        // Now, for all roles (existing + newly inserted), ensure permissions are seeded only if not already present
-        // Get all role IDs for this organizer
+        // Now sync permissions for all roles (existing + newly inserted)
         const allRoleNames = defaultRoles.map((r) => r.name);
         const allRoleIds = allRoleNames.map((name) => roleNameToId[name]).filter(Boolean);
 
-        // Get existing permissions for these roles
-        let existingPermissions: { roleId: string; permissionKey: string }[] = [];
+        // Get existing permissions for these roles with IDs
+        let existingPermissions: { id: string; roleId: string; permissionKey: string }[] = [];
         if (allRoleIds.length > 0) {
           existingPermissions = await db
             .select({
+              id: organizerRolePermissionsTable.id,
               roleId: organizerRolePermissionsTable.roleId,
               permissionKey: organizerRolePermissionsTable.permissionKey,
             })
@@ -92,40 +93,80 @@ export const postSeedOrganizerRolesHandler = factory.createHandlers(
             .where(inArray(organizerRolePermissionsTable.roleId, allRoleIds));
         }
 
-        const existingPermSet = new Set(
-          existingPermissions.map((p) => `${p.roleId}:${p.permissionKey}`),
-        );
+        // Create a map of existing permissions by roleId
+        const existingPermsByRole: Record<string, Set<string>> = {};
+        const existingPermIdsByRoleAndKey: Record<string, string> = {};
 
-        const allPermissions = allRoleNames.flatMap((roleName) => {
-          const roleId = roleNameToId[roleName];
-          const roleDef = defaultRoles.find((r) => r.name === roleName);
-          if (!roleId || !roleDef) return [];
-          return roleDef.permissions
-            .filter((permissionKey) => !existingPermSet.has(`${roleId}:${permissionKey}`))
-            .map((permissionKey) => ({ roleId, permissionKey }));
+        existingPermissions.forEach((p) => {
+          if (!existingPermsByRole[p.roleId]) {
+            existingPermsByRole[p.roleId] = new Set();
+          }
+          existingPermsByRole[p.roleId].add(p.permissionKey);
+          existingPermIdsByRoleAndKey[`${p.roleId}:${p.permissionKey}`] = p.id;
         });
 
-        if (allPermissions.length > 0) {
-          await db.insert(organizerRolePermissionsTable).values(allPermissions);
-          totalPermissionsCreated += allPermissions.length;
+        // Find permissions to add and remove
+        const permissionsToAdd: Array<{ roleId: string; permissionKey: any }> = [];
+        const permissionIdsToRemove: string[] = [];
+
+        for (const roleName of allRoleNames) {
+          const roleId = roleNameToId[roleName];
+          const roleDef = defaultRoles.find((r) => r.name === roleName);
+          if (!roleId || !roleDef) continue;
+
+          const currentPerms = existingPermsByRole[roleId] || new Set();
+          const defaultPerms = new Set(roleDef.permissions);
+
+          // Permissions to add (in default but not in current)
+          for (const permKey of roleDef.permissions) {
+            if (!currentPerms.has(permKey as string)) {
+              permissionsToAdd.push({ roleId, permissionKey: permKey });
+            }
+          }
+
+          // Permissions to remove (in current but not in default)
+          for (const permKey of currentPerms) {
+            if (!defaultPerms.has(permKey as any)) {
+              const permId = existingPermIdsByRoleAndKey[`${roleId}:${permKey}`];
+              if (permId) {
+                permissionIdsToRemove.push(permId);
+              }
+            }
+          }
+        }
+
+        // Add missing permissions
+        if (permissionsToAdd.length > 0) {
+          await db.insert(organizerRolePermissionsTable).values(permissionsToAdd as any);
+          totalPermissionsAdded += permissionsToAdd.length;
+        }
+
+        // Remove outdated permissions
+        if (permissionIdsToRemove.length > 0) {
+          await db
+            .delete(organizerRolePermissionsTable)
+            .where(inArray(organizerRolePermissionsTable.id, permissionIdsToRemove));
+          totalPermissionsRemoved += permissionIdsToRemove.length;
         }
       }
 
-      logger.info("Organizer roles seeded successfully", {
+      logger.info("Organizer roles seeded and synced successfully", {
         module: "admin",
         action: "seedOrganizerRoles",
         totalOrganizers: organizers.length,
         totalRolesCreated,
-        totalPermissionsCreated,
+        totalPermissionsAdded,
+        totalPermissionsRemoved,
       });
 
       return c.json(
         {
-          message: "Organizer roles seeded successfully",
+          message: "Organizer roles seeded and synced successfully",
           summary: {
             totalOrganizers: organizers.length,
             totalRolesCreated,
-            totalPermissionsCreated,
+            totalPermissionsAdded,
+            totalPermissionsRemoved,
           },
         },
         StatusCodes.HTTP_200_OK,

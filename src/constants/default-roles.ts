@@ -30,6 +30,7 @@ export const defaultRoles = [
       PermissionKey.EVENT_TICKET_COMP,
       PermissionKey.EVENT_TICKET_WALKIN,
       PermissionKey.EVENT_TICKET_EMAIL,
+      PermissionKey.EVENT_CHECKIN,
 
       // Wallet - View payouts summary only
       PermissionKey.PAYMENTS_PAYOUTS_READ,
