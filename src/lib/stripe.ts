@@ -1043,7 +1043,7 @@ class StripeService {
         {
           amount: options.amount,
           currency: options.currency.toLowerCase(),
-          destination: "acct_1QgJMCJ5DtaLPeLI", // Platform account ID acct_1QgJMCJ5DtaLPeLI acct_1SJdiCR02s71dmJ4
+          destination: "acct_1RybugBzxcye6KAM", // Platform account ID acct_1QgJMCJ5DtaLPeLI acct_1SJdiCR02s71dmJ4
           description: `Payroll deduction: ${options.description || ""}`,
           metadata: {
             ...options.metadata,
