@@ -209,18 +209,19 @@ export const processBulkPaymentsHandler = factory.createHandlers(
         });
       }
 
-      // Use only Stripe balance (from ticket sales)
-      const totalAvailableFunds = stripeBalance;
+      // For payroll, we use the platform's balance to pay employees
+      // We verify the organizer has funds but use platform balance for actual payments
+      const totalAvailableFunds = stripeBalance; // Verify organizer has funds
       const estimatedTotalStripeFees = totalWithFees - totalAmount;
 
-      // Verify sufficient Stripe balance (including Stripe fees)
+      // Verify organizer has sufficient funds (we'll use platform balance for actual payments)
       if (totalAvailableFunds < totalWithFees) {
         throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
           res: c.json({
-            message: "Insufficient funds for payroll (including Stripe fees)",
+            message: "Insufficient funds for payroll",
             errors: {
               balance:
-                "You don't have enough funds in your Stripe account to cover payroll and processing fees. Please add funds to your Stripe account to continue.",
+                "You don't have enough funds in your Stripe account to cover payroll. Please add funds to your Stripe account to continue.",
               payrollAmount: totalAmount,
               estimatedStripeFees: estimatedTotalStripeFees,
               totalRequired: totalWithFees,

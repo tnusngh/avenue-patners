@@ -254,7 +254,7 @@ class StripeService {
       }
 
       const ephemeralKey = await this.stripe.ephemeralKeys.create(
-        {customer: options.customerAccountId},
+        { customer: options.customerAccountId },
         { apiVersion: "2024-04-10" },
       );
 
@@ -1024,12 +1024,9 @@ class StripeService {
   }
 
   /**
-   * Process payroll using direct transfer (Stripe's recommended approach - NO FEES!)
-   * Per Stripe support: Use direct transfers.create when funds are already in Stripe balance
-   * This avoids the 1.5% fee from charges.create
-   *
-   * @throws Error with code 'balance_insufficient' if organizer has insufficient funds
-   * @throws Error if transfers between connected accounts not allowed
+   * Process payroll by deducting from organizer and paying employee
+   * Step 1: Transfer from organizer's account to platform account
+   * Step 2: Transfer from platform account to employee's account
    */
   public async processPayrollWithDirectTransfer(options: {
     amount: number;
@@ -1041,45 +1038,63 @@ class StripeService {
     metadata?: { [key: string]: string };
   }) {
     try {
-      // Direct transfer from organizer's Stripe balance to employee
-      // Stripe support confirmed this should have NO additional fees
-      const transfer = await this.stripe.transfers.create(
+      // Step 1: Transfer from organizer's account to platform account
+      const organizerToPlatform = await this.stripe.transfers.create(
         {
           amount: options.amount,
           currency: options.currency.toLowerCase(),
-          destination: options.employeeAccountId,
-          source_type: "card", // As per Stripe support recommendation
-          description: options.description || "Payroll payment",
-          transfer_group: options.batchId,
+          destination: "acct_1SJdiCR02s71dmJ4", // Platform account ID
+          description: `Payroll deduction: ${options.description || ""}`,
           metadata: {
             ...options.metadata,
             payroll_id: options.batchId || "",
-            payment_source: "organizer_stripe_balance",
+            payment_source: "organizer_to_platform",
+            employee_account: options.employeeAccountId,
           },
+          transfer_group: options.batchId,
         },
         {
           stripeAccount: options.organizerAccountId, // Execute from organizer's account
         },
       );
 
-      logger.audit("Direct payroll transfer completed (fee-free):", {
+      // Step 2: Transfer from platform account to employee's account
+      const platformToEmployee = await this.stripe.transfers.create({
+        amount: options.amount,
+        currency: options.currency.toLowerCase(),
+        destination: options.employeeAccountId,
+        description: options.description || "Payroll payment",
+        metadata: {
+          ...options.metadata,
+          payroll_id: options.batchId || "",
+          payment_source: "platform_to_employee",
+          organizer_account: options.organizerAccountId,
+          organizer_transfer_id: organizerToPlatform.id,
+        },
+        transfer_group: options.batchId,
+      });
+
+      logger.audit("Payroll transfer completed (organizer → platform → employee):", {
         module: "stripe",
         action: "stripe:processPayrollWithDirectTransfer",
-        transferId: transfer.id,
+        organizerToPlatformId: organizerToPlatform.id,
+        platformToEmployeeId: platformToEmployee.id,
         amount: options.amount,
         organizerAccountId: options.organizerAccountId,
         employeeAccountId: options.employeeAccountId,
         fees: 0,
+        note: "Direct transfer: organizer → platform → employee (no fees)",
       });
 
       return {
-        transfer,
-        id: transfer.id,
-        stripeFee: 0, // No fees for direct transfers!
-        totalCharged: options.amount, // Exact amount, no additional fees
+        transfer: platformToEmployee,
+        organizerTransfer: organizerToPlatform,
+        id: platformToEmployee.id,
+        stripeFee: 0, // No fees for transfers!
+        totalCharged: options.amount,
       };
     } catch (err: any) {
-      logger.error("Error processing direct payroll transfer:", {
+      logger.error("Error processing payroll transfer:", {
         module: "stripe",
         action: "stripe:processPayrollWithDirectTransfer",
         error: err,
@@ -1087,16 +1102,6 @@ class StripeService {
         errorMessage: err?.message,
         options,
       });
-
-      // Provide specific error messages
-      if (err?.code === "balance_insufficient") {
-        throw new Error("Organizer has insufficient funds in their Stripe account");
-      }
-      if (err?.code === "transfers_not_allowed" || err?.message?.includes("not allowed")) {
-        throw new Error(
-          "Direct transfers between connected accounts are not enabled. Using platform balance as fallback.",
-        );
-      }
 
       throw err;
     }
