@@ -8,6 +8,7 @@ import { PermissionGuards } from "@/middlewares";
 import { EventService } from "@/db/services/event.service";
 import timezones from "@/constants/timezones";
 import { isValidCoordinate } from "@/lib/geospatial";
+import { type EventTicket } from "@/db/schema";
 
 export const updateEventHandler = factory.createHandlers(
   PermissionGuards.events.update(),
@@ -179,7 +180,43 @@ export const updateEventHandler = factory.createHandlers(
         userId: c.var.user.id,
       });
 
-      return c.json({ message: "Event updated successfully" }, StatusCodes.HTTP_200_OK);
+      return c.json(
+        {
+          message: "Event updated successfully",
+          payload: {
+            event: {
+              organizerId: event.organizerId,
+              draftEventId: event.id,
+              id: event.id,
+              name: event.name,
+              type: event.type,
+              timezone: event.timezone,
+              startDate: event.startDate,
+              endDate: event.endDate,
+              openTime: event.openTime,
+              categoryId: event.categoryId,
+              venueName: event.venueName,
+              venueAddress: event.venueAddress,
+              description: event.description,
+              refundPolicy: event.refundPolicy,
+              slug: event.slug,
+              flyer: event.flyer,
+              isShowAttendee: event.isShowAttendee,
+              isPublic: event.isPublic,
+              isActive: event.isActive,
+              latitude: event.latitude,
+              longitude: event.longitude,
+              lineUps: event.lineUps,
+              attachments: event.attachments,
+              tickets: (event.tickets || []).map((ticket: EventTicket) => ({
+                ...ticket,
+                password: undefined,
+              })),
+            },
+          },
+        },
+        StatusCodes.HTTP_200_OK,
+      );
     } catch (err: any) {
       if (err instanceof HTTPException) {
         throw err;

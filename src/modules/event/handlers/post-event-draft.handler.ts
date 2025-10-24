@@ -6,7 +6,7 @@ import { HTTPException } from "hono/http-exception";
 import { EventService } from "@/db/services/event.service";
 import { OrganizerService } from "@/db/services/organizer.service";
 import { EventStatus } from "@/db/schema/event/events.db";
-import { EventAttachmentType } from "@/db/schema";
+import { EventAttachmentType, type EventTicket } from "@/db/schema";
 import { postEventDraftSchema } from "../event.schema";
 import { hash } from "bcrypt";
 import timezones from "../../../constants/timezones";
@@ -197,6 +197,36 @@ export const postEventDraftHandler = factory.createHandlers(
           {
             message: "Draft event updated successfully",
             draftEventId: updatedEvent.id,
+            event: {
+              // return the same event body with ids of all fields
+              organizerId: updatedEvent.organizerId,
+              draftEventId: updatedEvent.id,
+              id: updatedEvent.id,
+              name: updatedEvent.name,
+              type: updatedEvent.type,
+              timezone: updatedEvent.timezone,
+              startDate: updatedEvent.startDate,
+              endDate: updatedEvent.endDate,
+              openTime: updatedEvent.openTime,
+              categoryId: updatedEvent.categoryId,
+              venueName: updatedEvent.venueName,
+              venueAddress: updatedEvent.venueAddress,
+              description: updatedEvent.description,
+              refundPolicy: updatedEvent.refundPolicy,
+              slug: updatedEvent.slug,
+              flyer: updatedEvent.flyer,
+              isShowAttendee: updatedEvent.isShowAttendee,
+              isPublic: updatedEvent.isPublic,
+              isActive: updatedEvent.isActive,
+              latitude: updatedEvent.latitude,
+              longitude: updatedEvent.longitude,
+              lineUps: updatedEvent.lineUps,
+              attachments: updatedEvent.attachments,
+              tickets: updatedEvent.tickets.map((ticket: EventTicket) => ({
+                ...ticket,
+                password: undefined, // do not return password
+              })),
+            },
           },
           StatusCodes.HTTP_200_OK,
         );
@@ -243,6 +273,36 @@ export const postEventDraftHandler = factory.createHandlers(
           {
             message: "Draft event created successfully",
             draftEventId: event.id,
+            event: {
+              // return same event body with ids of all fields
+              organizerId: event.organizerId,
+              draftEventId: event.id,
+              id: event.id,
+              name: event.name,
+              type: event.type,
+              timezone: event.timezone,
+              startDate: event.startDate,
+              endDate: event.endDate,
+              openTime: event.openTime,
+              categoryId: event.categoryId,
+              venueName: event.venueName,
+              venueAddress: event.venueAddress,
+              description: event.description,
+              refundPolicy: event.refundPolicy,
+              slug: event.slug,
+              flyer: event.flyer,
+              isShowAttendee: event.isShowAttendee,
+              isPublic: event.isPublic,
+              isActive: event.isActive,
+              latitude: event.latitude,
+              longitude: event.longitude,
+              lineUps: event.lineUps,
+              attachments: event.attachments,
+              tickets: event.tickets.map((ticket: EventTicket) => ({
+                ...ticket,
+                password: undefined, // do not return password
+              })),
+            },
           },
           StatusCodes.HTTP_201_CREATED,
         );

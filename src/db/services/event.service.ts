@@ -74,9 +74,14 @@ async function _updateEvent(
       .where(whereCondition)
       .returning();
 
+    /** This tasks array will update/insert lineups, tickets and attachments at the same time
+     * instead of waiting for each other to resolve
+     */
+    const tasks: Promise<any>[] = [];
+
     // Handle lineups - update existing or create new ones
     if (event.lineUps) {
-      const tasks = event.lineUps.map(async (lineUp) => {
+      const lineUpTasks = event.lineUps.map(async (lineUp) => {
         if (lineUp.id) {
           // Update existing lineup
           return tx
@@ -105,12 +110,12 @@ async function _updateEvent(
             .returning();
         }
       });
-      await Promise.all(tasks);
+      tasks.push(Promise.all(lineUpTasks).then((results) => results.flat()));
     }
 
     // Handle ticket - update existing or create new ones
     if (event.tickets) {
-      const tasks = event.tickets.map(async (ticket) => {
+      const ticketTasks = event.tickets.map(async (ticket) => {
         const hashedPassword = ticket.password ? await hash(ticket.password, 10) : undefined;
 
         if (ticket?.id) {
@@ -142,7 +147,7 @@ async function _updateEvent(
             !ticket.name ||
             ticket.price === undefined ||
             ticket.price === null ||
-            !ticket.quantity 
+            !ticket.quantity
             // !ticket.startDate ||
             // !ticket.endDate ||
             // !ticket.minPurchasePower ||
@@ -170,12 +175,12 @@ async function _updateEvent(
           return tx.insert(eventTicketsTable).values(newTicket).returning();
         }
       });
-      await Promise.all(tasks);
+      tasks.push(Promise.all(ticketTasks).then((results) => results.flat()));
     }
 
     // Handle attachments - update existing or create new ones
     if (event.attachments) {
-      const tasks = event.attachments.map(async (attachment) => {
+      const attachmentTasks = event.attachments.map(async (attachment) => {
         if (attachment.id) {
           return tx
             .update(eventAttachmentsTable)
@@ -200,10 +205,19 @@ async function _updateEvent(
             .returning();
         }
       });
-
-      await Promise.all(tasks);
+      tasks.push(Promise.all(attachmentTasks).then((results) => results.flat()));
     }
-    return updatedEvent;
+
+    const [lineUps, tickets, attachments] = await Promise.all(tasks);
+
+    const fullUpdatedEvent = {
+      ...updatedEvent,
+      lineUps,
+      tickets,
+      attachments,
+    };
+
+    return fullUpdatedEvent;
   });
 
   return updatedEvent;
@@ -265,45 +279,61 @@ export namespace EventService {
 
         if (event.lineUps && event.lineUps.length > 0) {
           tasks.push(
-            tx.insert(eventsLineUpTable).values(
-              event.lineUps.map((lineUp) => ({
-                ...lineUp,
-                eventId: newEvent.id,
-                createdAt: new Date(),
-              })),
-            ),
+            tx
+              .insert(eventsLineUpTable)
+              .values(
+                event.lineUps.map((lineUp) => ({
+                  ...lineUp,
+                  eventId: newEvent.id,
+                  createdAt: new Date(),
+                })),
+              )
+              .returning(),
           );
         }
 
         if (event.tickets && event.tickets.length > 0) {
           tasks.push(
-            tx.insert(eventTicketsTable).values(
-              event.tickets.map((ticket) => ({
-                ...ticket,
-                eventId: newEvent.id,
-                createdAt: new Date(),
-              })),
-            ),
+            tx
+              .insert(eventTicketsTable)
+              .values(
+                event.tickets.map((ticket) => ({
+                  ...ticket,
+                  eventId: newEvent.id,
+                  createdAt: new Date(),
+                })),
+              )
+              .returning(),
           );
         }
 
         if (event.attachments && event.attachments.length > 0) {
           tasks.push(
-            tx.insert(eventAttachmentsTable).values(
-              event.attachments.map((attachment) => ({
-                type: attachment.type,
-                url: attachment.url,
-                eventId: newEvent.id,
-                order: attachment.order ?? 0,
-                createdAt: new Date(),
-              })),
-            ),
+            tx
+              .insert(eventAttachmentsTable)
+              .values(
+                event.attachments.map((attachment) => ({
+                  type: attachment.type,
+                  url: attachment.url,
+                  eventId: newEvent.id,
+                  order: attachment.order ?? 0,
+                  createdAt: new Date(),
+                })),
+              )
+              .returning(),
           );
         }
 
-        await Promise.all(tasks);
+        const [lineUps, tickets, attachments] = await Promise.all(tasks);
 
-        return newEvent;
+        const createdEvent = {
+          ...newEvent,
+          lineUps,
+          tickets,
+          attachments,
+        };
+
+        return createdEvent;
       });
 
       return createdEvent;

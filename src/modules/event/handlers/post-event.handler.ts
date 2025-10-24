@@ -9,8 +9,9 @@ import { PermissionGuards } from "@/middlewares";
 import { hash } from "bcrypt";
 import { OrganizerService } from "@/db/services/organizer.service";
 import { EventStatus } from "@/db/schema/event/events.db";
-import timezones from "../../../constants/timezones";
+import timezones from "@/constants/timezones";
 import { isValidCoordinate } from "@/lib/geospatial";
+import { type EventTicket } from "@/db/schema";
 
 /**
  * Create a new event or publish a draft event
@@ -265,7 +266,44 @@ export const postEventHandler = factory.createHandlers(
         organizerId: organizerId,
       });
 
-      return c.json({ message: "Event created successfully" }, StatusCodes.HTTP_201_CREATED);
+      return c.json(
+        {
+          message: "Event created successfully",
+          payload: {
+            event: {
+              // return same event body with ids of all fields
+              organizerId: event.organizerId,
+              draftEventId: event.id,
+              id: event.id,
+              name: event.name,
+              type: event.type,
+              timezone: event.timezone,
+              startDate: event.startDate,
+              endDate: event.endDate,
+              openTime: event.openTime,
+              categoryId: event.categoryId,
+              venueName: event.venueName,
+              venueAddress: event.venueAddress,
+              description: event.description,
+              refundPolicy: event.refundPolicy,
+              slug: event.slug,
+              flyer: event.flyer,
+              isShowAttendee: event.isShowAttendee,
+              isPublic: event.isPublic,
+              isActive: event.isActive,
+              latitude: event.latitude,
+              longitude: event.longitude,
+              lineUps: event.lineUps,
+              attachments: event.attachments,
+              tickets: event.tickets.map((ticket: EventTicket) => ({
+                ...ticket,
+                password: undefined, // do not return password
+              })),
+            },
+          },
+        },
+        StatusCodes.HTTP_201_CREATED,
+      );
     } catch (err: any) {
       if (err instanceof HTTPException) {
         throw err;
