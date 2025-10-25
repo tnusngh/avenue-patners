@@ -15,7 +15,7 @@ export const getEventSlugAvailability = factory.createHandlers(
   customZValidator("query", getEventSlugAvailabilitySchema),
   async (c) => {
     try {
-      const { slug } = c.req.valid("query");
+      const { slug, id } = c.req.valid("query");
 
       const event = await EventService.getBySlug(slug);
 
@@ -28,6 +28,17 @@ export const getEventSlugAvailability = factory.createHandlers(
         while (await EventService.getBySlug(suggestedSlug)) {
           nextNumber++;
           suggestedSlug = `${slug}-${nextNumber}`;
+        }
+
+        // if event id is the same as id in a query, then don't throw any error
+        if (event.id === id) {
+          return c.json(
+            {
+              message: "Event slug is available",
+              payload: { isEventExists: false },
+            },
+            StatusCodes.HTTP_200_OK,
+          );
         }
 
         throw new HTTPException(StatusCodes.HTTP_409_CONFLICT, {

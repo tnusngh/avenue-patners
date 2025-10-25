@@ -304,6 +304,7 @@ export const updateEventSchema = z
 
 export const getEventSlugAvailabilitySchema = z.object({
   slug: z.string({ required_error: "Event slug is required" }),
+  id: z.string().uuid("Please enter a valid event").optional(),
 });
 
 export const postEventCategorySchema = z.object({
