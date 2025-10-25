@@ -106,7 +106,7 @@ export const updateEventHandler = factory.createHandlers(
         // Calculate total by using provided quantities for updated tickets,
         // and existing quantities for tickets not in the payload
         const existingTicketsMap = new Map(
-          existingEvent.tickets.map((ticket) => [ticket.id, ticket.quantity]),
+          existingEvent?.tickets?.map((ticket) => [ticket.id, ticket.quantity]),
         );
 
         // Process all tickets in payload
@@ -208,7 +208,7 @@ export const updateEventHandler = factory.createHandlers(
               longitude: event.longitude,
               lineUps: event.lineUps,
               attachments: event.attachments,
-              tickets: (event.tickets || []).map((ticket: EventTicket) => ({
+              tickets: (event.tickets || [])?.map((ticket: EventTicket) => ({
                 ...ticket,
                 password: undefined,
               })),

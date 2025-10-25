@@ -70,7 +70,7 @@ export const postEventDraftHandler = factory.createHandlers(
       const transformedTickets =
         tickets && tickets.length > 0
           ? await Promise.all(
-              tickets.map(async (ticket) => ({
+              tickets?.map(async (ticket) => ({
                 id: ticket.id,
                 name: ticket.name,
                 description: ticket.description,
@@ -90,7 +90,7 @@ export const postEventDraftHandler = factory.createHandlers(
 
       const transformedLineUps =
         lineUps && lineUps.length > 0
-          ? lineUps.map((lineUp) => ({
+          ? lineUps?.map((lineUp) => ({
               id: lineUp.id,
               artistName: lineUp.artistName,
               artistSocial: lineUp.artistSocial,
@@ -102,7 +102,7 @@ export const postEventDraftHandler = factory.createHandlers(
 
       const transformedAttachments =
         attachments && attachments.length > 0
-          ? attachments.map((attachment) => ({
+          ? attachments?.map((attachment) => ({
               id: attachment.id,
               type: attachment.type || EventAttachmentType.IMAGE,
               url: attachment.url,
@@ -298,7 +298,7 @@ export const postEventDraftHandler = factory.createHandlers(
               longitude: event.longitude,
               lineUps: event.lineUps,
               attachments: event.attachments,
-              tickets: event.tickets.map((ticket: EventTicket) => ({
+              tickets: event?.tickets?.map((ticket: EventTicket) => ({
                 ...ticket,
                 password: undefined, // do not return password
               })),
@@ -325,6 +325,8 @@ export const postEventDraftHandler = factory.createHandlers(
           }),
         });
       }
+
+      console.log(err);
 
       logger.error("Error creating/updating event draft", {
         module: "event",

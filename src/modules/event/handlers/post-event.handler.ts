@@ -178,7 +178,7 @@ export const postEventHandler = factory.createHandlers(
                   order: attachment.order,
                 }))
               : [],
-          tickets: transformedTickets.map((ticket) => ({
+          tickets: transformedTickets?.map((ticket) => ({
             ...ticket,
             startDate: ticket.startDate || new Date(),
             endDate: ticket.endDate || endDate,
@@ -295,7 +295,7 @@ export const postEventHandler = factory.createHandlers(
               longitude: event.longitude,
               lineUps: event.lineUps,
               attachments: event.attachments,
-              tickets: event.tickets.map((ticket: EventTicket) => ({
+              tickets: event?.tickets?.map((ticket: EventTicket) => ({
                 ...ticket,
                 password: undefined, // do not return password
               })),
