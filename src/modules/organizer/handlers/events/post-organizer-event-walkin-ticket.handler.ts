@@ -160,19 +160,19 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
               }),
             });
           }
-          if (
-            ticketItem.quantity < (ticket.minPurchasePower || 0) ||
-            ticketItem.quantity > (ticket.maxPurchasePower || 0)
-          ) {
-            throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
-              res: c.json({
-                message: `Invalid quantity for ${ticket.name}`,
-                errors: {
-                  quantity: `Quantity must be between ${ticket.minPurchasePower} and ${ticket.maxPurchasePower}`,
-                },
-              }),
-            });
-          }
+          // if (
+          //   ticketItem.quantity < (ticket.minPurchasePower || 0) ||
+          //   ticketItem.quantity > (ticket.maxPurchasePower || 0)
+          // ) {
+          //   throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
+          //     res: c.json({
+          //       message: `Invalid quantity for ${ticket.name}`,
+          //       errors: {
+          //         quantity: `Quantity must be between ${ticket.minPurchasePower} and ${ticket.maxPurchasePower}`,
+          //       },
+          //     }),
+          //   });
+          // }
           // if (ticket.password) {
           //   if (!ticketItem.password) {
           //     throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {

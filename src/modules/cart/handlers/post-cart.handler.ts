@@ -92,9 +92,10 @@ export const postCartHandler = factory.createHandlers(
           }
 
           // Check if the quantity is less than max purchase power and greater than min purchase power
+          // This condition will only work if minPurchasePower and maxPurchasePower is set in ticket
           if (
-            ticketItem.quantity < (ticket.minPurchasePower || 0) ||
-            ticketItem.quantity > (ticket.maxPurchasePower || 0)
+            (ticket.minPurchasePower && ticketItem.quantity < (ticket.minPurchasePower || 0)) ||
+            (ticket.maxPurchasePower && ticketItem.quantity > (ticket.maxPurchasePower || 0))
           ) {
             throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
               res: c.json({
