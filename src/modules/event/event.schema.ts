@@ -347,7 +347,7 @@ export const postEventDraftSchema = z.object({
   isShowAttendee: z.boolean().optional(),
   isPublic: z.boolean().optional(),
   isActive: z.boolean().optional(),
-  flyer: z.string().optional(),
+  flyer: z.string().optional().nullable(),
   slug: z.string().min(3, { message: "Slug must be at least 3 characters" }).optional(),
   latitude: z.string().optional().nullable(),
   longitude: z.string().optional().nullable(),
