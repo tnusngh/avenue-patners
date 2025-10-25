@@ -10,8 +10,10 @@ import {
   organizerRolesTable,
   organizerRolePermissionsTable,
 } from "@/db/schema/organizer/organizer_roles.db";
+import { organizerMembersTable } from "@/db/schema/organizer/organizer_members.db";
+import { organizerMembersEventsTable } from "@/db/schema/organizer/organizer_members_events.db";
 import { defaultRoles } from "@/constants/default-roles";
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, and, isNull } from "drizzle-orm";
 import logger from "@/lib/logger";
 
 export const postSeedOrganizerRolesHandler = factory.createHandlers(
@@ -36,6 +38,7 @@ export const postSeedOrganizerRolesHandler = factory.createHandlers(
       let totalPermissionsAdded = 0;
       let totalPermissionsRemoved = 0;
       let totalRolesUpdated = 0;
+      let totalMembersMigrated = 0;
 
       // Process each organizer
       for (const organizer of organizers) {
@@ -115,6 +118,12 @@ export const postSeedOrganizerRolesHandler = factory.createHandlers(
           );
         });
 
+        // Track roles that changed from supportsEventLevel: true to false
+        const rolesChangedToNoEventLevel = rolesToUpdate.filter((role) => {
+          const existing = roleNameToData[role.name];
+          return existing.supportsEventLevel === true && role.supportsEventLevel === false;
+        });
+
         for (const roleToUpdate of rolesToUpdate) {
           const existingData = roleNameToData[roleToUpdate.name];
           await db
@@ -128,6 +137,101 @@ export const postSeedOrganizerRolesHandler = factory.createHandlers(
             .where(eq(organizerRolesTable.id, existingData.id));
 
           totalRolesUpdated++;
+        }
+
+        // Handle member migration for roles that no longer support event level
+        if (rolesChangedToNoEventLevel.length > 0) {
+          const roleIdsChangedToNoEventLevel = rolesChangedToNoEventLevel.map(
+            (role) => roleNameToData[role.name].id
+          );
+
+          // Find members with event-level assignments for these roles
+          const membersWithEventLevelAssignments = await db
+            .select({
+              userId: organizerMembersEventsTable.userId,
+              roleId: organizerMembersEventsTable.roleId,
+              memberId: organizerMembersEventsTable.memberId,
+            })
+            .from(organizerMembersEventsTable)
+            .where(
+              and(
+                eq(organizerMembersEventsTable.organizerId, organizerId),
+                inArray(organizerMembersEventsTable.roleId, roleIdsChangedToNoEventLevel)
+              )
+            );
+
+          // Group by userId and roleId to avoid duplicates
+          const uniqueUserRoles = new Map<string, string>();
+          membersWithEventLevelAssignments.forEach((assignment) => {
+            const key = `${assignment.userId}:${assignment.roleId}`;
+            uniqueUserRoles.set(key, assignment.roleId);
+          });
+
+          // For each unique user-role combination, assign at org level if not already assigned
+          for (const [userRoleKey, roleId] of uniqueUserRoles.entries()) {
+            const [userId] = userRoleKey.split(':');
+
+            // Check if user already has org-level assignment for this role
+            const existingOrgAssignment = await db
+              .select({ id: organizerMembersTable.id })
+              .from(organizerMembersTable)
+              .where(
+                and(
+                  eq(organizerMembersTable.userId, userId),
+                  eq(organizerMembersTable.organizerId, organizerId),
+                  eq(organizerMembersTable.roleId, roleId)
+                )
+              )
+              .limit(1);
+
+            // If no org-level assignment exists, check if member exists and update their role
+            if (existingOrgAssignment.length === 0) {
+              const existingMember = await db
+                .select({ id: organizerMembersTable.id, roleId: organizerMembersTable.roleId })
+                .from(organizerMembersTable)
+                .where(
+                  and(
+                    eq(organizerMembersTable.userId, userId),
+                    eq(organizerMembersTable.organizerId, organizerId)
+                  )
+                )
+                .limit(1);
+
+              if (existingMember.length > 0) {
+                // Update existing member's role if they don't have one or have a different one
+                if (!existingMember[0].roleId) {
+                  await db
+                    .update(organizerMembersTable)
+                    .set({
+                      roleId: roleId,
+                      updatedAt: new Date(),
+                    })
+                    .where(eq(organizerMembersTable.id, existingMember[0].id));
+
+                  totalMembersMigrated++;
+                }
+              }
+            }
+          }
+
+          // Remove event-level assignments for roles that no longer support event level
+          const deletedAssignments = await db
+            .delete(organizerMembersEventsTable)
+            .where(
+              and(
+                eq(organizerMembersEventsTable.organizerId, organizerId),
+                inArray(organizerMembersEventsTable.roleId, roleIdsChangedToNoEventLevel)
+              )
+            )
+            .returning({ id: organizerMembersEventsTable.id });
+
+          logger.info("Migrated members from event-level to org-level assignments", {
+            module: "admin",
+            action: "seedOrganizerRoles",
+            organizerId,
+            rolesChanged: rolesChangedToNoEventLevel.length,
+            eventAssignmentsRemoved: deletedAssignments.length,
+          });
         }
 
         // Now sync permissions for all roles (existing + newly inserted)
@@ -213,6 +317,7 @@ export const postSeedOrganizerRolesHandler = factory.createHandlers(
         totalRolesUpdated,
         totalPermissionsAdded,
         totalPermissionsRemoved,
+        totalMembersMigrated,
       });
 
       return c.json(
@@ -224,11 +329,13 @@ export const postSeedOrganizerRolesHandler = factory.createHandlers(
             totalRolesUpdated,
             totalPermissionsAdded,
             totalPermissionsRemoved,
+            totalMembersMigrated,
           },
         },
         StatusCodes.HTTP_200_OK,
       );
     } catch (err) {
+      console.log(err);
       logger.error("Failed to seed organizer roles", {
         module: "admin",
         action: "seedOrganizerRoles",
