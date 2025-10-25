@@ -43,7 +43,7 @@ export const postOrganizerInstantPayout = factory.createHandlers(
         });
       }
 
-      // organizer limi
+      // organizer limit
       if (payouts.organizerTotal + amount > DAILY_LIMIT_CONNECTED_ACCOUNT) {
         throw new HTTPException(StatusCodes.HTTP_429_TOO_MANY_REQUESTS, {
           res: c.json({ message: "Daily withdrawal limit exceeded" }),
