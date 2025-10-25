@@ -92,9 +92,10 @@ export const postEventHandler = factory.createHandlers(
           price: ticket.price,
           startDate: ticket.startDate || new Date(),
           endDate: ticket.endDate || endDate,
-          minPurchasePower: ticket.minPurchasePower,
-          maxPurchasePower: ticket.maxPurchasePower,
+          minPurchasePower: ticket.minPurchasePower || null,
+          maxPurchasePower: ticket.maxPurchasePower || null,
           isActive: ticket.isActive ?? true,
+          isPublic: ticket.isPublic ?? true,
           isPasswordProtected: ticket.isPasswordProtected ?? false,
           password: ticket.password ? await hash(ticket.password, 10) : undefined,
           order: ticket.order || 0,
@@ -182,8 +183,8 @@ export const postEventHandler = factory.createHandlers(
             ...ticket,
             startDate: ticket.startDate || new Date(),
             endDate: ticket.endDate || endDate,
-            minPurchasePower: ticket.minPurchasePower || 0,
-            maxPurchasePower: ticket.maxPurchasePower,
+            minPurchasePower: ticket.minPurchasePower || null,
+            maxPurchasePower: ticket.maxPurchasePower || null,
           })),
         };
 
@@ -197,7 +198,44 @@ export const postEventHandler = factory.createHandlers(
           organizerId: organizerId,
         });
 
-        return c.json({ message: "Event published successfully" }, StatusCodes.HTTP_200_OK);
+        return c.json(
+          {
+            message: "Event published successfully",
+            payload: {
+              event: {
+                // return same event body with ids of all fields
+                organizerId: updatedEvent.organizerId,
+                draftEventId: updatedEvent.id,
+                id: updatedEvent.id,
+                name: updatedEvent.name,
+                type: updatedEvent.type,
+                timezone: updatedEvent.timezone,
+                startDate: updatedEvent.startDate,
+                endDate: updatedEvent.endDate,
+                openTime: updatedEvent.openTime,
+                categoryId: updatedEvent.categoryId,
+                venueName: updatedEvent.venueName,
+                venueAddress: updatedEvent.venueAddress,
+                description: updatedEvent.description,
+                refundPolicy: updatedEvent.refundPolicy,
+                slug: updatedEvent.slug,
+                flyer: updatedEvent.flyer,
+                isShowAttendee: updatedEvent.isShowAttendee,
+                isPublic: updatedEvent.isPublic,
+                isActive: updatedEvent.isActive,
+                latitude: updatedEvent.latitude,
+                longitude: updatedEvent.longitude,
+                lineUps: updatedEvent.lineUps,
+                attachments: updatedEvent.attachments,
+                tickets: updatedEvent?.tickets?.map((ticket: EventTicket) => ({
+                  ...ticket,
+                  password: undefined, // do not return password
+                })),
+              },
+            },
+          },
+          StatusCodes.HTTP_200_OK,
+        );
       }
 
       // Create new event (existing logic)

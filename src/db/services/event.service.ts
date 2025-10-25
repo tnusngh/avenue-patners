@@ -132,6 +132,7 @@ async function _updateEvent(
               maxPurchasePower: ticket.maxPurchasePower,
               description: ticket.description,
               isActive: ticket.isActive,
+              isPublic: ticket.isPublic,
               password: ticket.isPasswordProtected
                 ? hashedPassword
                 : ticket.isPasswordProtected === false
@@ -168,6 +169,7 @@ async function _updateEvent(
             maxPurchasePower: ticket.maxPurchasePower || ticket.quantity,
             description: ticket.description,
             isActive: ticket.isActive ?? true,
+            isPublic: ticket.isPublic ?? true,
             soldQuantity: 0,
             password: hashedPassword,
             order: ticket.order,

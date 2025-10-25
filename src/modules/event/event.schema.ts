@@ -89,13 +89,16 @@ export const postEventSchema = z
           .number({ required_error: "Ticket min purchase power is required" })
           .int()
           .min(1, "Ticket min purchase power must be greater than 0")
-          .optional(),
+          .optional()
+          .nullable(),
         maxPurchasePower: z
           .number({ required_error: "Ticket max purchase power is required" })
           .int()
           .min(1, "Ticket max purchase power must be greater than 0")
-          .optional(),
+          .optional()
+          .nullable(),
         isActive: z.boolean().default(true),
+        isPublic: z.boolean().default(true).optional(),
         isPasswordProtected: z.boolean().default(false).optional(),
         password: z.string().min(6, "Password must be at least 6 characters").optional(),
         order: z.number().int().min(0).default(0).optional(),
@@ -237,6 +240,7 @@ export const updateEventSchema = z
           .optional(),
         isActive: z.boolean().default(true).optional(),
         isPasswordProtected: z.boolean().default(false).optional(),
+        isPublic: z.boolean().default(true).optional(),
         password: z.string().min(6, "Password must be at least 6 characters").optional().nullable(),
         order: z.number().int().min(0).default(0).optional(),
       })
@@ -381,13 +385,16 @@ export const postEventDraftSchema = z.object({
         .number()
         .int()
         .min(1, "Ticket min purchase power must be greater than 0")
-        .optional(),
+        .optional()
+        .nullable(),
       maxPurchasePower: z
         .number()
         .int()
         .min(1, "Ticket max purchase power must be greater than 0")
-        .optional(),
+        .optional()
+        .nullable(),
       isActive: z.boolean().optional(),
+      isPublic: z.boolean().default(true).optional(),
       isPasswordProtected: z.boolean().default(false).optional(),
       password: z.string().min(6, "Password must be at least 6 characters").optional(),
       order: z.number().int().min(0).optional(),
