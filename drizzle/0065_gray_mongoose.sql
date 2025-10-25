@@ -1,0 +1,1 @@
+ALTER TABLE "organizer"."organizer_roles" ADD COLUMN "supports_event_level" boolean DEFAULT false NOT NULL;

@@ -5,6 +5,7 @@ export const defaultRoles = [
     name: "Administrator",
     description: "Full access to all event and organizer features.",
     isDefault: false,
+    supportsEventLevel: false,
     permissions: [
       PermissionKey.SYSTEM_ADMIN, // This permission allows the user to bypass all permission checks
     ],
@@ -13,6 +14,7 @@ export const defaultRoles = [
     name: "Event Manager",
     description: "Event-level access with ability to manage events, tickets, and basic operations.",
     isDefault: true,
+    supportsEventLevel: true,
     permissions: [
       // Dashboard - View overview metrics
       PermissionKey.ANALYTICS_READ,
@@ -74,6 +76,7 @@ export const defaultRoles = [
     description:
       "Finance & reports only access with ability to manage payments, payouts, and financial data.",
     isDefault: true,
+    supportsEventLevel: false,
     permissions: [
       // Dashboard - View overview metrics
       PermissionKey.ANALYTICS_READ,
@@ -120,6 +123,7 @@ export const defaultRoles = [
     name: "Door Staff",
     description: "Live event check-in only access for event day operations.",
     isDefault: true,
+    supportsEventLevel: true,
     permissions: [
       // Events - Check-in only
       PermissionKey.EVENT_READ,
@@ -148,6 +152,7 @@ export const defaultRoles = [
     description:
       "Marketing & outreach only access with ability to create campaigns and manage marketing operations.",
     isDefault: true,
+    supportsEventLevel: false,
     permissions: [
       // Dashboard - View overview metrics
       PermissionKey.ANALYTICS_READ,

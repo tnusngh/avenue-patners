@@ -19,6 +19,7 @@ export const organizerRolesTable = organizerSchema.table(
     description: text("description"),
     isDefault: boolean("is_default").default(false),
     state: text("state").notNull().default("active"),
+    supportsEventLevel: boolean("supports_event_level").default(false).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },

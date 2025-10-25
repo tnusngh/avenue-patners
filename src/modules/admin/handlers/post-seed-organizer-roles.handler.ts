@@ -35,6 +35,7 @@ export const postSeedOrganizerRolesHandler = factory.createHandlers(
       let totalRolesCreated = 0;
       let totalPermissionsAdded = 0;
       let totalPermissionsRemoved = 0;
+      let totalRolesUpdated = 0;
 
       // Process each organizer
       for (const organizer of organizers) {
@@ -42,17 +43,36 @@ export const postSeedOrganizerRolesHandler = factory.createHandlers(
 
         // Get existing roles for this organizer
         const existingRoles = await db
-          .select({ name: organizerRolesTable.name, id: organizerRolesTable.id })
+          .select({
+            name: organizerRolesTable.name,
+            id: organizerRolesTable.id,
+            description: organizerRolesTable.description,
+            isDefault: organizerRolesTable.isDefault,
+            supportsEventLevel: organizerRolesTable.supportsEventLevel,
+          })
           .from(organizerRolesTable)
           .where(eq(organizerRolesTable.organizerId, organizerId));
 
-        const roleNameToId: Record<string, string> = {};
+        const roleNameToData: Record<
+          string,
+          {
+            id: string;
+            description?: string | null;
+            isDefault?: boolean | null;
+            supportsEventLevel?: boolean;
+          }
+        > = {};
         existingRoles.forEach((role) => {
-          roleNameToId[role.name] = role.id;
+          roleNameToData[role.name] = {
+            id: role.id,
+            description: role.description,
+            isDefault: role.isDefault,
+            supportsEventLevel: role.supportsEventLevel || false,
+          };
         });
 
         // Only insert roles that do not exist for this organizer
-        const rolesToInsert = defaultRoles.filter((role) => !roleNameToId[role.name]);
+        const rolesToInsert = defaultRoles.filter((role) => !roleNameToData[role.name]);
         let insertedRoles: { id: string }[] = [];
 
         if (rolesToInsert.length > 0) {
@@ -64,21 +84,55 @@ export const postSeedOrganizerRolesHandler = factory.createHandlers(
                 name: role.name,
                 description: role.description,
                 isDefault: role.isDefault,
+                supportsEventLevel: role.supportsEventLevel,
               })),
             )
             .returning({ id: organizerRolesTable.id });
 
-          // Add new roles to roleNameToId
+          // Add new roles to roleNameToData
           insertedRoles.forEach((insertedRole, idx) => {
-            roleNameToId[rolesToInsert[idx].name] = insertedRole.id;
+            const roleData = rolesToInsert[idx];
+            roleNameToData[roleData.name] = {
+              id: insertedRole.id,
+              description: roleData.description,
+              isDefault: roleData.isDefault,
+              supportsEventLevel: roleData.supportsEventLevel,
+            };
           });
 
           totalRolesCreated += insertedRoles.length;
         }
 
+        // Update existing roles with changed properties
+        const rolesToUpdate = defaultRoles.filter((role) => {
+          const existing = roleNameToData[role.name];
+          if (!existing) return false;
+
+          return (
+            existing.description !== role.description ||
+            existing.isDefault !== role.isDefault ||
+            existing.supportsEventLevel !== role.supportsEventLevel
+          );
+        });
+
+        for (const roleToUpdate of rolesToUpdate) {
+          const existingData = roleNameToData[roleToUpdate.name];
+          await db
+            .update(organizerRolesTable)
+            .set({
+              description: roleToUpdate.description,
+              isDefault: roleToUpdate.isDefault,
+              supportsEventLevel: roleToUpdate.supportsEventLevel,
+              updatedAt: new Date(),
+            })
+            .where(eq(organizerRolesTable.id, existingData.id));
+
+          totalRolesUpdated++;
+        }
+
         // Now sync permissions for all roles (existing + newly inserted)
         const allRoleNames = defaultRoles.map((r) => r.name);
-        const allRoleIds = allRoleNames.map((name) => roleNameToId[name]).filter(Boolean);
+        const allRoleIds = allRoleNames.map((name) => roleNameToData[name]?.id).filter(Boolean);
 
         // Get existing permissions for these roles with IDs
         let existingPermissions: { id: string; roleId: string; permissionKey: string }[] = [];
@@ -110,10 +164,11 @@ export const postSeedOrganizerRolesHandler = factory.createHandlers(
         const permissionIdsToRemove: string[] = [];
 
         for (const roleName of allRoleNames) {
-          const roleId = roleNameToId[roleName];
+          const roleData = roleNameToData[roleName];
           const roleDef = defaultRoles.find((r) => r.name === roleName);
-          if (!roleId || !roleDef) continue;
+          if (!roleData || !roleDef) continue;
 
+          const roleId = roleData.id;
           const currentPerms = existingPermsByRole[roleId] || new Set();
           const defaultPerms = new Set(roleDef.permissions);
 
@@ -155,6 +210,7 @@ export const postSeedOrganizerRolesHandler = factory.createHandlers(
         action: "seedOrganizerRoles",
         totalOrganizers: organizers.length,
         totalRolesCreated,
+        totalRolesUpdated,
         totalPermissionsAdded,
         totalPermissionsRemoved,
       });
@@ -165,6 +221,7 @@ export const postSeedOrganizerRolesHandler = factory.createHandlers(
           summary: {
             totalOrganizers: organizers.length,
             totalRolesCreated,
+            totalRolesUpdated,
             totalPermissionsAdded,
             totalPermissionsRemoved,
           },

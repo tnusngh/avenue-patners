@@ -43,7 +43,6 @@ import { getTeamMembersHandler } from "./handlers/team/get-team-members.handler"
 import { removeRoleAssignmentHandler } from "./handlers/team/remove-role-assignment.handler";
 import { getUserRolesHandler } from "./handlers/team/get-user-roles.handler";
 import { getUserPermissionsHandler } from "./handlers/team/get-user-permissions.handler";
-import { seedDefaultRolesHandler } from "./handlers/team/seed-default-roles.handler";
 import { updateDefaultRolesHandler } from "./handlers/team/update-default-roles.handler";
 
 import { postOrganizerEventTransactionRefundHandler } from "./handlers/events/post-organizer-event-transaction-refund.handler";
@@ -341,8 +340,6 @@ organizerRouter.delete("/:organizerId/team/assign-roles", ...removeRoleAssignmen
 organizerRouter.get("/:organizerId/team/user-roles", ...getUserRolesHandler);
 
 organizerRouter.get("/:organizerId/team/user-permissions", ...getUserPermissionsHandler);
-
-organizerRouter.post("/:organizerId/team/seed-default-roles", ...seedDefaultRolesHandler);
 
 organizerRouter.post("/:organizerId/team/update-default-roles", ...updateDefaultRolesHandler);
 
