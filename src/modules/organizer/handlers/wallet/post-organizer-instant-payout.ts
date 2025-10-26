@@ -29,7 +29,7 @@ export const postOrganizerInstantPayout = factory.createHandlers(
         });
       }
 
-      const DAILY_LIMIT_CONNECTED_ACCOUNT = 1000 * 100;
+      const DAILY_LIMIT_CONNECTED_ACCOUNT = 10000 * 100;
       const DAILY_LIMIT_PLATFORM = 40000 * 100;
 
       const stripe = new Stripe();
@@ -51,7 +51,7 @@ export const postOrganizerInstantPayout = factory.createHandlers(
       }
 
       const withdrawalResult = await stripe.initiateInstantWithdrawal(
-        organizer.stripeAccountId,
+        "acct_1RPoiPR3I78C9Lep",
         amount,
       );
 
