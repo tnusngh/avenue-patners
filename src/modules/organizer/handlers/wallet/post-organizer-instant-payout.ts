@@ -36,7 +36,7 @@ export const postOrganizerInstantPayout = factory.createHandlers(
 
       const payouts = await PayoutsService.getDailyInstantPayouts(organizerId);
 
-      // platform limit
+      // platform limi
       if (payouts.platformTotal + amount > DAILY_LIMIT_PLATFORM) {
         throw new HTTPException(StatusCodes.HTTP_429_TOO_MANY_REQUESTS, {
           res: c.json({ message: "Instant payout will be available tomorrow" }),
