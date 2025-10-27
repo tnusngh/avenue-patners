@@ -87,24 +87,61 @@ export const postOrganizerPlatformTopupHandler = factory.createHandlers(
           capabilities: accountDetails.capabilities,
         });
 
-        // Charge the user's card and send to organizer's connected account
+        // Calculate 3% fee for the platform
+        const platformFeePercentage = 0.035; // 3.5%
+        const platformFee = Math.ceil(amount * platformFeePercentage);
+        const totalAmount = amount + platformFee;
+
+        logger.info("Calculating platform fee for topup:", {
+          module: "organizer",
+          action: "handler:postOrganizerPlatformTopup:calculateFee",
+          organizerId,
+          originalAmount: amount,
+          platformFee,
+          totalAmount,
+          feePercentage: platformFeePercentage,
+        });
+
+        // Charge the user's card with 3% platform fee
+        // We'll charge the full amount to the platform account, then transfer only the original amount to organizer
         const paymentIntent = await stripe.stripe.paymentIntents.create({
-          amount,
+          amount: totalAmount, // Charge user the full amount including fee
           currency: (organizer.currency || "USD").toLowerCase(),
           customer: user.stripeCustomerId,
           payment_method: paymentMethodId,
           confirm: true,
-          description: `Platform balance topup for ${organizer.name}`,
+          description: `Platform balance topup for ${organizer.name} (incl. 3.5% fee)`,
           payment_method_types: ["card"],
-          transfer_data: {
-            destination: organizer.stripeAccountId,
-          },
-          on_behalf_of: organizer.stripeAccountId,
+          // Don't use transfer_data here - we'll handle the transfer separately
           metadata: {
             organizerId,
             userId: user.id,
             type: "platform_balance_topup",
             note: note || "",
+            originalAmount: amount.toString(),
+            platformFee: platformFee.toString(),
+            totalAmount: totalAmount.toString(),
+          },
+        });
+
+        if (paymentIntent.status !== "succeeded") {
+          throw new Error(`Payment failed with status: ${paymentIntent.status}`);
+        }
+
+        // Now transfer only the original amount to the organizer's account
+        // The platform keeps the 3% fee
+        const transfer = await stripe.stripe.transfers.create({
+          amount: amount, // Only transfer the original amount, not the fee
+          currency: (organizer.currency || "USD").toLowerCase(),
+          destination: organizer.stripeAccountId,
+          description: `Topup for ${organizer.name}`,
+          metadata: {
+            organizerId,
+            userId: user.id,
+            type: "platform_balance_topup",
+            originalAmount: amount.toString(),
+            platformFee: platformFee.toString(),
+            paymentIntentId: paymentIntent.id,
           },
         });
 
@@ -128,26 +165,38 @@ export const postOrganizerPlatformTopupHandler = factory.createHandlers(
             status: paymentIntent.status,
             lastPaymentError: paymentIntent.last_payment_error,
           });
-          throw new Error(`Payment failed with status: ${paymentIntent.status}`);
+          throw new Error(`Payment failed with status: ${String(paymentIntent.status)}`);
         }
 
         // Money is now in organizer's Stripe account (no platform balance tracking needed)
 
-        logger.info("Stripe account topup successful:", {
+        logger.info("Stripe account topup successful with 3.5% platform fee:", {
           module: "organizer",
           action: "handler:postOrganizerPlatformTopup:success",
           organizerId,
-          amount,
+          amountToOrganizer: amount,
+          platformFee,
+          totalCharged: totalAmount,
           paymentIntentId: paymentIntent.id,
+          transferId: transfer.id,
+          note: "Platform keeps 3.5% fee, organizer gets original amount",
         });
 
         return c.json(
           {
             message: "Funds added to your Stripe account successfully",
             payload: {
-              amount,
+              amount, // Amount that goes to organizer's account
+              platformFee, // 3.5% fee charged to organizer
+              totalCharged: totalAmount, // Total amount charged to organizer's card
               currency: organizer.currency || "USD",
               paymentIntentId: paymentIntent.id,
+              feeBreakdown: {
+                originalAmount: amount,
+                platformFeePercentage: "3.5%",
+                platformFee,
+                totalCharged: totalAmount,
+              },
             },
           },
           StatusCodes.HTTP_200_OK,
