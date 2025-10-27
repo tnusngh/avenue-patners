@@ -327,8 +327,6 @@ export const postEventDraftHandler = factory.createHandlers(
         });
       }
 
-      console.log(err);
-
       logger.error("Error creating/updating event draft", {
         module: "event",
         action: "handler:postEventDraftHandler",
