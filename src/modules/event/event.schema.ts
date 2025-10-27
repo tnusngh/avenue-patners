@@ -79,12 +79,14 @@ export const postEventSchema = z
           .string({ required_error: "Ticket start date is required" })
           .datetime({ message: "Date must be in ISO format", offset: true })
           .transform((date) => new Date(date))
-          .optional(),
+          .optional()
+          .nullable(),
         endDate: z
           .string({ required_error: "Ticket end date is required" })
           .datetime({ message: "Date must be in ISO format", offset: true })
           .transform((date) => new Date(date))
-          .optional(),
+          .optional()
+          .nullable(),
         minPurchasePower: z
           .number({ required_error: "Ticket min purchase power is required" })
           .int()
@@ -348,7 +350,7 @@ export const postEventDraftSchema = z.object({
   isShowAttendee: z.boolean().optional(),
   isPublic: z.boolean().optional(),
   isActive: z.boolean().optional(),
-  flyer: z.string().optional().nullable(),
+  flyer: z.string({ message: "Please upload flyer" }).optional().nullable(),
   slug: z.string().min(3, { message: "Slug must be at least 3 characters" }).optional(),
   latitude: z.string().optional().nullable(),
   longitude: z.string().optional().nullable(),
