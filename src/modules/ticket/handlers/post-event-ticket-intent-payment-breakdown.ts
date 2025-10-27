@@ -97,8 +97,8 @@ export const postEventTicketIntentPaymentBreakdown = factory.createHandlers(
 
         // Check if quantity is within purchase limits
         if (
-          ticketItem.quantity < (ticket.minPurchasePower || 0) ||
-          ticketItem.quantity > (ticket.maxPurchasePower || 0)
+          (ticket.minPurchasePower && ticketItem.quantity < ticket.minPurchasePower) ||
+          (ticket.maxPurchasePower && ticketItem.quantity > ticket.maxPurchasePower)
         ) {
           throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
             res: c.json({

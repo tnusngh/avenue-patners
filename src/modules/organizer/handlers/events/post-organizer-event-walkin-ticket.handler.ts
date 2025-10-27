@@ -161,8 +161,8 @@ export const postOrganizerEventWalkinTicketHandler = factory.createHandlers(
             });
           }
           if (
-            ticketItem.quantity < (ticket.minPurchasePower || 0) ||
-            ticketItem.quantity > (ticket.maxPurchasePower || 0)
+            (ticket.minPurchasePower && ticketItem.quantity < ticket.minPurchasePower) ||
+            (ticket.maxPurchasePower && ticketItem.quantity > ticket.maxPurchasePower)
           ) {
             throw new HTTPException(StatusCodes.HTTP_400_BAD_REQUEST, {
               res: c.json({

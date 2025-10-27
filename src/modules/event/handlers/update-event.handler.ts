@@ -162,7 +162,7 @@ export const updateEventHandler = factory.createHandlers(
           ...ticket,
           startDate: ticket.startDate || new Date(),
           endDate: ticket.endDate || endDate,
-          minPurchasePower: ticket.minPurchasePower || 0,
+          minPurchasePower: ticket.minPurchasePower,
         })),
         location,
         attachments,

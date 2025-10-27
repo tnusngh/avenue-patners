@@ -78,7 +78,7 @@ export const postEventDraftHandler = factory.createHandlers(
                 price: ticket.price,
                 startDate: ticket.startDate || new Date(),
                 endDate: ticket.endDate || endDate,
-                minPurchasePower: ticket.minPurchasePower || 0,
+                minPurchasePower: ticket.minPurchasePower,
                 maxPurchasePower: ticket.maxPurchasePower,
                 isActive: ticket.isActive ?? true,
                 isPasswordProtected: ticket.isPasswordProtected ?? false,
