@@ -29,7 +29,7 @@ export const postOrganizerInstantPayout = factory.createHandlers(
         });
       }
 
-      const DAILY_LIMIT_CONNECTED_ACCOUNT = 1000 * 100;
+      const DAILY_LIMIT_CONNECTED_ACCOUNT = 10000 * 100;
       const DAILY_LIMIT_PLATFORM = 40000 * 100;
 
       const stripe = new Stripe();

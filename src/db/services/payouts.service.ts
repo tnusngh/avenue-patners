@@ -25,6 +25,7 @@ export namespace PayoutsService {
           stripeBankAccountId: payload.stripeBankAccountId,
           arrivedAt: payload.arrivedAt,
           createdAt: payload.createdAt,
+          status: payload.status,
         })
         .returning();
 
@@ -34,6 +35,8 @@ export namespace PayoutsService {
         payout,
         organizerId: payload.organizerId,
       });
+
+      return payout[0];
     } catch (err) {
       logger.error("Error creating payout", {
         module: "payments",
