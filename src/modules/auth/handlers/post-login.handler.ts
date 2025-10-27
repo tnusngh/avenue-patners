@@ -75,7 +75,7 @@ export const postLoginHandler = factory.createHandlers(
         {
           message: "Verification code sent to user",
           payload: {
-            isNewUser,
+            isNewUser: true,
             isRestored,
             otp: env.NODE_ENV === "stage" || env.NODE_ENV === "development" ? otp : undefined,
           },

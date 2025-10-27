@@ -14,25 +14,31 @@ import {
   desc,
   eq,
   gte,
+  ilike,
   inArray,
   isNull,
-  ilike,
   lt,
-  sql,
   or,
+  sql,
   type SQL,
 } from "drizzle-orm";
 import StatusCodes from "@/config/status-codes";
-import { eventsLineUpTable, type NewEventLineUp, type UpdateEventLineUp } from "@/db/schema";
-import { eventTicketsTable, type NewEventTicket, type UpdateEventTicket } from "@/db/schema";
 import {
+  type DBTransaction,
   eventAttachmentsTable,
   EventAttachmentType,
+  eventsLineUpTable,
+  EventTicket,
+  eventTicketsTable,
+  eventTicketTransactionTable,
   type NewEventAttachment,
+  type NewEventLineUp,
+  type NewEventTicket,
+  TransactionStatus,
   type UpdateEventAttachment,
+  type UpdateEventLineUp,
+  type UpdateEventTicket,
 } from "@/db/schema";
-import { type DBTransaction } from "@/db/schema";
-import { eventTicketTransactionTable, TransactionStatus } from "@/db/schema";
 
 import { PermissionKey } from "@/constants/permissions";
 import { RBACService } from "./rbac.service";
@@ -212,14 +218,15 @@ async function _updateEvent(
 
     const [lineUps, tickets, attachments] = await Promise.all(tasks);
 
-    const fullUpdatedEvent = {
+    return {
       ...updatedEvent,
       lineUps,
-      tickets,
+      tickets: tickets.map((ticket: EventTicket) => ({
+        ...ticket,
+        isPasswordProtected: !!ticket.password,
+      })),
       attachments,
     };
-
-    return fullUpdatedEvent;
   });
 
   return updatedEvent;
@@ -328,14 +335,15 @@ export namespace EventService {
 
         const [lineUps, tickets, attachments] = await Promise.all(tasks);
 
-        const createdEvent = {
+        return {
           ...newEvent,
           lineUps,
-          tickets,
+          tickets: tickets?.map((ticket: EventTicket) => ({
+            ...ticket,
+            isPasswordProtected: !!ticket.password,
+          })),
           attachments,
         };
-
-        return createdEvent;
       });
 
       return createdEvent;
