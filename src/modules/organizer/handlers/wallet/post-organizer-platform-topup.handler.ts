@@ -6,6 +6,8 @@ import logger from "@/lib/logger";
 import { OrganizerService } from "@/db/services/organizer.service";
 import StatusCodes from "@/config/status-codes";
 import StripeService from "@/lib/stripe";
+import { db } from "@/db/connection";
+import { organizerTopupsTable, TopupStatus } from "@/db/schema";
 
 const MIN_TOPUP_AMOUNT = 100; // $1.00
 const MAX_TOPUP_AMOUNT = 1000000; // $10,000.00
@@ -125,6 +127,29 @@ export const postOrganizerPlatformTopupHandler = factory.createHandlers(
         });
 
         if (paymentIntent.status !== "succeeded") {
+          // Create failed transaction record
+          await db.insert(organizerTopupsTable).values({
+            organizerId,
+            amount,
+            currency: (organizer.currency || "USD").toLowerCase(),
+            stripeChargeId:
+              typeof paymentIntent.latest_charge === "string"
+                ? paymentIntent.latest_charge
+                : paymentIntent.latest_charge?.id || paymentIntent.id,
+            stripePaymentMethodId: paymentMethodId,
+            status: TopupStatus.FAILED,
+            note: note || `Topup via card ending in ${paymentMethodId.slice(-4)}`,
+            errorMessage: `Payment failed with status: ${paymentIntent.status}`,
+          });
+
+          logger.error("Payment intent failed:", {
+            module: "organizer",
+            action: "handler:postOrganizerPlatformTopup:paymentFailed",
+            organizerId,
+            paymentIntentId: paymentIntent.id,
+            status: paymentIntent.status,
+            lastPaymentError: paymentIntent.last_payment_error,
+          });
           throw new Error(`Payment failed with status: ${paymentIntent.status}`);
         }
 
@@ -144,6 +169,24 @@ export const postOrganizerPlatformTopupHandler = factory.createHandlers(
             paymentIntentId: paymentIntent.id,
           },
         });
+
+        // Create successful transaction record
+        const topupRecord = await db
+          .insert(organizerTopupsTable)
+          .values({
+            organizerId,
+            amount,
+            currency: (organizer.currency || "USD").toLowerCase(),
+            stripeChargeId:
+              typeof paymentIntent.latest_charge === "string"
+                ? paymentIntent.latest_charge
+                : paymentIntent.latest_charge?.id || paymentIntent.id,
+            stripeTransferId: transfer.id,
+            stripePaymentMethodId: paymentMethodId,
+            status: TopupStatus.COMPLETED,
+            note: note || `Topup via card ending in ${paymentMethodId.slice(-4)}`,
+          })
+          .returning();
 
         logger.info("Payment intent created:", {
           module: "organizer",
@@ -191,6 +234,8 @@ export const postOrganizerPlatformTopupHandler = factory.createHandlers(
               totalCharged: totalAmount, // Total amount charged to organizer's card
               currency: organizer.currency || "USD",
               paymentIntentId: paymentIntent.id,
+              transferId: transfer.id,
+              transactionId: topupRecord[0]?.id, // Database transaction record ID
               feeBreakdown: {
                 originalAmount: amount,
                 platformFeePercentage: "3.5%",
@@ -202,6 +247,25 @@ export const postOrganizerPlatformTopupHandler = factory.createHandlers(
           StatusCodes.HTTP_200_OK,
         );
       } catch (stripeError: any) {
+        // Create failed transaction record for Stripe errors
+        try {
+          await db.insert(organizerTopupsTable).values({
+            organizerId,
+            amount,
+            currency: (organizer.currency || "USD").toLowerCase(),
+            stripePaymentMethodId: paymentMethodId,
+            status: TopupStatus.FAILED,
+            note: note || `Topup via card ending in ${paymentMethodId.slice(-4)}`,
+            errorMessage: stripeError?.message || "Payment processing failed",
+          });
+        } catch (dbError) {
+          logger.error("Failed to create transaction record:", {
+            module: "organizer",
+            action: "handler:postOrganizerPlatformTopup:dbError",
+            error: dbError,
+          });
+        }
+
         logger.error("Stripe payment failed:", {
           module: "organizer",
           action: "handler:postOrganizerPlatformTopup:stripeError",
