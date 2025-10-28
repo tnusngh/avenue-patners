@@ -3,7 +3,7 @@ import { postLoginSchema } from "../auth.schema";
 import { UserService } from "@/db/services/user.service";
 import { env } from "@/config/env";
 import { generateOTP } from "@/lib";
-import OpenPhone from "@/lib/open-phone";
+import Sms from "@/lib/sms";
 import logger from "@/lib/logger";
 import StatusCodes from "@/config/status-codes";
 import { customZValidator } from "../../../middlewares/validate-request.middleware";
@@ -55,11 +55,10 @@ export const postLoginHandler = factory.createHandlers(
 
       // only send otp in production
       if (env.NODE_ENV === "production" || env.NODE_ENV === "stage") {
-        const openPhone = new OpenPhone(env.OPENPHONE_FROM_NUMBER, env.OPENPHONE_USER_ID);
+        const sms = new Sms();
 
-        await openPhone.sendTextMessage(phoneNumber, {
+        await sms.sendTextMessage(phoneNumber, {
           content: `Your verification code for avenue is ${otp}`,
-          inboxStatus: "done",
         });
       }
 
@@ -75,7 +74,7 @@ export const postLoginHandler = factory.createHandlers(
         {
           message: "Verification code sent to user",
           payload: {
-            isNewUser: true,
+            isNewUser,
             isRestored,
             otp: env.NODE_ENV === "stage" || env.NODE_ENV === "development" ? otp : undefined,
           },
@@ -87,7 +86,7 @@ export const postLoginHandler = factory.createHandlers(
         throw err;
       }
 
-      if (err instanceof Error && "code" in err && err.code === StatusCodes.OPEN_PHONE_FAILED) {
+      if (err instanceof Error && "code" in err && err.code === StatusCodes.SMS_FAILED) {
         throw new HTTPException(StatusCodes.HTTP_500_INTERNAL_SERVER_ERROR, {
           res: c.json({ message: "Failed to send OTP" }),
         });

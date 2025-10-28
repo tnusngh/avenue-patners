@@ -14,8 +14,7 @@ import {
   CampaignStatus,
   CampaignType,
 } from "@/db/schema";
-import OpenPhone from "@/lib/open-phone";
-import { env } from "@/config/env";
+import Sms from "@/lib/sms";
 import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
 import { UnsubscribesService } from "@/db/services/unsubscribes.service";
 import { EventTicketCartService } from "@/db/services/event-ticket-cart.service";
@@ -38,7 +37,7 @@ async function processCampaignInBackground(
 ) {
   try {
     const mailer = new Mailer();
-    const openPhone = new OpenPhone(env.OPENPHONE_FROM_NUMBER, env.OPENPHONE_USER_ID);
+    const sms = new Sms();
     let mailSentCount = 0;
     let smsSentCount = 0;
     let mailFailedCount = 0;
@@ -103,9 +102,8 @@ async function processCampaignInBackground(
               const phone = contact.phone.trim();
               if (phone && !uniquePhones.has(phone)) {
                 uniquePhones.add(phone);
-                const smsTask = openPhone.sendTextMessage(phone, {
+                const smsTask = sms.sendTextMessage(phone, {
                   content: campaign.content,
-                  inboxStatus: "done",
                 });
                 smsTasks.push(smsTask);
               }
@@ -189,9 +187,8 @@ async function processCampaignInBackground(
                   abandonedCartSmsCount++;
 
                   // Add to SMS queue
-                  const smsTask = openPhone.sendTextMessage(phone, {
+                  const smsTask = sms.sendTextMessage(phone, {
                     content: campaign.content,
-                    inboxStatus: "done",
                   });
                   smsTasks.push(smsTask);
                 }
@@ -252,9 +249,8 @@ async function processCampaignInBackground(
                     eventSmsCount++;
 
                     // Add to SMS queue
-                    const smsTask = openPhone.sendTextMessage(normalizedPhone, {
+                    const smsTask = sms.sendTextMessage(normalizedPhone, {
                       content: campaign.content,
-                      inboxStatus: "done",
                     });
                     smsTasks.push(smsTask);
                   }

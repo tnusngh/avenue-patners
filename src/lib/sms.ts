@@ -4,26 +4,26 @@ import logger from "./logger";
 import StatusCodes from "../config/status-codes";
 
 /**
- * @description OpenPhone class is used to interact with the OpenPhone API
+ * @description Sms class is used to interact with the Sms API
  *
  * @example
- * const openPhone = new OpenPhone("+1234567890", "1234567890");
- * await openPhone.sendTextMessage("Hello, world!");
+ * const sms = new Sms("+1234567890", "1234567890");
+ * await sms.sendTextMessage("Hello, world!");
  */
-class OpenPhone {
-  public phone: string;
-  public userId: string;
-  private apiKey: string = env.OPENPHONE_API_KEY;
-  private baseUrl: string = "https://api.openphone.com/v1";
+class Sms {
+  public phone: string = env.TELNYX_FROM_NUMBER;
+  // public userId: string = env.OPENPHONE_USER_ID;
+  private apiKey: string = env.TELNYX_API_KEY;
+  private baseUrl: string = "https://api.telnyx.com/v2";
 
   /**
-   * @description Constructor for the OpenPhone class
+   * @description Constructor for the Sms class
    * @param phone - The phone number to send the message from
    * @param userId - The user ID to send the message to
    */
-  constructor(phone: string, userId: string) {
-    this.phone = phone;
-    this.userId = userId;
+  constructor(phone?: string) {
+    this.phone = phone || env.TELNYX_FROM_NUMBER;
+    // this.userId = userId || env.OPENPHONE_USER_ID;
   }
 
   /**
@@ -31,46 +31,45 @@ class OpenPhone {
    * @param to - The phone number to send the message to
    * @param options - Options for the message
    * @param options.content - The message content to send
-   * @param options.inboxStatus - The inbox status to set the message to
-   * @returns The response from the OpenPhone API
+   * @returns The response from the Sms API
    */
-  async sendTextMessage(to: string, options: { content: string; inboxStatus: "done" }) {
+  async sendTextMessage(to: string, options: { content: string }) {
     try {
       const res = await axios.post(
         `${this.baseUrl}/messages`,
         {
           from: this.phone,
-          content: options.content,
-          inboxStatus: options.inboxStatus,
-          userId: this.userId,
-          to: [to],
+          text: options.content,
+          // inboxStatus: options.inboxStatus,
+          // userId: this.userId,
+          to: to,
         },
         {
           headers: {
-            Authorization: this.apiKey,
+            Authorization: `Bearer ${this.apiKey}`,
             "Content-type": "application/json",
           },
         },
       );
 
       logger.info(`Sent text message to ${to}`, {
-        module: "open-phone",
-        action: "open-phone:send",
+        module: "sms",
+        action: "sms:send",
       });
 
       return res;
     } catch (err: unknown) {
       logger.error("error sending text message using open phone", {
-        module: "open-phone",
-        action: "open-phone:send",
+        module: "sms",
+        action: "sms:send",
         error: err,
       });
       return Promise.reject({
-        code: StatusCodes.OPEN_PHONE_FAILED,
+        code: StatusCodes.SMS_FAILED,
         message: err instanceof Error ? err.message : String(err),
       });
     }
   }
 }
 
-export default OpenPhone;
+export default Sms;

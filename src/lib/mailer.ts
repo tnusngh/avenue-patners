@@ -294,8 +294,8 @@ function generatePayrollOnboardingTemplate(data: {
   `;
 }
 
-// Import OpenPhone for SMS functionality
-import OpenPhone from "./open-phone";
+// Import Sms for SMS functionality
+import Sms from "./sms";
 
 /**
  * Send communication (email and/or SMS) based on available contact information
@@ -309,8 +309,6 @@ export async function sendCommunication(communicationData: {
   data?: Record<string, any>;
   html?: string;
   smsContent?: string;
-  organizerPhone?: string; // Phone number to send SMS from
-  organizerUserId?: string; // User ID for SMS sending
 }) {
   const results = {
     emailSent: false,
@@ -328,8 +326,6 @@ export async function sendCommunication(communicationData: {
       subject: communicationData.subject,
       template: communicationData.template,
       hasSmsContent: !!communicationData.smsContent,
-      organizerPhone: communicationData.organizerPhone,
-      organizerUserId: communicationData.organizerUserId,
     },
   });
 
@@ -375,29 +371,18 @@ export async function sendCommunication(communicationData: {
   }
 
   // Send SMS if phone is provided
-  if (
-    communicationData.phone &&
-    communicationData.smsContent &&
-    communicationData.organizerPhone &&
-    communicationData.organizerUserId
-  ) {
+  if (communicationData.phone && communicationData.smsContent) {
     logger.info(`Attempting to send SMS`, {
       module: "mailer",
       action: "sendCommunication",
       phone: communicationData.phone,
-      organizerPhone: communicationData.organizerPhone,
-      organizerUserId: communicationData.organizerUserId,
       smsContent: communicationData.smsContent,
     });
 
     try {
-      const openPhone = new OpenPhone(
-        communicationData.organizerPhone,
-        communicationData.organizerUserId,
-      );
+      const openPhone = new Sms();
       await openPhone.sendTextMessage(communicationData.phone, {
         content: communicationData.smsContent,
-        inboxStatus: "done",
       });
       results.smsSent = true;
 
@@ -421,8 +406,6 @@ export async function sendCommunication(communicationData: {
       action: "sendCommunication",
       hasPhone: !!communicationData.phone,
       hasSmsContent: !!communicationData.smsContent,
-      hasOrganizerPhone: !!communicationData.organizerPhone,
-      hasOrganizerUserId: !!communicationData.organizerUserId,
     });
   }
 

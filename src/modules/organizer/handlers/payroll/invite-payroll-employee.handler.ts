@@ -11,7 +11,7 @@ import { PermissionKey } from "@/constants/permissions";
 import StripeService, { StripeAccountType } from "@/lib/stripe";
 import { OrganizerService } from "@/db/services/organizer.service";
 import { sendEmail, generatePayrollOnboardingSMS } from "@/lib/mailer";
-import OpenPhone from "@/lib/open-phone";
+import Sms from "@/lib/sms";
 import { TeamService } from "@/db/services/team.service";
 import { env } from "@/config/env";
 
@@ -177,10 +177,9 @@ export const invitePayrollEmployeeHandler = factory.createHandlers(
             organizerName,
           });
 
-          const openPhone = new OpenPhone(env.OPENPHONE_FROM_NUMBER, env.OPENPHONE_USER_ID);
+          const openPhone = new Sms();
           await openPhone.sendTextMessage(phone, {
             content: smsContent,
-            inboxStatus: "done",
           });
 
           logger.info(`Payroll onboarding SMS sent`, {

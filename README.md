@@ -144,9 +144,9 @@ API documentation is available at `/api/v1/docs` when running the server.
 | NODE_ENV                  | Environment (dev/prod)     | development |
 | REDIS_URL                 | Redis connection string    | -           |
 | DATABASE_URL              | Database connection string | -           |
-| OPENPHONE_API_KEY         | OpenPhone API key          | -           |
-| OPENPHONE_FROM_NUMBER     | OpenPhone sender number    | -           |
-| OPENPHONE_USER_ID         | OpenPhone user ID          | -           |
+| OPENPHONE_API_KEY         | Sms API key          | -           |
+| OPENPHONE_FROM_NUMBER     | Sms sender number    | -           |
+| OPENPHONE_USER_ID         | Sms user ID          | -           |
 | ACCESS_TOKEN_PRIVATE_KEY  | ES256 private key for JWT  | -           |
 | ACCESS_TOKEN_PUBLIC_KEY   | ES256 public key for JWT   | -           |
 | REFRESH_TOKEN_PRIVATE_KEY | ES256 private key for JWT  | -           |

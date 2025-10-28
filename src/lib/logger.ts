@@ -17,7 +17,7 @@ type LogModule =
   | "db"
   | "session"
   | "s3"
-  | "open-phone"
+  | "sms"
   | "stripe"
   | "upload"
   | "common"

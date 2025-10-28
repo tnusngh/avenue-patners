@@ -11,7 +11,7 @@ import StripeService, { StripeAccountType } from "@/lib/stripe";
 import { OrganizerService } from "@/db/services/organizer.service";
 import { sendEmail } from "@/lib/mailer";
 // import { generatePayrollOnboardingSMS } from "@/lib/mailer"; // Commented out - SMS functionality disabled
-// import OpenPhone from "@/lib/open-phone"; // Commented out - SMS functionality disabled
+// import Sms from "@/lib/open-phone"; // Commented out - SMS functionality disabled
 // import { env } from "@/config/env"; // Commented out - SMS functionality disabled
 
 // Schema for adding a payroll employee from existing team member
@@ -141,7 +141,7 @@ export const addPayrollEmployeeFromMemberHandler = factory.createHandlers(
       //       organizerName,
       //     });
 
-      //     const openPhone = new OpenPhone(env.OPENPHONE_FROM_NUMBER, env.OPENPHONE_USER_ID);
+      //     const openPhone = new Sms(env.OPENPHONE_FROM_NUMBER, env.OPENPHONE_USER_ID);
       //     await openPhone.sendTextMessage(member.phone, {
       //       content: smsContent,
       //       inboxStatus: "done",
