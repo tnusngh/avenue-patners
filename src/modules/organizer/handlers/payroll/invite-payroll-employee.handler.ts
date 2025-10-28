@@ -13,7 +13,6 @@ import { OrganizerService } from "@/db/services/organizer.service";
 import { sendEmail, generatePayrollOnboardingSMS } from "@/lib/mailer";
 import Sms from "@/lib/sms";
 import { TeamService } from "@/db/services/team.service";
-import { env } from "@/config/env";
 
 // Schema for inviting a new payroll employee
 const invitePayrollEmployeeSchema = z.object({
@@ -96,7 +95,13 @@ export const invitePayrollEmployeeHandler = factory.createHandlers(
       });
 
       // Generate Stripe onboarding link
-      const onboardingLink = await stripeService.createAccountLink(stripeAccount.id);
+      const onboardingLink = await stripeService.createAccountLink(
+        stripeAccount.id,
+        "account_onboarding",
+        {
+          accountType: "payrollEmployee",
+        },
+      );
 
       let member = null;
 

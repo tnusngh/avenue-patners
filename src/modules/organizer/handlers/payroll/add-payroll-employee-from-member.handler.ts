@@ -83,7 +83,13 @@ export const addPayrollEmployeeFromMemberHandler = factory.createHandlers(
       });
 
       // Generate Stripe onboarding link
-      const onboardingLink = await stripeService.createAccountLink(stripeAccount.id);
+      const onboardingLink = await stripeService.createAccountLink(
+        stripeAccount.id,
+        "account_onboarding",
+        {
+          accountType: "payrollEmployee",
+        },
+      );
 
       // Update team member with Stripe account details and enable payroll
       await TeamService.updateById(memberId, {

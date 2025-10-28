@@ -96,6 +96,9 @@ export const getOrganizerBankAccountUpdateLinkHandler = factory.createHandlers(
       const accountLink = await stripeService.createAccountLink(
         organizer.stripeAccountId,
         "account_update",
+        {
+          accountType: "organizer",
+        },
       );
       return c.json({
         message: "Stripe account update link generated successfully",

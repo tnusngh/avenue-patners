@@ -128,18 +128,34 @@ class StripeService {
    * Stripe docs: https://docs.stripe.com/api/account_links/create
    * @param accountId - The ID of the connected account
    * @param linkType - The type of account link to create
+   * @param redirectParams - Additional query parameters to include in redirect URLs
    * @returns The account link object
    * @throws An error if the account link creation fails
    */
   async createAccountLink(
     accountId: string,
     linkType: "account_onboarding" | "account_update" = "account_onboarding",
+    redirectParams?: {
+      accountType?: string;
+      [key: string]: string | undefined;
+    },
   ) {
     try {
+      // Build query parameters
+      const baseParams = "redirected=true";
+      const additionalParams = redirectParams
+        ? Object.entries(redirectParams)
+            .filter(([_, value]) => value !== undefined)
+            .map(([key, value]) => `${key}=${encodeURIComponent(value!)}`)
+            .join("&")
+        : "";
+
+      const queryString = additionalParams ? `${baseParams}&${additionalParams}` : baseParams;
+
       const accountLink = await this.stripe.accountLinks.create({
         account: accountId,
-        refresh_url: `${env.PARTNERS_BASE_URL}?redirected=true`,
-        return_url: `${env.PARTNERS_BASE_URL}?redirected=true`,
+        refresh_url: `${env.PARTNERS_BASE_URL}?${queryString}`,
+        return_url: `${env.PARTNERS_BASE_URL}?${queryString}`,
         type: linkType,
       });
 

@@ -114,7 +114,13 @@ export const triggerStripeOnboardingHandler = factory.createHandlers(
       let onboardingLink;
 
       try {
-        onboardingLink = await stripeService.createAccountLink(stripeAccountId);
+        onboardingLink = await stripeService.createAccountLink(
+          stripeAccountId,
+          "account_onboarding",
+          {
+            accountType: "payrollEmployee",
+          },
+        );
       } catch (stripeError) {
         logger.error("Failed to create Stripe onboarding link", {
           module: "payroll",

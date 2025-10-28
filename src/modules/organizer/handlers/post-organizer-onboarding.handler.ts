@@ -37,6 +37,10 @@ export const postOrganizerOnboardingHandler = factory.createHandlers(
         // organizer exists but is not onboarded yet, generate stripe account link and share it on their email
         const accountLink = await new StripeService().createAccountLink(
           organizerBySlug.stripeAccountId,
+          "account_onboarding",
+          {
+            accountType: "organizer",
+          },
         );
         logger.info("Organizer onboarding not completed yet", {
           module: "organizer",
@@ -104,7 +108,9 @@ export const postOrganizerOnboardingHandler = factory.createHandlers(
         payoutSchedule: PayoutScheduleType.DAILY,
       });
 
-      const accountLink = await stripeService.createAccountLink(account.id);
+      const accountLink = await stripeService.createAccountLink(account.id, "account_onboarding", {
+        accountType: "Organizer",
+      });
 
       const organizers = await OrganizerService.getAllAccessibleByUserId(user.id, {
         withSocials: true,
