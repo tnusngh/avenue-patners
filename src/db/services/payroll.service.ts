@@ -567,7 +567,7 @@ export namespace PayrollService {
           ),
         );
 
-      // Build conditions for recent transactions
+      // Build conditions for recent transactions (now all in payroll_transactions)
       const recentTransactionsConditions = [eq(payrollTransactionsTable.organizerId, organizerId)];
 
       if (fromDate) {
@@ -582,7 +582,7 @@ export namespace PayrollService {
         recentTransactionsConditions.push(sql`${payrollTransactionsTable.createdAt} < ${endDate}`);
       }
 
-      // Get recent transactions (filtered by date range if provided)
+      // Get recent transactions (both payroll and topups are now in payroll_transactions)
       const recentTransactions = await db.query.payrollTransactionsTable.findMany({
         where: and(...recentTransactionsConditions),
         with: {

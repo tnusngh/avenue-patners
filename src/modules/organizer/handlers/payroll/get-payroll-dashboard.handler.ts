@@ -59,7 +59,7 @@ export const getPayrollDashboardHandler = factory.createHandlers(
         toDate,
       });
 
-      // Transform recent transactions for frontend
+      // Transform recent transactions for frontend (now all in payroll_transactions)
       const recentTransactions = dashboardStats.recentTransactions.map((transaction) => ({
         id: transaction.id,
         amount: parseFloat(transaction.amount),
@@ -73,7 +73,9 @@ export const getPayrollDashboardHandler = factory.createHandlers(
         stripeCharges: transaction.stripeCharges || [],
         member: {
           id: (transaction as any).member?.id,
-          name: (transaction as any).member?.name,
+          name:
+            (transaction as any).member?.name ||
+            (transaction.description === "Wallet Top-up" ? "Wallet Top-up" : null),
           email: (transaction as any).member?.email,
         },
         createdAt: transaction.createdAt,

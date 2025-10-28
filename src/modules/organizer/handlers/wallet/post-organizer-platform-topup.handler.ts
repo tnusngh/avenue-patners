@@ -7,7 +7,7 @@ import { OrganizerService } from "@/db/services/organizer.service";
 import StatusCodes from "@/config/status-codes";
 import StripeService from "@/lib/stripe";
 import { db } from "@/db/connection";
-import { organizerTopupsTable, TopupStatus } from "@/db/schema";
+import { payrollTransactionsTable, PayrollTransactionStatus } from "@/db/schema";
 
 const MIN_TOPUP_AMOUNT = 100; // $1.00
 const MAX_TOPUP_AMOUNT = 1000000; // $10,000.00
@@ -127,19 +127,24 @@ export const postOrganizerPlatformTopupHandler = factory.createHandlers(
         });
 
         if (paymentIntent.status !== "succeeded") {
-          // Create failed transaction record
-          await db.insert(organizerTopupsTable).values({
+          // Create failed transaction record in payroll_transactions
+          await db.insert(payrollTransactionsTable).values({
             organizerId,
-            amount,
+            memberId: null, // Topups don't have specific members
+            amount: amount.toString(),
             currency: (organizer.currency || "USD").toLowerCase(),
-            stripeChargeId:
+            status: PayrollTransactionStatus.FAILED,
+            description: "Wallet Top-up",
+            paymentBatch: crypto.randomUUID(), // Each topup gets its own batch
+            paymentPeriod: null,
+            notes: note || `Topup via card ending in ${paymentMethodId.slice(-4)}`,
+            error: `Payment failed with status: ${paymentIntent.status}`,
+            stripeCharges: [
               typeof paymentIntent.latest_charge === "string"
                 ? paymentIntent.latest_charge
                 : paymentIntent.latest_charge?.id || paymentIntent.id,
-            stripePaymentMethodId: paymentMethodId,
-            status: TopupStatus.FAILED,
-            note: note || `Topup via card ending in ${paymentMethodId.slice(-4)}`,
-            errorMessage: `Payment failed with status: ${paymentIntent.status}`,
+            ],
+            processedAt: new Date(),
           });
 
           logger.error("Payment intent failed:", {
@@ -170,21 +175,26 @@ export const postOrganizerPlatformTopupHandler = factory.createHandlers(
           },
         });
 
-        // Create successful transaction record
+        // Create successful transaction record in payroll_transactions
         const topupRecord = await db
-          .insert(organizerTopupsTable)
+          .insert(payrollTransactionsTable)
           .values({
             organizerId,
-            amount,
+            memberId: null, // Topups don't have specific members
+            amount: amount.toString(),
             currency: (organizer.currency || "USD").toLowerCase(),
-            stripeChargeId:
+            status: PayrollTransactionStatus.SUCCESS,
+            stripeTransferId: transfer.id,
+            description: "Wallet Top-up",
+            paymentBatch: crypto.randomUUID(), // Each topup gets its own batch
+            paymentPeriod: null,
+            notes: note || `Topup via card ending in ${paymentMethodId.slice(-4)}`,
+            stripeCharges: [
               typeof paymentIntent.latest_charge === "string"
                 ? paymentIntent.latest_charge
                 : paymentIntent.latest_charge?.id || paymentIntent.id,
-            stripeTransferId: transfer.id,
-            stripePaymentMethodId: paymentMethodId,
-            status: TopupStatus.COMPLETED,
-            note: note || `Topup via card ending in ${paymentMethodId.slice(-4)}`,
+            ],
+            processedAt: new Date(),
           })
           .returning();
 
@@ -249,14 +259,18 @@ export const postOrganizerPlatformTopupHandler = factory.createHandlers(
       } catch (stripeError: any) {
         // Create failed transaction record for Stripe errors
         try {
-          await db.insert(organizerTopupsTable).values({
+          await db.insert(payrollTransactionsTable).values({
             organizerId,
-            amount,
+            memberId: null, // Topups don't have specific members
+            amount: amount.toString(),
             currency: (organizer.currency || "USD").toLowerCase(),
-            stripePaymentMethodId: paymentMethodId,
-            status: TopupStatus.FAILED,
-            note: note || `Topup via card ending in ${paymentMethodId.slice(-4)}`,
-            errorMessage: stripeError?.message || "Payment processing failed",
+            status: PayrollTransactionStatus.FAILED,
+            description: "Wallet Top-up",
+            paymentBatch: crypto.randomUUID(), // Each topup gets its own batch
+            paymentPeriod: null,
+            notes: note || `Topup via card ending in ${paymentMethodId.slice(-4)}`,
+            error: stripeError?.message || "Payment processing failed",
+            processedAt: new Date(),
           });
         } catch (dbError) {
           logger.error("Failed to create transaction record:", {

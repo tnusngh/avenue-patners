@@ -30,9 +30,7 @@ export const payrollTransactionsTable = organizerSchema.table(
     organizerId: uuid("organizer_id")
       .notNull()
       .references(() => organizersTable.id),
-    memberId: uuid("member_id")
-      .notNull()
-      .references(() => organizerMembersTable.id),
+    memberId: uuid("member_id").references(() => organizerMembersTable.id), // Nullable for wallet topups
 
     // Payment details
     amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),

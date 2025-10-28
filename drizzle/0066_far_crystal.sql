@@ -1,0 +1,1 @@
+ALTER TABLE "organizer"."payroll_transactions" ALTER COLUMN "member_id" DROP NOT NULL;
