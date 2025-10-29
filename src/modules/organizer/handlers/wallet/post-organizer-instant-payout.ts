@@ -29,7 +29,7 @@ export const postOrganizerInstantPayout = factory.createHandlers(
         });
       }
 
-      const DAILY_LIMIT_CONNECTED_ACCOUNT = 10000 * 100;
+      const DAILY_LIMIT_CONNECTED_ACCOUNT = 3000 * 100;
       const DAILY_LIMIT_PLATFORM = 40000 * 100;
 
       const stripe = new Stripe();
@@ -58,7 +58,7 @@ export const postOrganizerInstantPayout = factory.createHandlers(
       if (!withdrawalResult.success) {
         throw new HTTPException(StatusCodes.HTTP_429_TOO_MANY_REQUESTS, {
           res: c.json({
-            message: "Not enough funds available for instant payout",
+            message: withdrawalResult.message,
           }),
         });
       }

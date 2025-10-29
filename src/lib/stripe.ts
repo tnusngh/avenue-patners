@@ -804,6 +804,22 @@ class StripeService {
    */
   public async initiateInstantWithdrawal(stripeConnectAccountId: string, amount: number) {
     try {
+      const account = await this.stripe.accounts.retrieve(stripeConnectAccountId);
+      
+      if (!account.payouts_enabled) {
+        return {
+          success: false,
+          message: "Payouts are currently disabled.",
+        };
+      }
+
+      if (account.external_accounts?.data[0]?.status === "errored") {
+        return {
+          success: false,
+          message: "Bank account is not active. Please check your account details and try again.",
+        };
+      }
+
       const balance = await this.stripe.balance.retrieve(
         {
           expand: ["instant_available.net_available"],
@@ -820,7 +836,10 @@ class StripeService {
         ) ?? 0;
 
       if (instantAvailableUsd <= 0 || instantAvailableUsd < amount) {
-        return { success: false };
+        return { 
+          success: false,
+          message: "Not enough funds available for instant payout.",
+        };
       }
 
       // if we use platform pricing tool
@@ -837,6 +856,7 @@ class StripeService {
 
       return {
         success: true,
+        message: "Instant withdrawal initiated successfully",
       };
     } catch (err) {
       logger.error("Error initiating instant withdrawal:", {
