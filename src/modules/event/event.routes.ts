@@ -18,6 +18,7 @@ import { deleteEventLineupHandler } from "./handlers/delete-event-lineup.handler
 import { deleteEventAttachmentHandler } from "./handlers/delete-event-attachment.handler";
 import { getEventStatsHandler } from "./handlers/get-event-stats.handler";
 import { duplicateEventHandler } from "./handlers/duplicate-event.handler";
+import { deleteDraftEventHandler } from "@/modules/event/handlers/delete-draft-event.handler";
 
 const eventRoutes = new Hono();
 
@@ -41,6 +42,7 @@ eventRoutes.get("/:slug", ...getEventBySlugHandler);
 
 eventRoutes.post("/", ...postEventHandler);
 eventRoutes.post("/draft", ...postEventDraftHandler);
+eventRoutes.delete("/draft/delete", ...deleteDraftEventHandler);
 eventRoutes.post("/duplicate", ...duplicateEventHandler);
 eventRoutes.patch("/:slug", ...updateEventHandler);
 eventRoutes.delete("/:slug", ...deleteEventHandler);

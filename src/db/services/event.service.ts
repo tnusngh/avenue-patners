@@ -1352,6 +1352,48 @@ export namespace EventService {
   }
 
   /**
+   * Hard delete an event by ID
+   * @param id - The ID of the event
+   */
+  export async function hardDeleteById(id: string) {
+    try {
+      const deletedEvent = await db.transaction(async (tx) => {
+        // delete all line-ups
+        await tx.delete(eventsLineUpTable).where(eq(eventsLineUpTable.eventId, id));
+
+        // delete all tickets
+        await tx.delete(eventTicketsTable).where(eq(eventTicketsTable.eventId, id));
+
+        // delete all attachments
+        await tx.delete(eventAttachmentsTable).where(eq(eventAttachmentsTable.eventId, id));
+
+        const [eventToDelete] = await tx
+          .delete(eventsTable)
+          .where(eq(eventsTable.id, id))
+          .returning();
+
+        return eventToDelete;
+      });
+
+      logger.audit(`Event hard deleted: ${deletedEvent.id}`, {
+        module: "event",
+        action: "service:hardDeleteById",
+      });
+
+      return deletedEvent;
+    } catch (err) {
+      logger.error("Error hard deleting event:", {
+        module: "event",
+        action: "service:hardDeleteById",
+        error: err,
+        eventId: id,
+      });
+
+      throw err;
+    }
+  }
+
+  /**
    * Retrieves the total count of events associated with a specific organizer ID.
    *
    * @param {string} organizerId - The unique identifier of the organizer whose events are being counted.
