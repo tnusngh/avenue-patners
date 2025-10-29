@@ -87,6 +87,7 @@ export const postEventSchema = z
           .transform((date) => new Date(date))
           .optional()
           .nullable(),
+        isDefaultDate: z.boolean().default(false).optional(),
         minPurchasePower: z
           .number({ required_error: "Ticket min purchase power is required" })
           .int()
@@ -230,6 +231,7 @@ export const updateEventSchema = z
           .datetime({ message: "Date must be in ISO format", offset: true })
           .transform((date) => new Date(date))
           .optional(),
+        isDefaultDate: z.boolean().default(false).optional(),
         minPurchasePower: z
           .number()
           .int()
@@ -384,6 +386,7 @@ export const postEventDraftSchema = z.object({
         .datetime({ message: "Date must be in ISO format", offset: true })
         .transform((date) => new Date(date))
         .optional(),
+      isDefaultDate: z.boolean().default(false).optional(),
       minPurchasePower: z
         .number()
         .int()

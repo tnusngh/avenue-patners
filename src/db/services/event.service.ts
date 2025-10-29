@@ -145,6 +145,7 @@ async function _updateEvent(
                   ? null
                   : undefined,
               order: ticket.order,
+              isDefaultDate: ticket.isDefaultDate,
             })
             .where(eq(eventTicketsTable.id, ticket.id))
             .returning();
@@ -179,6 +180,7 @@ async function _updateEvent(
             soldQuantity: 0,
             password: hashedPassword,
             order: ticket.order,
+            isDefaultDate: ticket.isDefaultDate ?? false,
           };
           return tx.insert(eventTicketsTable).values(newTicket).returning();
         }
@@ -1097,6 +1099,7 @@ export namespace EventService {
                       minPurchasePower: true,
                       maxPurchasePower: true,
                       description: true,
+                      isDefaultDate: true,
                     }
                   : undefined,
                 extras: {

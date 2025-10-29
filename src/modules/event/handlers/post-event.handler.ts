@@ -90,8 +90,13 @@ export const postEventHandler = factory.createHandlers(
           description: ticket.description,
           quantity: ticket.quantity,
           price: ticket.price,
-          startDate: ticket.startDate || new Date(),
-          endDate: ticket.endDate || endDate,
+          /**
+           * if the date is default, use current date as start date but
+           */
+          startDate: ticket.isDefaultDate ? new Date() : ticket.startDate,
+          // if the date is default, use end date as event end date
+          endDate: ticket.isDefaultDate ? endDate : ticket.endDate,
+          isDefaultDate: ticket.isDefaultDate ?? true,
           minPurchasePower: ticket.minPurchasePower || null,
           maxPurchasePower: ticket.maxPurchasePower || null,
           isActive: ticket.isActive ?? true,

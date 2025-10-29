@@ -16,6 +16,7 @@ export const eventTicketsTable = eventSchema.table(
     price: integer("price"),
     startDate: timestamp("start_date", { withTimezone: true }),
     endDate: timestamp("end_date", { withTimezone: true }),
+    isDefaultDate: boolean("is_default_date").default(false),
     minPurchasePower: integer("min_purchase_power"),
     maxPurchasePower: integer("max_purchase_power"),
     description: text("description"),

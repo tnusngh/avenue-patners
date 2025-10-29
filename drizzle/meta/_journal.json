@@ -470,6 +470,13 @@
       "when": 1761670187136,
       "tag": "0066_far_crystal",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1761710772903,
+      "tag": "0067_parched_centennial",
+      "breakpoints": true
     }
   ]
 }

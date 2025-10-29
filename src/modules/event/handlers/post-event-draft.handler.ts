@@ -76,13 +76,18 @@ export const postEventDraftHandler = factory.createHandlers(
                 description: ticket.description,
                 quantity: ticket.quantity,
                 price: ticket.price,
-                startDate: ticket.startDate,
-                endDate: ticket.endDate,
+                /**
+                 * if the date is default, use current date as start date but
+                 */
+                startDate: ticket.isDefaultDate ? new Date() : ticket.startDate,
+                // if the date is default, use end date as event end date
+                endDate: ticket.isDefaultDate ? endDate : ticket.endDate,
                 minPurchasePower: ticket.minPurchasePower || null,
                 maxPurchasePower: ticket.maxPurchasePower || null,
                 isActive: ticket.isActive ?? true,
                 isPasswordProtected: ticket.isPasswordProtected ?? false,
                 isPublic: ticket.isPublic ?? true,
+                isDefaultDate: ticket.isDefaultDate ?? true,
                 password: ticket.password ? await hash(ticket.password, 10) : undefined,
                 order: ticket.order,
               })),
