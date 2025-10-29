@@ -952,6 +952,14 @@ export namespace EventService {
             },
           },
         },
+        extras: {
+          lastTicketSoldAt: sql<string | null>`(
+                SELECT TO_CHAR(MAX(ett.created_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+                FROM "event"."event_ticket_transactions" ett
+                WHERE ett.event_id = ${eventsTable.id}
+                AND ett.status = 'completed'
+              )`.as("lastTicketSoldAt"),
+        },
         where: whereClause,
         orderBy: (() => {
           if (!options.sortBy) {
