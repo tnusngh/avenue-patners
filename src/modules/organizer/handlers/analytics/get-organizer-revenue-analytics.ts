@@ -128,6 +128,7 @@ export const getOrganizerRevenueAnalyticsHandler = factory.createHandlers(
       );
 
       const revenueMap: Record<string, number> = {};
+      const ticketsSoldMap: Record<string, number> = {};
       // Only consider organizerShare for revenue, subtract refundAmount for partially refunded
       for (const tx of filtered) {
         const key = groupKeyFn(new Date(tx.createdAt), type, timezone);
@@ -136,11 +137,22 @@ export const getOrganizerRevenueAnalyticsHandler = factory.createHandlers(
           revenue -= tx.refundAmount || 0;
         }
         revenueMap[key] = (revenueMap[key] || 0) + revenue;
+
+        // Track tickets sold - calculate from tickets array
+        const ticketQuantity =
+          tx.tickets?.reduce((sum: number, ticket: any) => {
+            return sum + (ticket.quantity || 0);
+          }, 0) || 0;
+        ticketsSoldMap[key] = (ticketsSoldMap[key] || 0) + ticketQuantity;
       }
 
       // Format as array
       const results = Object.entries(revenueMap)
-        .map(([period, revenue]) => ({ period, revenue }))
+        .map(([period, revenue]) => ({
+          period,
+          revenue,
+          ticketsSold: ticketsSoldMap[period] || 0,
+        }))
         .sort((a, b) => a.period.localeCompare(b.period));
 
       return c.json({
