@@ -823,13 +823,10 @@ class StripeService {
         return { success: false };
       }
 
-      const fee = Math.round(amount * 0.02);
-      const netAmount = amount - fee;
-
       // if we use platform pricing tool
       const withdrawal = await this.stripe.payouts.create(
         {
-          amount: netAmount,
+          amount: amount,
           currency: "usd",
           method: "instant",
         },
