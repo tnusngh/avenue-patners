@@ -30,7 +30,7 @@ export const getAllOrganizerEventsHandler = factory.createHandlers(
       searchQuery: z.string().optional(),
       filter: z.enum(["upcoming", "deactivated", "past", "all", "drafts"]).optional(),
       sortBy: z
-        .enum(["startDate", "revenue", "ticketsSold", "eventName"])
+        .enum(["startDate", "updatedAt", "revenue", "ticketsSold", "eventName"])
         .optional()
         .default("startDate"),
       sortOrder: z.enum(["asc", "desc"]).optional().default("asc"),

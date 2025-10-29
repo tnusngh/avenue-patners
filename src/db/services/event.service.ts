@@ -28,7 +28,7 @@ import {
   eventAttachmentsTable,
   EventAttachmentType,
   eventsLineUpTable,
-  EventTicket,
+  type EventTicket,
   eventTicketsTable,
   eventTicketTransactionTable,
   type NewEventAttachment,
@@ -727,7 +727,7 @@ export namespace EventService {
       limit?: number;
       searchQuery?: string;
       filter?: "upcoming" | "deactivated" | "past" | "all" | "drafts";
-      sortBy?: "startDate" | "revenue" | "ticketsSold" | "eventName";
+      sortBy?: "startDate" | "revenue" | "ticketsSold" | "eventName" | "updatedAt";
       sortOrder?: "asc" | "desc";
       userId?: string; // Add userId for RBAC filtering
       userRole?: UserRole; // Add userRole for super admin bypass
@@ -971,6 +971,10 @@ export namespace EventService {
               return options.sortOrder === "asc"
                 ? asc(eventsTable.startDate)
                 : desc(eventsTable.startDate);
+            case "updatedAt":
+              return options.sortOrder === "asc"
+                ? asc(eventsTable.updatedAt)
+                : desc(eventsTable.updatedAt);
             case "revenue":
               return options.sortOrder === "asc"
                 ? asc(sql`COALESCE((${eventsTable.stats}->>'totalOrganizerEarnings')::numeric, 0)`)
