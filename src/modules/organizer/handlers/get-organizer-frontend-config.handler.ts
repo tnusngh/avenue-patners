@@ -206,6 +206,11 @@ export const getOrganizerFrontendConfigHandler = factory.createHandlers(
               eventLevelPermissions,
               PermissionKey.EVENT_CREATE,
             ),
+            deleteEvent: hasPermissionAtAnyLevel(
+              organizerLevelPermissions,
+              eventLevelPermissions,
+              PermissionKey.EVENT_DELETE,
+            ),
           },
         },
         sellTickets: hasPermissionAtAnyLevel(
