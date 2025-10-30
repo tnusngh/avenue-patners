@@ -487,7 +487,14 @@ class StripeService {
    */
   public async getConnectAccountBalance(stripeConnectAccountId: string) {
     try {
-      return await this.stripe.balance.retrieve({ stripeAccount: stripeConnectAccountId });
+      return await this.stripe.balance.retrieve(
+        {
+          expand: ['instant_available.net_available'],
+        },
+        { 
+          stripeAccount: stripeConnectAccountId 
+        }
+      );
     } catch (err) {
       logger.error("Error retrieving bank account details:", {
         module: "stripe",
@@ -805,6 +812,12 @@ class StripeService {
   public async initiateInstantWithdrawal(stripeConnectAccountId: string, amount: number) {
     try {
       const account = await this.stripe.accounts.retrieve(stripeConnectAccountId);
+
+      logger.info("Account details:", {
+        module: "stripe",
+        action: "stripe:initiateInstantWithdrawal",
+        account,
+      });
       
       if (!account.payouts_enabled) {
         return {
@@ -830,8 +843,8 @@ class StripeService {
       );
 
       const instantAvailableUsd =
-        balance?.instant_available?.reduce(
-          (total, bal) => (bal.currency === "usd" ? total + bal.amount : total),
+        balance?.instant_available?.[0]?.net_available?.reduce(
+          (acc: number, curr: any) => acc + curr.amount,
           0,
         ) ?? 0;
 
