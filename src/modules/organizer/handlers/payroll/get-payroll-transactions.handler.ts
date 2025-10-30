@@ -85,12 +85,18 @@ export const getPayrollTransactionsHandler = factory.createHandlers(
         stripeFailureReason: transaction.stripeFailureReason,
         stripeCharges: transaction.stripeCharges || [],
 
-        // Employee information
-        employee: {
-          id: transaction.member?.id,
-          name: transaction.member?.firstName + " " + transaction.member?.lastName,
-          email: transaction.member?.email,
-        },
+        // Employee information -> If member id is null, it will be considered as a wallet top-up
+        employee:
+          transaction.member && transaction.member.id
+            ? {
+                id: transaction.member.id,
+                name: `${transaction.member.firstName ?? ""} ${transaction.member.lastName ?? ""}`.trim(),
+                email: transaction.member.email ?? "",
+              }
+            : {
+                name: "Wallet Top-up",
+                email: "",
+              },
 
         // Legacy metadata (for truly dynamic data)
         metadata: transaction.metadata || {},

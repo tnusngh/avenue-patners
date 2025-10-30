@@ -78,6 +78,7 @@ export const getOrganizerRevenueAnalyticsHandler = factory.createHandlers(
         required_error: "Timezone is required",
         message: "Please select a valid timezone",
       }),
+      sortBy: z.enum(["asc", "desc"]).optional(),
       eventId: z.string().uuid("eventId must be a valid UUID").optional(),
     }),
   ),
@@ -85,7 +86,7 @@ export const getOrganizerRevenueAnalyticsHandler = factory.createHandlers(
     try {
       // Get organizerId from params (validated)
       const { organizerId } = c.req.valid("param");
-      const { fromDate, toDate, type, timezone, eventId } = c.req.valid("query");
+      const { fromDate, toDate, type, timezone, eventId, sortBy } = c.req.valid("query");
 
       /**
        * UTC time is -> 12th Aug
@@ -153,7 +154,13 @@ export const getOrganizerRevenueAnalyticsHandler = factory.createHandlers(
           revenue,
           ticketsSold: ticketsSoldMap[period] || 0,
         }))
-        .sort((a, b) => a.period.localeCompare(b.period));
+        .sort((a, b) => {
+          if (sortBy === "desc") {
+            return b.period.localeCompare(a.period);
+          } else {
+            return a.period.localeCompare(b.period);
+          }
+        });
 
       return c.json({
         message: "Organizer revenue analytics fetched successfully",

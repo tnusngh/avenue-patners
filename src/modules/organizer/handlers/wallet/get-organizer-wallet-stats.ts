@@ -68,7 +68,7 @@ export const getOrganizerWalletStats = factory.createHandlers(
         });
       }
 
-      const instantAvailableBalance = stripeBalance?.instant_available?.reduce(
+      const instantAvailableBalance = stripeBalance?.instant_available[0]?.net_available?.reduce(
         (acc: number, curr: any) => acc + curr.amount,
         0,
       );
