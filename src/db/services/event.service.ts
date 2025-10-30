@@ -223,7 +223,7 @@ async function _updateEvent(
     return {
       ...updatedEvent,
       lineUps,
-      tickets: tickets.map((ticket: EventTicket) => ({
+      tickets: tickets?.map((ticket: EventTicket) => ({
         ...ticket,
         isPasswordProtected: !!ticket.password,
       })),
