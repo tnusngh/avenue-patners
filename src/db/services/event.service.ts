@@ -678,6 +678,7 @@ export namespace EventService {
             and(
               eq(eventsTable.organizerId, event.organizer.id),
               eq(eventsTable.isPublic, true),
+              eq(eventsTable.status, EventStatus.PUBLISHED),
               isNull(eventsTable.deletedAt),
             ),
           );
