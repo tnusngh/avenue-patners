@@ -527,6 +527,8 @@ export namespace PayrollService {
       const financialConditions = [
         eq(payrollTransactionsTable.organizerId, organizerId),
         eq(payrollTransactionsTable.status, PayrollTransactionStatus.SUCCESS),
+        // Exclude top-up rows (they have no memberId)
+        isNotNull(payrollTransactionsTable.memberId),
       ];
 
       if (fromDate) {
@@ -563,6 +565,8 @@ export namespace PayrollService {
           and(
             eq(payrollTransactionsTable.organizerId, organizerId),
             eq(payrollTransactionsTable.status, PayrollTransactionStatus.SUCCESS),
+            // Exclude top-ups from yearly totals as well
+            isNotNull(payrollTransactionsTable.memberId),
             sql`${payrollTransactionsTable.createdAt} >= date_trunc('year', CURRENT_DATE)`,
           ),
         );
