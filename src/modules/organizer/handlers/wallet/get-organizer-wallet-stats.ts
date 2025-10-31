@@ -6,6 +6,7 @@ import logger from "@/lib/logger";
 import { OrganizerService } from "@/db/services/organizer.service";
 import StatusCodes from "@/config/status-codes";
 import Stripe from "@/lib/stripe";
+import { PayoutsService } from "@/db/services/payouts.service";
 
 export const getOrganizerWalletStats = factory.createHandlers(
   PermissionGuards.payments.payouts.read(),
@@ -38,6 +39,7 @@ export const getOrganizerWalletStats = factory.createHandlers(
       let stripeBalance: any;
       let bankAccounts: any[] = [];
       let payoutSchedule: any = null;
+      const DAILY_LIMIT_CONNECTED_ACCOUNT = 3000 * 100;
 
       try {
         stripeBalance = await stripe.getConnectAccountBalance(organizer.stripeAccountId);
@@ -67,6 +69,10 @@ export const getOrganizerWalletStats = factory.createHandlers(
           res: c.json({ message: "Failed to retrieve wallet information from Stripe" }),
         });
       }
+
+      const payouts = await PayoutsService.getDailyInstantPayouts(organizerId);
+
+      const remainingLimit = DAILY_LIMIT_CONNECTED_ACCOUNT - payouts.organizerTotal;
 
       const instantAvailableBalance = stripeBalance?.instant_available[0]?.net_available?.reduce(
         (acc: number, curr: any) => acc + curr.amount,
@@ -121,7 +127,7 @@ export const getOrganizerWalletStats = factory.createHandlers(
           instantAvailableBalance: instantAvailableBalance,
           balance,
           availableBalance: netAvailableBalance,
-          remainingLimit: 1000,
+          remainingLimit: remainingLimit,
           bankAccount: bankAccountData,
           payoutSchedule: payoutSchedule
             ? {
