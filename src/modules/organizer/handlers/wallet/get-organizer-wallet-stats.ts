@@ -73,6 +73,11 @@ export const getOrganizerWalletStats = factory.createHandlers(
         0,
       );
 
+      const netAvailableBalance = stripeBalance?.instant_available?.reduce(
+        (acc: number, curr: any) => acc + curr.amount,
+        0,
+      );
+
       const pendingBalance = stripeBalance?.pending?.reduce(
         (acc: number, curr: any) => acc + curr.amount,
         0,
@@ -115,7 +120,7 @@ export const getOrganizerWalletStats = factory.createHandlers(
           totalRefundAmount: organizer?.stats?.totalRefundAmount,
           instantAvailableBalance: instantAvailableBalance,
           balance,
-          availableBalance: availableBalance,
+          availableBalance: netAvailableBalance,
           bankAccount: bankAccountData,
           payoutSchedule: payoutSchedule
             ? {
