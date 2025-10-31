@@ -121,7 +121,7 @@ export const getOrganizerWalletStats = factory.createHandlers(
           instantAvailableBalance: instantAvailableBalance,
           balance,
           availableBalance: netAvailableBalance,
-          remainingLimit:0,
+          remainingLimit: 1000,
           bankAccount: bankAccountData,
           payoutSchedule: payoutSchedule
             ? {
