@@ -53,6 +53,7 @@ export const getOrganizerPayoutSchedules = factory.createHandlers(
             : null,
           initiatedDate: payout.created,
           estimatedArrival: payout.arrival_date,
+          method: payout.method,
           status: payout.status,
         };
       });
