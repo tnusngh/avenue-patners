@@ -7,6 +7,8 @@ import StatusCodes from "@/config/status-codes";
 import { EventTicketTransactionService } from "@/db/services/event-ticket-transaction.service";
 import { REGEX_PATTERNS } from "@/constants/regex-patterns";
 import { PermissionGuards } from "@/middlewares/enforce-permission.middleware";
+import { Timezones } from "@/constants/timezones-enum";
+import { fromZonedTime } from "date-fns-tz";
 
 export const getOrganizerSalesHandler = factory.createHandlers(
   PermissionGuards.sales.read({ enforceOrganizerLevel: true }),
@@ -44,6 +46,7 @@ export const getOrganizerSalesHandler = factory.createHandlers(
           return new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
         })
         .optional(),
+      timezone: z.nativeEnum(Timezones, { message: "Please enter a valid timezone" }).optional(),
       withQrs: z
         .string()
         .transform((val) => val === "true")
@@ -63,18 +66,19 @@ export const getOrganizerSalesHandler = factory.createHandlers(
       sortOrder: z.enum(["asc", "desc"]).optional(),
     }),
   ),
+
   async (c) => {
     const { organizerId } = c.req.valid("param");
     try {
-      const { page, limit, searchQuery, fromDate, toDate, sortBy, sortOrder } =
+      const { page, limit, searchQuery, fromDate, toDate, sortBy, sortOrder, timezone } =
         c.req.valid("query");
 
       const sales = await EventTicketTransactionService.getByOrganizerId(organizerId, {
         ...(page && { page }),
         ...(limit && { limit }),
         ...(searchQuery && { searchQuery }),
-        ...(fromDate && { fromDate }),
-        ...(toDate && { toDate }),
+        ...(fromDate && { fromDate: timezone ? fromZonedTime(fromDate, timezone) : fromDate }),
+        ...(toDate && { toDate: timezone ? fromZonedTime(toDate, timezone) : toDate }),
         ...(sortBy !== undefined && { sortBy }),
         ...(sortOrder !== undefined && { sortOrder }),
         withQrs: true,
