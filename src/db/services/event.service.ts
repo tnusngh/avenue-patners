@@ -46,6 +46,7 @@ import { OrganizerService } from "./organizer.service";
 import { hash } from "bcrypt";
 import { UserRole } from "../schema/user/users.db";
 import { fromZonedTime } from "date-fns-tz";
+import { notEqual } from "node:assert";
 
 type CreateEventServicePayload = NewEvent & { lineUps?: Omit<NewEventLineUp, "eventId">[] } & {
   tickets?: Omit<NewEventTicket, "eventId" | "sold_quantity">[];
@@ -1402,13 +1403,30 @@ export namespace EventService {
    * Retrieves the total count of events associated with a specific organizer ID.
    *
    * @param {string} organizerId - The unique identifier of the organizer whose events are being counted.
+   * @param options - extra filters for query
    */
-  export async function getEventCountByOrganizerId(organizerId: string) {
+  export async function getEventCountByOrganizerId(
+    organizerId: string,
+    options?: {
+      includingDraft?: boolean;
+    },
+  ) {
     try {
       const [{ count: totalEvents }] = await db
         .select({ count: count() })
         .from(eventsTable)
-        .where(eq(eventsTable.organizerId, organizerId));
+        .where(
+          and(
+            eq(eventsTable.organizerId, organizerId),
+            isNull(eventsTable.deletedAt),
+            options?.includingDraft
+              ? undefined
+              : or(
+                  eq(eventsTable.status, EventStatus.PUBLISHED),
+                  eq(eventsTable.status, EventStatus.CANCELLED),
+                ),
+          ),
+        );
 
       return totalEvents;
     } catch (err) {
