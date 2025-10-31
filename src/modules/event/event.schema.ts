@@ -71,7 +71,7 @@ export const postEventSchema = z
         name: z.string({ required_error: "Ticket name is required" }).min(1).trim(),
         description: z.string().trim().optional(),
         quantity: z
-          .number({ required_error: "Ticket quantity is required" })
+          .number({ required_error: "Ticket quantity is required", invalid_type_error: "You can't use decimals in ticket quantity" })
           .int()
           .min(1, "Ticket quantity must be greater than 0"),
         price: z.number({ required_error: "Ticket price is required" }),
@@ -219,7 +219,7 @@ export const updateEventSchema = z
         name: z.string().min(1).trim().optional(),
         description: z.string().trim().optional(),
         id: z.string().uuid("Please enter a valid ticket").optional(),
-        quantity: z.number().int().min(1, "Ticket quantity must be greater than 0").optional(),
+        quantity: z.number({ invalid_type_error: "You can't use decimals in ticket quantity" }).int().min(1, "Ticket quantity must be greater than 0").optional(),
         price: z.number().optional(),
         startDate: z
           .string()
@@ -374,7 +374,7 @@ export const postEventDraftSchema = z.object({
       id: z.string().uuid("Please enter a valid ticket").optional(),
       name: z.string().min(1).trim().optional(),
       description: z.string().trim().optional(),
-      quantity: z.number().int().min(1, "Ticket quantity must be greater than 0").optional(),
+      quantity: z.number({ invalid_type_error: "You can't use decimals in ticket quantity" }).int().min(1, "Ticket quantity must be greater than 0").optional(),
       price: z.number().optional(),
       startDate: z
         .string()
