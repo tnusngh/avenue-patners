@@ -1,7 +1,6 @@
 import type { z } from "zod";
 import { zValidator as zv } from "@hono/zod-validator";
 import { HTTPException } from "hono/http-exception";
-import logger from "@/lib/logger";
 import type { ValidationTargets } from "hono/types";
 import StatusCodes from "../config/status-codes";
 import factory from "@/lib/factory";

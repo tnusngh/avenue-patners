@@ -215,22 +215,22 @@ export const getOrganizerAbandonedCartCustomersHandler = factory.createHandlers(
       // Apply pagination
       const startIndex = (page - 1) * limit;
       const endIndex = startIndex + limit;
-      const paginatedCustomers = uniqueCustomersArray.slice(startIndex, endIndex);
+      const paginatedEventCustomers = uniqueCustomersArray.slice(startIndex, endIndex);
 
       return c.json({
         message: "Regular customers retrieved successfully",
         payload: {
-          customers: paginatedCustomers.map((customer: any) => ({
-            customerId: customer.id,
+          customers: paginatedEventCustomers.map((customer) => ({
+            customerId: customer.customer.id,
             eventId: eventId,
-            createdAt: customer.createdAt,
-            updatedAt: customer.updatedAt,
+            createdAt: customer.customer.createdAt,
+            updatedAt: customer.customer.updatedAt,
             customer: {
-              id: customer.id,
-              email: customer.email,
-              phoneNumber: customer.phoneNumber,
-              firstName: customer.firstName,
-              lastName: customer.lastName,
+              id: customer.customer.id,
+              email: customer.customer.email,
+              phoneNumber: customer.customer.phoneNumber,
+              firstName: customer.customer.firstName,
+              lastName: customer.customer.lastName,
             },
           })),
           pagination: {
