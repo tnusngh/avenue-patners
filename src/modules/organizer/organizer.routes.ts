@@ -106,6 +106,7 @@ import { postOrganizerTopupHandler } from "./handlers/wallet/post-organizer-topu
 import { getOrganizerTopupHistoryHandler } from "./handlers/wallet/get-organizer-topup-history.handler";
 import { postOrganizerPlatformTopupHandler } from "./handlers/wallet/post-organizer-platform-topup.handler";
 import { getOrganizerPlatformBalanceHandler } from "./handlers/wallet/get-organizer-platform-balance.handler";
+import { getOrganizerAppConfigHandler } from "@/modules/organizer/handlers/get-organizer-app-config.handler";
 const organizerRouter = new Hono();
 
 // Add event customers route after router declaration
@@ -124,6 +125,7 @@ organizerRouter.get("/:organizerId/basic-stats", ...getOrganizerBasicStats);
 
 // Frontend configuration - returns visible tabs based on RBAC permissions
 organizerRouter.get("/:organizerId/frontend-config", ...getOrganizerFrontendConfigHandler);
+organizerRouter.get("/:organizerId/app-config", ...getOrganizerAppConfigHandler);
 
 // Event management routes
 organizerRouter.get("/:organizerId/events", ...getAllOrganizerEventsHandler);

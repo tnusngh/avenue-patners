@@ -7,81 +7,7 @@ import { OrganizerService } from "@/db/services/organizer.service";
 import { UserRole } from "@/db/schema/user/users.db";
 import { PermissionKey, permissions } from "@/constants/permissions";
 import { z } from "zod";
-
-/**
- * Recursively remove keys that have no meaningful data:
- * - false, null, undefined
- * - empty strings
- * - empty arrays
- * - empty objects (after pruning children)
- * Returns the pruned object/array/primitive or undefined if it becomes empty.
- */
-function deepPrune(value: unknown): unknown {
-  // Primitives
-  if (value === null || value === undefined) return undefined;
-  if (typeof value === "boolean") return value ? true : undefined;
-  if (typeof value === "string") return value.trim() === "" ? undefined : value;
-  if (typeof value !== "object") return value; // numbers, bigint, symbol, function
-
-  // Arrays
-  if (Array.isArray(value)) {
-    const prunedArr = value.map((item) => deepPrune(item)).filter((item) => item !== undefined);
-    return prunedArr.length > 0 ? prunedArr : undefined;
-  }
-
-  // Objects
-  const input = value as Record<string, unknown>;
-  const prunedObj: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(input)) {
-    const prunedVal = deepPrune(v);
-    if (prunedVal !== undefined) {
-      prunedObj[k] = prunedVal;
-    }
-  }
-  return Object.keys(prunedObj).length > 0 ? prunedObj : undefined;
-}
-
-/**
- * This function will check if the user has required permission
- * @param organizerLevelPermissions organizer level permissions assigned to a user
- * @param eventLevelPermissions event level permissions assigned to a user
- * @param permission the permission which needs to be checked
- * @param level level on this the permission will be checked
- */
-function hasPermission(
-  organizerLevelPermissions: PermissionKey[],
-  eventLevelPermissions: PermissionKey[],
-  permission: PermissionKey,
-  level: "organizer" | "event",
-) {
-  if (organizerLevelPermissions.includes(PermissionKey.SYSTEM_ADMIN)) {
-    return true;
-  }
-
-  if (level === "organizer" && organizerLevelPermissions.includes(permission)) {
-    return true;
-  }
-
-  if (level === "event" && eventLevelPermissions.includes(permission)) {
-    return true;
-  }
-
-  return false;
-}
-
-/**
- * Helper function to check if user has permission at either organizer or event level
- */
-function hasPermissionAtAnyLevel(
-  organizerLevelPermissions: PermissionKey[],
-  eventLevelPermissions: PermissionKey[],
-  permission: PermissionKey,
-) {
-  return (
-    hasPermission(organizerLevelPermissions, eventLevelPermissions, permission, "organizer") ||
-    hasPermission(organizerLevelPermissions, eventLevelPermissions, permission, "event")
-  );
-}
+import { deepPruneObject, hasPermission, hasPermissionAtAnyLevel } from "@/lib/helpers";
 
 // Route parameter schema
 const organizerIdParamSchema = z.object({
@@ -409,7 +335,7 @@ export const getOrganizerFrontendConfigHandler = factory.createHandlers(
       }
 
       // Deep prune the tabs to remove empty/falsey nested keys (e.g., trackingLinks when all inside are false)
-      const prunedTabs = (deepPrune(tabs) as Record<string, unknown> | undefined) ?? {};
+      const prunedTabs = (deepPruneObject(tabs) as Record<string, unknown> | undefined) ?? {};
 
       return c.json({
         message: "Organizer frontend configuration fetched successfully",

@@ -1,5 +1,6 @@
 import parsePhoneNumberFromString from "libphonenumber-js";
 import logger from "./logger";
+import { PermissionKey } from "@/constants/permissions";
 
 /**
  * Most ISO 4217 codes start with the same two letters as their ISO 3166 country code (e.g.
@@ -114,4 +115,81 @@ export function formatPhoneNumber(phone: string) {
     international: phoneNumber.formatInternational(),
     national: phoneNumber.formatNational(),
   };
+}
+
+/**
+ * Recursively remove keys that have no meaningful data:
+ * - false, null, undefined
+ * - empty strings
+ * - empty arrays
+ * - empty objects (after pruning children)
+ * Returns the pruned object/array/primitive or undefined if it becomes empty.
+ */
+export function deepPruneObject(value: unknown): unknown {
+  // Primitives
+  if (value === null || value === undefined) return undefined;
+  if (typeof value === "boolean") return value ? true : undefined;
+  if (typeof value === "string") return value.trim() === "" ? undefined : value;
+  if (typeof value !== "object") return value; // numbers, bigint, symbol, function
+
+  // Arrays
+  if (Array.isArray(value)) {
+    const prunedArr = value
+      .map((item) => deepPruneObject(item))
+      .filter((item) => item !== undefined);
+    return prunedArr.length > 0 ? prunedArr : undefined;
+  }
+
+  // Objects
+  const input = value as Record<string, unknown>;
+  const prunedObj: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(input)) {
+    const prunedVal = deepPruneObject(v);
+    if (prunedVal !== undefined) {
+      prunedObj[k] = prunedVal;
+    }
+  }
+  return Object.keys(prunedObj).length > 0 ? prunedObj : undefined;
+}
+
+/**
+ * This function will check if the user has required permission
+ * @param organizerLevelPermissions organizer level permissions assigned to a user
+ * @param eventLevelPermissions event level permissions assigned to a user
+ * @param permission the permission which needs to be checked
+ * @param level level on this the permission will be checked
+ */
+export function hasPermission(
+  organizerLevelPermissions: PermissionKey[],
+  eventLevelPermissions: PermissionKey[],
+  permission: PermissionKey,
+  level: "organizer" | "event",
+) {
+  if (organizerLevelPermissions.includes(PermissionKey.SYSTEM_ADMIN)) {
+    return true;
+  }
+
+  if (level === "organizer" && organizerLevelPermissions.includes(permission)) {
+    return true;
+  }
+
+  if (level === "event" && eventLevelPermissions.includes(permission)) {
+    return true;
+  }
+
+  return false;
+}
+
+/**
+ * Helper function to check if user has permission at either organizer or event level
+ */
+export function hasPermissionAtAnyLevel(
+  organizerLevelPermissions: PermissionKey[],
+  eventLevelPermissions: PermissionKey[],
+  permission: PermissionKey,
+) {
+  return (
+    hasPermission(organizerLevelPermissions, eventLevelPermissions, permission, "organizer") ||
+    hasPermission(organizerLevelPermissions, eventLevelPermissions, permission, "event")
+  );
 }
